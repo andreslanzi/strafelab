@@ -1,0 +1,211 @@
+/**
+ * seed-tournament.ts
+ *
+ * Crea N jugadores falsos y los anota en un torneo para poder testear
+ * el flujo completo: draft → bracket → matches.
+ *
+ * Uso:
+ *   pnpm seed                            → usa el primer torneo UPCOMING/REGISTRATION_OPEN
+ *   pnpm seed --tournament <id>          → usa el torneo con ese ID
+ *   pnpm seed --tournament <id> --n 20  → crea 20 jugadores (default: 20)
+ *   pnpm seed --clean                   → elimina todos los jugadores falsos y sus registraciones
+ */
+
+import 'dotenv/config'
+import { PrismaClient } from '@prisma/client'
+
+const prisma = new PrismaClient()
+
+// ── Config ────────────────────────────────────────────────────────────────────
+
+const FAKE_STEAM_PREFIX = '765611980000' // prefijo para identificar jugadores seed
+const DEFAULT_N = 20
+
+// Nombres estilo CS2
+const NAMES = [
+  'xX_headshotr_Xx', 'devGOD', 'clutchmaster', 'awpOrNothing', 'rushB_cyka',
+  'silentSniper', 'entryGOD', 'NikoWannabe', 's1mpleFan', 'ZywOo2',
+  'flashbang_hero', 'oneshot_andy', 'molotov_mike', 'utility_king', 'mid_control',
+  'retake_machine', 'eco_fragger', 'pistol_ace', 'CT_anchor', 'T_lurker',
+  'rifler_pro', 'spray_master', 'jiggle_peek', 'info_dropper', 'smoke_wizard',
+  'b_hopper', 'drop_caller', 'recon_bolt', 'flash_through', 'stack_B',
+]
+
+// Niveles y rangos ELO de FACEIT CS2
+const LEVEL_RANGES: Record<number, [number, number]> = {
+  5:  [1251, 1400],
+  6:  [1401, 1530],
+  7:  [1531, 1750],
+  8:  [1751, 2000],
+  9:  [2001, 2250],
+  10: [2251, 3000],
+}
+
+function rand(min: number, max: number) {
+  return Math.random() * (max - min) + min
+}
+function randInt(min: number, max: number) {
+  return Math.floor(rand(min, max + 1))
+}
+function pick<T>(arr: T[]): T {
+  return arr[randInt(0, arr.length - 1)]
+}
+
+function fakeSteamId(n: number) {
+  return `${FAKE_STEAM_PREFIX}${String(n).padStart(4, '0')}`
+}
+
+function fakePlayer(index: number) {
+  const level = randInt(5, 10)
+  const [eloMin, eloMax] = LEVEL_RANGES[level]
+  const elo = randInt(eloMin, eloMax)
+  const kd = parseFloat(rand(0.9, 1.9).toFixed(2))
+  const winRate = parseFloat(rand(45, 68).toFixed(1))
+  const hsPercent = parseFloat(rand(30, 58).toFixed(1))
+  const adr = parseFloat(rand(62, 95).toFixed(1))
+  const matches = randInt(200, 3000)
+  const nickname = `${pick(NAMES)}_${index}`
+
+  return {
+    steamId: fakeSteamId(index),
+    steamUsername: nickname,
+    steamAvatar: `https://avatars.steamstatic.com/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg`,
+    faceitId: `fake-faceit-${String(index).padStart(4, '0')}`,
+    faceitNickname: nickname,
+    faceitLevel: level,
+    faceitElo: elo,
+    kd,
+    winRate,
+    hsPercent,
+    adr,
+    faceitStats: {
+      Matches: String(matches),
+      'Win Rate %': String(winRate),
+      'Average K/D Ratio': String(kd),
+      'Average Headshots %': String(hsPercent),
+      'ADR': String(adr),
+    },
+    coins: 0,
+  }
+}
+
+// ── Main ──────────────────────────────────────────────────────────────────────
+
+async function main() {
+  const args = process.argv.slice(2)
+  const isClean = args.includes('--clean')
+  const tournamentIdx = args.indexOf('--tournament')
+  const nIdx = args.indexOf('--n')
+
+  const tournamentId = tournamentIdx !== -1 ? args[tournamentIdx + 1] : null
+  const n = nIdx !== -1 ? parseInt(args[nIdx + 1]) : DEFAULT_N
+
+  // ── CLEAN mode ────────────────────────────────────────────────────────────
+  if (isClean) {
+    const fakeUsers = await prisma.user.findMany({
+      where: { steamId: { startsWith: FAKE_STEAM_PREFIX } },
+      select: { id: true },
+    })
+    const ids = fakeUsers.map(u => u.id)
+    if (ids.length === 0) {
+      console.log('No hay jugadores seed que eliminar.')
+      return
+    }
+    await prisma.tournamentRegistration.deleteMany({ where: { userId: { in: ids } } })
+    await prisma.teamMember.deleteMany({ where: { userId: { in: ids } } })
+    await prisma.user.deleteMany({ where: { id: { in: ids } } })
+    console.log(`✓ Eliminados ${ids.length} jugadores seed.`)
+    return
+  }
+
+  // ── Resolve tournament ─────────────────────────────────────────────────────
+  let tournament
+  if (tournamentId) {
+    tournament = await prisma.tournament.findUnique({ where: { id: tournamentId } })
+    if (!tournament) {
+      console.error(`✗ Torneo no encontrado: ${tournamentId}`)
+      process.exit(1)
+    }
+  } else {
+    tournament = await prisma.tournament.findFirst({
+      where: { status: { in: ['UPCOMING', 'REGISTRATION_OPEN'] } },
+      orderBy: { createdAt: 'desc' },
+    })
+    if (!tournament) {
+      console.error('✗ No hay torneos UPCOMING o REGISTRATION_OPEN. Creá uno primero desde la app.')
+      process.exit(1)
+    }
+  }
+
+  console.log(`\n📋 Torneo: "${tournament.name}" (${tournament.id})`)
+  console.log(`   Status: ${tournament.status} | Max: ${tournament.maxPlayers} jugadores\n`)
+
+  // ── Abrir registro si está UPCOMING ───────────────────────────────────────
+  if (tournament.status === 'UPCOMING') {
+    await prisma.tournament.update({
+      where: { id: tournament.id },
+      data: { status: 'REGISTRATION_OPEN' },
+    })
+    console.log('✓ Torneo pasado a REGISTRATION_OPEN')
+  }
+
+  // ── Crear o reusar jugadores falsos ───────────────────────────────────────
+  const toCreate = Math.min(n, tournament.maxPlayers)
+  console.log(`Creando/actualizando ${toCreate} jugadores seed...`)
+
+  const players = []
+  for (let i = 1; i <= toCreate; i++) {
+    const data = fakePlayer(i)
+    const user = await prisma.user.upsert({
+      where: { steamId: data.steamId },
+      update: {},          // si ya existe no lo pisamos
+      create: data,
+    })
+    players.push(user)
+    process.stdout.write(`  ${i}/${toCreate} ${user.steamUsername}\r`)
+  }
+  console.log(`\n✓ ${players.length} jugadores listos`)
+
+  // ── Registrar en el torneo ─────────────────────────────────────────────────
+  const alreadyRegistered = await prisma.tournamentRegistration.findMany({
+    where: { tournamentId: tournament.id, userId: { in: players.map(p => p.id) } },
+    select: { userId: true },
+  })
+  const alreadyIds = new Set(alreadyRegistered.map(r => r.userId))
+
+  const toRegister = players.filter(p => !alreadyIds.has(p.id))
+  if (toRegister.length > 0) {
+    await prisma.tournamentRegistration.createMany({
+      data: toRegister.map(p => ({
+        userId: p.id,
+        tournamentId: tournament.id,
+        status: 'CONFIRMED',
+      })),
+      skipDuplicates: true,
+    })
+  }
+
+  const totalRegistered = alreadyIds.size + toRegister.length
+  console.log(`✓ ${toRegister.length} nuevas registraciones (${totalRegistered} total en el torneo)`)
+
+  // ── Resumen ────────────────────────────────────────────────────────────────
+  console.log(`
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  Torneo listo para testear:
+  ID:     ${tournament.id}
+  URL:    http://localhost:5173/tournaments/${tournament.id}
+
+  Próximos pasos:
+  1. Abrí la URL arriba (logueado como admin)
+  2. Abrí el Draft Room e iniciá el draft
+  3. Asigná capitanes y hacé los picks
+  4. Generá el bracket
+
+  Para limpiar:  pnpm seed --clean
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+`)
+}
+
+main()
+  .catch(e => { console.error(e); process.exit(1) })
+  .finally(() => prisma.$disconnect())

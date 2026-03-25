@@ -1,0 +1,349 @@
+import { Router, Response } from 'express'
+import { prisma } from '../lib/prisma'
+import { requireAuth, requireAdmin, optionalAuth, AuthRequest } from '../middleware/auth'
+import { getDraftState, makePick } from '../services/draft.service'
+import { getSocketServer } from '../socket'
+import { generateBracket, ZoneConfig } from '../services/bracket.service'
+
+export const draftRouter = Router()
+
+// GET /api/tournaments/:id/draft
+draftRouter.get('/:id/draft', optionalAuth, async (req: AuthRequest, res: Response) => {
+  const state = await getDraftState(req.params.id)
+  if (!state) return res.status(404).json({ error: 'Tournament not found' })
+  res.json(state)
+})
+
+// POST /api/tournaments/:id/draft/start [ADMIN]
+draftRouter.post('/:id/draft/start', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
+  const tournament = await prisma.tournament.findUnique({ where: { id: req.params.id } })
+  if (!tournament) return res.status(404).json({ error: 'Tournament not found' })
+
+  const { numTeams } = req.body
+  if (!numTeams || numTeams < 2) {
+    return res.status(400).json({ error: 'numTeams must be at least 2' })
+  }
+
+  // Create teams
+  const existing = await prisma.draftTeam.count({ where: { tournamentId: req.params.id } })
+  if (existing > 0) return res.status(409).json({ error: 'Teams already created' })
+
+  // Get a confirmed player to use as placeholder captain (will be reassigned)
+  const confirmed = await prisma.tournamentRegistration.findFirst({
+    where: { tournamentId: req.params.id, status: 'CONFIRMED' },
+    select: { userId: true },
+  })
+  if (!confirmed) return res.status(400).json({ error: 'No confirmed players' })
+
+  // Teams will be created without captains initially — admin assigns captains separately
+  // We need at least one valid userId for the captainId FK, so we'll update after assignment
+  // Better: create teams in SETUP mode and assign captains before starting
+
+  await prisma.tournament.update({
+    where: { id: req.params.id },
+    data: { status: 'DRAFT', draftStartedAt: null }, // draft starts after all captains assigned
+  })
+
+  // Create N empty team slots (admin will assign captains)
+  // We'll use a two-phase approach: first create teams with temp captain, then assign real ones
+  // For cleanliness, require numTeams captains to be provided in the start call
+  const { captainIds } = req.body as { numTeams: number; captainIds: string[] }
+
+  if (!captainIds || captainIds.length !== numTeams) {
+    return res.status(400).json({ error: `Must provide exactly ${numTeams} captainIds` })
+  }
+
+  // Validate all captains are confirmed registrants
+  const validRegistrations = await prisma.tournamentRegistration.findMany({
+    where: {
+      tournamentId: req.params.id,
+      userId: { in: captainIds },
+      status: 'CONFIRMED',
+    },
+  })
+
+  if (validRegistrations.length !== numTeams) {
+    return res.status(400).json({ error: 'All captains must be confirmed registrants' })
+  }
+
+  const teams = await prisma.$transaction(
+    captainIds.map((captainId, i) =>
+      prisma.draftTeam.create({
+        data: {
+          tournamentId: req.params.id,
+          teamNumber: i + 1,
+          captainId,
+        },
+      })
+    )
+  )
+
+  await prisma.tournament.update({
+    where: { id: req.params.id },
+    data: { status: 'DRAFT', draftStartedAt: new Date() },
+  })
+
+  const state = await getDraftState(req.params.id)
+  const io = getSocketServer()
+  if (state) io.to(`tournament:${req.params.id}`).emit('draft:state', state)
+  io.to(`tournament:${req.params.id}`).emit('tournament:status_change', {
+    tournamentId: req.params.id,
+    status: 'DRAFT',
+  })
+
+  res.json(state)
+})
+
+// POST /api/tournaments/:id/draft/pick (captain or admin)
+draftRouter.post('/:id/draft/pick', requireAuth, async (req: AuthRequest, res: Response) => {
+  const { targetUserId } = req.body
+  if (!targetUserId) return res.status(400).json({ error: 'targetUserId required' })
+
+  // Find which team the current user is captain of
+  const team = await prisma.draftTeam.findFirst({
+    where: { tournamentId: req.params.id, captainId: req.userId },
+  })
+
+  const result = await makePick(
+    req.params.id,
+    team?.id ?? '',
+    targetUserId,
+    req.isAdmin ?? false
+  )
+
+  if (!result.ok) return res.status(400).json({ error: result.error })
+
+  const state = await getDraftState(req.params.id)
+  const io = getSocketServer()
+  const room = `tournament:${req.params.id}`
+
+  // Emit pick event
+  const pickedUser = state?.teams.flatMap(t => t.members).find(m => m.userId === targetUserId)
+  if (pickedUser) {
+    io.to(room).emit('draft:pick', {
+      teamId: state!.teams.find(t =>
+        t.members.some(m => m.userId === targetUserId)
+      )!.id,
+      user: pickedUser.user,
+      pickOrder: pickedUser.pickOrder,
+    })
+  }
+
+  if (state?.status === 'COMPLETE') {
+    io.to(room).emit('draft:complete', state.teams)
+  } else if (state) {
+    const nextTeamNumber = state.snakeOrder[state.currentPickIndex]
+    const nextTeam = state.teams.find(t => t.teamNumber === nextTeamNumber)
+    if (nextTeam) {
+      io.to(room).emit('draft:turn_change', {
+        teamId: nextTeam.id,
+        captainId: nextTeam.captainId,
+        pickIndex: state.currentPickIndex,
+      })
+    }
+  }
+
+  res.json(state)
+})
+
+// POST /api/tournaments/:id/draft/setup-and-generate [ADMIN]
+// DRAFT:   Body: { zones?: ZoneConfig[], teams: string[][] }  — teams[i] = player IDs (first = captain)
+// PREMADE: Body: { zones?: ZoneConfig[] }                     — teams auto-built from registrations
+draftRouter.post('/:id/draft/setup-and-generate', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
+  const { zones, teams } = req.body as { zones?: ZoneConfig[]; teams?: string[][] }
+
+  let tournament = await prisma.tournament.findUnique({ where: { id: req.params.id } })
+  if (!tournament) return res.status(404).json({ error: 'Tournament not found' })
+
+  const isPremade = tournament.format === 'PREMADE'
+
+  // ── Validate teams for DRAFT mode ─────────────────────────────────────────
+  if (!isPremade) {
+    if (!Array.isArray(teams) || teams.length < 2) {
+      return res.status(400).json({ error: 'teams[][] required (min 2 teams)' })
+    }
+  }
+
+  // ── Validate zone configs for GROUP_STAGE ─────────────────────────────────
+  let zoneConfigs: ZoneConfig[] | undefined
+  if (tournament.type === 'GROUP_STAGE') {
+    if (!Array.isArray(zones) || zones.length === 0) {
+      return res.status(400).json({ error: 'zones[] required for GROUP_STAGE' })
+    }
+    for (const z of zones) {
+      if (!z.teams || z.teams < 2) return res.status(400).json({ error: 'Each zone needs at least 2 teams' })
+      if (!z.advancing || z.advancing < 1 || z.advancing >= z.teams) {
+        return res.status(400).json({ error: 'advancing must be >= 1 and < zone teams count' })
+      }
+    }
+    zoneConfigs = zones
+  }
+
+  // ── Check no existing teams ────────────────────────────────────────────────
+  const existing = await prisma.draftTeam.count({ where: { tournamentId: req.params.id } })
+  if (existing > 0) return res.status(409).json({ error: 'Teams already created for this tournament' })
+
+  try {
+    if (isPremade) {
+      // ── PREMADE: auto-build teams from confirmed registrations ─────────────
+      const regs = await prisma.tournamentRegistration.findMany({
+        where: { tournamentId: req.params.id, status: 'CONFIRMED' },
+        include: { user: { select: { id: true, steamUsername: true } } },
+        orderBy: { registeredAt: 'asc' },
+      })
+
+      if (regs.length < 2) {
+        return res.status(400).json({ error: 'Se necesitan al menos 2 equipos inscritos' })
+      }
+
+      if (tournament.type === 'GROUP_STAGE' && zoneConfigs) {
+        const totalConfigured = zoneConfigs.reduce((s, z) => s + z.teams, 0)
+        if (totalConfigured !== regs.length) {
+          return res.status(400).json({
+            error: `La configuración de zonas espera ${totalConfigured} equipos pero hay ${regs.length} inscritos`,
+          })
+        }
+      }
+
+      // Create one DraftTeam per registration — captain only (no TeamMember entries)
+      await prisma.$transaction(
+        regs.map((reg, i) =>
+          prisma.draftTeam.create({
+            data: {
+              tournamentId: req.params.id,
+              teamNumber: i + 1,
+              name: reg.faceitTeamName ?? `Team ${reg.user.steamUsername}`,
+              captainId: reg.user.id,
+            },
+          })
+        )
+      )
+    } else {
+      // ── DRAFT: validate players + create teams from client-provided arrays ─
+      const allPlayerIds = (teams as string[][]).flat()
+      const validRegs = await prisma.tournamentRegistration.findMany({
+        where: { tournamentId: req.params.id, userId: { in: allPlayerIds }, status: 'CONFIRMED' },
+        select: { userId: true },
+      })
+      if (validRegs.length !== allPlayerIds.length) {
+        return res.status(400).json({ error: 'All players must be confirmed registrants' })
+      }
+
+      if (tournament.type === 'GROUP_STAGE' && zoneConfigs) {
+        const totalConfigured = zoneConfigs.reduce((s, z) => s + z.teams, 0)
+        if (totalConfigured !== (teams as string[][]).length) {
+          return res.status(400).json({
+            error: `Zone config expects ${totalConfigured} teams but got ${(teams as string[][]).length}`,
+          })
+        }
+      }
+
+      const captainIds = (teams as string[][]).map(t => t[0])
+      const captains = await prisma.user.findMany({
+        where: { id: { in: captainIds } },
+        select: { id: true, steamUsername: true },
+      })
+      const captainNames = new Map(captains.map(c => [c.id, c.steamUsername]))
+
+      await prisma.$transaction(
+        (teams as string[][]).map((playerIds, i) =>
+          prisma.draftTeam.create({
+            data: {
+              tournamentId: req.params.id,
+              teamNumber: i + 1,
+              name: `Team ${captainNames.get(playerIds[0]) ?? i + 1}`,
+              captainId: playerIds[0],
+              members: {
+                create: playerIds.slice(1).map((userId, j) => ({ userId, pickOrder: j + 1 })),
+              },
+            },
+          })
+        )
+      )
+    }
+
+    // ── Set DRAFT → generate bracket → set ONGOING ────────────────────────
+    tournament = await prisma.tournament.update({
+      where: { id: req.params.id },
+      data: { status: 'DRAFT', numZones: zones?.length ?? null, draftStartedAt: new Date() },
+    })
+
+    await generateBracket(tournament, zoneConfigs)
+
+    await prisma.tournament.update({
+      where: { id: req.params.id },
+      data: { status: 'ONGOING', startedAt: new Date() },
+    })
+
+    const io = getSocketServer()
+    io.to(`tournament:${req.params.id}`).emit('tournament:status_change', {
+      tournamentId: req.params.id,
+      status: 'ONGOING',
+    })
+
+    const matches = await prisma.match.findMany({
+      where: { tournamentId: req.params.id },
+      include: { team1: true, team2: true, mapResults: true },
+      orderBy: [{ phase: 'asc' }, { matchOrder: 'asc' }],
+    })
+
+    res.json({ ok: true, matches })
+  } catch (err: any) {
+    console.error('[setup-and-generate] error:', err)
+    res.status(500).json({ error: err.message ?? 'Internal server error' })
+  }
+})
+
+// POST /api/tournaments/:id/draft/generate-bracket [ADMIN]
+draftRouter.post('/:id/draft/generate-bracket', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
+  let tournament = await prisma.tournament.findUnique({ where: { id: req.params.id } })
+  if (!tournament) return res.status(404).json({ error: 'Tournament not found' })
+
+  let zoneConfigs: ZoneConfig[] | undefined
+
+  if (tournament.type === 'GROUP_STAGE') {
+    const { zones } = req.body as { zones: ZoneConfig[] }
+    if (!Array.isArray(zones) || zones.length < 1) {
+      return res.status(400).json({ error: 'zones[] requerido para torneos de fase de grupos' })
+    }
+    for (const z of zones) {
+      if (!z.teams || z.teams < 2) return res.status(400).json({ error: 'Cada zona necesita al menos 2 equipos' })
+      if (!z.advancing || z.advancing < 1) return res.status(400).json({ error: 'Cada zona necesita al menos 1 clasificado' })
+      if (z.advancing >= z.teams) return res.status(400).json({ error: 'Los equipos que clasifican deben ser menos que los equipos de la zona' })
+    }
+    zoneConfigs = zones
+    // persist numZones for reference
+    tournament = await prisma.tournament.update({
+      where: { id: req.params.id },
+      data: { numZones: zones.length },
+    })
+  }
+
+  try {
+    await generateBracket(tournament, zoneConfigs)
+    await prisma.tournament.update({
+      where: { id: req.params.id },
+      data: { status: 'ONGOING', startedAt: new Date() },
+    })
+
+    const io = getSocketServer()
+    io.to(`tournament:${req.params.id}`).emit('tournament:status_change', {
+      tournamentId: req.params.id,
+      status: 'ONGOING',
+    })
+
+    const matches = await prisma.match.findMany({
+      where: { tournamentId: req.params.id },
+      include: {
+        team1: true,
+        team2: true,
+        mapResults: true,
+      },
+      orderBy: [{ phase: 'asc' }, { matchOrder: 'asc' }],
+    })
+
+    res.json(matches)
+  } catch (err: any) {
+    res.status(500).json({ error: err.message })
+  }
+})

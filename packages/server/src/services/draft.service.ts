@@ -1,0 +1,128 @@
+import { prisma } from '../lib/prisma'
+import type { DraftState } from '@drxft/shared'
+
+// Snake draft order generation
+// e.g. 4 teams, 4 picks each → [1,2,3,4,4,3,2,1,1,2,3,4,4,3,2,1]
+export function getSnakeOrder(numTeams: number, picksPerTeam: number): number[] {
+  const order: number[] = []
+  for (let round = 0; round < picksPerTeam; round++) {
+    if (round % 2 === 0) {
+      for (let i = 1; i <= numTeams; i++) order.push(i)
+    } else {
+      for (let i = numTeams; i >= 1; i--) order.push(i)
+    }
+  }
+  return order
+}
+
+const PLAYER_SELECT = {
+  id: true,
+  steamId: true,
+  steamUsername: true,
+  steamAvatar: true,
+  faceitLevel: true,
+  faceitElo: true,
+  faceitNickname: true,
+}
+
+export async function getDraftState(tournamentId: string): Promise<DraftState | null> {
+  const tournament = await prisma.tournament.findUnique({ where: { id: tournamentId } })
+  if (!tournament) return null
+
+  const teams = await prisma.draftTeam.findMany({
+    where: { tournamentId },
+    include: {
+      captain: { select: PLAYER_SELECT },
+      members: {
+        include: { user: { select: PLAYER_SELECT } },
+        orderBy: { pickOrder: 'asc' },
+      },
+    },
+    orderBy: { teamNumber: 'asc' },
+  })
+
+  // Pool = confirmed registrations that are not captains
+  const captainIds = teams.map(t => t.captainId)
+  const registrations = await prisma.tournamentRegistration.findMany({
+    where: {
+      tournamentId,
+      status: 'CONFIRMED',
+      userId: { notIn: captainIds },
+    },
+    include: { user: { select: PLAYER_SELECT } },
+  })
+
+  // Remove already picked players from the pool
+  const pickedUserIds = teams.flatMap(t => t.members.map(m => m.userId))
+  const pickPool = registrations
+    .filter(r => !pickedUserIds.includes(r.userId))
+    .map(r => r.user)
+
+  const numTeams = teams.length
+  const picksPerTeam = 4 // captain counts as 1, need 4 more
+  const snakeOrder = numTeams > 0 ? getSnakeOrder(numTeams, picksPerTeam) : []
+  const totalPicks = snakeOrder.length
+
+  const currentPickIndex = teams.reduce((sum, t) => sum + t.members.length, 0)
+
+  const isDraftComplete = currentPickIndex >= totalPicks
+
+  return {
+    tournamentId,
+    status: isDraftComplete
+      ? 'COMPLETE'
+      : tournament.draftStartedAt
+        ? 'IN_PROGRESS'
+        : 'SETUP',
+    teams: teams.map(t => ({
+      id: t.id,
+      tournamentId: t.tournamentId,
+      teamNumber: t.teamNumber,
+      captainId: t.captainId,
+      zoneId: t.zoneId,
+      captain: t.captain,
+      members: t.members.map(m => ({
+        id: m.id,
+        userId: m.userId,
+        pickOrder: m.pickOrder,
+        user: m.user,
+      })),
+    })),
+    pickPool,
+    snakeOrder,
+    currentPickIndex,
+    totalPicks,
+  }
+}
+
+export async function makePick(
+  tournamentId: string,
+  pickerTeamId: string,
+  targetUserId: string,
+  isAdmin: boolean
+): Promise<{ ok: boolean; error?: string }> {
+  const state = await getDraftState(tournamentId)
+  if (!state) return { ok: false, error: 'Tournament not found' }
+  if (state.status !== 'IN_PROGRESS') return { ok: false, error: 'Draft not in progress' }
+
+  const currentTeamNumber = state.snakeOrder[state.currentPickIndex]
+  const currentTeam = state.teams.find(t => t.teamNumber === currentTeamNumber)
+
+  if (!currentTeam) return { ok: false, error: 'No team found for current turn' }
+
+  if (!isAdmin && currentTeam.id !== pickerTeamId) {
+    return { ok: false, error: 'Not your turn' }
+  }
+
+  if (!state.pickPool.find(p => p.id === targetUserId)) {
+    return { ok: false, error: 'Player not in pick pool' }
+  }
+
+  const pickOrder = state.currentPickIndex + 1
+
+  await prisma.teamMember.create({
+    data: { teamId: currentTeam.id, userId: targetUserId, pickOrder },
+  })
+
+  return { ok: true }
+}

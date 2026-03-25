@@ -1,0 +1,1211 @@
+import { useState } from 'react'
+import { useParams } from 'react-router-dom'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, useDroppable, useDraggable } from '@dnd-kit/core'
+import { api } from '../lib/api'
+import { useAuth } from '../hooks/useAuth'
+import type { Match, ZoneStanding } from '@drxft/shared'
+import { FaceitLevelBadge } from '../components/FaceitBadge'
+
+// ─── Types ───────────────────────────────────────────────────────────────────
+
+type ZoneConfig = { teams: number; advancing: number }
+
+type PoolPlayer = {
+  id: string
+  steamUsername: string
+  steamAvatar: string | null
+  faceitLevel: number | null
+  faceitElo: number | null
+  faceitNickname?: string | null
+}
+
+// ─── DraggablePlayerRow ──────────────────────────────────────────────────────
+
+function DraggablePlayerRow({ player, isCaptain }: { player: PoolPlayer; isCaptain?: boolean }) {
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: player.id })
+
+  return (
+    <div
+      ref={setNodeRef}
+      {...attributes}
+      {...listeners}
+      className={`flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-700 bg-slate-800
+        cursor-grab active:cursor-grabbing select-none transition-opacity
+        ${isDragging ? 'opacity-40' : 'hover:border-brand-600'}`}
+    >
+      {player.steamAvatar
+        ? <img src={player.steamAvatar} alt="" className="w-7 h-7 rounded-full shrink-0" />
+        : <div className="w-7 h-7 rounded-full bg-slate-700 shrink-0" />}
+      <div className="flex-1 min-w-0">
+        <p className="text-sm font-medium text-slate-100 truncate">{player.steamUsername}</p>
+        {player.faceitNickname && (
+          <p className="text-xs text-slate-500 truncate">{player.faceitNickname}</p>
+        )}
+      </div>
+      {isCaptain && <span className="text-xs font-bold text-brand-400 shrink-0">C</span>}
+      {player.faceitLevel && (
+        <FaceitLevelBadge level={player.faceitLevel} elo={player.faceitElo} size="sm" />
+      )}
+    </div>
+  )
+}
+
+// ─── DroppableTeamColumn ─────────────────────────────────────────────────────
+
+function DroppableTeamColumn({
+  teamIndex,
+  players,
+  onRemove,
+}: {
+  teamIndex: number
+  players: PoolPlayer[]
+  onRemove: (playerId: string) => void
+}) {
+  const { setNodeRef, isOver } = useDroppable({ id: `team-${teamIndex}` })
+  const slotsNeeded = Math.max(0, 5 - players.length)
+  const isFull = players.length === 5
+
+  return (
+    <div
+      ref={setNodeRef}
+      className={`card min-h-48 transition-colors ${
+        isOver && !isFull ? 'border-green-500 bg-green-950/20' : ''
+      }`}
+    >
+      <div className="flex items-center justify-between mb-3">
+        <h3 className="font-bold text-slate-100 text-sm">
+          {players[0] ? `Team ${players[0].steamUsername}` : `Team ${teamIndex + 1}`}
+        </h3>
+        <span className={`text-xs tabular-nums ${isFull ? 'text-green-400' : 'text-slate-500'}`}>
+          {players.length}/5
+        </span>
+      </div>
+
+      <div className="space-y-1">
+        {players.map((p, i) => (
+          <div key={p.id} className="relative group">
+            <div className={`flex items-center gap-2 px-3 py-2 rounded-lg border bg-slate-800/80
+              ${i === 0 ? 'border-brand-700/60' : 'border-slate-700'}`}
+            >
+              {p.steamAvatar
+                ? <img src={p.steamAvatar} alt="" className="w-6 h-6 rounded-full shrink-0" />
+                : <div className="w-6 h-6 rounded-full bg-slate-700 shrink-0" />}
+              <span className="text-xs text-slate-200 truncate flex-1">{p.steamUsername}</span>
+              {i === 0 && <span className="text-xs font-bold text-brand-400">C</span>}
+              {p.faceitLevel && <FaceitLevelBadge level={p.faceitLevel} elo={null} size="sm" />}
+            </div>
+            <button
+              onClick={() => onRemove(p.id)}
+              className="absolute top-1/2 right-1 -translate-y-1/2 opacity-0 group-hover:opacity-100
+                text-slate-500 hover:text-red-400 text-xs w-5 h-5 flex items-center justify-center
+                transition-opacity z-10"
+            >
+              ✕
+            </button>
+          </div>
+        ))}
+
+        {Array.from({ length: slotsNeeded }).map((_, i) => (
+          <div
+            key={i}
+            className={`h-9 rounded-lg border-2 border-dashed flex items-center justify-center text-xs
+              ${isOver && !isFull ? 'border-green-700 text-green-700' : 'border-slate-700 text-slate-700'}`}
+          >
+            {i === 0 && players.length === 0 ? 'Capitán' : `Slot ${players.length + i + 1}`}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+// ─── MatchCard ───────────────────────────────────────────────────────────────
+
+const PHASE_LABELS: Record<string, string> = {
+  GROUP: 'Grupos',
+  ELIMINATION: 'Eliminatorias',
+  SEMI_FINAL: 'Semifinales',
+  FINAL: 'Final',
+}
+
+function MatchCard({
+  match,
+  isAdmin,
+  onSaved,
+}: {
+  match: Match
+  isAdmin: boolean
+  onSaved: () => void
+}) {
+  const mapsCount = { BO1: 1, BO3: 3, BO5: 5 }[match.format]
+  const [showForm, setShowForm] = useState(false)
+  const [inputMode, setInputMode] = useState<'faceit' | 'manual'>('faceit')
+  const [faceitUrl, setFaceitUrl] = useState('')
+  const [mapInputs, setMapInputs] = useState(() =>
+    Array.from({ length: mapsCount }, () => ({ rounds1: 0, rounds2: 0 }))
+  )
+
+  const openForm = () => {
+    if (match.mapResults.length > 0) {
+      setMapInputs(Array.from({ length: mapsCount }, (_, i) => {
+        const r = match.mapResults.find(m => m.mapNumber === i + 1)
+        return r ? { rounds1: r.rounds1, rounds2: r.rounds2 } : { rounds1: 0, rounds2: 0 }
+      }))
+    }
+    if (match.faceitMatchId) setFaceitUrl(`https://www.faceit.com/en/cs2/room/${match.faceitMatchId}`)
+    setShowForm(true)
+  }
+
+  const faceitMut = useMutation({
+    mutationFn: () => api.post(`/matches/${match.id}/faceit-result`, { faceitMatchUrl: faceitUrl }),
+    onSuccess: () => { setShowForm(false); setFaceitUrl(''); onSaved() },
+  })
+
+  const manualMut = useMutation({
+    mutationFn: () =>
+      api.put(`/matches/${match.id}/result`, {
+        mapResults: mapInputs.map((m, i) => ({ mapNumber: i + 1, ...m })),
+      }),
+    onSuccess: () => { setShowForm(false); onSaved() },
+  })
+
+  const isCompleted = match.status === 'COMPLETED'
+  const team1Label = match.team1.name ?? `Team ${match.team1.teamNumber}`
+  const team2Label = match.team2.name ?? `Team ${match.team2.teamNumber}`
+  const isBO1 = match.format === 'BO1'
+  const hasResults = match.mapResults.length > 0
+  const mapsWon1 = match.mapResults.filter(r => r.rounds1 > r.rounds2).length
+  const mapsWon2 = match.mapResults.filter(r => r.rounds2 > r.rounds1).length
+  const hasStats = (match.playerStats?.length ?? 0) > 0
+  const [statsOpen, setStatsOpen] = useState(false)
+
+  return (
+    <div className={`card space-y-2 ${isCompleted ? 'opacity-75' : ''}`}>
+      <div className="flex items-center justify-between text-xs text-slate-500">
+        <span>{match.format}</span>
+        {isCompleted && <span className="text-green-400 font-medium">✓ Completado</span>}
+      </div>
+
+      {/* Team names + score header */}
+      <div className="flex items-center justify-between gap-3">
+        <div className={`flex-1 text-center ${match.winnerId === match.team1Id ? 'text-green-300' : 'text-slate-400'}`}>
+          <div className="font-semibold text-sm truncate">{team1Label}</div>
+          {hasResults && isBO1 && (
+            <div className="text-2xl font-bold leading-tight">{match.mapResults[0].rounds1}</div>
+          )}
+        </div>
+        <div className="text-center shrink-0">
+          {hasResults && !isBO1 ? (
+            <div className="text-base font-bold">
+              <span className={mapsWon1 > mapsWon2 ? 'text-green-300' : 'text-slate-400'}>{mapsWon1}</span>
+              <span className="text-slate-600 mx-1">—</span>
+              <span className={mapsWon2 > mapsWon1 ? 'text-green-300' : 'text-slate-400'}>{mapsWon2}</span>
+            </div>
+          ) : (
+            <span className="text-slate-600 text-sm font-medium">VS</span>
+          )}
+        </div>
+        <div className={`flex-1 text-center ${match.winnerId === match.team2Id ? 'text-green-300' : 'text-slate-400'}`}>
+          <div className="font-semibold text-sm truncate">{team2Label}</div>
+          {hasResults && isBO1 && (
+            <div className="text-2xl font-bold leading-tight">{match.mapResults[0].rounds2}</div>
+          )}
+        </div>
+      </div>
+
+      {/* Per-map breakdown for BO3/BO5 */}
+      {!isBO1 && hasResults && (
+        <div className="border-t border-slate-700/50 pt-2 space-y-1">
+          {match.mapResults.map(map => {
+            const t1w = map.rounds1 > map.rounds2
+            const t2w = map.rounds2 > map.rounds1
+            return (
+              <div key={map.mapNumber} className="flex items-center text-xs gap-1">
+                <span className={`flex-1 text-right font-medium ${t1w ? 'text-green-300' : 'text-slate-400'}`}>{map.rounds1}</span>
+                <span className="text-slate-600 w-10 text-center text-[10px]">M{map.mapNumber}</span>
+                <span className={`flex-1 font-medium ${t2w ? 'text-green-300' : 'text-slate-400'}`}>{map.rounds2}</span>
+              </div>
+            )
+          })}
+        </div>
+      )}
+
+      {/* Inline player stats (FACEIT import) */}
+      {hasStats && (
+        <div className="border-t border-slate-700/50 pt-2">
+          <button
+            type="button"
+            onClick={() => setStatsOpen(o => !o)}
+            className="btn-ghost text-xs w-full flex items-center justify-between"
+          >
+            <span>Estadísticas</span>
+            <span className={`text-slate-500 transition-transform ${statsOpen ? 'rotate-180' : ''}`}>▼</span>
+          </button>
+          {statsOpen && (
+            <div className="mt-2">
+            <DraftMatchStatsTable
+              stats={match.playerStats!}
+              team1Id={match.team1Id} team2Id={match.team2Id}
+              team1Label={team1Label} team2Label={team2Label}
+            />
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Admin result form */}
+      {isAdmin && (
+        <div className="border-t border-slate-700/50 pt-2">
+          {!showForm ? (
+            <button onClick={openForm} className="btn-ghost text-xs w-full">
+              {isCompleted ? 'Editar resultado' : 'Cargar resultado'}
+            </button>
+          ) : (
+            <div className="space-y-3">
+              <div className="flex rounded overflow-hidden border border-slate-700 text-xs">
+                <button onClick={() => setInputMode('faceit')}
+                  className={`flex-1 py-1.5 transition-colors ${inputMode === 'faceit' ? 'bg-orange-600 text-white' : 'text-slate-400 hover:text-slate-200'}`}>
+                  FACEIT
+                </button>
+                <button onClick={() => setInputMode('manual')}
+                  className={`flex-1 py-1.5 transition-colors ${inputMode === 'manual' ? 'bg-slate-600 text-white' : 'text-slate-400 hover:text-slate-200'}`}>
+                  Manual
+                </button>
+              </div>
+
+              {inputMode === 'faceit' ? (
+                <div className="space-y-2">
+                  <input
+                    type="text"
+                    value={faceitUrl}
+                    onChange={e => setFaceitUrl(e.target.value)}
+                    placeholder="https://www.faceit.com/en/cs2/room/1-..."
+                    className="input text-xs w-full"
+                  />
+                  {faceitMut.isError && (
+                    <p className="text-red-400 text-xs">{(faceitMut.error as any)?.response?.data?.error ?? 'Error al importar'}</p>
+                  )}
+                  <div className="flex gap-2">
+                    <button onClick={() => faceitMut.mutate()} disabled={faceitMut.isPending || !faceitUrl.trim()}
+                      className="btn-primary text-xs flex-1">
+                      {faceitMut.isPending ? 'Importando...' : 'Importar de FACEIT'}
+                    </button>
+                    <button onClick={() => setShowForm(false)} className="btn-secondary text-xs">Cancelar</button>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {mapInputs.map((map, i) => (
+                    <div key={i} className="flex items-center gap-2 text-xs">
+                      <span className="text-slate-500 w-12 shrink-0">Mapa {i + 1}</span>
+                      <input type="number" min={0} max={30} value={map.rounds1}
+                        onChange={e => setMapInputs(p => p.map((m, j) => j === i ? { ...m, rounds1: +e.target.value } : m))}
+                        className="input w-14 text-center text-xs py-1" />
+                      <span className="text-slate-600">:</span>
+                      <input type="number" min={0} max={30} value={map.rounds2}
+                        onChange={e => setMapInputs(p => p.map((m, j) => j === i ? { ...m, rounds2: +e.target.value } : m))}
+                        className="input w-14 text-center text-xs py-1" />
+                    </div>
+                  ))}
+                  <div className="flex gap-2">
+                    <button onClick={() => manualMut.mutate()} disabled={manualMut.isPending}
+                      className="btn-primary text-xs flex-1">
+                      {manualMut.isPending ? '...' : 'Guardar'}
+                    </button>
+                    <button onClick={() => setShowForm(false)} className="btn-secondary text-xs">Cancelar</button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ─── DraftMatchStatsTable ─────────────────────────────────────────────────────
+
+import type { PlayerMatchStat } from '@drxft/shared'
+
+function DraftMatchStatsTable({ stats, team1Id, team2Id, team1Label, team2Label }: {
+  stats: PlayerMatchStat[]
+  team1Id: string; team2Id: string
+  team1Label: string; team2Label: string
+}) {
+  return (
+    <div className="border-t border-slate-700/50 pt-2 space-y-3">
+      {[{ id: team1Id, label: team1Label }, { id: team2Id, label: team2Label }].map(team => {
+        const players = stats.filter(s => s.teamId === team.id)
+        if (!players.length) return null
+        return (
+          <div key={team.id}>
+            <p className="text-[10px] text-slate-500 uppercase tracking-wide mb-1">{team.label}</p>
+            <table className="w-full text-xs table-fixed">
+              <thead>
+                <tr className="text-slate-600">
+                  <th className="text-left pb-1 w-24">Jugador</th>
+                  <th className="text-center pb-1">K</th>
+                  <th className="text-center pb-1">D</th>
+                  <th className="text-center pb-1">KD</th>
+                  <th className="text-center pb-1">ADR</th>
+                  <th className="text-center pb-1">HS%</th>
+                </tr>
+              </thead>
+              <tbody>
+                {players.map(p => (
+                  <tr key={p.faceitId} className="border-t border-slate-800">
+                    <td className="py-0.5 text-slate-300 truncate" title={p.nickname}>{p.nickname}</td>
+                    <td className="text-center text-slate-200">{p.kills}</td>
+                    <td className="text-center text-slate-400">{p.deaths}</td>
+                    <td className={`text-center font-medium ${p.kd >= 1 ? 'text-green-400' : 'text-red-400'}`}>{p.kd.toFixed(2)}</td>
+                    <td className="text-center text-slate-300">{p.adr.toFixed(0)}</td>
+                    <td className="text-center text-slate-400">{p.hsPercent.toFixed(0)}%</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+// ─── DraftPlayerStatsTable ───────────────────────────────────────────────────
+
+type DraftSortKey = 'kills' | 'deaths' | 'kd' | 'avgAdr' | 'avgHs' | 'matchesPlayed'
+
+function DraftPlayerStatsTable({ stats }: { stats: import('@drxft/shared').TournamentPlayerStat[] }) {
+  const [sortBy, setSortBy] = useState<DraftSortKey>('kills')
+
+  if (!stats.length) {
+    return (
+      <div className="card text-center py-12 text-slate-500 text-sm">
+        No hay estadísticas aún. Importá resultados desde FACEIT para verlas aquí.
+      </div>
+    )
+  }
+
+  const sorted = [...stats].sort((a, b) => b[sortBy] - a[sortBy])
+
+  const col = (key: DraftSortKey, label: string) => (
+    <th onClick={() => setSortBy(key)}
+      className={`text-center pb-2 cursor-pointer select-none px-1 hover:text-slate-200 transition-colors ${sortBy === key ? 'text-brand-400' : 'text-slate-500'}`}>
+      {label}{sortBy === key ? ' ↓' : ''}
+    </th>
+  )
+
+  return (
+    <div className="card overflow-x-auto">
+      <table className="w-full text-xs min-w-[520px]">
+        <thead>
+          <tr className="border-b border-slate-700">
+            <th className="text-left pb-2 text-slate-500">Jugador</th>
+            {col('matchesPlayed', 'PJ')}
+            {col('kills', 'K')}
+            {col('deaths', 'D')}
+            {col('kd', 'KD')}
+            {col('avgAdr', 'ADR')}
+            {col('avgHs', 'HS%')}
+          </tr>
+        </thead>
+        <tbody>
+          {sorted.map((p, i) => (
+            <tr key={p.faceitId} className="border-t border-slate-800">
+              <td className="py-2">
+                <div className="flex items-center gap-2">
+                  {p.user?.steamAvatar && (
+                    <img src={p.user.steamAvatar} alt="" className="w-5 h-5 rounded-full shrink-0" />
+                  )}
+                  <span className={`font-medium ${i === 0 ? 'text-yellow-300' : 'text-slate-200'}`}>{p.nickname}</span>
+                </div>
+              </td>
+              <td className="text-center text-slate-400">{p.matchesPlayed}</td>
+              <td className="text-center text-slate-100 font-semibold">{p.kills}</td>
+              <td className="text-center text-slate-400">{p.deaths}</td>
+              <td className={`text-center font-semibold ${p.kd >= 1 ? 'text-green-400' : 'text-red-400'}`}>{p.kd.toFixed(2)}</td>
+              <td className="text-center text-slate-300">{p.avgAdr.toFixed(1)}</td>
+              <td className="text-center text-slate-400">{p.avgHs.toFixed(0)}%</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+// ─── Step indicator ───────────────────────────────────────────────────────────
+
+function StepIndicator({ current, total }: { current: number; total: number }) {
+  return (
+    <div className="flex items-center gap-1 text-sm">
+      {Array.from({ length: total }, (_, i) => i + 1).map(s => (
+        <span key={s} className="flex items-center gap-1">
+          <span className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold border transition-colors ${
+            s < current ? 'border-green-500 bg-green-950 text-green-400'
+            : s === current ? 'border-brand-500 bg-brand-950 text-brand-300'
+            : 'border-slate-700 bg-slate-900 text-slate-600'
+          }`}>
+            {s < current ? '✓' : s}
+          </span>
+          {s < total && (
+            <span className={`w-5 h-px ${s < current ? 'bg-green-800' : 'bg-slate-700'}`} />
+          )}
+        </span>
+      ))}
+    </div>
+  )
+}
+
+// ─── CloseTournamentButton ───────────────────────────────────────────────────
+
+function CloseTournamentButton({
+  tournamentId,
+  winnerName,
+  onClosed,
+}: {
+  tournamentId: string
+  winnerName: string
+  onClosed: () => void
+}) {
+  const [confirmed, setConfirmed] = useState(false)
+
+  const closeMut = useMutation({
+    mutationFn: () => api.post(`/tournaments/${tournamentId}/close`),
+    onSuccess: () => { setConfirmed(false); onClosed() },
+  })
+
+  if (!confirmed) {
+    return (
+      <button
+        onClick={() => setConfirmed(true)}
+        className="btn-primary text-sm"
+      >
+        🏆 Finalizar torneo
+      </button>
+    )
+  }
+
+  return (
+    <div className="flex items-center gap-2 bg-slate-800 border border-yellow-700 rounded-lg px-3 py-1.5">
+      <span className="text-xs text-slate-300">
+        ¿Confirmar? Ganador: <span className="text-yellow-300 font-semibold">{winnerName}</span>
+      </span>
+      <button
+        onClick={() => closeMut.mutate()}
+        disabled={closeMut.isPending}
+        className="btn-primary text-xs"
+      >
+        {closeMut.isPending ? '...' : 'Confirmar'}
+      </button>
+      <button onClick={() => setConfirmed(false)} className="btn-secondary text-xs">
+        Cancelar
+      </button>
+    </div>
+  )
+}
+
+// ─── DraftRoomPage ────────────────────────────────────────────────────────────
+
+export function DraftRoomPage() {
+  const { id: tournamentId } = useParams<{ id: string }>()
+  const { user } = useAuth()
+  const queryClient = useQueryClient()
+
+  // ── Wizard state ─────────────────────────────────────────────────────────
+  const [wizardStep, setWizardStep] = useState<1 | 2 | 3>(1)
+  const [zoneConfigs, setZoneConfigs] = useState<ZoneConfig[]>([{ teams: 4, advancing: 2 }])
+  const [numTeamsDirect, setNumTeamsDirect] = useState(4)
+  const [teamPlayers, setTeamPlayers] = useState<PoolPlayer[][]>([])
+  const [activePlayerId, setActivePlayerId] = useState<string | null>(null)
+  const [playerSearch, setPlayerSearch] = useState('')
+
+  // ── Play view state ───────────────────────────────────────────────────────
+  const [activeTab, setActiveTab] = useState<'zonas' | 'bracket' | 'stats'>('zonas')
+
+  // ── Queries ───────────────────────────────────────────────────────────────
+  const { data: tournament, isLoading } = useQuery({
+    queryKey: ['tournament', tournamentId],
+    queryFn: () => api.get(`/tournaments/${tournamentId}`).then(r => r.data),
+    enabled: !!tournamentId,
+  })
+
+  const { data: matches = [] } = useQuery<Match[]>({
+    queryKey: ['matches', tournamentId],
+    queryFn: () => api.get(`/matches?tournamentId=${tournamentId}`).then(r => r.data),
+    enabled: tournament?.status === 'ONGOING' || tournament?.status === 'COMPLETED',
+    refetchInterval: 15_000,
+  })
+
+  const { data: standings = [] } = useQuery<{ zone: number; standings: ZoneStanding[] }[]>({
+    queryKey: ['standings', tournamentId],
+    queryFn: () => api.get(`/tournaments/${tournamentId}/standings`).then(r => r.data),
+    enabled: tournament?.status === 'ONGOING' || tournament?.status === 'COMPLETED',
+    refetchInterval: 15_000,
+  })
+
+  const { data: playerStats = [] } = useQuery<import('@drxft/shared').TournamentPlayerStat[]>({
+    queryKey: ['player-stats', tournamentId],
+    queryFn: () => api.get(`/tournaments/${tournamentId}/player-stats`).then(r => r.data),
+    enabled: tournament?.status === 'ONGOING' || tournament?.status === 'COMPLETED',
+    refetchInterval: 30_000,
+  })
+
+  // ── Setup mutation ────────────────────────────────────────────────────────
+  const setupMutation = useMutation({
+    mutationFn: () => {
+      const _isGroupStage = tournament?.type === 'GROUP_STAGE'
+      const _isPremade = tournament?.format === 'PREMADE'
+      if (_isPremade) {
+        // Backend auto-builds teams from confirmed registrations
+        return api.post(`/tournaments/${tournamentId}/draft/setup-and-generate`, {
+          zones: _isGroupStage ? zoneConfigs : undefined,
+        })
+      }
+      const teamData = teamPlayers.map(players => players.map(p => p.id))
+      return api.post(`/tournaments/${tournamentId}/draft/setup-and-generate`, {
+        zones: _isGroupStage ? zoneConfigs : undefined,
+        teams: teamData,
+      })
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tournament', tournamentId] })
+      queryClient.invalidateQueries({ queryKey: ['matches', tournamentId] })
+      queryClient.invalidateQueries({ queryKey: ['standings', tournamentId] })
+    },
+  })
+
+  if (isLoading) return <div className="animate-pulse card h-64" />
+
+  const isOngoing = tournament?.status === 'ONGOING' || tournament?.status === 'COMPLETED'
+  const isGroupStage = tournament?.type === 'GROUP_STAGE'
+  const isPremade = tournament?.format === 'PREMADE'
+
+  // ── Player pool from confirmed registrations ──────────────────────────────
+  const allPlayers: PoolPlayer[] = (tournament?.registrations ?? [])
+    .filter((r: any) => r.status === 'CONFIRMED')
+    .map((r: any) => r.user as PoolPlayer)
+
+  const assignedIds = new Set(teamPlayers.flat().map(p => p.id))
+  const availablePool = allPlayers.filter(p => !assignedIds.has(p.id))
+  const filteredPool = availablePool.filter(p =>
+    playerSearch === '' ||
+    p.steamUsername.toLowerCase().includes(playerSearch.toLowerCase()) ||
+    (p.faceitNickname ?? '').toLowerCase().includes(playerSearch.toLowerCase())
+  )
+
+  // ── Zone / team totals ────────────────────────────────────────────────────
+  // Premade: each confirmed registration = 1 team (captain already selected their FACEIT team)
+  const totalTeams = isPremade
+    ? allPlayers.length
+    : isGroupStage
+      ? zoneConfigs.reduce((s, z) => s + z.teams, 0)
+      : numTeamsDirect
+
+  const zonesValid =
+    !isGroupStage ||
+    (zoneConfigs.length > 0 &&
+      zoneConfigs.every(z => z.teams >= 2 && z.advancing >= 1 && z.advancing < z.teams))
+
+  const teamsReady =
+    isPremade ||
+    (teamPlayers.length === totalTeams && teamPlayers.every(t => t.length === 5))
+
+  // ── Drag & drop ───────────────────────────────────────────────────────────
+  function handleDragStart(e: DragStartEvent) {
+    setActivePlayerId(e.active.id as string)
+  }
+
+  function handleDragEnd(e: DragEndEvent) {
+    setActivePlayerId(null)
+    const { over, active } = e
+    if (!over || !user?.isAdmin) return
+    const overId = String(over.id)
+    if (!overId.startsWith('team-')) return
+    const teamIdx = parseInt(overId.split('-')[1], 10)
+    if (isNaN(teamIdx)) return
+
+    const team = teamPlayers[teamIdx] ?? []
+    if (team.length >= 5) return
+
+    const playerId = String(active.id)
+    if (team.some(p => p.id === playerId)) return
+    if (assignedIds.has(playerId)) return
+
+    const player = allPlayers.find(p => p.id === playerId)
+    if (!player) return
+
+    setTeamPlayers(prev => {
+      const next = prev.map(t => [...t])
+      next[teamIdx] = [...next[teamIdx], player]
+      return next
+    })
+  }
+
+  function removeFromTeam(teamIdx: number, playerId: string) {
+    setTeamPlayers(prev => {
+      const next = prev.map(t => [...t])
+      next[teamIdx] = next[teamIdx].filter(p => p.id !== playerId)
+      return next
+    })
+  }
+
+  function shuffleTeams() {
+    const needed = totalTeams * 5
+    if (allPlayers.length < needed) return
+    const shuffled = [...allPlayers]
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1))
+      ;[shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]
+    }
+    const assigned = shuffled.slice(0, needed)
+    const teams: PoolPlayer[][] = []
+    for (let t = 0; t < totalTeams; t++) {
+      teams.push(assigned.slice(t * 5, (t + 1) * 5))
+    }
+    setTeamPlayers(teams)
+  }
+
+  function goToStep2() {
+    if (!isPremade) setTeamPlayers(Array.from({ length: totalTeams }, () => []))
+    setWizardStep(2)
+  }
+
+  const activeDraggingPlayer = allPlayers.find(p => p.id === activePlayerId)
+
+  // ── ONGOING: Play view ────────────────────────────────────────────────────
+  if (isOngoing) {
+    const groupMatches = matches.filter(m => m.phase === 'GROUP')
+    const playoffMatches = matches.filter(m => m.phase !== 'GROUP')
+    const finalMatch = matches.find(m => m.phase === 'FINAL' && m.status === 'COMPLETED')
+    const isCompleted = tournament?.status === 'COMPLETED'
+
+    function invalidateAll() {
+      queryClient.invalidateQueries({ queryKey: ['matches', tournamentId] })
+      queryClient.invalidateQueries({ queryKey: ['standings', tournamentId] })
+      queryClient.invalidateQueries({ queryKey: ['tournament', tournamentId] })
+      queryClient.invalidateQueries({ queryKey: ['player-stats', tournamentId] })
+    }
+
+    return (
+      <div className="space-y-4">
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="text-2xl font-bold">{pageTitle}</h1>
+          <div className="flex items-center gap-3">
+            {/* Finish tournament button — only when final is done and not yet closed */}
+            {user?.isAdmin && finalMatch && !isCompleted && (
+              <CloseTournamentButton
+                tournamentId={tournamentId!}
+                winnerName={finalMatch.winnerId === finalMatch.team1Id
+                  ? (finalMatch.team1.name ?? `Team ${finalMatch.team1.teamNumber}`)
+                  : (finalMatch.team2.name ?? `Team ${finalMatch.team2.teamNumber}`)}
+                onClosed={invalidateAll}
+              />
+            )}
+            <span className={`text-sm px-3 py-1 rounded-full ${isCompleted ? 'bg-yellow-900 text-yellow-300' : 'bg-green-900 text-green-300'}`}>
+              {isCompleted ? '🏆 Finalizado' : 'En curso'}
+            </span>
+          </div>
+        </div>
+
+        {/* Tabs */}
+        <div className="flex gap-0 border-b border-slate-700">
+          {(['zonas', 'bracket', 'stats'] as const).map(tab => (
+            <button
+              key={tab}
+              onClick={() => setActiveTab(tab)}
+              className={`px-5 py-2 text-sm font-medium transition-colors ${
+                activeTab === tab
+                  ? 'text-brand-400 border-b-2 border-brand-500'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              {tab === 'zonas' ? 'Zonas' : tab === 'bracket' ? 'Bracket' : 'Estadísticas'}
+            </button>
+          ))}
+        </div>
+
+        {/* ── Zonas tab ──────────────────────────────────────────────────── */}
+        {activeTab === 'zonas' && (
+          <div className="space-y-10">
+            {standings.length > 0 ? (
+              standings.map(({ zone, standings: rows }) => {
+                const zoneTeamIds = new Set(rows.map(r => r.teamId))
+                const zoneMatches = groupMatches.filter(
+                  m => zoneTeamIds.has(m.team1Id) || zoneTeamIds.has(m.team2Id)
+                )
+
+                return (
+                  <div key={zone} className="space-y-4">
+                    <h2 className="text-base font-semibold text-slate-200 border-b border-slate-700 pb-2">
+                      Zona {zone}
+                    </h2>
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+                      {/* Standings */}
+                      <div className="card self-start">
+                        <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3">
+                          Tabla de posiciones
+                        </h3>
+                        <table className="w-full text-xs">
+                          <thead>
+                            <tr className="text-slate-500 border-b border-slate-700">
+                              <th className="text-left pb-2">Equipo</th>
+                              <th className="text-center pb-2">PJ</th>
+                              <th className="text-center pb-2">PG</th>
+                              <th className="text-center pb-2">PP</th>
+                              <th className="text-center pb-2">DIFF</th>
+                              <th className="text-center pb-2 text-yellow-400 font-bold">PTS</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {rows.map((row, i) => (
+                              <tr
+                                key={row.teamId}
+                                className={i < rows.length - 1 ? 'border-b border-slate-800' : ''}
+                              >
+                                <td className="py-1.5 font-medium text-slate-200">
+                                  {row.name ?? `Team ${row.teamNumber}`}
+                                </td>
+                                <td className="text-center text-slate-400">{row.played}</td>
+                                <td className="text-center text-green-400">{row.won}</td>
+                                <td className="text-center text-red-400">{row.lost}</td>
+                                <td className={`text-center font-medium ${
+                                  row.roundDiff > 0 ? 'text-green-400'
+                                  : row.roundDiff < 0 ? 'text-red-400'
+                                  : 'text-slate-400'
+                                }`}>
+                                  {row.roundDiff > 0 ? '+' : ''}{row.roundDiff}
+                                </td>
+                                <td className="text-center font-bold text-yellow-300">{row.points}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+
+                      {/* Matches */}
+                      <div className="space-y-2">
+                        <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3">
+                          Partidos
+                        </h3>
+                        {zoneMatches.map(m => (
+                          <MatchCard
+                            key={m.id}
+                            match={m}
+                            isAdmin={user?.isAdmin ?? false}
+                            onSaved={invalidateAll}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )
+              })
+            ) : groupMatches.length === 0 ? (
+              <div className="card text-center py-8 text-slate-500">
+                No hay fase de grupos para este torneo.
+              </div>
+            ) : null}
+          </div>
+        )}
+
+        {/* ── Bracket tab ────────────────────────────────────────────────── */}
+        {activeTab === 'bracket' && (
+          <div className="space-y-6">
+            {playoffMatches.length === 0 ? (
+              <div className="card text-center py-10 space-y-2">
+                <p className="text-slate-400 font-medium">Bracket pendiente</p>
+                <p className="text-slate-600 text-sm">
+                  Se generará automáticamente cuando se completen todos los partidos de zonas.
+                </p>
+              </div>
+            ) : (
+              (['ELIMINATION', 'SEMI_FINAL', 'FINAL'] as const).map(phase => {
+                const phaseMatches = playoffMatches.filter(m => m.phase === phase)
+                if (phaseMatches.length === 0) return null
+                return (
+                  <div key={phase} className="space-y-3">
+                    <h2 className="text-base font-semibold text-slate-300 border-b border-slate-700 pb-2">
+                      {PHASE_LABELS[phase]}
+                    </h2>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      {phaseMatches.map(m => (
+                        <MatchCard
+                          key={m.id}
+                          match={m}
+                          isAdmin={user?.isAdmin ?? false}
+                          onSaved={invalidateAll}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                )
+              })
+            )}
+          </div>
+        )}
+
+        {/* ── Stats tab ──────────────────────────────────────────────────── */}
+        {activeTab === 'stats' && (
+          <DraftPlayerStatsTable stats={playerStats} />
+        )}
+      </div>
+    )
+  }
+
+  const pageTitle = tournament?.format === 'PREMADE' ? 'Configuración de zonas' : 'Sala de Draft'
+
+  // ── Non-admin waiting view ────────────────────────────────────────────────
+  if (!user?.isAdmin) {
+    return (
+      <div className="space-y-4">
+        <h1 className="text-2xl font-bold">{pageTitle}</h1>
+        <div className="card text-center py-16 text-slate-500">
+          <p className="text-lg">Esperando al administrador...</p>
+          <p className="text-sm mt-2">El torneo comenzará pronto.</p>
+        </div>
+      </div>
+    )
+  }
+
+  // ── Admin wizard: Steps 1–3 ───────────────────────────────────────────────
+  const totalSteps = isGroupStage ? 3 : 3
+
+  return (
+    <div className="space-y-5">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-bold">{pageTitle}</h1>
+        <StepIndicator current={wizardStep} total={totalSteps} />
+      </div>
+
+      {/* ────────────────────────────────────────────────────────────────── */}
+      {/* Step 1: Zone / team count config                                   */}
+      {/* ────────────────────────────────────────────────────────────────── */}
+      {wizardStep === 1 && (
+        <div className="space-y-4 max-w-md">
+          <h2 className="text-base font-semibold text-slate-200">
+            {isGroupStage ? 'Paso 1 — Configurar zonas' : 'Paso 1 — Configurar equipos'}
+          </h2>
+
+          {isGroupStage ? (
+            <div className="card space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-slate-400">
+                  Total de equipos:{' '}
+                  <span className="font-bold text-slate-200">{totalTeams}</span>
+                </span>
+              </div>
+
+              <div className="space-y-2">
+                {zoneConfigs.map((zone, i) => (
+                  <div key={i} className="flex items-center gap-3 bg-slate-800 rounded-lg px-3 py-2">
+                    <span className="text-xs font-semibold text-slate-400 w-14 shrink-0">
+                      Zona {i + 1}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <label className="text-xs text-slate-500">Equipos</label>
+                      <input
+                        type="number" min={2} max={32}
+                        className="input w-16 text-sm py-1"
+                        value={zone.teams}
+                        onChange={e => {
+                          const next = [...zoneConfigs]
+                          next[i] = { ...next[i], teams: Math.max(2, +e.target.value) }
+                          setZoneConfigs(next)
+                        }}
+                      />
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <label className="text-xs text-slate-500">Clasifican</label>
+                      <input
+                        type="number" min={1} max={Math.max(1, zone.teams - 1)}
+                        className="input w-16 text-sm py-1"
+                        value={zone.advancing}
+                        onChange={e => {
+                          const next = [...zoneConfigs]
+                          next[i] = {
+                            ...next[i],
+                            advancing: Math.max(1, Math.min(zone.teams - 1, +e.target.value)),
+                          }
+                          setZoneConfigs(next)
+                        }}
+                      />
+                    </div>
+                    {zoneConfigs.length > 1 && (
+                      <button
+                        className="ml-auto text-slate-500 hover:text-red-400 text-sm"
+                        onClick={() => setZoneConfigs(zoneConfigs.filter((_, idx) => idx !== i))}
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              <button
+                className="btn-ghost text-xs w-full"
+                onClick={() => setZoneConfigs([...zoneConfigs, { teams: 4, advancing: 2 }])}
+              >
+                + Agregar zona
+              </button>
+            </div>
+          ) : isPremade ? (
+            <div className="card space-y-2">
+              <p className="text-sm text-slate-300">
+                Se usarán los <span className="font-bold text-brand-400">{totalTeams}</span> equipos inscritos.
+              </p>
+              <p className="text-xs text-slate-500">
+                Los equipos se asignan automáticamente desde las inscripciones confirmadas.
+              </p>
+            </div>
+          ) : (
+            <div className="card space-y-3">
+              <label className="text-sm text-slate-300">Cantidad de equipos</label>
+              <input
+                type="number" min={2} max={32}
+                className="input w-32 text-sm"
+                value={numTeamsDirect}
+                onChange={e => setNumTeamsDirect(Math.max(2, +e.target.value))}
+              />
+              <p className="text-xs text-slate-500">
+                Se necesitan {numTeamsDirect * 5} jugadores confirmados.
+              </p>
+            </div>
+          )}
+
+          {isGroupStage && !zonesValid && (
+            <p className="text-xs text-yellow-400">
+              Cada zona necesita al menos 2 equipos y los que clasifican deben ser menos que el total de la zona.
+            </p>
+          )}
+
+          <button
+            disabled={!zonesValid}
+            onClick={goToStep2}
+            className="btn-primary w-full"
+          >
+            {isPremade
+              ? `Siguiente → Revisar equipos (${totalTeams} equipos)`
+              : `Siguiente → Armar equipos (${totalTeams} equipos)`}
+          </button>
+        </div>
+      )}
+
+      {/* ────────────────────────────────────────────────────────────────── */}
+      {/* Step 2: Premade — revisión de equipos inscriptos (read-only)       */}
+      {/* ────────────────────────────────────────────────────────────────── */}
+      {wizardStep === 2 && isPremade && (
+        <div className="space-y-4 max-w-lg">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <h2 className="text-base font-semibold text-slate-200">Paso 2 — Equipos inscriptos</h2>
+            <div className="flex items-center gap-2">
+              <button onClick={() => setWizardStep(1)} className="btn-secondary text-sm">← Volver</button>
+              <button onClick={() => setWizardStep(3)} className="btn-primary text-sm">Siguiente →</button>
+            </div>
+          </div>
+          <div className="space-y-2">
+            {allPlayers.map((captain, i) => {
+              const reg = (tournament?.registrations ?? []).find((r: any) => r.user?.id === captain.id)
+              const teamName = reg?.faceitTeamName ?? `Team ${captain.steamUsername}`
+              const avgElo = reg?.faceitTeamAvgElo ?? null
+              return (
+                <div key={captain.id} className="flex items-center gap-3 p-3 rounded-lg bg-slate-800 border border-slate-700">
+                  <span className="text-xs font-bold text-slate-500 w-5 shrink-0">{i + 1}</span>
+                  {captain.steamAvatar
+                    ? <img src={captain.steamAvatar} alt="" className="w-8 h-8 rounded-full shrink-0" />
+                    : <div className="w-8 h-8 rounded-full bg-slate-700 shrink-0 flex items-center justify-center text-slate-500">🛡</div>}
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-semibold text-slate-100 truncate">{teamName}</p>
+                    <p className="text-xs text-slate-500 truncate">cap. {captain.steamUsername}</p>
+                  </div>
+                  {avgElo != null && (
+                    <div className="shrink-0 text-right">
+                      <div className="text-sm font-bold text-brand-400 leading-none">{avgElo}</div>
+                      <div className="text-[10px] text-slate-500 mt-0.5">avg elo</div>
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* ────────────────────────────────────────────────────────────────── */}
+      {/* Step 2: Draft — Team builder (DnD)                                */}
+      {/* ────────────────────────────────────────────────────────────────── */}
+      {wizardStep === 2 && !isPremade && (
+        <DndContext onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
+          <div className="space-y-4">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <h2 className="text-base font-semibold text-slate-200">Paso 2 — Armar equipos</h2>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={shuffleTeams}
+                  disabled={allPlayers.length < totalTeams * 5}
+                  title={allPlayers.length < totalTeams * 5 ? `Se necesitan ${totalTeams * 5} jugadores (hay ${allPlayers.length})` : 'Asignar jugadores aleatoriamente a los equipos'}
+                  className="btn-secondary text-sm"
+                >
+                  🔀 Shuffle
+                </button>
+                {!teamsReady && (
+                  <span className="text-xs text-yellow-400">
+                    {teamPlayers.filter(t => t.length === 5).length}/{totalTeams} equipos completos
+                  </span>
+                )}
+                <button onClick={() => setWizardStep(1)} className="btn-secondary text-sm">
+                  ← Volver
+                </button>
+                <button
+                  disabled={!teamsReady}
+                  onClick={() => setWizardStep(3)}
+                  className="btn-primary text-sm"
+                >
+                  Siguiente →
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
+              {/* Pool */}
+              <div className="space-y-2">
+                <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                  Pool ({availablePool.length})
+                </h3>
+                <input
+                  type="text"
+                  placeholder="Buscar jugador..."
+                  className="input w-full text-sm py-1.5"
+                  value={playerSearch}
+                  onChange={e => setPlayerSearch(e.target.value)}
+                />
+                <div className="space-y-1 max-h-[65vh] overflow-y-auto pr-1">
+                  {filteredPool.map(p => (
+                    <DraggablePlayerRow key={p.id} player={p} />
+                  ))}
+                  {filteredPool.length === 0 && availablePool.length === 0 && (
+                    <p className="text-slate-600 text-xs py-3 text-center">
+                      Todos los jugadores asignados
+                    </p>
+                  )}
+                  {filteredPool.length === 0 && availablePool.length > 0 && (
+                    <p className="text-slate-600 text-xs py-3 text-center">Sin resultados</p>
+                  )}
+                </div>
+              </div>
+
+              {/* Team columns */}
+              <div className="lg:col-span-3 grid grid-cols-2 xl:grid-cols-3 gap-3">
+                {teamPlayers.map((players, i) => (
+                  <DroppableTeamColumn
+                    key={i}
+                    teamIndex={i}
+                    players={players}
+                    onRemove={pid => removeFromTeam(i, pid)}
+                  />
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <DragOverlay dropAnimation={null}>
+            {activeDraggingPlayer && (
+              <DraggablePlayerRow player={activeDraggingPlayer} />
+            )}
+          </DragOverlay>
+        </DndContext>
+      )}
+
+      {/* ────────────────────────────────────────────────────────────────── */}
+      {/* Step 3: Confirm + generate                                         */}
+      {/* ────────────────────────────────────────────────────────────────── */}
+      {wizardStep === 3 && (
+        <div className="space-y-4 max-w-lg">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-semibold text-slate-200">Paso 3 — Confirmar y generar</h2>
+            <button onClick={() => setWizardStep(2)} className="btn-secondary text-sm">
+              ← Volver
+            </button>
+          </div>
+
+          <div className="card space-y-5">
+            {/* Zone summary */}
+            {isGroupStage && (
+              <div className="space-y-2">
+                <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                  Zonas ({zoneConfigs.length})
+                </h3>
+                {zoneConfigs.map((z, i) => (
+                  <div key={i} className="flex justify-between text-sm pb-1 border-b border-slate-800 last:border-0">
+                    <span className="text-slate-300">Zona {i + 1}</span>
+                    <span className="text-slate-500">
+                      {z.teams} equipos · {z.advancing} clasifican
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Team summary */}
+            <div className="space-y-1.5">
+              <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                Equipos ({totalTeams})
+              </h3>
+              {isPremade
+                ? allPlayers.map((captain, i) => {
+                    const reg = (tournament?.registrations ?? []).find((r: any) => r.user?.id === captain.id)
+                    const teamName = reg?.faceitTeamName ?? `Team ${captain.steamUsername}`
+                    return (
+                      <div key={captain.id} className="text-sm flex justify-between">
+                        <span className="text-slate-300 font-medium truncate">{teamName}</span>
+                        <span className="text-slate-500 shrink-0 ml-2">cap. {captain.steamUsername}</span>
+                      </div>
+                    )
+                  })
+                : teamPlayers.map((players, i) => (
+                    <div key={i} className="text-sm">
+                      <span className="text-slate-300 font-medium">
+                        {players[0] ? `Team ${players[0].steamUsername}` : `Team ${i + 1}`}:{' '}
+                      </span>
+                      <span className="text-brand-400">{players[0]?.steamUsername}</span>
+                      {players.slice(1).map(p => (
+                        <span key={p.id} className="text-slate-400">, {p.steamUsername}</span>
+                      ))}
+                    </div>
+                  ))
+              }
+            </div>
+
+            <p className="text-xs text-slate-500 border-t border-slate-800 pt-3">
+              {isPremade
+                ? 'Los equipos serán distribuidos aleatoriamente en las zonas.'
+                : 'Los equipos serán distribuidos aleatoriamente en las zonas al generar el bracket.'}
+            </p>
+          </div>
+
+          {setupMutation.isError && (
+            <p className="text-sm text-red-400 bg-red-950/50 border border-red-800 rounded-lg px-3 py-2">
+              {(setupMutation.error as any)?.response?.data?.error ?? 'Error al generar el bracket'}
+            </p>
+          )}
+
+          <button
+            onClick={() => setupMutation.mutate()}
+            disabled={setupMutation.isPending}
+            className="btn-primary w-full py-3 text-base font-semibold"
+          >
+            {setupMutation.isPending
+              ? 'Generando...'
+              : isPremade
+                ? '🎯 Generar bracket'
+                : '🔀 Mezclar y generar bracket'}
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}

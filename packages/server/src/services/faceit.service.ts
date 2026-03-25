@@ -1,0 +1,190 @@
+import axios from 'axios'
+import { prisma } from '../lib/prisma'
+
+const FACEIT_API = 'https://open.faceit.com/data/v4'
+
+function faceitHeaders() {
+  return { Authorization: `Bearer ${process.env.FACEIT_API_KEY}` }
+}
+
+async function getPlayerBySteamId(steamId: string) {
+  const response = await axios.get(`${FACEIT_API}/players`, {
+    params: { game: 'cs2', game_player_id: steamId },
+    headers: faceitHeaders(),
+  })
+  return response.data
+}
+
+async function getPlayerStats(faceitId: string) {
+  const response = await axios.get(`${FACEIT_API}/players/${faceitId}/stats/cs2`, {
+    headers: faceitHeaders(),
+  })
+  return response.data
+}
+
+async function getPlayerById(faceitId: string) {
+  const response = await axios.get(`${FACEIT_API}/players/${faceitId}`, {
+    headers: faceitHeaders(),
+  })
+  return response.data
+}
+
+async function getPlayerTeams(faceitId: string) {
+  const response = await axios.get(`${FACEIT_API}/players/${faceitId}/teams`, {
+    params: { game: 'cs2' },
+    headers: faceitHeaders(),
+  })
+  return response.data
+}
+
+/**
+ * Calcula el ELO promedio de los 5 miembros de un equipo FACEIT.
+ * Busca el equipo en la lista de equipos del capitán, obtiene los
+ * player_ids de los miembros y fetchea el ELO de cada uno.
+ * Retorna null si no se puede calcular.
+ */
+async function getTeamAvgElo(captainFaceitId: string, teamId: string): Promise<number | null> {
+  try {
+    const teamsData = await getPlayerTeams(captainFaceitId)
+    const team = (teamsData?.items ?? []).find((t: any) => t.team_id === teamId)
+    if (!team?.members?.length) return null
+
+    const elos: number[] = []
+    for (const memberId of team.members as string[]) {
+      try {
+        const player = await getPlayerById(memberId)
+        const elo = player?.games?.cs2?.faceit_elo
+        if (typeof elo === 'number' && elo > 0) elos.push(elo)
+        // Small delay to avoid hitting rate limits
+        await new Promise(r => setTimeout(r, 100))
+      } catch {
+        // Si falla un miembro individual, lo saltamos
+      }
+    }
+
+    if (elos.length === 0) return null
+    return Math.round(elos.reduce((a, b) => a + b, 0) / elos.length)
+  } catch {
+    return null
+  }
+}
+
+async function getPlayerRanking(faceitId: string, region: string): Promise<number | null> {
+  try {
+    // limit=1 → only the target player centered; `start` is their 0-indexed regional position
+    const response = await axios.get(
+      `${FACEIT_API}/rankings/games/cs2/regions/${region}/players/${faceitId}`,
+      { params: { limit: 1 }, headers: faceitHeaders() }
+    )
+    const data = response.data
+
+    // `start` is the 0-indexed position of the first returned item, which is the player themselves
+    if (data?.start != null) return (data.start as number) + 1
+
+    // Fallback: look for explicit position field inside items
+    const playerItem = data?.items?.find((i: any) => i.player_id === faceitId)
+    if (playerItem?.position != null) return playerItem.position as number
+
+    return null
+  } catch (err: any) {
+    console.error(`[FACEIT Ranking] Error player=${faceitId} region=${region}:`,
+      err?.response?.status, JSON.stringify(err?.response?.data ?? err?.message))
+    return null
+  }
+}
+
+async function syncPlayer(steamId: string, userId: string, force = false): Promise<void> {
+  const user = await prisma.user.findUnique({ where: { id: userId } })
+  if (!user) return
+
+  // Throttle: skip if synced in the last hour (bypass with force=true)
+  if (!force && user.lastFaceitSync) {
+    const diff = Date.now() - new Date(user.lastFaceitSync).getTime()
+    if (diff < 60 * 60 * 1000) return
+  }
+
+  try {
+    const playerData = await getPlayerBySteamId(steamId)
+
+    const faceitId = playerData.player_id
+    const faceitNickname = playerData.nickname
+    const faceitLevel = playerData.games?.cs2?.skill_level ?? null
+    const faceitElo = playerData.games?.cs2?.faceit_elo ?? null
+    const region = playerData.games?.cs2?.region ?? null
+    console.log(`[FACEIT Sync] player=${faceitId} nickname=${faceitNickname} elo=${faceitElo} region=${region}`)
+
+    // Ranking requires a separate API call — not included in the /players response
+    const faceitRanking = region ? await getPlayerRanking(faceitId, region) : null
+    console.log(`[FACEIT Sync] ranking result for ${faceitNickname}: ${faceitRanking}`)
+
+    let kd: number | null = null
+    let winRate: number | null = null
+    let hsPercent: number | null = null
+    let adr: number | null = null
+    let faceitStats: Record<string, string | number> | null = null
+
+    try {
+      const stats = await getPlayerStats(faceitId)
+      const lifetime = stats.lifetime
+      // 'Average K/D Ratio' is the actual per-match ratio (e.g. 1.3)
+      // 'K/D Ratio' is a large cumulative value, NOT the ratio — ignore it
+      kd = parseFloat(lifetime?.['Average K/D Ratio'] ?? '0') || null
+      winRate = parseFloat(lifetime?.['Win Rate %'] ?? '0') || null
+      hsPercent = parseFloat(lifetime?.['Average Headshots %'] ?? '0') || null
+      adr = parseFloat(lifetime?.['ADR'] ?? '0') || null
+      // Save the full lifetime stats object for rich profile display
+      if (lifetime && typeof lifetime === 'object') {
+        faceitStats = lifetime as Record<string, string | number>
+      }
+    } catch {
+      // Stats endpoint may fail; continue with basic info
+    }
+
+    await prisma.user.update({
+      where: { id: userId },
+      data: {
+        faceitId,
+        faceitNickname,
+        faceitLevel,
+        faceitElo,
+        faceitRanking,
+        kd,
+        winRate,
+        hsPercent,
+        adr,
+        ...(faceitStats !== null && { faceitStats }),
+        lastFaceitSync: new Date(),
+      },
+    })
+  } catch (err: any) {
+    // Player might not have a FACEIT account linked to this Steam ID
+    if (err?.response?.status !== 404) {
+      console.error(`FACEIT sync failed for steamId ${steamId}:`, err?.message)
+    }
+  }
+}
+
+async function syncAllUsers(): Promise<void> {
+  const users = await prisma.user.findMany({
+    where: { faceitId: { not: null } },
+    select: { id: true, steamId: true },
+  })
+
+  console.log(`[FACEIT Sync] Syncing ${users.length} users...`)
+
+  for (const user of users) {
+    await syncPlayer(user.steamId, user.id)
+    // Small delay to avoid rate limiting
+    await new Promise(resolve => setTimeout(resolve, 200))
+  }
+
+  console.log('[FACEIT Sync] Done.')
+}
+
+export const faceitService = {
+  syncPlayer,
+  syncAllUsers,
+  getPlayerTeams,
+  getTeamAvgElo,
+  forceSyncPlayer: (steamId: string, userId: string) => syncPlayer(steamId, userId, true),
+}

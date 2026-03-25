@@ -1,0 +1,71 @@
+export type TournamentFormat = 'DRAFT' | 'PREMADE'
+export type TournamentType = 'GROUP_STAGE' | 'DIRECT_ELIMINATION'
+export type TournamentStatus = 'UPCOMING' | 'REGISTRATION_OPEN' | 'DRAFT' | 'ONGOING' | 'COMPLETED'
+export type RegistrationStatus = 'CONFIRMED' | 'WAITLISTED'
+export type MatchFormat = 'BO1' | 'BO3' | 'BO5'
+
+export interface TournamentPlayer {
+  steamUsername: string
+  steamAvatar: string | null
+}
+
+export interface Tournament {
+  id: string
+  name: string
+  format: TournamentFormat
+  type: TournamentType
+  minPlayers: number
+  maxPlayers: number
+  coinsWinner: number
+  coinsRunnerUp: number
+  numZones: number | null
+  teamsAdvancingPerZone: number | null
+  registrationDeadline: string | null
+  formatGroupStage: MatchFormat | null
+  formatElimination: MatchFormat | null
+  formatSemiFinal: MatchFormat
+  formatFinal: MatchFormat
+  status: TournamentStatus
+  draftStartedAt: string | null
+  startedAt: string | null
+  completedAt: string | null
+  createdAt: string
+  confirmedCount: number
+  waitlistedCount: number
+  winners?: TournamentPlayer[]
+  runnerUp?: TournamentPlayer[]
+}
+
+export interface TournamentRegistration {
+  id: string
+  userId: string
+  tournamentId: string
+  status: RegistrationStatus
+  registeredAt: string
+  faceitTeamId: string | null
+  faceitTeamName: string | null
+  faceitTeamAvgElo: number | null
+  user: {
+    id: string
+    steamId: string
+    steamUsername: string
+    steamAvatar: string | null
+    faceitLevel: number | null
+    faceitElo: number | null
+  }
+}
+
+export interface CreateTournamentInput {
+  name: string
+  format: TournamentFormat
+  type: TournamentType
+  minPlayers: number
+  maxPlayers: number
+  coinsWinner: number
+  coinsRunnerUp: number
+  registrationDeadline?: string
+  formatGroupStage?: MatchFormat
+  formatElimination?: MatchFormat
+  formatSemiFinal: MatchFormat
+  formatFinal: MatchFormat
+}

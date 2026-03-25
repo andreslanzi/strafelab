@@ -1,0 +1,229 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum TournamentFormat {
+  DRAFT
+  PREMADE
+}
+
+enum TournamentType {
+  GROUP_STAGE
+  DIRECT_ELIMINATION
+}
+
+enum TournamentStatus {
+  UPCOMING
+  REGISTRATION_OPEN
+  DRAFT
+  ONGOING
+  COMPLETED
+}
+
+enum RegistrationStatus {
+  CONFIRMED
+  WAITLISTED
+}
+
+enum MatchFormat {
+  BO1
+  BO3
+  BO5
+}
+
+enum MatchPhase {
+  GROUP
+  SEMI_FINAL
+  FINAL
+  ELIMINATION
+}
+
+enum MatchStatus {
+  PENDING
+  ONGOING
+  COMPLETED
+}
+
+model User {
+  id             String    @id @default(cuid())
+  steamId        String    @unique
+  steamUsername  String
+  steamAvatar    String?
+  faceitId       String?   @unique
+  faceitNickname String?
+  faceitLevel    Int?
+  faceitElo      Int?
+  faceitRanking  Int?
+  faceitStats    Json?
+  kd             Float?
+  winRate        Float?
+  hsPercent      Float?
+  adr            Float?
+  coins          Int       @default(0)
+  lastFaceitSync DateTime?
+  createdAt      DateTime  @default(now())
+
+  // Campos de relación requeridos por Prisma (navegación inversa)
+  registrations    TournamentRegistration[]
+  captainOf        DraftTeam[]              @relation("CaptainRelation")
+  teamMemberships  TeamMember[]
+  medals           Medal[]
+  playerMatchStats PlayerMatchStat[]
+}
+
+model Tournament {
+  id                    String           @id @default(cuid())
+  name                  String
+  format                TournamentFormat @default(DRAFT)
+  type                  TournamentType
+  minPlayers            Int
+  maxPlayers            Int
+  coinsWinner           Int
+  coinsRunnerUp         Int
+  numZones              Int?
+  teamsAdvancingPerZone Int?
+  registrationDeadline  DateTime?
+  formatGroupStage      MatchFormat?
+  formatElimination     MatchFormat?
+  formatSemiFinal       MatchFormat
+  formatFinal           MatchFormat
+  status                TournamentStatus @default(UPCOMING)
+  draftStartedAt        DateTime?
+  startedAt             DateTime?
+  completedAt           DateTime?
+  createdAt             DateTime         @default(now())
+
+  registrations TournamentRegistration[]
+  teams         DraftTeam[]
+  zones         Zone[]
+  matches       Match[]
+}
+
+model TournamentRegistration {
+  id           String             @id @default(cuid())
+  userId         String
+  tournamentId   String
+  status         RegistrationStatus @default(CONFIRMED)
+  registeredAt   DateTime           @default(now())
+  faceitTeamId     String?
+  faceitTeamName   String?
+  faceitTeamAvgElo Int?
+
+  user       User       @relation(fields: [userId], references: [id])
+  tournament Tournament @relation(fields: [tournamentId], references: [id])
+
+  @@unique([userId, tournamentId])
+}
+
+model DraftTeam {
+  id           String  @id @default(cuid())
+  tournamentId String
+  teamNumber   Int
+  name         String?
+  captainId    String
+  zoneId       String?
+
+  captain    User       @relation("CaptainRelation", fields: [captainId], references: [id])
+  tournament Tournament @relation(fields: [tournamentId], references: [id])
+  zone       Zone?      @relation(fields: [zoneId], references: [id])
+  members    TeamMember[]
+
+  // Requeridos por Prisma: Match tiene 3 FK a DraftTeam
+  matchesAsTeam1 Match[] @relation("MatchTeam1")
+  matchesAsTeam2 Match[] @relation("MatchTeam2")
+  matchWins      Match[] @relation("MatchWinner")
+}
+
+model TeamMember {
+  id        String @id @default(cuid())
+  teamId    String
+  userId    String
+  pickOrder Int
+
+  team DraftTeam @relation(fields: [teamId], references: [id])
+  user User      @relation(fields: [userId], references: [id])
+
+  @@unique([teamId, userId])
+}
+
+model Zone {
+  id             String @id @default(cuid())
+  tournamentId   String
+  zoneNumber     Int
+  teamsAdvancing Int    @default(1)
+
+  tournament Tournament @relation(fields: [tournamentId], references: [id])
+  teams      DraftTeam[]
+  matches    Match[]
+}
+
+model Match {
+  id            String      @id @default(cuid())
+  tournamentId  String
+  zoneId        String?
+  phase         MatchPhase
+  team1Id       String
+  team2Id       String
+  format        MatchFormat
+  winnerId      String?
+  matchOrder    Int
+  status        MatchStatus @default(PENDING)
+  scheduledAt   DateTime?
+  completedAt   DateTime?
+  faceitMatchId String?
+
+  tournament  Tournament        @relation(fields: [tournamentId], references: [id])
+  zone        Zone?             @relation(fields: [zoneId], references: [id])
+  team1       DraftTeam         @relation("MatchTeam1", fields: [team1Id], references: [id])
+  team2       DraftTeam         @relation("MatchTeam2", fields: [team2Id], references: [id])
+  winner      DraftTeam?        @relation("MatchWinner", fields: [winnerId], references: [id])
+  mapResults  MapResult[]
+  playerStats PlayerMatchStat[]
+}
+
+model MapResult {
+  id        String @id @default(cuid())
+  matchId   String
+  mapNumber Int
+  rounds1   Int
+  rounds2   Int
+
+  match Match @relation(fields: [matchId], references: [id])
+}
+
+model PlayerMatchStat {
+  id        String @id @default(cuid())
+  matchId   String
+  userId    String?
+  faceitId  String
+  nickname  String
+  teamId    String
+  kills     Int
+  deaths    Int
+  assists   Int
+  headshots Int
+  hsPercent Float
+  kd        Float
+  adr       Float
+
+  match Match @relation(fields: [matchId], references: [id])
+  user  User? @relation(fields: [userId], references: [id])
+
+  @@unique([matchId, faceitId])
+}
+
+model Medal {
+  id             String   @id @default(cuid())
+  userId         String
+  tournamentId   String
+  tournamentName String
+  placement      Int
+  awardedAt      DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+}

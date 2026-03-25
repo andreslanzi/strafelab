@@ -1,0 +1,133 @@
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
+import { api } from '../lib/api'
+import type { Tournament, TournamentStatus } from '@drxft/shared'
+
+const STATUS_LABELS: Record<TournamentStatus, string> = {
+  UPCOMING: 'Próximamente',
+  REGISTRATION_OPEN: 'Inscripciones abiertas',
+  DRAFT: 'En draft',
+  ONGOING: 'En curso',
+  COMPLETED: 'Finalizado',
+}
+
+const STATUS_COLORS: Record<TournamentStatus, string> = {
+  UPCOMING: 'bg-slate-700 text-slate-300',
+  REGISTRATION_OPEN: 'bg-green-900 text-green-300',
+  DRAFT: 'bg-purple-900 text-purple-300',
+  ONGOING: 'bg-blue-900 text-blue-300',
+  COMPLETED: 'bg-slate-800 text-slate-500',
+}
+
+type TournamentWithCounts = Tournament & { confirmedCount: number; waitlistedCount: number }
+
+export function TournamentsPage() {
+  const [tab, setTab] = useState<'upcoming' | 'past'>('upcoming')
+
+  const { data: tournaments = [], isLoading } = useQuery<TournamentWithCounts[]>({
+    queryKey: ['tournaments', tab],
+    queryFn: () => api.get(`/tournaments?tab=${tab}`).then(r => r.data),
+  })
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-bold">Torneos</h1>
+        <div className="flex rounded-lg overflow-hidden border border-slate-700">
+          {(['upcoming', 'past'] as const).map(t => (
+            <button
+              key={t}
+              onClick={() => setTab(t)}
+              className={`px-4 py-2 text-sm transition-colors ${
+                tab === t ? 'bg-brand-600 text-white' : 'text-slate-400 hover:text-slate-100'
+              }`}
+            >
+              {t === 'upcoming' ? 'Próximos' : 'Historial'}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {isLoading ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {[...Array(3)].map((_, i) => (
+            <div key={i} className="card animate-pulse h-40" />
+          ))}
+        </div>
+      ) : tournaments.length === 0 ? (
+        <div className="text-center py-16 text-slate-500">
+          {tab === 'upcoming' ? 'No hay torneos próximos.' : 'No hay torneos finalizados.'}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {tournaments.map(t => (
+            <TournamentCard key={t.id} tournament={t} />
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function PlayerAvatarList({ players, label }: { players: { steamUsername: string; steamAvatar: string | null }[]; label: string }) {
+  return (
+    <div className="mt-3 pt-3 border-t border-slate-700/50">
+      <p className="text-[10px] text-slate-500 uppercase tracking-wide mb-1.5">{label}</p>
+      <div className="flex flex-wrap gap-1">
+        {players.map(p => (
+          <div key={p.steamUsername} className="flex items-center gap-1 bg-slate-800 rounded px-1.5 py-0.5">
+            {p.steamAvatar && (
+              <img src={p.steamAvatar} alt="" className="w-4 h-4 rounded-full" />
+            )}
+            <span className="text-[11px] text-slate-200">{p.steamUsername}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function TournamentCard({ tournament: t }: { tournament: TournamentWithCounts }) {
+  const isCompleted = t.status === 'COMPLETED'
+  return (
+    <Link to={`/tournaments/${t.id}`} className="card hover:border-brand-600 transition-colors block">
+      <div className="flex items-start justify-between mb-3">
+        <h2 className="font-semibold text-slate-100 truncate">{t.name}</h2>
+        <span className={`text-xs px-2 py-0.5 rounded-full ml-2 shrink-0 ${STATUS_COLORS[t.status]}`}>
+          {STATUS_LABELS[t.status]}
+        </span>
+      </div>
+
+      <div className="space-y-1 text-xs text-slate-400">
+        {!isCompleted && (
+          <div className="flex justify-between">
+            <span>Inscriptos</span>
+            <span className="text-slate-200">{t.confirmedCount}/{t.maxPlayers}</span>
+          </div>
+        )}
+        {!isCompleted && t.waitlistedCount > 0 && (
+          <div className="flex justify-between">
+            <span>Lista de espera</span>
+            <span className="text-yellow-400">{t.waitlistedCount}</span>
+          </div>
+        )}
+        <div className="flex justify-between">
+          <span>Tipo</span>
+          <span className="text-slate-200">{t.type === 'GROUP_STAGE' ? 'Grupos + Playoff' : 'Eliminación directa'}</span>
+        </div>
+        <div className="flex justify-between">
+          <span>Premio</span>
+          <span className="text-yellow-400 font-medium">{t.coinsWinner.toLocaleString()} Coins</span>
+        </div>
+      </div>
+
+      {isCompleted && t.winners && t.winners.length > 0 && (
+        <PlayerAvatarList players={t.winners} label="🏆 Campeones" />
+      )}
+      {isCompleted && t.runnerUp && t.runnerUp.length > 0 && (
+        <PlayerAvatarList players={t.runnerUp} label="🥈 Subcampeones" />
+      )}
+    </Link>
+  )
+}

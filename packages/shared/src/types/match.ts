@@ -1,0 +1,77 @@
+import type { MatchFormat } from './tournament'
+
+export type MatchPhase = 'GROUP' | 'SEMI_FINAL' | 'FINAL' | 'ELIMINATION'
+export type MatchStatus = 'PENDING' | 'ONGOING' | 'COMPLETED'
+
+export interface MapResult {
+  id: string
+  matchId: string
+  mapNumber: number
+  rounds1: number
+  rounds2: number
+}
+
+export interface PlayerMatchStat {
+  id: string
+  faceitId: string
+  nickname: string
+  teamId: string
+  kills: number
+  deaths: number
+  assists: number
+  headshots: number
+  hsPercent: number
+  kd: number
+  adr: number
+  user?: { steamUsername: string; steamAvatar: string | null; faceitLevel: number | null } | null
+}
+
+export interface TournamentPlayerStat {
+  faceitId: string
+  nickname: string
+  user?: { steamUsername: string; steamAvatar: string | null; faceitLevel: number | null } | null
+  kills: number
+  deaths: number
+  assists: number
+  headshots: number
+  kd: number
+  avgAdr: number
+  avgHs: number
+  matchesPlayed: number
+}
+
+export interface Match {
+  id: string
+  tournamentId: string
+  zoneId: string | null
+  phase: MatchPhase
+  team1Id: string
+  team2Id: string
+  format: MatchFormat
+  winnerId: string | null
+  matchOrder: number
+  status: MatchStatus
+  completedAt: string | null
+  faceitMatchId: string | null
+  mapResults: MapResult[]
+  playerStats?: PlayerMatchStat[]
+  team1: { id: string; teamNumber: number; name: string | null }
+  team2: { id: string; teamNumber: number; name: string | null }
+}
+
+export interface ZoneStanding {
+  teamId: string
+  teamNumber: number
+  name: string | null
+  played: number
+  won: number
+  lost: number
+  points: number
+  roundsFor: number
+  roundsAgainst: number
+  roundDiff: number
+}
+
+export interface SubmitResultInput {
+  mapResults: { mapNumber: number; rounds1: number; rounds2: number }[]
+}

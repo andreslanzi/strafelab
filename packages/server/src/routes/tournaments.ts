@@ -1,0 +1,400 @@
+import { Router, Response } from 'express'
+import { prisma } from '../lib/prisma'
+import { requireAuth, requireAdmin, optionalAuth, AuthRequest } from '../middleware/auth'
+import { faceitService } from '../services/faceit.service'
+
+export const tournamentsRouter = Router()
+
+const PLAYER_SELECT = {
+  id: true,
+  steamId: true,
+  steamUsername: true,
+  steamAvatar: true,
+  faceitLevel: true,
+  faceitElo: true,
+  faceitRanking: true,
+}
+
+// GET /api/tournaments
+tournamentsRouter.get('/', optionalAuth, async (req: AuthRequest, res: Response) => {
+  const { tab } = req.query
+  const isPast = tab === 'past'
+
+  const tournaments = await prisma.tournament.findMany({
+    where: isPast
+      ? { status: 'COMPLETED' }
+      : { status: { not: 'COMPLETED' } },
+    orderBy: { createdAt: 'desc' },
+  })
+
+  // Batch-fetch medals for completed tournaments
+  const tournamentIds = tournaments.map(t => t.id)
+  const medals = tournamentIds.length
+    ? await prisma.medal.findMany({
+        where: { tournamentId: { in: tournamentIds } },
+        include: { user: { select: { steamUsername: true, steamAvatar: true } } },
+      })
+    : []
+
+  const withCounts = await Promise.all(tournaments.map(async (t) => {
+    const confirmedCount = await prisma.tournamentRegistration.count({
+      where: { tournamentId: t.id, status: 'CONFIRMED' },
+    })
+    const waitlistedCount = await prisma.tournamentRegistration.count({
+      where: { tournamentId: t.id, status: 'WAITLISTED' },
+    })
+    const tMedals = medals.filter(m => m.tournamentId === t.id)
+    const winners = tMedals.filter(m => m.placement === 1).map(m => m.user)
+    const runnerUp = tMedals.filter(m => m.placement === 2).map(m => m.user)
+    return { ...t, confirmedCount, waitlistedCount, winners, runnerUp }
+  }))
+
+  res.json(withCounts)
+})
+
+// GET /api/tournaments/:id
+tournamentsRouter.get('/:id', optionalAuth, async (req: AuthRequest, res: Response) => {
+  const tournament = await prisma.tournament.findUnique({
+    where: { id: req.params.id },
+  })
+  if (!tournament) return res.status(404).json({ error: 'Tournament not found' })
+
+  const confirmedCount = await prisma.tournamentRegistration.count({
+    where: { tournamentId: tournament.id, status: 'CONFIRMED' },
+  })
+  const waitlistedCount = await prisma.tournamentRegistration.count({
+    where: { tournamentId: tournament.id, status: 'WAITLISTED' },
+  })
+
+  // Check if current user is registered
+  let myRegistration = null
+  if (req.userId) {
+    myRegistration = await prisma.tournamentRegistration.findUnique({
+      where: { userId_tournamentId: { userId: req.userId, tournamentId: tournament.id } },
+    })
+  }
+
+  const registrations = await prisma.tournamentRegistration.findMany({
+    where: { tournamentId: tournament.id },
+    include: { user: { select: PLAYER_SELECT } },
+    orderBy: [{ status: 'asc' }, { registeredAt: 'asc' }],
+  })
+
+  res.json({ ...tournament, confirmedCount, waitlistedCount, myRegistration, registrations })
+})
+
+// POST /api/tournaments — create [ADMIN]
+tournamentsRouter.post('/', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
+  const {
+    name, format, type, minPlayers, maxPlayers, coinsWinner, coinsRunnerUp,
+    formatGroupStage, formatElimination, formatSemiFinal, formatFinal,
+    registrationDeadline,
+  } = req.body
+
+  if (!name || !type || !minPlayers || !maxPlayers || !coinsWinner || !coinsRunnerUp || !formatSemiFinal || !formatFinal) {
+    return res.status(400).json({ error: 'Missing required fields' })
+  }
+
+  const tournament = await prisma.tournament.create({
+    data: {
+      name,
+      format: format || 'DRAFT',
+      type,
+      minPlayers,
+      maxPlayers,
+      coinsWinner,
+      coinsRunnerUp,
+      formatGroupStage: formatGroupStage || null,
+      formatElimination: formatElimination || null,
+      formatSemiFinal,
+      formatFinal,
+      registrationDeadline: registrationDeadline ? new Date(registrationDeadline) : null,
+      status: 'UPCOMING',
+    },
+  })
+
+  res.status(201).json(tournament)
+})
+
+// PUT /api/tournaments/:id — update [ADMIN]
+tournamentsRouter.put('/:id', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
+  const tournament = await prisma.tournament.findUnique({ where: { id: req.params.id } })
+  if (!tournament) return res.status(404).json({ error: 'Tournament not found' })
+
+  const updated = await prisma.tournament.update({
+    where: { id: req.params.id },
+    data: req.body,
+  })
+
+  res.json(updated)
+})
+
+// POST /api/tournaments/:id/register
+tournamentsRouter.post('/:id/register', requireAuth, async (req: AuthRequest, res: Response) => {
+  const tournament = await prisma.tournament.findUnique({ where: { id: req.params.id } })
+  if (!tournament) return res.status(404).json({ error: 'Tournament not found' })
+
+  if (tournament.status !== 'UPCOMING' && tournament.status !== 'REGISTRATION_OPEN') {
+    return res.status(400).json({ error: 'Registration is closed for this tournament' })
+  }
+
+  const existing = await prisma.tournamentRegistration.findUnique({
+    where: { userId_tournamentId: { userId: req.userId!, tournamentId: req.params.id } },
+  })
+  if (existing) return res.status(409).json({ error: 'Already registered' })
+
+  // Para torneos premade, requerir selección de equipo FACEIT
+  const { faceitTeamId, faceitTeamName } = req.body
+  if (tournament.format === 'PREMADE' && (!faceitTeamId || !faceitTeamName)) {
+    return res.status(400).json({ error: 'Debes seleccionar un equipo de FACEIT para inscribirte' })
+  }
+
+  // Calcular ELO promedio del equipo (no bloqueante, puede quedar null si falla)
+  let faceitTeamAvgElo: number | null = null
+  if (tournament.format === 'PREMADE' && faceitTeamId) {
+    const captain = await prisma.user.findUnique({
+      where: { id: req.userId! },
+      select: { faceitId: true },
+    })
+    if (captain?.faceitId) {
+      faceitTeamAvgElo = await faceitService.getTeamAvgElo(captain.faceitId, faceitTeamId)
+    }
+  }
+
+  const confirmedCount = await prisma.tournamentRegistration.count({
+    where: { tournamentId: req.params.id, status: 'CONFIRMED' },
+  })
+
+  // maxPlayers representa max equipos en torneos premade
+  const status = confirmedCount < tournament.maxPlayers ? 'CONFIRMED' : 'WAITLISTED'
+
+  const registration = await prisma.tournamentRegistration.create({
+    data: {
+      userId: req.userId!,
+      tournamentId: req.params.id,
+      status,
+      faceitTeamId: faceitTeamId ?? null,
+      faceitTeamName: faceitTeamName ?? null,
+      faceitTeamAvgElo,
+    },
+    include: { user: { select: PLAYER_SELECT } },
+  })
+
+  res.status(201).json(registration)
+})
+
+// DELETE /api/tournaments/:id/register
+tournamentsRouter.delete('/:id/register', requireAuth, async (req: AuthRequest, res: Response) => {
+  const registration = await prisma.tournamentRegistration.findUnique({
+    where: { userId_tournamentId: { userId: req.userId!, tournamentId: req.params.id } },
+  })
+  if (!registration) return res.status(404).json({ error: 'Not registered' })
+
+  await prisma.tournamentRegistration.delete({
+    where: { id: registration.id },
+  })
+
+  // Promote first waitlisted to confirmed
+  if (registration.status === 'CONFIRMED') {
+    const firstWaitlisted = await prisma.tournamentRegistration.findFirst({
+      where: { tournamentId: req.params.id, status: 'WAITLISTED' },
+      orderBy: { registeredAt: 'asc' },
+    })
+    if (firstWaitlisted) {
+      await prisma.tournamentRegistration.update({
+        where: { id: firstWaitlisted.id },
+        data: { status: 'CONFIRMED' },
+      })
+    }
+  }
+
+  res.json({ ok: true })
+})
+
+// GET /api/tournaments/:id/registrations [ADMIN]
+tournamentsRouter.get('/:id/registrations', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
+  const registrations = await prisma.tournamentRegistration.findMany({
+    where: { tournamentId: req.params.id },
+    include: { user: { select: { ...PLAYER_SELECT, faceitNickname: true, kd: true, winRate: true } } },
+    orderBy: [{ status: 'asc' }, { registeredAt: 'asc' }],
+  })
+
+  res.json(registrations)
+})
+
+// GET /api/tournaments/:id/standings
+tournamentsRouter.get('/:id/standings', optionalAuth, async (req: AuthRequest, res: Response) => {
+  const zones = await prisma.zone.findMany({
+    where: { tournamentId: req.params.id },
+    include: {
+      teams: { include: { members: true } },
+      matches: {
+        where: { status: 'COMPLETED' },
+        include: { mapResults: true },
+      },
+    },
+  })
+
+  const standings = zones.map(zone => {
+    const teamStandings = zone.teams.map(team => {
+      let played = 0, won = 0, lost = 0, roundsFor = 0, roundsAgainst = 0
+
+      for (const match of zone.matches) {
+        const isTeam1 = match.team1Id === team.id
+        const isTeam2 = match.team2Id === team.id
+        if (!isTeam1 && !isTeam2) continue
+
+        played++
+        if (match.winnerId === team.id) won++
+        else lost++
+
+        for (const map of match.mapResults) {
+          roundsFor += isTeam1 ? map.rounds1 : map.rounds2
+          roundsAgainst += isTeam1 ? map.rounds2 : map.rounds1
+        }
+      }
+
+      return {
+        teamId: team.id,
+        teamNumber: team.teamNumber,
+        name: team.name ?? null,
+        played,
+        won,
+        lost,
+        points: won * 3,
+        roundsFor,
+        roundsAgainst,
+        roundDiff: roundsFor - roundsAgainst,
+      }
+    })
+
+    teamStandings.sort((a, b) =>
+      b.points - a.points || b.roundDiff - a.roundDiff || b.roundsFor - a.roundsFor
+    )
+
+    return { zone: zone.zoneNumber, standings: teamStandings }
+  })
+
+  res.json(standings)
+})
+
+// POST /api/tournaments/:id/close [ADMIN]
+tournamentsRouter.post('/:id/close', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
+  const tournament = await prisma.tournament.findUnique({ where: { id: req.params.id } })
+  if (!tournament) return res.status(404).json({ error: 'Tournament not found' })
+
+  const finalMatch = await prisma.match.findFirst({
+    where: { tournamentId: req.params.id, phase: 'FINAL', status: 'COMPLETED' },
+    include: {
+      team1: { include: { members: true, captain: true } },
+      team2: { include: { members: true, captain: true } },
+      winner: { include: { members: true, captain: true } },
+    },
+  })
+
+  if (!finalMatch?.winner) {
+    return res.status(400).json({ error: 'Final match has no winner yet' })
+  }
+
+  const winner = finalMatch.winner
+  const runnerUp = winner.id === finalMatch.team1Id ? finalMatch.team2 : finalMatch.team1
+
+  const prizePerWinner = Math.floor(tournament.coinsWinner / 5)
+  const prizePerRunnerUp = Math.floor(tournament.coinsRunnerUp / 5)
+
+  const winnerPlayerIds = [winner.captainId, ...winner.members.map(m => m.userId)]
+  const runnerUpPlayerIds = [runnerUp.captainId, ...runnerUp.members.map(m => m.userId)]
+
+  await prisma.$transaction([
+    // Add coins to winners
+    prisma.user.updateMany({
+      where: { id: { in: winnerPlayerIds } },
+      data: { coins: { increment: prizePerWinner } },
+    }),
+    // Add coins to runner-up
+    prisma.user.updateMany({
+      where: { id: { in: runnerUpPlayerIds } },
+      data: { coins: { increment: prizePerRunnerUp } },
+    }),
+    // Create medals for winners
+    prisma.medal.createMany({
+      data: winnerPlayerIds.map(userId => ({
+        userId,
+        tournamentId: tournament.id,
+        tournamentName: tournament.name,
+        placement: 1,
+      })),
+    }),
+    // Create medals for runner-up
+    prisma.medal.createMany({
+      data: runnerUpPlayerIds.map(userId => ({
+        userId,
+        tournamentId: tournament.id,
+        tournamentName: tournament.name,
+        placement: 2,
+      })),
+    }),
+    // Update tournament status
+    prisma.tournament.update({
+      where: { id: tournament.id },
+      data: { status: 'COMPLETED', completedAt: new Date() },
+    }),
+  ])
+
+  res.json({ ok: true })
+})
+
+// GET /api/tournaments/:id/player-stats
+tournamentsRouter.get('/:id/player-stats', optionalAuth, async (req: AuthRequest, res: Response) => {
+  const stats = await prisma.playerMatchStat.findMany({
+    where: { match: { tournamentId: req.params.id } },
+    include: {
+      user: { select: { steamUsername: true, steamAvatar: true, faceitLevel: true } },
+    },
+  })
+
+  const byPlayer = new Map<string, {
+    faceitId: string; nickname: string
+    user: { steamUsername: string; steamAvatar: string | null; faceitLevel: number | null } | null
+    kills: number; deaths: number; assists: number; headshots: number
+    _hsSum: number; _adrSum: number; matchesPlayed: number
+  }>()
+
+  for (const s of stats) {
+    const existing = byPlayer.get(s.faceitId)
+    if (existing) {
+      existing.kills        += s.kills
+      existing.deaths       += s.deaths
+      existing.assists      += s.assists
+      existing.headshots    += s.headshots
+      existing._hsSum       += s.hsPercent
+      existing._adrSum      += s.adr
+      existing.matchesPlayed++
+    } else {
+      byPlayer.set(s.faceitId, {
+        faceitId: s.faceitId,
+        nickname: s.nickname,
+        user: s.user,
+        kills: s.kills, deaths: s.deaths, assists: s.assists, headshots: s.headshots,
+        _hsSum: s.hsPercent, _adrSum: s.adr,
+        matchesPlayed: 1,
+      })
+    }
+  }
+
+  const result = [...byPlayer.values()].map(p => ({
+    faceitId:      p.faceitId,
+    nickname:      p.nickname,
+    user:          p.user,
+    kills:         p.kills,
+    deaths:        p.deaths,
+    assists:       p.assists,
+    headshots:     p.headshots,
+    kd:            p.deaths > 0 ? +(p.kills / p.deaths).toFixed(2) : p.kills,
+    avgAdr:        +(p._adrSum / p.matchesPlayed).toFixed(1),
+    avgHs:         +(p._hsSum / p.matchesPlayed).toFixed(1),
+    matchesPlayed: p.matchesPlayed,
+  })).sort((a, b) => b.kills - a.kills)
+
+  res.json(result)
+})

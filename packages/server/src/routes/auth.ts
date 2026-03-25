@@ -1,0 +1,93 @@
+import { Router, Request, Response } from 'express'
+import passport from 'passport'
+import { Strategy as SteamStrategy } from 'passport-steam'
+import jwt from 'jsonwebtoken'
+import { prisma } from '../lib/prisma'
+import { faceitService } from '../services/faceit.service'
+import { requireAuth, AuthRequest } from '../middleware/auth'
+
+export const authRouter = Router()
+
+passport.use(new SteamStrategy(
+  {
+    returnURL: process.env.STEAM_RETURN_URL!,
+    realm: process.env.STEAM_REALM!,
+    apiKey: process.env.STEAM_API_KEY!,
+  },
+  async (_identifier: string, profile: any, done: (err: Error | null, user?: any) => void) => {
+    try {
+      const steamId = profile.id
+      const steamUsername = profile.displayName
+      const steamAvatar = profile.photos?.[2]?.value || profile.photos?.[0]?.value || null
+
+      let user = await prisma.user.findUnique({ where: { steamId } })
+
+      if (!user) {
+        user = await prisma.user.create({
+          data: { steamId, steamUsername, steamAvatar },
+        })
+      } else {
+        user = await prisma.user.update({
+          where: { steamId },
+          data: { steamUsername, steamAvatar },
+        })
+      }
+
+      // Sync FACEIT data async (non-blocking)
+      faceitService.syncPlayer(steamId, user.id).catch(console.error)
+
+      done(null, user)
+    } catch (err) {
+      done(err as Error)
+    }
+  }
+))
+
+passport.serializeUser((user: any, done) => done(null, user))
+passport.deserializeUser((user: any, done) => done(null, user))
+
+authRouter.use(passport.initialize())
+
+authRouter.get('/steam', passport.authenticate('steam', { session: false }))
+
+authRouter.get(
+  '/steam/return',
+  passport.authenticate('steam', { session: false, failureRedirect: '/' }),
+  (req: Request, res: Response) => {
+    const user = req.user as any
+
+    const token = jwt.sign(
+      { userId: user.id, steamId: user.steamId },
+      process.env.JWT_SECRET!,
+      { expiresIn: '15d' }
+    )
+
+    res.cookie('token', token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      maxAge: 15 * 24 * 60 * 60 * 1000,
+    })
+
+    res.redirect(process.env.CLIENT_URL || 'http://localhost:5173')
+  }
+)
+
+authRouter.post('/logout', (_req: Request, res: Response) => {
+  res.clearCookie('token')
+  res.json({ ok: true })
+})
+
+authRouter.get('/me', requireAuth, async (req: AuthRequest, res: Response) => {
+  const user = await prisma.user.findUnique({
+    where: { id: req.userId },
+    include: { medals: true },
+  })
+
+  if (!user) return res.status(404).json({ error: 'User not found' })
+
+  res.json({
+    ...user,
+    isAdmin: req.isAdmin,
+  })
+})
