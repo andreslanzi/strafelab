@@ -67,7 +67,7 @@ tournamentsRouter.get('/:id', optionalAuth, async (req: AuthRequest, res: Respon
   })
 
   // Check if current user is registered
-  let myRegistration = null
+  let myRegistration = null as Awaited<ReturnType<typeof prisma.tournamentRegistration.findUnique>>
   if (req.userId) {
     myRegistration = await prisma.tournamentRegistration.findUnique({
       where: { userId_tournamentId: { userId: req.userId, tournamentId: tournament.id } },
