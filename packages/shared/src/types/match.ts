@@ -72,6 +72,12 @@ export interface ZoneStanding {
   roundDiff: number
 }
 
+export interface ZoneStandingsRow {
+  zone: number
+  teamsAdvancing: number
+  standings: ZoneStanding[]
+}
+
 export interface SubmitResultInput {
   mapResults: { mapNumber: number; rounds1: number; rounds2: number }[]
 }

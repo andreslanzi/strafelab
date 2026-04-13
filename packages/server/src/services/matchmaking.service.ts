@@ -1,0 +1,479 @@
+import { prisma } from '../lib/prisma'
+import { getSocketServer } from '../socket'
+import type { QueueMode, MatchmakingTier } from '@drxft/shared'
+import { ACCEPT_TIMEOUT_MS } from '@drxft/shared'
+
+const ENTRY_FEE = 1000
+const COMMISSION = 0
+const PLAYERS_PER_5V5 = 10
+const TIER_ELO_DIFF_LIMIT: Record<MatchmakingTier, number> = {
+  LOW: 400,
+  MID: 300,
+  HIGH: 200,
+}
+
+// ── Tier ─────────────────────────────────────────────────────────────────────
+
+export function getTier(faceitLevel: number): MatchmakingTier | null {
+  if (faceitLevel >= 1 && faceitLevel <= 4) return 'LOW'
+  if (faceitLevel >= 5 && faceitLevel <= 7) return 'MID'
+  if (faceitLevel >= 8 && faceitLevel <= 10) return 'HIGH'
+  return null
+}
+
+// ── Eligibility ───────────────────────────────────────────────────────────────
+
+export async function validateEntry(
+  userId: string,
+  mode: QueueMode
+): Promise<{ ok: false; reason: string } | { ok: true; tier: MatchmakingTier }> {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    include: { queueEntry: true, matchParticipations: { where: { match: { status: { in: ['WAITING_ACCEPT', 'IN_PROGRESS'] } } } } },
+  })
+  if (!user) return { ok: false, reason: 'Usuario no encontrado' }
+
+  if (user.coins < ENTRY_FEE)
+    return { ok: false, reason: `Necesitás al menos ${ENTRY_FEE} monedas para entrar` }
+
+  if (!user.faceitLevel || !user.faceitElo)
+    return { ok: false, reason: 'Necesitás tener cuenta FACEIT vinculada' }
+
+  const tier = getTier(user.faceitLevel)
+  if (!tier) return { ok: false, reason: 'Nivel FACEIT inválido para matchmaking' }
+
+  const matches = user.faceitStats ? Number((user.faceitStats as any)['Matches'] ?? 0) : 0
+  if (matches < 300)
+    return { ok: false, reason: `Necesitás al menos 300 partidas en FACEIT (tenés ${matches})` }
+
+  if (!user.steamCreatedAt) {
+    return { ok: false, reason: 'No se pudo verificar la antigüedad de tu cuenta Steam' }
+  }
+  const accountAgeMs = Date.now() - new Date(user.steamCreatedAt).getTime()
+  const THREE_YEARS_MS = 3 * 365.25 * 24 * 60 * 60 * 1000
+  if (accountAgeMs < THREE_YEARS_MS)
+    return { ok: false, reason: 'Tu cuenta de Steam debe tener al menos 3 años' }
+
+  if (user.queueEntry) return { ok: false, reason: 'Ya estás en cola' }
+  if (user.matchParticipations.length > 0) return { ok: false, reason: 'Ya tenés un partido activo' }
+
+  if (mode === 'PREMADE_5V5' && !user.faceitId)
+    return { ok: false, reason: 'Necesitás tener cuenta FACEIT para el modo premade' }
+
+  return { ok: true, tier }
+}
+
+// ── Pick best lobby ───────────────────────────────────────────────────────────
+
+type QueueEntryWithUser = Awaited<ReturnType<typeof getQueueEntries>>[number]
+
+async function getQueueEntries(mode: QueueMode, tier: MatchmakingTier) {
+  return prisma.queueEntry.findMany({
+    where: { mode, tier },
+    orderBy: { joinedAt: 'asc' },
+    include: {
+      user: {
+        select: {
+          id: true,
+          steamUsername: true,
+          steamAvatar: true,
+          faceitId: true,
+          faceitNickname: true,
+          faceitLevel: true,
+          faceitElo: true,
+          primaryRole: true,
+        },
+      },
+    },
+  })
+}
+
+function pickLobby(entries: QueueEntryWithUser[], count: number): QueueEntryWithUser[] | null {
+  if (entries.length < count) return null
+
+  const sorted = [...entries].sort((a, b) => (a.user.faceitElo ?? 0) - (b.user.faceitElo ?? 0))
+  let best: QueueEntryWithUser[] | null = null
+  let minSpread = Infinity
+
+  for (let i = 0; i <= sorted.length - count; i++) {
+    const group = sorted.slice(i, i + count)
+    const spread = (group[count - 1].user.faceitElo ?? 0) - (group[0].user.faceitElo ?? 0)
+    if (spread < minSpread) {
+      minSpread = spread
+      best = group
+    }
+  }
+
+  // Only enforce the ELO spread limit when there are MORE players than needed.
+  // If there are exactly the minimum needed, always proceed — no other option.
+  const tier = entries[0]?.tier
+  const hasAlternatives = entries.length > count
+  if (best && tier && hasAlternatives && minSpread > TIER_ELO_DIFF_LIMIT[tier]) return null
+
+  return best
+}
+
+// ── Balance teams ─────────────────────────────────────────────────────────────
+
+function balanceTeams(entries: QueueEntryWithUser[]): { team1: QueueEntryWithUser[]; team2: QueueEntryWithUser[] } {
+  const sorted = [...entries].sort((a, b) => (b.user.faceitElo ?? 0) - (a.user.faceitElo ?? 0))
+  const team1: QueueEntryWithUser[] = []
+  const team2: QueueEntryWithUser[] = []
+  let sum1 = 0
+  let sum2 = 0
+
+  for (const entry of sorted) {
+    if (sum1 <= sum2) {
+      team1.push(entry)
+      sum1 += entry.user.faceitElo ?? 0
+    } else {
+      team2.push(entry)
+      sum2 += entry.user.faceitElo ?? 0
+    }
+  }
+
+  // Soft role correction: max 1 AWPER per team
+  const awpers1 = team1.filter(e => e.user.primaryRole === 'AWPER')
+  const awpers2 = team2.filter(e => e.user.primaryRole === 'AWPER')
+  if (awpers1.length > 1 && awpers2.length < 1) {
+    const extra = awpers1[awpers1.length - 1]
+    const nonAwper = team2.find(e => e.user.primaryRole !== 'AWPER')
+    if (nonAwper) {
+      const i1 = team1.indexOf(extra)
+      const i2 = team2.indexOf(nonAwper)
+      team1[i1] = nonAwper
+      team2[i2] = extra
+    }
+  }
+
+  // Captain = highest ELO per team
+  const sortByElo = (t: QueueEntryWithUser[]) =>
+    [...t].sort((a, b) => (b.user.faceitElo ?? 0) - (a.user.faceitElo ?? 0))
+
+  return { team1: sortByElo(team1), team2: sortByElo(team2) }
+}
+
+// ── Try to match ──────────────────────────────────────────────────────────────
+
+export async function tryMatch(mode: QueueMode, tier: MatchmakingTier) {
+  const count = mode === 'SOLO_1V1' ? 2 : PLAYERS_PER_5V5
+  const entries = await getQueueEntries(mode, tier)
+
+  const lobby = pickLobby(entries, count)
+  if (!lobby) return
+
+  const { team1, team2 } = balanceTeams(lobby)
+  const totalCoins = count * ENTRY_FEE
+  const prizePool = Math.floor(totalCoins * (1 - COMMISSION))
+
+  // Create match
+  const match = await prisma.matchmakingMatch.create({
+    data: {
+      mode,
+      tier,
+      entryFee: ENTRY_FEE,
+      prizePool,
+      participants: {
+        create: [
+          ...team1.map(e => ({ userId: e.userId, team: 1 })),
+          ...team2.map(e => ({ userId: e.userId, team: 2 })),
+        ],
+      },
+    },
+    include: { participants: { include: { user: { select: { id: true, steamUsername: true, steamAvatar: true, faceitNickname: true, faceitLevel: true, faceitElo: true, primaryRole: true } } } } },
+  })
+
+  // Remove matched players from queue
+  await prisma.queueEntry.deleteMany({
+    where: { userId: { in: lobby.map(e => e.userId) } },
+  })
+
+  // Notify each participant
+  const io = getSocketServer()
+  const t1Participants = match.participants.filter(p => p.team === 1)
+  const t2Participants = match.participants.filter(p => p.team === 2)
+
+  const mapParticipant = (p: typeof match.participants[number]) => ({
+    userId: p.userId,
+    team: p.team as 1 | 2,
+    accepted: p.accepted,
+    user: {
+      steamUsername: p.user.steamUsername,
+      steamAvatar: p.user.steamAvatar,
+      faceitLevel: p.user.faceitLevel,
+      faceitElo: p.user.faceitElo,
+      faceitNickname: p.user.faceitNickname,
+      primaryRole: p.user.primaryRole,
+    },
+  })
+
+  const eventPayload = {
+    matchId: match.id,
+    team1: t1Participants.map(mapParticipant),
+    team2: t2Participants.map(mapParticipant),
+    acceptDeadlineMs: ACCEPT_TIMEOUT_MS,
+    prizePool: match.prizePool,
+    entryFee: match.entryFee,
+  }
+
+  for (const p of match.participants) {
+    io.to(`matchmaking:${p.userId}`).emit('matchmaking:match_found', eventPayload)
+  }
+
+  // Accept timeout
+  setTimeout(() => handleAcceptTimeout(match.id), ACCEPT_TIMEOUT_MS + 2000)
+}
+
+// ── Accept / Decline ──────────────────────────────────────────────────────────
+
+export async function acceptMatch(userId: string, matchId: string): Promise<{ ok: boolean; error?: string }> {
+  const match = await prisma.matchmakingMatch.findUnique({
+    where: { id: matchId },
+    include: { participants: true },
+  })
+  if (!match) return { ok: false, error: 'Partido no encontrado' }
+  if (match.status !== 'WAITING_ACCEPT') return { ok: false, error: 'El partido ya no está esperando aceptación' }
+
+  const participant = match.participants.find(p => p.userId === userId)
+  if (!participant) return { ok: false, error: 'No sos parte de este partido' }
+  if (participant.accepted) return { ok: true }
+
+  await prisma.matchmakingParticipant.update({
+    where: { id: participant.id },
+    data: { accepted: true, acceptedAt: new Date() },
+  })
+
+  const totalNeeded = match.participants.length
+  // Re-count from DB after the update to avoid stale-data race conditions
+  const acceptedCount = await prisma.matchmakingParticipant.count({
+    where: { matchId, accepted: true },
+  })
+
+  const io = getSocketServer()
+  for (const p of match.participants) {
+    io.to(`matchmaking:${p.userId}`).emit('matchmaking:accept_update', {
+      accepted: acceptedCount,
+      total: totalNeeded,
+    })
+  }
+
+  // All accepted → start match
+  if (acceptedCount === totalNeeded) {
+    await prisma.$transaction(async (tx) => {
+      await tx.matchmakingMatch.update({
+        where: { id: matchId },
+        data: { status: 'IN_PROGRESS' },
+      })
+      // Deduct coins from all participants
+      for (const p of match.participants) {
+        await tx.user.update({
+          where: { id: p.userId },
+          data: { coins: { decrement: match.entryFee } },
+        })
+        await tx.matchmakingParticipant.update({
+          where: { id: p.id },
+          data: { coinsDeducted: true },
+        })
+      }
+    })
+
+    for (const p of match.participants) {
+      io.to(`matchmaking:${p.userId}`).emit('matchmaking:match_start', { matchId })
+    }
+  }
+
+  return { ok: true }
+}
+
+export async function declineMatch(userId: string, matchId: string) {
+  const match = await prisma.matchmakingMatch.findUnique({
+    where: { id: matchId },
+    include: { participants: true },
+  })
+  if (!match || match.status !== 'WAITING_ACCEPT') return
+
+  await cancelMatch(matchId, 'player_declined')
+}
+
+export async function abandonMatch(userId: string, matchId: string): Promise<{ ok: boolean; error?: string }> {
+  const match = await prisma.matchmakingMatch.findUnique({
+    where: { id: matchId },
+    include: { participants: true },
+  })
+  if (!match) return { ok: false, error: 'Partido no encontrado' }
+  if (match.status !== 'IN_PROGRESS') return { ok: false, error: 'El partido no está en curso' }
+
+  const participant = match.participants.find(p => p.userId === userId)
+  if (!participant) return { ok: false, error: 'No sos parte de este partido' }
+
+  // Award full prize pool to the opposing team
+  const opposingTeam = participant.team === 1 ? 2 : 1
+  const opponents = match.participants.filter(p => p.team === opposingTeam)
+  const perWinner = Math.floor(match.prizePool / opponents.length)
+
+  await prisma.$transaction(async (tx) => {
+    await tx.matchmakingMatch.update({
+      where: { id: matchId },
+      data: { status: 'CANCELLED', winnerTeam: opposingTeam },
+    })
+    for (const opp of opponents) {
+      await tx.user.update({
+        where: { id: opp.userId },
+        data: { coins: { increment: perWinner } },
+      })
+    }
+  })
+
+  const io = getSocketServer()
+  for (const p of match.participants) {
+    io.to(`matchmaking:${p.userId}`).emit('matchmaking:match_cancelled', { reason: 'player_abandoned' })
+  }
+
+  return { ok: true }
+}
+
+async function handleAcceptTimeout(matchId: string) {
+  const match = await prisma.matchmakingMatch.findUnique({ where: { id: matchId } })
+  if (!match || match.status !== 'WAITING_ACCEPT') return
+  await cancelMatch(matchId, 'timeout')
+}
+
+async function cancelMatch(matchId: string, reason: 'player_declined' | 'timeout') {
+  const match = await prisma.matchmakingMatch.findUnique({
+    where: { id: matchId },
+    include: { participants: true },
+  })
+  if (!match || match.status !== 'WAITING_ACCEPT') return
+
+  await prisma.matchmakingMatch.update({
+    where: { id: matchId },
+    data: { status: 'CANCELLED' },
+  })
+
+  // Refund any already-deducted coins (shouldn't happen in WAITING_ACCEPT, but safety check)
+  for (const p of match.participants.filter(p => p.coinsDeducted)) {
+    await prisma.user.update({
+      where: { id: p.userId },
+      data: { coins: { increment: match.entryFee } },
+    })
+  }
+
+  const io = getSocketServer()
+  for (const p of match.participants) {
+    io.to(`matchmaking:${p.userId}`).emit('matchmaking:match_cancelled', { reason })
+  }
+}
+
+// ── FACEIT Hub webhook: resolve match result ───────────────────────────────────
+
+export async function resolveFromFaceitWebhook(payload: any): Promise<boolean> {
+  if (payload.event !== 'match_status_finished') return false
+
+  const faceitMatchId: string = payload.payload?.id
+  const teams: any[] = payload.payload?.teams ?? []
+  if (!faceitMatchId || teams.length < 2) return false
+
+  // Extract FACEIT player IDs from both teams
+  const team1FaceitIds: string[] = teams[0]?.roster?.map((p: any) => p.player_id) ?? []
+  const team2FaceitIds: string[] = teams[1]?.roster?.map((p: any) => p.player_id) ?? []
+  const allFaceitIds = [...team1FaceitIds, ...team2FaceitIds]
+
+  if (allFaceitIds.length === 0) return false
+
+  // Find users by faceitId
+  const users = await prisma.user.findMany({
+    where: { faceitId: { in: allFaceitIds } },
+    select: { id: true, faceitId: true },
+  })
+  const userIds = users.map(u => u.id)
+
+  if (userIds.length < 2) return false
+
+  // Find an IN_PROGRESS match where ALL these users are participants
+  const pendingMatches = await prisma.matchmakingMatch.findMany({
+    where: { status: 'IN_PROGRESS' },
+    include: { participants: { select: { userId: true, team: true } } },
+    orderBy: { createdAt: 'desc' },
+  })
+
+  const targetMatch = pendingMatches.find(m => {
+    const participantIds = m.participants.map(p => p.userId).sort()
+    const incomingIds = userIds.sort()
+    return (
+      participantIds.length === incomingIds.length &&
+      participantIds.every((id, i) => id === incomingIds[i])
+    )
+  })
+
+  if (!targetMatch) return false
+
+  // Determine winner team from FACEIT result
+  const winnerFactionId: string = payload.payload?.results?.winner
+  const team1FaceitTeamId: string = teams[0]?.faction_id
+  const winnerTeam: 1 | 2 = winnerFactionId === team1FaceitTeamId ? 1 : 2
+
+  const perWinner = Math.floor(targetMatch.prizePool / (targetMatch.participants.length / 2))
+
+  await prisma.$transaction(async (tx) => {
+    await tx.matchmakingMatch.update({
+      where: { id: targetMatch.id },
+      data: { status: 'COMPLETED', winnerTeam, faceitMatchId, completedAt: new Date() },
+    })
+    // Award prize pool to winners
+    const winners = targetMatch.participants.filter(p => p.team === winnerTeam)
+    for (const w of winners) {
+      await tx.user.update({
+        where: { id: w.userId },
+        data: { coins: { increment: perWinner } },
+      })
+    }
+  })
+
+  const io = getSocketServer()
+  for (const p of targetMatch.participants) {
+    io.to(`matchmaking:${p.userId}`).emit('matchmaking:match_completed', {
+      matchId: targetMatch.id,
+      winnerTeam,
+      coinsWon: p.team === winnerTeam ? perWinner : 0,
+    })
+  }
+
+  return true
+}
+
+// ── Queue status helpers ──────────────────────────────────────────────────────
+
+export async function getQueueStatus(userId: string) {
+  const entry = await prisma.queueEntry.findUnique({
+    where: { userId },
+    include: { user: { select: { faceitLevel: true } } },
+  })
+
+  const activeMatch = await prisma.matchmakingParticipant.findFirst({
+    where: { userId, match: { status: { in: ['WAITING_ACCEPT', 'IN_PROGRESS'] } } },
+    include: {
+      match: {
+        include: {
+          participants: {
+            include: {
+              user: { select: { id: true, steamUsername: true, steamAvatar: true, faceitNickname: true, faceitLevel: true, faceitElo: true, primaryRole: true } },
+            },
+          },
+        },
+      },
+    },
+  })
+
+  if (activeMatch) {
+    return { inQueue: false, activeMatch: activeMatch.match }
+  }
+
+  if (!entry) return { inQueue: false, activeMatch: null }
+
+  const position = await prisma.queueEntry.count({
+    where: { mode: entry.mode, tier: entry.tier, joinedAt: { lte: entry.joinedAt } },
+  })
+  const total = await prisma.queueEntry.count({ where: { mode: entry.mode, tier: entry.tier } })
+
+  return { inQueue: true, position, total, mode: entry.mode, tier: entry.tier }
+}

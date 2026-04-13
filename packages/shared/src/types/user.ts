@@ -1,8 +1,29 @@
+export type PlayerRole = 'IGL' | 'LURKER' | 'ENTRY' | 'SUPPORT' | 'AWPER'
+
+export const PLAYER_ROLES: PlayerRole[] = ['IGL', 'LURKER', 'ENTRY', 'SUPPORT', 'AWPER']
+
+export const ROLE_LABELS: Record<PlayerRole, string> = {
+  IGL: 'IGL',
+  LURKER: 'Lurker',
+  ENTRY: 'Entry',
+  SUPPORT: 'Support',
+  AWPER: 'Awper',
+}
+
+export const ROLE_COLORS: Record<PlayerRole, string> = {
+  IGL: 'bg-purple-500/20 text-purple-300 border-purple-500/30',
+  LURKER: 'bg-slate-500/20 text-slate-300 border-slate-500/30',
+  ENTRY: 'bg-red-500/20 text-red-300 border-red-500/30',
+  SUPPORT: 'bg-green-500/20 text-green-300 border-green-500/30',
+  AWPER: 'bg-blue-500/20 text-blue-300 border-blue-500/30',
+}
+
 export interface UserProfile {
   id: string
   steamId: string
   steamUsername: string
   steamAvatar: string | null
+  steamCreatedAt: string | null
   faceitId: string | null
   faceitNickname: string | null
   faceitLevel: number | null
@@ -14,6 +35,8 @@ export interface UserProfile {
   adr: number | null
   faceitStats: Record<string, string | number> | null
   coins: number
+  primaryRole: PlayerRole | null
+  secondaryRole: PlayerRole | null
   createdAt: string
   medals: Medal[]
 }

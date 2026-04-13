@@ -19,7 +19,7 @@ const prisma = new PrismaClient()
 // ── Config ────────────────────────────────────────────────────────────────────
 
 const FAKE_STEAM_PREFIX = '765611980000' // prefijo para identificar jugadores seed
-const DEFAULT_N = 20
+const DEFAULT_N = null // si no se pasa --n, se usará minPlayers del torneo
 
 // Nombres estilo CS2
 const NAMES = [
@@ -98,7 +98,7 @@ async function main() {
   const nIdx = args.indexOf('--n')
 
   const tournamentId = tournamentIdx !== -1 ? args[tournamentIdx + 1] : null
-  const n = nIdx !== -1 ? parseInt(args[nIdx + 1]) : DEFAULT_N
+  const nArg = nIdx !== -1 ? parseInt(args[nIdx + 1]) : DEFAULT_N
 
   // ── CLEAN mode ────────────────────────────────────────────────────────────
   if (isClean) {
@@ -137,8 +137,11 @@ async function main() {
     }
   }
 
+  const n = nArg ?? tournament.minPlayers
+
   console.log(`\n📋 Torneo: "${tournament.name}" (${tournament.id})`)
-  console.log(`   Status: ${tournament.status} | Max: ${tournament.maxPlayers} jugadores\n`)
+  console.log(`   Status: ${tournament.status} | Min: ${tournament.minPlayers} | Max: ${tournament.maxPlayers} jugadores`)
+  console.log(`   Creando: ${n} jugadores seed\n`)
 
   // ── Abrir registro si está UPCOMING ───────────────────────────────────────
   if (tournament.status === 'UPCOMING') {

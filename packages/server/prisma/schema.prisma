@@ -49,12 +49,55 @@ enum MatchStatus {
   COMPLETED
 }
 
+// ── Roles ─────────────────────────────────────────────────────────────────────
+
+enum PlayerRole {
+  IGL
+  LURKER
+  ENTRY
+  SUPPORT
+  AWPER
+}
+
+// ── Matchmaking ───────────────────────────────────────────────────────────────
+
+enum QueueMode {
+  SOLO_1V1
+  SOLO_5V5
+  PREMADE_5V5
+}
+
+enum MatchmakingTier {
+  LOW
+  MID
+  HIGH
+}
+
+enum MatchmakingStatus {
+  WAITING_ACCEPT
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+// ── Payments ──────────────────────────────────────────────────────────────────
+
+enum PaymentStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+
 model User {
-  id             String    @id @default(cuid())
-  steamId        String    @unique
+  id             String      @id @default(cuid())
+  steamId        String      @unique
   steamUsername  String
   steamAvatar    String?
-  faceitId       String?   @unique
+  steamCreatedAt DateTime?
+  faceitId       String?     @unique
   faceitNickname String?
   faceitLevel    Int?
   faceitElo      Int?
@@ -64,16 +107,20 @@ model User {
   winRate        Float?
   hsPercent      Float?
   adr            Float?
-  coins          Int       @default(0)
+  coins          Int         @default(0)
+  primaryRole    PlayerRole?
+  secondaryRole  PlayerRole?
   lastFaceitSync DateTime?
-  createdAt      DateTime  @default(now())
+  createdAt      DateTime    @default(now())
 
-  // Campos de relación requeridos por Prisma (navegación inversa)
-  registrations    TournamentRegistration[]
-  captainOf        DraftTeam[]              @relation("CaptainRelation")
-  teamMemberships  TeamMember[]
-  medals           Medal[]
-  playerMatchStats PlayerMatchStat[]
+  registrations       TournamentRegistration[]
+  captainOf           DraftTeam[]              @relation("CaptainRelation")
+  teamMemberships     TeamMember[]
+  medals              Medal[]
+  playerMatchStats    PlayerMatchStat[]
+  queueEntry          QueueEntry?
+  matchParticipations MatchmakingParticipant[]
+  payments            Payment[]
 }
 
 model Tournament {
@@ -105,13 +152,13 @@ model Tournament {
 }
 
 model TournamentRegistration {
-  id           String             @id @default(cuid())
+  id             String             @id @default(cuid())
   userId         String
   tournamentId   String
   status         RegistrationStatus @default(CONFIRMED)
   registeredAt   DateTime           @default(now())
-  faceitTeamId     String?
-  faceitTeamName   String?
+  faceitTeamId   String?
+  faceitTeamName String?
   faceitTeamAvgElo Int?
 
   user       User       @relation(fields: [userId], references: [id])
@@ -133,7 +180,6 @@ model DraftTeam {
   zone       Zone?      @relation(fields: [zoneId], references: [id])
   members    TeamMember[]
 
-  // Requeridos por Prisma: Match tiene 3 FK a DraftTeam
   matchesAsTeam1 Match[] @relation("MatchTeam1")
   matchesAsTeam2 Match[] @relation("MatchTeam2")
   matchWins      Match[] @relation("MatchWinner")
@@ -197,7 +243,7 @@ model MapResult {
 }
 
 model PlayerMatchStat {
-  id        String @id @default(cuid())
+  id        String  @id @default(cuid())
   matchId   String
   userId    String?
   faceitId  String
@@ -224,6 +270,65 @@ model Medal {
   tournamentName String
   placement      Int
   awardedAt      DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+}
+
+// ── Matchmaking models ────────────────────────────────────────────────────────
+
+model QueueEntry {
+  id           String          @id @default(cuid())
+  userId       String          @unique
+  faceitTeamId String?
+  mode         QueueMode
+  tier         MatchmakingTier
+  joinedAt     DateTime        @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+}
+
+model MatchmakingMatch {
+  id            String            @id @default(cuid())
+  mode          QueueMode
+  tier          MatchmakingTier
+  status        MatchmakingStatus @default(WAITING_ACCEPT)
+  entryFee      Int               @default(1000)
+  prizePool     Int
+  faceitMatchId String?
+  winnerTeam    Int?
+  createdAt     DateTime          @default(now())
+  completedAt   DateTime?
+
+  participants MatchmakingParticipant[]
+}
+
+model MatchmakingParticipant {
+  id            String   @id @default(cuid())
+  matchId       String
+  userId        String
+  team          Int
+  accepted      Boolean  @default(false)
+  acceptedAt    DateTime?
+  coinsDeducted Boolean  @default(false)
+
+  match MatchmakingMatch @relation(fields: [matchId], references: [id])
+  user  User             @relation(fields: [userId], references: [id])
+
+  @@unique([matchId, userId])
+}
+
+// ── Payment models ────────────────────────────────────────────────────────────
+
+model Payment {
+  id            String        @id @default(cuid())
+  userId        String
+  amountARS     Int
+  coinsAwarded  Int
+  preferenceId  String        @unique
+  mercadopagoId String?       @unique
+  status        PaymentStatus @default(PENDING)
+  createdAt     DateTime      @default(now())
+  completedAt   DateTime?
 
   user User @relation(fields: [userId], references: [id])
 }

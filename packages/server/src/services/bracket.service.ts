@@ -132,83 +132,158 @@ async function generateDirectEliminationBracket(tournament: Tournament, teams: a
   }
 }
 
-// Called after all group stage matches are done — creates playoff matches
-export async function generatePlayoffMatches(tournamentId: string): Promise<void> {
+// Called after all group stage matches are done — creates playoff matches.
+// orderedTeamIds: optional custom order from the frontend editor.
+// Default: cross-seeding (1st of zone A vs 2nd of zone B, etc.)
+export async function generatePlayoffMatches(tournamentId: string, orderedTeamIds?: string[]): Promise<void> {
   const tournament = await prisma.tournament.findUnique({ where: { id: tournamentId } })
   if (!tournament || tournament.type !== 'GROUP_STAGE') return
 
-  const zones = await prisma.zone.findMany({
-    where: { tournamentId },
-    include: {
-      teams: true,
-      matches: { where: { status: 'COMPLETED' }, include: { mapResults: true } },
-    },
-  })
+  let teamsInOrder: any[]
 
-  const qualifiedTeams: any[] = []
-
-  for (const zone of zones) {
-    const teamsAdvancing = zone.teamsAdvancing ?? 1
-    // Calculate standings per zone
-    const standings = zone.teams.map(team => {
-      let won = 0
-      let roundsFor = 0
-      let roundsAgainst = 0
-      for (const match of zone.matches) {
-        const isT1 = match.team1Id === team.id
-        const isT2 = match.team2Id === team.id
-        if (!isT1 && !isT2) continue
-        if (match.winnerId === team.id) won++
-        for (const map of match.mapResults) {
-          roundsFor += isT1 ? map.rounds1 : map.rounds2
-          roundsAgainst += isT1 ? map.rounds2 : map.rounds1
-        }
-      }
-      return { team, won, roundDiff: roundsFor - roundsAgainst, roundsFor }
+  if (orderedTeamIds && orderedTeamIds.length >= 2) {
+    // Use frontend-provided order
+    const allTeams = await prisma.draftTeam.findMany({
+      where: { id: { in: orderedTeamIds } },
+    })
+    const teamMap = new Map(allTeams.map(t => [t.id, t]))
+    teamsInOrder = orderedTeamIds.map(id => teamMap.get(id)).filter(Boolean)
+  } else {
+    // Compute global seeding: rank ALL advancing teams across all zones by points → round diff
+    const zones = await prisma.zone.findMany({
+      where: { tournamentId },
+      include: {
+        teams: true,
+        matches: { where: { status: 'COMPLETED' }, include: { mapResults: true } },
+      },
+      orderBy: { zoneNumber: 'asc' },
     })
 
-    standings.sort((a, b) => b.won - a.won || b.roundDiff - a.roundDiff || b.roundsFor - a.roundsFor)
-    qualifiedTeams.push(...standings.slice(0, teamsAdvancing).map(s => s.team))
+    // Compute stats per team and collect only advancing teams from each zone
+    const allAdvancing: { team: any; won: number; roundDiff: number; roundsFor: number }[] = []
+
+    for (const zone of zones) {
+      const standings = zone.teams.map(team => {
+        let won = 0, roundsFor = 0, roundsAgainst = 0
+        for (const match of zone.matches) {
+          const isT1 = match.team1Id === team.id
+          const isT2 = match.team2Id === team.id
+          if (!isT1 && !isT2) continue
+          if (match.winnerId === team.id) won++
+          for (const map of match.mapResults) {
+            roundsFor += isT1 ? map.rounds1 : map.rounds2
+            roundsAgainst += isT1 ? map.rounds2 : map.rounds1
+          }
+        }
+        return { team, won, roundDiff: roundsFor - roundsAgainst, roundsFor }
+      })
+      // Sort within zone to determine who advances
+      standings.sort((a, b) => b.won - a.won || b.roundDiff - a.roundDiff || b.roundsFor - a.roundsFor)
+      const teamsAdvancing = zone.teamsAdvancing ?? 1
+      for (const s of standings.slice(0, teamsAdvancing)) {
+        allAdvancing.push(s)
+      }
+    }
+
+    // Global sort: best team across all zones first, worst last
+    // Seeding order: [1st overall, 2nd overall, ..., Nth overall]
+    // Pairing in generateEliminationFromPool: [0] vs [N-1], [1] vs [N-2], ...
+    // → best team plays worst, 2nd best plays 2nd worst, etc.
+    allAdvancing.sort((a, b) => b.won - a.won || b.roundDiff - a.roundDiff || b.roundsFor - a.roundsFor)
+    teamsInOrder = allAdvancing.map(s => s.team)
   }
 
-  // Generate semi-finals and final from qualified teams
-  const shuffled = shuffle(qualifiedTeams)
-  let matchOrder = 1000 // offset to come after group matches
+  if (teamsInOrder.length < 2) return
+  await generateEliminationFromPool(tournament, teamsInOrder, 1000)
+}
 
-  if (shuffled.length === 4) {
-    // 2 semi-finals
-    await prisma.match.createMany({
-      data: [
-        {
-          tournamentId,
-          phase: 'SEMI_FINAL',
-          team1Id: shuffled[0].id,
-          team2Id: shuffled[1].id,
-          format: tournament.formatSemiFinal,
+// Standard bracket seeding: returns 1-indexed seed positions in bracket match order.
+// E.g. n=8 → [1,8,4,5,2,7,3,6]
+// Adjacent pairs are the first-round matchups; grouping those pairs gives semi-final halves.
+// This guarantees seeds 1 and 2 are always on opposite halves of the bracket.
+function bracketSeedOrder(n: number): number[] {
+  // Round up to the next power of 2
+  let size = 1
+  while (size < n) size *= 2
+
+  let positions = [1]
+  let current = 1
+  while (current < size) {
+    current *= 2
+    const next: number[] = []
+    for (const p of positions) {
+      next.push(p)
+      next.push(current + 1 - p)
+    }
+    positions = next
+  }
+  return positions
+}
+
+// Creates only the first round of the elimination bracket.
+// Subsequent rounds (SEMI_FINAL, FINAL) are created dynamically by tryCreateSemifinals / tryCreateFinal
+// as match results come in.
+// Teams are in seed order (index 0 = best seed). Non-existing seeds become synthetic bye matches.
+async function generateEliminationFromPool(
+  tournament: { id: string; formatSemiFinal: MatchFormat; formatFinal: MatchFormat; formatElimination: MatchFormat | null },
+  teams: any[],
+  matchOrderStart: number,
+): Promise<void> {
+  const n = teams.length
+  const seedOrder = bracketSeedOrder(n) // 1-indexed positions in bracket match order
+
+  // Phase label is determined by the bracket size, not the number of real teams
+  let size = 1
+  while (size < n) size *= 2
+
+  let phase: 'ELIMINATION' | 'SEMI_FINAL' | 'FINAL'
+  if (size <= 2)      phase = 'FINAL'
+  else if (size <= 4) phase = 'SEMI_FINAL'
+  else                phase = 'ELIMINATION'
+
+  const roundFormat: MatchFormat =
+    phase === 'FINAL'      ? tournament.formatFinal
+    : phase === 'SEMI_FINAL' ? tournament.formatSemiFinal
+    : (tournament.formatElimination ?? tournament.formatSemiFinal)
+
+  let matchOrder = matchOrderStart
+
+  // Process adjacent pairs in bracket order
+  for (let i = 0; i < seedOrder.length; i += 2) {
+    const seed1 = seedOrder[i]     // 1-indexed
+    const seed2 = seedOrder[i + 1] // 1-indexed
+    const team1 = seed1 <= n ? teams[seed1 - 1] : null
+    const team2 = seed2 <= n ? teams[seed2 - 1] : null
+
+    if (!team1 && !team2) continue
+
+    if (!team1 || !team2) {
+      // One side has no opponent → synthetic bye (auto-completed)
+      const advancing = (team1 ?? team2)!
+      await prisma.match.create({
+        data: {
+          tournamentId: tournament.id,
+          phase,
+          team1Id: advancing.id,
+          team2Id: advancing.id,
+          format: roundFormat,
+          status: 'COMPLETED',
+          winnerId: advancing.id,
+          completedAt: new Date(),
           matchOrder: matchOrder++,
         },
-        {
-          tournamentId,
-          phase: 'SEMI_FINAL',
-          team1Id: shuffled[2].id,
-          team2Id: shuffled[3].id,
-          format: tournament.formatSemiFinal,
+      })
+    } else {
+      await prisma.match.create({
+        data: {
+          tournamentId: tournament.id,
+          phase,
+          team1Id: team1.id,
+          team2Id: team2.id,
+          format: roundFormat,
           matchOrder: matchOrder++,
         },
-      ],
-    })
-    // Final placeholder — teams assigned after semis complete
-  } else if (shuffled.length === 2) {
-    // Just a final
-    await prisma.match.create({
-      data: {
-        tournamentId,
-        phase: 'FINAL',
-        team1Id: shuffled[0].id,
-        team2Id: shuffled[1].id,
-        format: tournament.formatFinal,
-        matchOrder: matchOrder++,
-      },
-    })
+      })
+    }
   }
 }

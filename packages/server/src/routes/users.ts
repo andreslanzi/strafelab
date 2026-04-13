@@ -5,6 +5,34 @@ import { faceitService } from '../services/faceit.service'
 
 export const usersRouter = Router()
 
+const VALID_ROLES = ['IGL', 'LURKER', 'ENTRY', 'SUPPORT', 'AWPER'] as const
+
+// PUT /api/users/me — update primary/secondary role
+usersRouter.put('/me', requireAuth, async (req: AuthRequest, res: Response) => {
+  const { primaryRole, secondaryRole } = req.body
+
+  if (primaryRole !== undefined && primaryRole !== null && !VALID_ROLES.includes(primaryRole)) {
+    return res.status(400).json({ error: 'Rol primario inválido' })
+  }
+  if (secondaryRole !== undefined && secondaryRole !== null && !VALID_ROLES.includes(secondaryRole)) {
+    return res.status(400).json({ error: 'Rol secundario inválido' })
+  }
+  if (primaryRole && secondaryRole && primaryRole === secondaryRole) {
+    return res.status(400).json({ error: 'El rol primario y secundario deben ser distintos' })
+  }
+
+  const user = await prisma.user.update({
+    where: { id: req.userId },
+    data: {
+      primaryRole: primaryRole ?? null,
+      secondaryRole: secondaryRole ?? null,
+    },
+    include: { medals: true },
+  })
+
+  res.json(user)
+})
+
 usersRouter.get('/:steamId', async (req, res: Response) => {
   const user = await prisma.user.findUnique({
     where: { steamId: req.params.steamId },

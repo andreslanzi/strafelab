@@ -1,0 +1,148 @@
+import { Router, Response, Request } from 'express'
+import crypto from 'crypto'
+import { MercadoPagoConfig, Preference, Payment } from 'mercadopago'
+import { prisma } from '../lib/prisma'
+import { requireAuth, AuthRequest } from '../middleware/auth'
+
+export const paymentsRouter = Router()
+
+const MIN_AMOUNT = 100
+const MAX_AMOUNT = 50000
+
+function getMpClient() {
+  return new MercadoPagoConfig({
+    accessToken: process.env.MERCADOPAGO_ACCESS_TOKEN!,
+  })
+}
+
+// POST /api/payments/create-preference
+paymentsRouter.post('/create-preference', requireAuth, async (req: AuthRequest, res: Response) => {
+  const { amountARS } = req.body as { amountARS: number }
+
+  if (!amountARS || isNaN(amountARS) || amountARS < MIN_AMOUNT || amountARS > MAX_AMOUNT) {
+    return res.status(400).json({ error: `El monto debe estar entre $${MIN_AMOUNT} y $${MAX_AMOUNT} ARS` })
+  }
+
+  const amount = Math.floor(amountARS)
+  const user = await prisma.user.findUnique({ where: { id: req.userId! }, select: { steamUsername: true } })
+  if (!user) return res.status(404).json({ error: 'Usuario no encontrado' })
+
+  const client = getMpClient()
+  const preferenceApi = new Preference(client)
+
+  const clientUrl = process.env.CLIENT_URL || 'http://localhost:5173'
+
+  const preference = await preferenceApi.create({
+    body: {
+      items: [
+        {
+          id: 'coins',
+          title: `Recarga de monedas — ${amount.toLocaleString()} coins`,
+          quantity: 1,
+          unit_price: amount,
+          currency_id: 'ARS',
+        },
+      ],
+      payer: { name: user.steamUsername },
+      back_urls: {
+        success: `${clientUrl}/payments/result?status=success`,
+        failure: `${clientUrl}/payments/result?status=failure`,
+        pending: `${clientUrl}/payments/result?status=pending`,
+      },
+      auto_return: 'approved',
+      notification_url: `${process.env.SERVER_URL || 'http://localhost:3001'}/api/payments/webhook`,
+      metadata: { userId: req.userId! },
+    },
+  })
+
+  // Save pending payment
+  await prisma.payment.create({
+    data: {
+      userId: req.userId!,
+      amountARS: amount,
+      coinsAwarded: amount,
+      preferenceId: preference.id!,
+    },
+  })
+
+  res.json({ initPoint: preference.init_point })
+})
+
+// POST /api/payments/webhook — MercadoPago notification
+paymentsRouter.post('/webhook', async (req: Request, res: Response) => {
+  // Validate signature
+  const secret = process.env.MERCADOPAGO_WEBHOOK_SECRET
+  if (secret) {
+    const xSignature = req.headers['x-signature'] as string
+    const xRequestId = req.headers['x-request-id'] as string
+    const dataId = req.query['data.id'] as string
+
+    if (xSignature && xRequestId && dataId) {
+      const manifest = `id:${dataId};request-id:${xRequestId};ts:${xSignature.split(',').find(s => s.startsWith('ts='))?.split('=')[1]};`
+      const expectedHash = crypto
+        .createHmac('sha256', secret)
+        .update(manifest)
+        .digest('hex')
+      const receivedHash = xSignature.split(',').find(s => s.startsWith('v1='))?.split('=')[1]
+      if (expectedHash !== receivedHash) {
+        return res.status(401).json({ error: 'Invalid signature' })
+      }
+    }
+  }
+
+  const { type, data } = req.body
+  if (type !== 'payment' || !data?.id) return res.sendStatus(200)
+
+  try {
+    const client = getMpClient()
+    const paymentApi = new Payment(client)
+    const mpPayment = await paymentApi.get({ id: data.id })
+
+    const preferenceId = mpPayment.preference_id
+    const status = mpPayment.status
+    const mpId = String(mpPayment.id)
+
+    if (!preferenceId) return res.sendStatus(200)
+
+    const payment = await prisma.payment.findUnique({ where: { preferenceId } })
+    if (!payment) return res.sendStatus(200)
+    if (payment.status === 'APPROVED') return res.sendStatus(200) // idempotent
+
+    if (status === 'approved') {
+      await prisma.$transaction(async (tx) => {
+        await tx.payment.update({
+          where: { id: payment.id },
+          data: { status: 'APPROVED', mercadopagoId: mpId, completedAt: new Date() },
+        })
+        await tx.user.update({
+          where: { id: payment.userId },
+          data: { coins: { increment: payment.coinsAwarded } },
+        })
+      })
+    } else if (status === 'rejected') {
+      await prisma.payment.update({
+        where: { id: payment.id },
+        data: { status: 'REJECTED', mercadopagoId: mpId },
+      })
+    } else if (status === 'cancelled') {
+      await prisma.payment.update({
+        where: { id: payment.id },
+        data: { status: 'CANCELLED', mercadopagoId: mpId },
+      })
+    }
+  } catch (err) {
+    console.error('Payment webhook error:', err)
+  }
+
+  res.sendStatus(200)
+})
+
+// GET /api/payments/my-history
+paymentsRouter.get('/my-history', requireAuth, async (req: AuthRequest, res: Response) => {
+  const payments = await prisma.payment.findMany({
+    where: { userId: req.userId! },
+    orderBy: { createdAt: 'desc' },
+    take: 20,
+  })
+  res.json(payments)
+})

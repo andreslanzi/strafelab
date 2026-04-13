@@ -26,6 +26,9 @@ export function Layout() {
             <Link to="/tournaments" className="text-sm text-slate-400 hover:text-slate-100 transition-colors">
               Torneos
             </Link>
+            <Link to="/matchmaking" className="text-sm text-slate-400 hover:text-slate-100 transition-colors">
+              Matchmaking
+            </Link>
 
             {user ? (
               <div className="flex items-center gap-3">

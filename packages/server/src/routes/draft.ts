@@ -155,7 +155,22 @@ draftRouter.post('/:id/draft/setup-and-generate', requireAuth, requireAdmin, asy
   let tournament = await prisma.tournament.findUnique({ where: { id: req.params.id } })
   if (!tournament) return res.status(404).json({ error: 'Tournament not found' })
 
-  const isPremade = tournament.format === 'PREMADE'
+  let isPremade = tournament.format === 'PREMADE'
+
+  // Premade registrations always include faceitTeamId; draft signups do not.
+  // If format was mis-stored but all confirmed players have FACEIT teams, treat as premade.
+  if (!isPremade && (!teams || teams.length === 0)) {
+    const confirmed = await prisma.tournamentRegistration.findMany({
+      where: { tournamentId: tournament.id, status: 'CONFIRMED' },
+      select: { faceitTeamId: true },
+    })
+    if (
+      confirmed.length >= 2 &&
+      confirmed.every(r => r.faceitTeamId != null && r.faceitTeamId !== '')
+    ) {
+      isPremade = true
+    }
+  }
 
   // ── Validate teams for DRAFT mode ─────────────────────────────────────────
   if (!isPremade) {

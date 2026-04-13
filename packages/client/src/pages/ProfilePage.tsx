@@ -1,9 +1,11 @@
+import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
 import axios from 'axios'
 import { useAuth } from '../hooks/useAuth'
 import { FaceitLevelBadge, FaceitRankingBadge, FACEIT_LEVEL_COLORS } from '../components/FaceitBadge'
+import { PLAYER_ROLES, ROLE_LABELS, ROLE_COLORS, type PlayerRole } from '@drxft/shared'
 
 // ── Stat categories sourced from FACEIT lifetime stats keys ──────────────────
 
@@ -72,6 +74,21 @@ export function ProfilePage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['profile'] }),
   })
 
+  const roleMutation = useMutation({
+    mutationFn: (data: { primaryRole: PlayerRole | null; secondaryRole: PlayerRole | null }) =>
+      api.put('/users/me', data),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['profile'] }),
+  })
+
+  const [rechargeOpen, setRechargeOpen] = useState(false)
+  const [rechargeAmount, setRechargeAmount] = useState(1000)
+
+  const rechargeMutation = useMutation({
+    mutationFn: (amountARS: number) =>
+      api.post('/payments/create-preference', { amountARS }).then(r => r.data),
+    onSuccess: (data) => { window.location.href = data.initPoint },
+  })
+
   const syncError: string | null = syncMutation.isError
     ? ((syncMutation.error as any)?.response?.data?.error ?? 'Error al actualizar')
     : null
@@ -93,21 +110,144 @@ export function ProfilePage() {
   return (
     <div className="max-w-2xl space-y-6">
       {/* Header */}
-      <div className="card flex items-center gap-4">
+      <div className="card flex items-center gap-4 flex-wrap">
         {profile.steamAvatar && (
           <img src={profile.steamAvatar} alt={profile.steamUsername} className="w-16 h-16 rounded-full" />
         )}
-        <div className="flex-1">
+        <div className="flex-1 min-w-0">
           <h1 className="text-2xl font-bold">{profile.steamUsername}</h1>
           {profile.faceitNickname && (
             <p className="text-slate-400 text-sm">FACEIT: {profile.faceitNickname}</p>
+          )}
+          {/* Role badges (view mode) */}
+          {!isOwnProfile && (profile.primaryRole || profile.secondaryRole) && (
+            <div className="flex gap-2 mt-2 flex-wrap">
+              {profile.primaryRole && (
+                <span className={`text-xs px-2 py-0.5 rounded-full border font-medium ${ROLE_COLORS[profile.primaryRole as PlayerRole]}`}>
+                  {ROLE_LABELS[profile.primaryRole as PlayerRole]}
+                </span>
+              )}
+              {profile.secondaryRole && (
+                <span className={`text-xs px-2 py-0.5 rounded-full border opacity-70 ${ROLE_COLORS[profile.secondaryRole as PlayerRole]}`}>
+                  {ROLE_LABELS[profile.secondaryRole as PlayerRole]}
+                </span>
+              )}
+            </div>
           )}
         </div>
         <div className="text-right">
           <div className="text-2xl font-bold text-yellow-400">{profile.coins.toLocaleString()}</div>
           <div className="text-xs text-slate-500">Coins</div>
+          {isOwnProfile && (
+            <button
+              onClick={() => setRechargeOpen(true)}
+              className="mt-1 text-xs text-brand-400 hover:text-brand-300 underline underline-offset-2"
+            >
+              Recargar
+            </button>
+          )}
         </div>
       </div>
+
+      {/* Recharge modal */}
+      {rechargeOpen && isOwnProfile && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-sm space-y-4 p-6">
+            <h2 className="text-lg font-bold text-slate-200">Recargar monedas</h2>
+            <p className="text-sm text-slate-400">1 peso argentino = 1 moneda</p>
+            <div className="space-y-2">
+              <label className="text-xs text-slate-400">Monto en ARS</label>
+              <input
+                type="number"
+                min={100}
+                max={50000}
+                className="input w-full text-sm"
+                value={rechargeAmount}
+                onChange={e => setRechargeAmount(Math.max(100, Math.min(50000, Number(e.target.value))))}
+              />
+              <div className="flex justify-between text-xs text-slate-500">
+                <span>Mínimo: $100 ARS</span>
+                <span className="text-yellow-400 font-bold">{rechargeAmount.toLocaleString()} coins</span>
+              </div>
+            </div>
+            {rechargeMutation.isError && (
+              <p className="text-xs text-red-400">{(rechargeMutation.error as any)?.response?.data?.error ?? 'Error'}</p>
+            )}
+            <div className="flex gap-3 pt-1">
+              <button
+                onClick={() => rechargeMutation.mutate(rechargeAmount)}
+                disabled={rechargeMutation.isPending}
+                className="flex-1 btn-primary text-sm disabled:opacity-50"
+              >
+                {rechargeMutation.isPending ? 'Redirigiendo...' : 'Pagar con MercadoPago'}
+              </button>
+              <button
+                onClick={() => setRechargeOpen(false)}
+                className="btn-secondary text-sm"
+              >
+                Cancelar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Roles (own profile — editable) */}
+      {isOwnProfile && (
+        <div className="card space-y-3">
+          <h2 className="font-semibold text-slate-200 text-sm uppercase tracking-wider">Roles</h2>
+          <div className="flex flex-wrap gap-4 items-end">
+            <div className="space-y-1">
+              <label className="text-xs text-slate-400">Rol primario</label>
+              <select
+                className="input text-sm py-1.5"
+                value={profile.primaryRole ?? ''}
+                onChange={e => {
+                  const val = (e.target.value || null) as PlayerRole | null
+                  roleMutation.mutate({ primaryRole: val, secondaryRole: profile.secondaryRole ?? null })
+                }}
+              >
+                <option value="">Sin rol</option>
+                {PLAYER_ROLES.map(r => (
+                  <option key={r} value={r}>{ROLE_LABELS[r]}</option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs text-slate-400">Rol secundario</label>
+              <select
+                className="input text-sm py-1.5"
+                value={profile.secondaryRole ?? ''}
+                onChange={e => {
+                  const val = (e.target.value || null) as PlayerRole | null
+                  roleMutation.mutate({ primaryRole: profile.primaryRole ?? null, secondaryRole: val })
+                }}
+              >
+                <option value="">Sin rol</option>
+                {PLAYER_ROLES.filter(r => r !== profile.primaryRole).map(r => (
+                  <option key={r} value={r}>{ROLE_LABELS[r]}</option>
+                ))}
+              </select>
+            </div>
+            {/* Preview badges */}
+            <div className="flex gap-2 pb-1">
+              {profile.primaryRole && (
+                <span className={`text-xs px-2 py-0.5 rounded-full border font-medium ${ROLE_COLORS[profile.primaryRole as PlayerRole]}`}>
+                  {ROLE_LABELS[profile.primaryRole as PlayerRole]}
+                </span>
+              )}
+              {profile.secondaryRole && (
+                <span className={`text-xs px-2 py-0.5 rounded-full border opacity-70 ${ROLE_COLORS[profile.secondaryRole as PlayerRole]}`}>
+                  {ROLE_LABELS[profile.secondaryRole as PlayerRole]}
+                </span>
+              )}
+            </div>
+          </div>
+          {roleMutation.isError && (
+            <p className="text-xs text-red-400">{(roleMutation.error as any)?.response?.data?.error ?? 'Error al guardar'}</p>
+          )}
+        </div>
+      )}
 
       {/* FACEIT Stats */}
       <div className="card space-y-4">

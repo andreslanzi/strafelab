@@ -2,9 +2,23 @@ import { Router, Request, Response } from 'express'
 import passport from 'passport'
 import { Strategy as SteamStrategy } from 'passport-steam'
 import jwt from 'jsonwebtoken'
+import axios from 'axios'
 import { prisma } from '../lib/prisma'
 import { faceitService } from '../services/faceit.service'
 import { requireAuth, AuthRequest } from '../middleware/auth'
+
+async function fetchSteamCreatedAt(steamId: string): Promise<Date | null> {
+  try {
+    const { data } = await axios.get(
+      `https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v2/`,
+      { params: { key: process.env.STEAM_API_KEY, steamids: steamId }, timeout: 5000 }
+    )
+    const timecreated = data?.response?.players?.[0]?.timecreated
+    return timecreated ? new Date(timecreated * 1000) : null
+  } catch {
+    return null
+  }
+}
 
 export const authRouter = Router()
 
@@ -23,13 +37,16 @@ passport.use(new SteamStrategy(
       let user = await prisma.user.findUnique({ where: { steamId } })
 
       if (!user) {
+        const steamCreatedAt = await fetchSteamCreatedAt(steamId)
         user = await prisma.user.create({
-          data: { steamId, steamUsername, steamAvatar },
+          data: { steamId, steamUsername, steamAvatar, steamCreatedAt },
         })
       } else {
+        const needsAge = !user.steamCreatedAt
+        const steamCreatedAt = needsAge ? await fetchSteamCreatedAt(steamId) : undefined
         user = await prisma.user.update({
           where: { steamId },
-          data: { steamUsername, steamAvatar },
+          data: { steamUsername, steamAvatar, ...(steamCreatedAt ? { steamCreatedAt } : {}) },
         })
       }
 

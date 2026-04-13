@@ -73,14 +73,11 @@ matchesRouter.put('/:id/result', requireAuth, requireAdmin, async (req: AuthRequ
     }),
   ])
 
-  // If this was a semi-final and both semis are done, create final
-  if (winnerId && match.phase === 'SEMI_FINAL') {
-    await tryCreateFinal(match.tournamentId)
-  }
-
-  // If this was group stage, check if all group matches done → create playoffs
-  if (winnerId && match.phase === 'GROUP') {
-    await tryGeneratePlayoffs(match.tournamentId)
+  // Phase progression triggers
+  if (winnerId) {
+    if (match.phase === 'GROUP')       await tryGeneratePlayoffs(match.tournamentId)
+    if (match.phase === 'ELIMINATION') await tryCreateSemifinals(match.tournamentId)
+    if (match.phase === 'SEMI_FINAL')  await tryCreateFinal(match.tournamentId)
   }
 
   const updated = await prisma.match.findUnique({
@@ -103,16 +100,32 @@ matchesRouter.put('/:id/result', requireAuth, requireAdmin, async (req: AuthRequ
 })
 
 // POST /api/matches/:id/faceit-result [ADMIN]
+// Accepts either:
+//   { faceitMatchUrl: string }          — single room (all maps in one room, for BO1 or hubs with built-in BO3)
+//   { faceitMatchUrls: string[] }       — one URL per map (for BO3/BO5 with separate rooms per map)
 matchesRouter.post('/:id/faceit-result', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
-  const { faceitMatchUrl } = req.body as { faceitMatchUrl: string }
-
-  // Extract FACEIT match ID from URL like:
-  // https://www.faceit.com/en/cs2/room/1-abc123-def456/scoreboard
-  const urlMatch = faceitMatchUrl?.match(/room\/(1-[a-zA-Z0-9-]+)/)
-  if (!urlMatch) {
-    return res.status(400).json({ error: 'URL de FACEIT inválida. Debe contener /room/1-...' })
+  const { faceitMatchUrl, faceitMatchUrls } = req.body as {
+    faceitMatchUrl?: string
+    faceitMatchUrls?: string[]
   }
-  const faceitMatchId = urlMatch[1]
+
+  // Normalize to an array of URLs
+  const urls: string[] = (faceitMatchUrls?.filter(Boolean) ?? []).length > 0
+    ? faceitMatchUrls!.filter(Boolean)
+    : faceitMatchUrl ? [faceitMatchUrl] : []
+
+  if (urls.length === 0) {
+    return res.status(400).json({ error: 'Se requiere al menos una URL de FACEIT' })
+  }
+
+  // Extract match IDs from each URL
+  const faceitMatchIds = urls.map(url => {
+    const m = url.match(/room\/(1-[a-zA-Z0-9-]+)/)
+    return m ? m[1] : null
+  })
+  if (faceitMatchIds.some(id => !id)) {
+    return res.status(400).json({ error: 'Una o más URLs de FACEIT son inválidas. Deben contener /room/1-...' })
+  }
 
   const match = await prisma.match.findUnique({
     where: { id: req.params.id },
@@ -123,32 +136,34 @@ matchesRouter.post('/:id/faceit-result', requireAuth, requireAdmin, async (req: 
   })
   if (!match) return res.status(404).json({ error: 'Match not found' })
 
-  // Fetch FACEIT match data and stats in parallel
   const headers = { Authorization: `Bearer ${process.env.FACEIT_API_KEY}` }
-  const [faceitMatchRes, faceitStatsRes] = await Promise.all([
-    fetch(`https://open.faceit.com/data/v4/matches/${faceitMatchId}`, { headers }),
-    fetch(`https://open.faceit.com/data/v4/matches/${faceitMatchId}/stats`, { headers }),
-  ])
 
-  if (!faceitMatchRes.ok) {
-    return res.status(400).json({ error: `FACEIT API error: ${faceitMatchRes.status} — match no encontrado` })
-  }
+  // Fetch all rooms in parallel
+  const roomData = await Promise.all(
+    faceitMatchIds.map(async (faceitMatchId) => {
+      const [matchRes, statsRes] = await Promise.all([
+        fetch(`https://open.faceit.com/data/v4/matches/${faceitMatchId}`, { headers }),
+        fetch(`https://open.faceit.com/data/v4/matches/${faceitMatchId}/stats`, { headers }),
+      ])
+      if (!matchRes.ok) throw new Error(`FACEIT API error ${matchRes.status} para match ${faceitMatchId}`)
+      const faceitMatch = await matchRes.json()
+      const faceitStats = statsRes.ok ? await statsRes.json() : { rounds: [] }
+      return { faceitMatchId, faceitMatch, faceitStats }
+    })
+  ).catch((err: Error) => {
+    return res.status(400).json({ error: err.message }) as any
+  })
 
-  const faceitMatch = await faceitMatchRes.json()
-  const faceitStats = faceitStatsRes.ok ? await faceitStatsRes.json() : { rounds: [] }
-
-  // Map faction1/faction2 → team1/team2 using bidirectional scoring
-  // scoreA = "team1 is faction1": matches from team1∩faction1 + team2∩faction2
-  // scoreB = "team1 is faction2": matches from team1∩faction2 + team2∩faction1
-  // If both scores are 0 (no faceitIds synced) → return error instead of guessing
+  // Determine faction → team mapping using the first room (teams are the same across all rooms)
+  const firstFaceitMatch = (roomData as any[])[0].faceitMatch
   const team1FaceitIds = new Set(
     [match.team1.captain.faceitId, ...match.team1.members.map(m => m.user.faceitId)].filter(Boolean)
   )
   const team2FaceitIds = new Set(
     [match.team2.captain.faceitId, ...match.team2.members.map(m => m.user.faceitId)].filter(Boolean)
   )
-  const faction1Ids = new Set<string>((faceitMatch.teams?.faction1?.roster ?? []).map((p: any) => p.player_id))
-  const faction2Ids = new Set<string>((faceitMatch.teams?.faction2?.roster ?? []).map((p: any) => p.player_id))
+  const faction1Ids = new Set<string>((firstFaceitMatch.teams?.faction1?.roster ?? []).map((p: any) => p.player_id))
+  const faction2Ids = new Set<string>((firstFaceitMatch.teams?.faction2?.roster ?? []).map((p: any) => p.player_id))
 
   const scoreA =
     [...team1FaceitIds].filter(id => faction1Ids.has(id as string)).length +
@@ -166,21 +181,46 @@ matchesRouter.post('/:id/faceit-result', requireAuth, requireAdmin, async (req: 
   const team1IsFaction1 = scoreA >= scoreB
   const team1Faction = team1IsFaction1 ? 'faction1' : 'faction2'
   const team2Faction = team1IsFaction1 ? 'faction2' : 'faction1'
+  const team1FactionId: string = firstFaceitMatch.teams?.[team1Faction]?.faction_id ?? ''
+  const team2FactionId: string = firstFaceitMatch.teams?.[team2Faction]?.faction_id ?? ''
 
-  const team1FactionId: string = faceitMatch.teams?.[team1Faction]?.faction_id ?? ''
-  const team2FactionId: string = faceitMatch.teams?.[team2Faction]?.faction_id ?? ''
+  // Build mapResults and aggregate player stats across all rooms.
+  // Single-room mode: use all rounds[] from that one room (each round = one map).
+  // Multi-room mode: each room has one map; use rounds[0] from each room.
+  const mapResults: { mapNumber: number; rounds1: number; rounds2: number }[] = []
+  const allRoundsWithMap: { round: any; mapNumber: number }[] = []
 
-  // Extract per-map scores from stats rounds
-  const rounds: any[] = faceitStats.rounds ?? []
-  const mapResults = rounds.map((round: any, i: number) => {
-    const t1Team = (round.teams ?? []).find((t: any) => t.team_id === team1FactionId)
-    const t2Team = (round.teams ?? []).find((t: any) => t.team_id === team2FactionId)
-    return {
-      mapNumber: i + 1,
-      rounds1: Number(t1Team?.team_stats?.['Final Score'] ?? 0),
-      rounds2: Number(t2Team?.team_stats?.['Final Score'] ?? 0),
-    }
-  })
+  if (urls.length === 1) {
+    // Single room — all maps are in stats.rounds[]
+    const rounds: any[] = (roomData as any[])[0].faceitStats.rounds ?? []
+    rounds.forEach((round: any, i: number) => {
+      allRoundsWithMap.push({ round, mapNumber: i + 1 })
+      const t1Team = (round.teams ?? []).find((t: any) => t.team_id === team1FactionId)
+      const t2Team = (round.teams ?? []).find((t: any) => t.team_id === team2FactionId)
+      mapResults.push({
+        mapNumber: i + 1,
+        rounds1: Number(t1Team?.team_stats?.['Final Score'] ?? 0),
+        rounds2: Number(t2Team?.team_stats?.['Final Score'] ?? 0),
+      })
+    })
+  } else {
+    // Multi-room — one room per map, take rounds[0] from each
+    ;(roomData as any[]).forEach(({ faceitStats }, i) => {
+      const round = (faceitStats.rounds ?? [])[0]
+      if (!round) return
+      const mapNumber = i + 1
+      allRoundsWithMap.push({ round, mapNumber })
+      const t1Team = (round.teams ?? []).find((t: any) => t.team_id === team1FactionId)
+      const t2Team = (round.teams ?? []).find((t: any) => t.team_id === team2FactionId)
+      mapResults.push({
+        mapNumber,
+        rounds1: Number(t1Team?.team_stats?.['Final Score'] ?? 0),
+        rounds2: Number(t2Team?.team_stats?.['Final Score'] ?? 0),
+      })
+    })
+  }
+
+  const faceitMatchId = (roomData as any[])[0].faceitMatchId
 
   // Calculate winner
   const required = { BO1: 1, BO3: 2, BO5: 3 }[match.format]
@@ -198,7 +238,7 @@ matchesRouter.post('/:id/faceit-result', requireAuth, requireAdmin, async (req: 
     _maps: number; _hsSum: number; _adrSum: number
   }>()
 
-  for (const round of rounds) {
+  for (const { round } of allRoundsWithMap) {
     for (const team of (round.teams ?? [])) {
       const isTeam1 = team.team_id === team1FactionId
       const teamId = isTeam1 ? match.team1Id : match.team2Id
@@ -275,9 +315,12 @@ matchesRouter.post('/:id/faceit-result', requireAuth, requireAdmin, async (req: 
     }),
   ])
 
-  // Downstream triggers (same as PUT /result)
-  if (winnerId && match.phase === 'SEMI_FINAL') await tryCreateFinal(match.tournamentId)
-  if (winnerId && match.phase === 'GROUP')      await tryGeneratePlayoffs(match.tournamentId)
+  // Downstream triggers
+  if (winnerId) {
+    if (match.phase === 'GROUP')       await tryGeneratePlayoffs(match.tournamentId)
+    if (match.phase === 'ELIMINATION') await tryCreateSemifinals(match.tournamentId)
+    if (match.phase === 'SEMI_FINAL')  await tryCreateFinal(match.tournamentId)
+  }
 
   const io = getSocketServer()
   io.to(`tournament:${match.tournamentId}`).emit('match:result_updated', {
@@ -298,12 +341,41 @@ matchesRouter.post('/:id/faceit-result', requireAuth, requireAdmin, async (req: 
   res.json(updated)
 })
 
+// POST /api/matches/generate-playoffs [ADMIN] — fallback manual trigger
+matchesRouter.post('/generate-playoffs', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
+  const { tournamentId, orderedTeamIds } = req.body
+  if (!tournamentId) return res.status(400).json({ error: 'tournamentId required' })
+
+  const groupMatches = await prisma.match.findMany({
+    where: { tournamentId, phase: 'GROUP' },
+  })
+  if (groupMatches.length > 0 && !groupMatches.every(m => m.status === 'COMPLETED')) {
+    return res.status(400).json({ error: 'Hay partidos de grupo sin completar' })
+  }
+
+  const playoffExists = await prisma.match.findFirst({
+    where: { tournamentId, phase: { in: ['SEMI_FINAL', 'FINAL', 'ELIMINATION'] } },
+  })
+  if (playoffExists) return res.status(409).json({ error: 'Los playoffs ya fueron generados' })
+
+  await generatePlayoffMatches(tournamentId, orderedTeamIds)
+
+  const matches = await prisma.match.findMany({
+    where: { tournamentId },
+    include: { team1: true, team2: true, winner: true, mapResults: { orderBy: { mapNumber: 'asc' } } },
+    orderBy: [{ phase: 'asc' }, { matchOrder: 'asc' }],
+  })
+  res.json(matches)
+})
+
 async function tryCreateFinal(tournamentId: string) {
   const semis = await prisma.match.findMany({
     where: { tournamentId, phase: 'SEMI_FINAL' },
+    orderBy: { matchOrder: 'asc' },
   })
 
-  if (semis.length !== 2) return
+  // Need at least 2 semi-final records (real or bye) and all must be completed
+  if (semis.length < 2) return
   if (semis.some(s => s.status !== 'COMPLETED' || !s.winnerId)) return
 
   // Check final doesn't already exist
@@ -315,12 +387,16 @@ async function tryCreateFinal(tournamentId: string) {
   const tournament = await prisma.tournament.findUnique({ where: { id: tournamentId } })
   if (!tournament) return
 
+  // Collect unique winners (the bye synthetic match has team1=team2=winner, just dedupe)
+  const winners = [...new Set(semis.map(s => s.winnerId!))]
+  if (winners.length < 2) return
+
   await prisma.match.create({
     data: {
       tournamentId,
       phase: 'FINAL',
-      team1Id: semis[0].winnerId!,
-      team2Id: semis[1].winnerId!,
+      team1Id: winners[0],
+      team2Id: winners[1],
       format: tournament.formatFinal,
       matchOrder: 9999,
     },
@@ -335,10 +411,54 @@ async function tryGeneratePlayoffs(tournamentId: string) {
   const allDone = groupMatches.every(m => m.status === 'COMPLETED')
   if (!allDone) return
 
+  // Guard against all playoff phases, not just SEMI_FINAL/FINAL
   const playoffExists = await prisma.match.findFirst({
-    where: { tournamentId, phase: { in: ['SEMI_FINAL', 'FINAL'] } },
+    where: { tournamentId, phase: { in: ['ELIMINATION', 'SEMI_FINAL', 'FINAL'] } },
   })
   if (playoffExists) return
 
   await generatePlayoffMatches(tournamentId)
+}
+
+// Called when an ELIMINATION match completes — advances winners to SEMI_FINAL (or FINAL).
+// Uses consecutive pairing [0,1], [2,3]... which is correct because generateEliminationFromPool
+// already places matches in bracket order (seed 1 and 2 on opposite halves).
+async function tryCreateSemifinals(tournamentId: string) {
+  const elimMatches = await prisma.match.findMany({
+    where: { tournamentId, phase: 'ELIMINATION' },
+    orderBy: { matchOrder: 'asc' },
+  })
+  if (elimMatches.length === 0) return
+  if (elimMatches.some(m => m.status !== 'COMPLETED' || !m.winnerId)) return
+
+  const nextPhaseExists = await prisma.match.findFirst({
+    where: { tournamentId, phase: { in: ['SEMI_FINAL', 'FINAL'] } },
+  })
+  if (nextPhaseExists) return
+
+  const tournament = await prisma.tournament.findUnique({ where: { id: tournamentId } })
+  if (!tournament) return
+
+  // Winners in matchOrder sequence — bracket order is preserved from generation
+  const winners = elimMatches.map(m => m.winnerId!)
+
+  // If only 2 winners, skip SEMI_FINAL and create the FINAL directly
+  const phase = winners.length <= 2 ? 'FINAL' : 'SEMI_FINAL'
+  const format = phase === 'FINAL' ? tournament.formatFinal : tournament.formatSemiFinal
+  let matchOrder = 2000
+
+  // Consecutive pairing: [W0 vs W1], [W2 vs W3], ...
+  // Bracket order from ELIMINATION guarantees correct halves (seed 1 opposite to seed 2)
+  for (let i = 0; i + 1 < winners.length; i += 2) {
+    await prisma.match.create({
+      data: {
+        tournamentId,
+        phase,
+        team1Id: winners[i],
+        team2Id: winners[i + 1],
+        format,
+        matchOrder: matchOrder++,
+      },
+    })
+  }
 }

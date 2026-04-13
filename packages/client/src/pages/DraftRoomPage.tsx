@@ -4,7 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, useDroppable, useDraggable } from '@dnd-kit/core'
 import { api } from '../lib/api'
 import { useAuth } from '../hooks/useAuth'
-import type { Match, ZoneStanding } from '@drxft/shared'
+import type { Match, ZoneStanding, ZoneStandingsRow } from '@drxft/shared'
 import { FaceitLevelBadge } from '../components/FaceitBadge'
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -120,6 +120,215 @@ function DroppableTeamColumn({
   )
 }
 
+// ─── BracketTree ─────────────────────────────────────────────────────────────
+
+const BRACKET_PHASES = ['ELIMINATION', 'SEMI_FINAL', 'FINAL'] as const
+
+// matchCount = number of matches in the round; teamCount = matchCount * 2
+function getRoundLabel(matchCount: number): string {
+  const teams = matchCount * 2
+  if (teams === 2)  return 'Final'
+  if (teams === 4)  return 'Semifinales'
+  if (teams === 8)  return 'Cuartos de final'
+  return `${teams}vos de final`
+}
+
+const CARD_H = 64    // height of each bracket match card (px)
+const CARD_W = 216   // width of each bracket match card (px)
+const COL_GAP = 48   // horizontal space between rounds (where connector lines go)
+const FIRST_SLOT = CARD_H + 16  // slot height in round 0: card + minimum vertical gap
+
+function BracketMatchCard({ match }: { match: Match }) {
+  const team1Won = match.winnerId === match.team1Id
+  const team2Won = match.winnerId === match.team2Id
+  const t1 = match.team1.name ?? `Team ${match.team1.teamNumber}`
+  const t2 = match.team2.name ?? `Team ${match.team2.teamNumber}`
+  const mapsWon1 = match.mapResults.filter(r => r.rounds1 > r.rounds2).length
+  const mapsWon2 = match.mapResults.filter(r => r.rounds2 > r.rounds1).length
+  const isBO1 = match.format === 'BO1'
+  const hasResult = match.mapResults.length > 0
+  const score1 = hasResult ? (isBO1 ? match.mapResults[0].rounds1 : mapsWon1) : null
+  const score2 = hasResult ? (isBO1 ? match.mapResults[0].rounds2 : mapsWon2) : null
+
+  return (
+    <div className="w-full h-full rounded-lg border border-slate-700 overflow-hidden bg-slate-900 shadow-md text-xs">
+      {/* Team 1 row */}
+      <div className={`flex items-center justify-between px-2.5 h-1/2 border-b border-slate-700/60 ${team1Won ? 'bg-green-950/50' : ''}`}>
+        <span className={`font-semibold truncate flex-1 ${team1Won ? 'text-green-300' : 'text-slate-200'}`}>
+          {team1Won && <span className="mr-1 text-green-400">›</span>}{t1}
+        </span>
+        <span className={`font-bold ml-2 w-5 text-right tabular-nums ${team1Won ? 'text-green-300' : score1 !== null ? 'text-slate-400' : 'text-slate-700'}`}>
+          {score1 !== null ? score1 : '–'}
+        </span>
+      </div>
+      {/* Team 2 row */}
+      <div className={`flex items-center justify-between px-2.5 h-1/2 ${team2Won ? 'bg-green-950/50' : ''}`}>
+        <span className={`font-semibold truncate flex-1 ${team2Won ? 'text-green-300' : 'text-slate-200'}`}>
+          {team2Won && <span className="mr-1 text-green-400">›</span>}{t2}
+        </span>
+        <span className={`font-bold ml-2 w-5 text-right tabular-nums ${team2Won ? 'text-green-300' : score2 !== null ? 'text-slate-400' : 'text-slate-700'}`}>
+          {score2 !== null ? score2 : '–'}
+        </span>
+      </div>
+    </div>
+  )
+}
+
+// TBD placeholder card shown for rounds not yet generated
+function TBDBracketCard() {
+  return (
+    <div className="w-full h-full rounded-lg border border-dashed border-slate-700/40 bg-slate-900/30 text-xs">
+      <div className="flex items-center px-2.5 h-1/2 border-b border-slate-700/30">
+        <span className="text-slate-700 italic text-[11px]">TBD</span>
+      </div>
+      <div className="flex items-center px-2.5 h-1/2">
+        <span className="text-slate-700 italic text-[11px]">TBD</span>
+      </div>
+    </div>
+  )
+}
+
+// BYE card: synthetic match where a top seed advances directly without playing
+function ByeBracketCard({ match }: { match: Match }) {
+  const teamName = match.team1?.name ?? `Team ${match.team1?.teamNumber ?? '?'}`
+  return (
+    <div className="w-full h-full rounded-lg border border-brand-500/30 bg-brand-950/20 text-xs flex flex-col justify-center px-2.5 gap-1">
+      <div className="flex items-center justify-between gap-1">
+        <span className="font-semibold text-slate-200 truncate flex-1">{teamName}</span>
+        <span className="text-[10px] font-bold text-brand-400 shrink-0 bg-brand-500/10 px-1.5 py-0.5 rounded">BYE</span>
+      </div>
+      <span className="text-[10px] text-slate-500 italic">Pasa directo</span>
+    </div>
+  )
+}
+
+function BracketTree({ matches }: { matches: Match[] }) {
+  const isBye = (m: Match) => m.team1Id === m.team2Id
+
+  // Need all matches (real + synthetic byes) to build the correct bracket structure
+  if (matches.length === 0) return null
+
+  // Find the first phase that has any match (real or bye)
+  const firstPhaseIdx = BRACKET_PHASES.findIndex(p => matches.some(m => m.phase === p))
+  if (firstPhaseIdx < 0) return null
+
+  // Build rounds. For the first round, slot count includes bye matches so the
+  // bracket shape is correct (e.g. 6 teams → 4 slots: 2 byes + 2 real).
+  // Subsequent rounds: ceil(prevCount / 2).
+  type RoundDef = { phase: string; label: string; slots: (Match | null)[] }
+  const rounds: RoundDef[] = []
+  let prevCount = 0
+
+  for (let i = firstPhaseIdx; i < BRACKET_PHASES.length; i++) {
+    const phase = BRACKET_PHASES[i]
+    // All matches for this phase (byes included in first round only)
+    const phaseMatches = matches.filter(m => m.phase === phase)
+
+    // First round: count all including byes; later rounds: halve previous
+    const slotCount = i === firstPhaseIdx ? phaseMatches.length : Math.ceil(prevCount / 2)
+    if (slotCount === 0) break
+
+    // Use DB matches when they fill the round exactly; otherwise all-TBD
+    const slots: (Match | null)[] = phaseMatches.length === slotCount
+      ? phaseMatches   // preserves bracket order from the backend
+      : Array<Match | null>(slotCount).fill(null)
+
+    rounds.push({ phase, label: getRoundLabel(slotCount), slots })
+    prevCount = slotCount
+  }
+
+  if (rounds.length === 0) return null
+
+  const numFirstRound = rounds[0].slots.length
+  const totalHeight = FIRST_SLOT * numFirstRound
+  const totalWidth = rounds.length * CARD_W + (rounds.length - 1) * COL_GAP
+
+  function slotH(roundIdx: number) { return FIRST_SLOT * Math.pow(2, roundIdx) }
+  function cardY(roundIdx: number, slotIdx: number) {
+    return slotH(roundIdx) * slotIdx + (slotH(roundIdx) - CARD_H) / 2
+  }
+  function cardX(roundIdx: number) { return roundIdx * (CARD_W + COL_GAP) }
+  function midY(roundIdx: number, slotIdx: number) { return cardY(roundIdx, slotIdx) + CARD_H / 2 }
+
+  return (
+    <div className="overflow-x-auto pb-4">
+      {/* Round labels */}
+      <div className="flex mb-3" style={{ width: totalWidth }}>
+        {rounds.map((r, ri) => (
+          <div
+            key={r.phase}
+            style={{ width: CARD_W, marginLeft: ri === 0 ? 0 : COL_GAP }}
+            className="text-xs font-semibold text-slate-400 uppercase tracking-wider text-center"
+          >
+            {r.label}
+          </div>
+        ))}
+      </div>
+
+      {/* Bracket canvas */}
+      <div style={{ position: 'relative', width: totalWidth, height: totalHeight }}>
+
+        {/* SVG connector lines — always drawn for all rounds */}
+        <svg
+          style={{ position: 'absolute', inset: 0, width: totalWidth, height: totalHeight, overflow: 'visible' }}
+          className="pointer-events-none"
+        >
+          {rounds.slice(0, -1).map((_, ri) => {
+            const nextSlotCount = rounds[ri + 1].slots.length
+            return Array.from({ length: nextSlotCount }, (__, nextIdx) => {
+              const topIdx = nextIdx * 2
+              const botIdx = nextIdx * 2 + 1
+              const x1   = cardX(ri) + CARD_W
+              const x2   = cardX(ri + 1)
+              const xMid = x1 + COL_GAP / 2
+              const yTop  = midY(ri, topIdx)
+              const yBot  = midY(ri, botIdx)
+              const yNext = midY(ri + 1, nextIdx)
+
+              // Dim lines only when both feeding slots are TBD (null)
+              const topSlot = rounds[ri].slots[topIdx]
+              const botSlot = rounds[ri].slots[botIdx]
+              const bothTBD = topSlot === null && botSlot === null
+              const lineColor = bothTBD ? '#1e293b' : '#334155'
+
+              return (
+                <g key={`conn-${ri}-${nextIdx}`}>
+                  <path d={`M ${x1} ${yTop} H ${xMid} V ${yNext}`} fill="none" stroke={lineColor} strokeWidth="1.5" strokeLinejoin="round" />
+                  <path d={`M ${x1} ${yBot} H ${xMid} V ${yNext}`} fill="none" stroke={lineColor} strokeWidth="1.5" strokeLinejoin="round" />
+                  <path d={`M ${xMid} ${yNext} H ${x2}`}           fill="none" stroke={lineColor} strokeWidth="1.5" />
+                </g>
+              )
+            })
+          })}
+        </svg>
+
+        {/* Cards — real match, BYE, or TBD placeholder */}
+        {rounds.map((r, ri) =>
+          r.slots.map((match, si) => (
+            <div
+              key={match ? match.id : `tbd-${ri}-${si}`}
+              style={{
+                position: 'absolute',
+                left: cardX(ri),
+                top: cardY(ri, si),
+                width: CARD_W,
+                height: CARD_H,
+              }}
+            >
+              {match === null
+                ? <TBDBracketCard />
+                : isBye(match)
+                  ? <ByeBracketCard match={match} />
+                  : <BracketMatchCard match={match} />
+              }
+            </div>
+          ))
+        )}
+      </div>
+    </div>
+  )
+}
+
 // ─── MatchCard ───────────────────────────────────────────────────────────────
 
 const PHASE_LABELS: Record<string, string> = {
@@ -139,9 +348,12 @@ function MatchCard({
   onSaved: () => void
 }) {
   const mapsCount = { BO1: 1, BO3: 3, BO5: 5 }[match.format]
+  const isBO1 = match.format === 'BO1'
   const [showForm, setShowForm] = useState(false)
   const [inputMode, setInputMode] = useState<'faceit' | 'manual'>('faceit')
+  // BO1: single string. BO3/BO5: array of urls, one per map played
   const [faceitUrl, setFaceitUrl] = useState('')
+  const [faceitUrls, setFaceitUrls] = useState<string[]>(['', ''])
   const [mapInputs, setMapInputs] = useState(() =>
     Array.from({ length: mapsCount }, () => ({ rounds1: 0, rounds2: 0 }))
   )
@@ -153,13 +365,24 @@ function MatchCard({
         return r ? { rounds1: r.rounds1, rounds2: r.rounds2 } : { rounds1: 0, rounds2: 0 }
       }))
     }
-    if (match.faceitMatchId) setFaceitUrl(`https://www.faceit.com/en/cs2/room/${match.faceitMatchId}`)
+    if (match.faceitMatchId) {
+      const url = `https://www.faceit.com/en/cs2/room/${match.faceitMatchId}`
+      setFaceitUrl(url)
+      setFaceitUrls([url, ''])
+    }
     setShowForm(true)
   }
 
   const faceitMut = useMutation({
-    mutationFn: () => api.post(`/matches/${match.id}/faceit-result`, { faceitMatchUrl: faceitUrl }),
-    onSuccess: () => { setShowForm(false); setFaceitUrl(''); onSaved() },
+    mutationFn: () => {
+      if (isBO1) {
+        return api.post(`/matches/${match.id}/faceit-result`, { faceitMatchUrl: faceitUrl })
+      }
+      // BO3/BO5: send array of filled URLs
+      const filled = faceitUrls.filter(u => u.trim())
+      return api.post(`/matches/${match.id}/faceit-result`, { faceitMatchUrls: filled })
+    },
+    onSuccess: () => { setShowForm(false); setFaceitUrl(''); setFaceitUrls(['', '']); onSaved() },
   })
 
   const manualMut = useMutation({
@@ -173,7 +396,6 @@ function MatchCard({
   const isCompleted = match.status === 'COMPLETED'
   const team1Label = match.team1.name ?? `Team ${match.team1.teamNumber}`
   const team2Label = match.team2.name ?? `Team ${match.team2.teamNumber}`
-  const isBO1 = match.format === 'BO1'
   const hasResults = match.mapResults.length > 0
   const mapsWon1 = match.mapResults.filter(r => r.rounds1 > r.rounds2).length
   const mapsWon2 = match.mapResults.filter(r => r.rounds2 > r.rounds1).length
@@ -276,19 +498,54 @@ function MatchCard({
 
               {inputMode === 'faceit' ? (
                 <div className="space-y-2">
-                  <input
-                    type="text"
-                    value={faceitUrl}
-                    onChange={e => setFaceitUrl(e.target.value)}
-                    placeholder="https://www.faceit.com/en/cs2/room/1-..."
-                    className="input text-xs w-full"
-                  />
+                  {isBO1 ? (
+                    <input
+                      type="text"
+                      value={faceitUrl}
+                      onChange={e => setFaceitUrl(e.target.value)}
+                      placeholder="https://www.faceit.com/en/cs2/room/1-..."
+                      className="input text-xs w-full"
+                    />
+                  ) : (
+                    <div className="space-y-1.5">
+                      <p className="text-xs text-slate-500">Un link por mapa jugado ({match.format})</p>
+                      {faceitUrls.map((url, i) => (
+                        <div key={i} className="flex items-center gap-1.5">
+                          <span className="text-xs text-slate-600 w-8 shrink-0 text-right">M{i + 1}</span>
+                          <input
+                            type="text"
+                            value={url}
+                            onChange={e => setFaceitUrls(prev => prev.map((u, j) => j === i ? e.target.value : u))}
+                            placeholder="https://www.faceit.com/en/cs2/room/1-..."
+                            className="input text-xs flex-1"
+                          />
+                          {faceitUrls.length > 2 && (
+                            <button
+                              onClick={() => setFaceitUrls(prev => prev.filter((_, j) => j !== i))}
+                              className="text-slate-600 hover:text-red-400 text-xs px-1"
+                            >✕</button>
+                          )}
+                        </div>
+                      ))}
+                      {faceitUrls.length < mapsCount && (
+                        <button
+                          onClick={() => setFaceitUrls(prev => [...prev, ''])}
+                          className="text-xs text-slate-500 hover:text-slate-300 underline ml-10"
+                        >
+                          + Agregar mapa {faceitUrls.length + 1}
+                        </button>
+                      )}
+                    </div>
+                  )}
                   {faceitMut.isError && (
                     <p className="text-red-400 text-xs">{(faceitMut.error as any)?.response?.data?.error ?? 'Error al importar'}</p>
                   )}
                   <div className="flex gap-2">
-                    <button onClick={() => faceitMut.mutate()} disabled={faceitMut.isPending || !faceitUrl.trim()}
-                      className="btn-primary text-xs flex-1">
+                    <button
+                      onClick={() => faceitMut.mutate()}
+                      disabled={faceitMut.isPending || (isBO1 ? !faceitUrl.trim() : faceitUrls.every(u => !u.trim()))}
+                      className="btn-primary text-xs flex-1"
+                    >
                       {faceitMut.isPending ? 'Importando...' : 'Importar de FACEIT'}
                     </button>
                     <button onClick={() => setShowForm(false)} className="btn-secondary text-xs">Cancelar</button>
@@ -459,6 +716,333 @@ function StepIndicator({ current, total }: { current: number; total: number }) {
   )
 }
 
+// ─── PlayoffBracketEditor ─────────────────────────────────────────────────────
+
+function computeDefaultSeeds(standings: ZoneStandingsRow[]): string[] {
+  // Collect only advancing teams from each zone with their stats
+  const allAdvancing: { teamId: string; points: number; roundDiff: number; roundsFor: number }[] = []
+  for (const { standings: rows, teamsAdvancing } of standings) {
+    for (const row of rows.slice(0, teamsAdvancing)) {
+      allAdvancing.push({
+        teamId: row.teamId,
+        points: row.points,
+        roundDiff: row.roundDiff,
+        roundsFor: row.roundsFor,
+      })
+    }
+  }
+
+  // Global ranking: best team first, worst last
+  // Tiebreaker: points → round diff → rounds for
+  allAdvancing.sort((a, b) =>
+    b.points - a.points || b.roundDiff - a.roundDiff || b.roundsFor - a.roundsFor
+  )
+
+  return allAdvancing.map(t => t.teamId)
+}
+
+// Same bracket seeding algorithm as the backend bracketSeedOrder().
+// seeds[] is in rank order (index 0 = best seed).
+// Returns pairs of seed indices that will face each other in the first round,
+// in the correct bracket order so top seeds are on opposite halves.
+function getBracketPairs(n: number): Array<[number, number] | [number, null]> {
+  let size = 1
+  while (size < n) size *= 2
+
+  let positions = [1]
+  let current = 1
+  while (current < size) {
+    current *= 2
+    const next: number[] = []
+    for (const p of positions) {
+      next.push(p)
+      next.push(current + 1 - p)
+    }
+    positions = next
+  }
+
+  const pairs: Array<[number, number] | [number, null]> = []
+  for (let i = 0; i < positions.length; i += 2) {
+    const idx1 = positions[i] - 1     // 0-indexed into seeds[]
+    const idx2 = positions[i + 1] - 1
+    const real1 = idx1 < n
+    const real2 = idx2 < n
+    if (!real1 && !real2) continue
+    if (!real2) pairs.push([idx1, null]) // bye
+    else        pairs.push([idx1, idx2])
+  }
+  return pairs
+}
+
+function PlayoffBracketEditor({
+  standings,
+  tournamentId,
+  onGenerated,
+}: {
+  standings: ZoneStandingsRow[]
+  tournamentId: string
+  onGenerated: () => void
+}) {
+  const [seeds, setSeeds] = useState<string[]>(() => computeDefaultSeeds(standings))
+  const [selected, setSelected] = useState<number | null>(null)
+
+  // Build team info map — include ALL teams for label lookup, rank reflects zone position
+  const teamInfo = new Map<string, { name: string; zone: number; rank: number; advancing: boolean }>()
+  standings.forEach(({ zone, teamsAdvancing, standings: rows }) => {
+    rows.forEach((row, idx) => {
+      teamInfo.set(row.teamId, {
+        name: row.name ?? `Team ${row.teamNumber}`,
+        zone,
+        rank: idx + 1,
+        advancing: idx < teamsAdvancing,
+      })
+    })
+  })
+
+  function handleSlotClick(idx: number) {
+    if (selected === null) {
+      setSelected(idx)
+      return
+    }
+    if (selected === idx) {
+      setSelected(null)
+      return
+    }
+    // Swap the two slots
+    setSeeds(prev => {
+      const next = [...prev]
+      ;[next[selected], next[idx]] = [next[idx], next[selected]]
+      return next
+    })
+    setSelected(null)
+  }
+
+  const generateMut = useMutation({
+    mutationFn: () => api.post('/matches/generate-playoffs', { tournamentId, orderedTeamIds: seeds }),
+    onSuccess: () => onGenerated(),
+  })
+
+  const pairs = getBracketPairs(seeds.length)
+  const phaseLabel = getRoundLabel(pairs.filter(([,b]) => b !== null).length)
+
+  return (
+    <div className="space-y-5 max-w-lg">
+      <div className="flex items-center justify-between">
+        <div>
+          <h3 className="font-semibold text-slate-200">Configurar cruces del playoff</h3>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Hacé click en dos equipos para intercambiar su posición en el bracket.
+          </p>
+        </div>
+        <button
+          onClick={() => setSeeds(computeDefaultSeeds(standings))}
+          className="text-xs text-slate-400 hover:text-slate-200 underline"
+        >
+          Restablecer
+        </button>
+      </div>
+
+      {/* Matchup cards */}
+      <div className="space-y-2">
+        <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">{phaseLabel}</p>
+        {pairs.map(([aIdx, bIdx], i) => {
+          const aId = seeds[aIdx]
+          const aInfo = teamInfo.get(aId)
+          const bInfo = bIdx !== null ? teamInfo.get(seeds[bIdx]) : null
+          const isBye = bIdx === null
+
+          return (
+            <div key={i} className="card flex items-center gap-3 py-3">
+              <span className="text-xs text-slate-600 w-5 shrink-0 text-center">{i + 1}</span>
+
+              {/* Team A slot */}
+              <button
+                onClick={() => !isBye && handleSlotClick(aIdx)}
+                className={`flex-1 flex items-center gap-2 px-3 py-2 rounded-lg border transition-colors text-left
+                  ${selected === aIdx
+                    ? 'border-brand-500 bg-brand-950/40 ring-1 ring-brand-500'
+                    : selected !== null && !isBye
+                      ? 'border-slate-600 bg-slate-800 hover:border-brand-600'
+                      : 'border-slate-700 bg-slate-800 hover:border-slate-500'
+                  }`}
+              >
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-semibold text-slate-100 truncate">{aInfo?.name ?? aId}</p>
+                  <p className="text-xs text-slate-500">Zona {aInfo?.zone} · {aInfo?.rank}°</p>
+                </div>
+              </button>
+
+              {isBye ? (
+                <div className="flex-1 flex items-center px-3 py-2 rounded-lg border border-dashed border-slate-700/40 bg-slate-900/30">
+                  <p className="text-xs text-slate-600 italic">Pasa directo (bye)</p>
+                </div>
+              ) : (
+                <>
+                  <span className="text-xs font-bold text-slate-600 shrink-0">VS</span>
+                  <button
+                    onClick={() => handleSlotClick(bIdx!)}
+                    className={`flex-1 flex items-center gap-2 px-3 py-2 rounded-lg border transition-colors text-left
+                      ${selected === bIdx
+                        ? 'border-brand-500 bg-brand-950/40 ring-1 ring-brand-500'
+                        : selected !== null
+                          ? 'border-slate-600 bg-slate-800 hover:border-brand-600'
+                          : 'border-slate-700 bg-slate-800 hover:border-slate-500'
+                      }`}
+                  >
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-semibold text-slate-100 truncate">{bInfo?.name ?? seeds[bIdx!]}</p>
+                      <p className="text-xs text-slate-500">Zona {bInfo?.zone} · {bInfo?.rank}°</p>
+                    </div>
+                  </button>
+                </>
+              )}
+            </div>
+          )
+        })}
+      </div>
+
+      {generateMut.isError && (
+        <p className="text-red-400 text-sm">{(generateMut.error as any)?.response?.data?.error ?? 'Error al generar el bracket'}</p>
+      )}
+
+      <button
+        onClick={() => generateMut.mutate()}
+        disabled={generateMut.isPending}
+        className="btn-primary w-full"
+      >
+        {generateMut.isPending ? 'Generando...' : '⚡ Confirmar y generar bracket'}
+      </button>
+    </div>
+  )
+}
+
+// ─── PremadeTeamReview ────────────────────────────────────────────────────────
+
+function PremadeTeamReview({
+  tournamentId,
+  registrations,
+  allPlayers,
+  onBack,
+  onNext,
+  onDeleted,
+}: {
+  tournamentId: string
+  registrations: any[]
+  allPlayers: PoolPlayer[]
+  onBack: () => void
+  onNext: () => void
+  onDeleted: () => void
+}) {
+  const [confirmingId, setConfirmingId] = useState<string | null>(null)
+
+  const deleteMut = useMutation({
+    mutationFn: (registrationId: string) =>
+      api.delete(`/tournaments/${tournamentId}/registrations/${registrationId}`),
+    onSuccess: () => { setConfirmingId(null); onDeleted() },
+  })
+
+  return (
+    <div className="space-y-4 max-w-lg">
+      <div className="flex items-center justify-between flex-wrap gap-2">
+        <h2 className="text-base font-semibold text-slate-200">
+          Paso 2 — Equipos inscriptos ({allPlayers.length})
+        </h2>
+        <div className="flex items-center gap-2">
+          <button onClick={onBack} className="btn-secondary text-sm">← Volver</button>
+          <button onClick={onNext} disabled={allPlayers.length < 2} className="btn-primary text-sm">
+            Siguiente →
+          </button>
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        {allPlayers.map((captain, i) => {
+          const reg = registrations.find((r: any) => r.user?.id === captain.id)
+          const teamName = reg?.faceitTeamName ?? `Team ${captain.steamUsername}`
+          const avgElo = reg?.faceitTeamAvgElo ?? null
+          const isConfirming = confirmingId === reg?.id
+
+          return (
+            <div
+              key={captain.id}
+              className={`flex items-center gap-3 p-3 rounded-lg border transition-colors
+                ${isConfirming ? 'bg-red-950/40 border-red-700' : 'bg-slate-800 border-slate-700'}`}
+            >
+              <span className="text-xs font-bold text-slate-500 w-5 shrink-0">{i + 1}</span>
+
+              {captain.steamAvatar
+                ? <img src={captain.steamAvatar} alt="" className="w-8 h-8 rounded-full shrink-0" />
+                : <div className="w-8 h-8 rounded-full bg-slate-700 shrink-0 flex items-center justify-center text-slate-500 text-xs">?</div>}
+
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold text-slate-100 truncate">{teamName}</p>
+                <p className="text-xs text-slate-500 truncate">cap. {captain.steamUsername}</p>
+              </div>
+
+              {avgElo != null && !isConfirming && (
+                <div className="shrink-0 text-right">
+                  <div className="text-sm font-bold text-brand-400 leading-none">{avgElo}</div>
+                  <div className="text-[10px] text-slate-500 mt-0.5">avg elo</div>
+                </div>
+              )}
+
+              {isConfirming ? (
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <span className="text-xs text-red-400">¿Eliminar?</span>
+                  <button
+                    onClick={() => deleteMut.mutate(reg.id)}
+                    disabled={deleteMut.isPending}
+                    className="text-xs px-2 py-1 rounded bg-red-700 hover:bg-red-600 text-white font-medium"
+                  >
+                    {deleteMut.isPending ? '...' : 'Sí'}
+                  </button>
+                  <button
+                    onClick={() => setConfirmingId(null)}
+                    className="text-xs px-2 py-1 rounded bg-slate-700 hover:bg-slate-600 text-slate-300"
+                  >
+                    No
+                  </button>
+                </div>
+              ) : (
+                <button
+                  onClick={() => setConfirmingId(reg?.id ?? null)}
+                  className="shrink-0 w-7 h-7 flex items-center justify-center rounded-full
+                    text-slate-600 hover:text-red-400 hover:bg-red-950/40 transition-colors text-sm"
+                  title="Eliminar equipo"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+          )
+        })}
+      </div>
+
+      {allPlayers.length < 2 && (
+        <p className="text-xs text-yellow-400">Se necesitan al menos 2 equipos para continuar.</p>
+      )}
+    </div>
+  )
+}
+
+// ─── GeneratePlayoffsButton ──────────────────────────────────────────────────
+
+function GeneratePlayoffsButton({ tournamentId, onGenerated }: { tournamentId: string; onGenerated: () => void }) {
+  const mut = useMutation({
+    mutationFn: () => api.post('/matches/generate-playoffs', { tournamentId }),
+    onSuccess: () => onGenerated(),
+  })
+  return (
+    <button
+      onClick={() => mut.mutate()}
+      disabled={mut.isPending}
+      className="btn-primary text-sm mx-auto"
+    >
+      {mut.isPending ? 'Generando...' : '⚡ Generar bracket de playoffs'}
+    </button>
+  )
+}
+
 // ─── CloseTournamentButton ───────────────────────────────────────────────────
 
 function CloseTournamentButton({
@@ -523,7 +1107,8 @@ export function DraftRoomPage() {
   const [playerSearch, setPlayerSearch] = useState('')
 
   // ── Play view state ───────────────────────────────────────────────────────
-  const [activeTab, setActiveTab] = useState<'zonas' | 'bracket' | 'stats'>('zonas')
+  const [activeTab, setActiveTab] = useState<'grupos' | 'bracket' | 'stats'>('grupos')
+  const [activeZone, setActiveZone] = useState(0)
 
   // ── Queries ───────────────────────────────────────────────────────────────
   const { data: tournament, isLoading } = useQuery({
@@ -539,7 +1124,7 @@ export function DraftRoomPage() {
     refetchInterval: 15_000,
   })
 
-  const { data: standings = [] } = useQuery<{ zone: number; standings: ZoneStanding[] }[]>({
+  const { data: standings = [] } = useQuery<ZoneStandingsRow[]>({
     queryKey: ['standings', tournamentId],
     queryFn: () => api.get(`/tournaments/${tournamentId}/standings`).then(r => r.data),
     enabled: tournament?.status === 'ONGOING' || tournament?.status === 'COMPLETED',
@@ -556,10 +1141,11 @@ export function DraftRoomPage() {
   // ── Setup mutation ────────────────────────────────────────────────────────
   const setupMutation = useMutation({
     mutationFn: () => {
-      const _isGroupStage = tournament?.type === 'GROUP_STAGE'
-      const _isPremade = tournament?.format === 'PREMADE'
+      // Use cache so we never mis-detect PREMADE (stale closure would send teams: [] and fail)
+      const t = queryClient.getQueryData<typeof tournament>(['tournament', tournamentId])
+      const _isGroupStage = t?.type === 'GROUP_STAGE'
+      const _isPremade = t?.format === 'PREMADE'
       if (_isPremade) {
-        // Backend auto-builds teams from confirmed registrations
         return api.post(`/tournaments/${tournamentId}/draft/setup-and-generate`, {
           zones: _isGroupStage ? zoneConfigs : undefined,
         })
@@ -675,6 +1261,8 @@ export function DraftRoomPage() {
 
   const activeDraggingPlayer = allPlayers.find(p => p.id === activePlayerId)
 
+  const pageTitle = tournament?.format === 'PREMADE' ? 'Configuración de zonas' : 'Sala de Draft'
+
   // ── ONGOING: Play view ────────────────────────────────────────────────────
   if (isOngoing) {
     const groupMatches = matches.filter(m => m.phase === 'GROUP')
@@ -688,6 +1276,9 @@ export function DraftRoomPage() {
       queryClient.invalidateQueries({ queryKey: ['tournament', tournamentId] })
       queryClient.invalidateQueries({ queryKey: ['player-stats', tournamentId] })
     }
+
+    // Pick a sensible default tab when the component first enters ongoing state
+    const effectiveTab = (activeTab === 'grupos' && !isGroupStage) ? 'bracket' : activeTab
 
     return (
       <div className="space-y-4">
@@ -712,36 +1303,79 @@ export function DraftRoomPage() {
 
         {/* Tabs */}
         <div className="flex gap-0 border-b border-slate-700">
-          {(['zonas', 'bracket', 'stats'] as const).map(tab => (
+          {isGroupStage && (
             <button
-              key={tab}
-              onClick={() => setActiveTab(tab)}
+              onClick={() => setActiveTab('grupos')}
               className={`px-5 py-2 text-sm font-medium transition-colors ${
-                activeTab === tab
+                effectiveTab === 'grupos'
                   ? 'text-brand-400 border-b-2 border-brand-500'
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
-              {tab === 'zonas' ? 'Zonas' : tab === 'bracket' ? 'Bracket' : 'Estadísticas'}
+              Zonas
+            </button>
+          )}
+          {(['bracket', 'stats'] as const).map(tab => (
+            <button
+              key={tab}
+              onClick={() => setActiveTab(tab)}
+              className={`px-5 py-2 text-sm font-medium transition-colors ${
+                effectiveTab === tab
+                  ? 'text-brand-400 border-b-2 border-brand-500'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              {tab === 'bracket' ? 'Playoffs' : 'Estadísticas'}
             </button>
           ))}
         </div>
 
-        {/* ── Zonas tab ──────────────────────────────────────────────────── */}
-        {activeTab === 'zonas' && (
-          <div className="space-y-10">
-            {standings.length > 0 ? (
-              standings.map(({ zone, standings: rows }) => {
-                const zoneTeamIds = new Set(rows.map(r => r.teamId))
-                const zoneMatches = groupMatches.filter(
-                  m => zoneTeamIds.has(m.team1Id) || zoneTeamIds.has(m.team2Id)
-                )
+        {/* ── Grupos tab ─────────────────────────────────────────────────── */}
+        {effectiveTab === 'grupos' && isGroupStage && (
+          <div className="space-y-4">
+            {standings.length === 0 && groupMatches.length === 0 ? (
+              <div className="card text-center py-8 text-slate-500">
+                No hay fase de grupos para este torneo.
+              </div>
+            ) : standings.length > 0 ? (() => {
+              const safeZone = Math.min(activeZone, standings.length - 1)
+              const { zone, standings: rows, teamsAdvancing } = standings[safeZone]
+              const zoneTeamIds = new Set(rows.map(r => r.teamId))
+              const zoneMatches = groupMatches.filter(
+                m => zoneTeamIds.has(m.team1Id) || zoneTeamIds.has(m.team2Id)
+              )
+              const completedInZone = zoneMatches.filter(m => m.status === 'COMPLETED').length
 
-                return (
-                  <div key={zone} className="space-y-4">
-                    <h2 className="text-base font-semibold text-slate-200 border-b border-slate-700 pb-2">
-                      Zona {zone}
-                    </h2>
+              return (
+                <>
+                  {/* Zone tab pills */}
+                  {standings.length > 1 && (
+                    <div className="flex gap-2 flex-wrap">
+                      {standings.map(({ zone: z }, idx) => (
+                        <button
+                          key={z}
+                          onClick={() => setActiveZone(idx)}
+                          className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors ${
+                            idx === safeZone
+                              ? 'bg-brand-600 text-white'
+                              : 'bg-slate-800 text-slate-400 hover:text-slate-200 hover:bg-slate-700'
+                          }`}
+                        >
+                          Zona {z}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Zone content */}
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <h2 className="text-base font-semibold text-slate-200">Zona {zone}</h2>
+                      <span className="text-xs text-slate-500">
+                        {completedInZone}/{zoneMatches.length} partidos completados
+                      </span>
+                    </div>
+
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
                       {/* Standings */}
                       <div className="card self-start">
@@ -760,27 +1394,37 @@ export function DraftRoomPage() {
                             </tr>
                           </thead>
                           <tbody>
-                            {rows.map((row, i) => (
-                              <tr
-                                key={row.teamId}
-                                className={i < rows.length - 1 ? 'border-b border-slate-800' : ''}
-                              >
-                                <td className="py-1.5 font-medium text-slate-200">
-                                  {row.name ?? `Team ${row.teamNumber}`}
-                                </td>
-                                <td className="text-center text-slate-400">{row.played}</td>
-                                <td className="text-center text-green-400">{row.won}</td>
-                                <td className="text-center text-red-400">{row.lost}</td>
-                                <td className={`text-center font-medium ${
-                                  row.roundDiff > 0 ? 'text-green-400'
-                                  : row.roundDiff < 0 ? 'text-red-400'
-                                  : 'text-slate-400'
-                                }`}>
-                                  {row.roundDiff > 0 ? '+' : ''}{row.roundDiff}
-                                </td>
-                                <td className="text-center font-bold text-yellow-300">{row.points}</td>
-                              </tr>
-                            ))}
+                            {rows.map((row, i) => {
+                              const isAdvancing = i < teamsAdvancing
+                              const isLastAdvancing = i === teamsAdvancing - 1
+                              return (
+                                <tr
+                                  key={row.teamId}
+                                  className={[
+                                    isLastAdvancing ? 'border-b-2 border-green-700' : i < rows.length - 1 ? 'border-b border-slate-800' : '',
+                                    isAdvancing ? 'bg-green-950/20' : '',
+                                  ].join(' ')}
+                                >
+                                  <td className="py-1.5 font-medium text-slate-200 flex items-center gap-1.5">
+                                    {isAdvancing && (
+                                      <span className="w-1.5 h-1.5 rounded-full bg-green-500 shrink-0" />
+                                    )}
+                                    {row.name ?? `Team ${row.teamNumber}`}
+                                  </td>
+                                  <td className="text-center text-slate-400">{row.played}</td>
+                                  <td className="text-center text-green-400">{row.won}</td>
+                                  <td className="text-center text-red-400">{row.lost}</td>
+                                  <td className={`text-center font-medium ${
+                                    row.roundDiff > 0 ? 'text-green-400'
+                                    : row.roundDiff < 0 ? 'text-red-400'
+                                    : 'text-slate-400'
+                                  }`}>
+                                    {row.roundDiff > 0 ? '+' : ''}{row.roundDiff}
+                                  </td>
+                                  <td className="text-center font-bold text-yellow-300">{row.points}</td>
+                                </tr>
+                              )
+                            })}
                           </tbody>
                         </table>
                       </div>
@@ -801,61 +1445,72 @@ export function DraftRoomPage() {
                       </div>
                     </div>
                   </div>
-                )
-              })
-            ) : groupMatches.length === 0 ? (
-              <div className="card text-center py-8 text-slate-500">
-                No hay fase de grupos para este torneo.
-              </div>
-            ) : null}
+                </>
+              )
+            })() : null}
           </div>
         )}
 
         {/* ── Bracket tab ────────────────────────────────────────────────── */}
-        {activeTab === 'bracket' && (
+        {effectiveTab === 'bracket' && (
           <div className="space-y-6">
             {playoffMatches.length === 0 ? (
-              <div className="card text-center py-10 space-y-2">
-                <p className="text-slate-400 font-medium">Bracket pendiente</p>
-                <p className="text-slate-600 text-sm">
-                  Se generará automáticamente cuando se completen todos los partidos de zonas.
-                </p>
-              </div>
+              user?.isAdmin && groupMatches.length > 0 && groupMatches.every(m => m.status === 'COMPLETED') && standings.length > 0 ? (
+                <PlayoffBracketEditor
+                  standings={standings}
+                  tournamentId={tournamentId!}
+                  onGenerated={invalidateAll}
+                />
+              ) : (
+                <div className="card text-center py-10 space-y-2">
+                  <p className="text-slate-400 font-medium">Bracket pendiente</p>
+                  <p className="text-slate-600 text-sm">
+                    Se generará cuando se completen todos los partidos de zonas.
+                  </p>
+                </div>
+              )
             ) : (
-              (['ELIMINATION', 'SEMI_FINAL', 'FINAL'] as const).map(phase => {
-                const phaseMatches = playoffMatches.filter(m => m.phase === phase)
-                if (phaseMatches.length === 0) return null
-                return (
-                  <div key={phase} className="space-y-3">
-                    <h2 className="text-base font-semibold text-slate-300 border-b border-slate-700 pb-2">
-                      {PHASE_LABELS[phase]}
-                    </h2>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      {phaseMatches.map(m => (
-                        <MatchCard
-                          key={m.id}
-                          match={m}
-                          isAdmin={user?.isAdmin ?? false}
-                          onSaved={invalidateAll}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                )
-              })
+              <div className="space-y-6">
+                {/* Visual bracket tree */}
+                <BracketTree matches={playoffMatches} />
+
+                {/* Detailed match cards for result entry (admin) or result viewing */}
+                <div className="border-t border-slate-700 pt-5 space-y-5">
+                  <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Detalle de partidos</h3>
+                  {BRACKET_PHASES.map(phase => {
+                    const phaseMatches = playoffMatches.filter(m => m.phase === phase && m.team1Id !== m.team2Id)
+                    if (phaseMatches.length === 0) return null
+                    return (
+                      <div key={phase} className="space-y-3">
+                        <h4 className="text-sm font-semibold text-slate-300">
+                          {getRoundLabel(phaseMatches.length)}
+                        </h4>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                          {phaseMatches.map(m => (
+                            <MatchCard
+                              key={m.id}
+                              match={m}
+                              isAdmin={user?.isAdmin ?? false}
+                              onSaved={invalidateAll}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
             )}
           </div>
         )}
 
         {/* ── Stats tab ──────────────────────────────────────────────────── */}
-        {activeTab === 'stats' && (
+        {effectiveTab === 'stats' && (
           <DraftPlayerStatsTable stats={playerStats} />
         )}
       </div>
     )
   }
-
-  const pageTitle = tournament?.format === 'PREMADE' ? 'Configuración de zonas' : 'Sala de Draft'
 
   // ── Non-admin waiting view ────────────────────────────────────────────────
   if (!user?.isAdmin) {
@@ -892,10 +1547,16 @@ export function DraftRoomPage() {
 
           {isGroupStage ? (
             <div className="card space-y-3">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between flex-wrap gap-2">
                 <span className="text-xs text-slate-400">
-                  Total de equipos:{' '}
-                  <span className="font-bold text-slate-200">{totalTeams}</span>
+                  Total de equipos configurados:{' '}
+                  <span className={`font-bold ${totalTeams === Math.floor(allPlayers.length / 5) ? 'text-green-400' : 'text-yellow-400'}`}>
+                    {totalTeams}
+                  </span>
+                  {' '}/ {Math.floor(allPlayers.length / 5)} disponibles
+                </span>
+                <span className="text-xs text-slate-500">
+                  {allPlayers.length} jugadores inscriptos
                 </span>
               </div>
 
@@ -996,43 +1657,17 @@ export function DraftRoomPage() {
       )}
 
       {/* ────────────────────────────────────────────────────────────────── */}
-      {/* Step 2: Premade — revisión de equipos inscriptos (read-only)       */}
+      {/* Step 2: Premade — revisión de equipos inscriptos                  */}
       {/* ────────────────────────────────────────────────────────────────── */}
       {wizardStep === 2 && isPremade && (
-        <div className="space-y-4 max-w-lg">
-          <div className="flex items-center justify-between flex-wrap gap-2">
-            <h2 className="text-base font-semibold text-slate-200">Paso 2 — Equipos inscriptos</h2>
-            <div className="flex items-center gap-2">
-              <button onClick={() => setWizardStep(1)} className="btn-secondary text-sm">← Volver</button>
-              <button onClick={() => setWizardStep(3)} className="btn-primary text-sm">Siguiente →</button>
-            </div>
-          </div>
-          <div className="space-y-2">
-            {allPlayers.map((captain, i) => {
-              const reg = (tournament?.registrations ?? []).find((r: any) => r.user?.id === captain.id)
-              const teamName = reg?.faceitTeamName ?? `Team ${captain.steamUsername}`
-              const avgElo = reg?.faceitTeamAvgElo ?? null
-              return (
-                <div key={captain.id} className="flex items-center gap-3 p-3 rounded-lg bg-slate-800 border border-slate-700">
-                  <span className="text-xs font-bold text-slate-500 w-5 shrink-0">{i + 1}</span>
-                  {captain.steamAvatar
-                    ? <img src={captain.steamAvatar} alt="" className="w-8 h-8 rounded-full shrink-0" />
-                    : <div className="w-8 h-8 rounded-full bg-slate-700 shrink-0 flex items-center justify-center text-slate-500">🛡</div>}
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold text-slate-100 truncate">{teamName}</p>
-                    <p className="text-xs text-slate-500 truncate">cap. {captain.steamUsername}</p>
-                  </div>
-                  {avgElo != null && (
-                    <div className="shrink-0 text-right">
-                      <div className="text-sm font-bold text-brand-400 leading-none">{avgElo}</div>
-                      <div className="text-[10px] text-slate-500 mt-0.5">avg elo</div>
-                    </div>
-                  )}
-                </div>
-              )
-            })}
-          </div>
-        </div>
+        <PremadeTeamReview
+          tournamentId={tournamentId!}
+          registrations={tournament?.registrations ?? []}
+          allPlayers={allPlayers}
+          onBack={() => setWizardStep(1)}
+          onNext={() => setWizardStep(3)}
+          onDeleted={() => queryClient.invalidateQueries({ queryKey: ['tournament', tournamentId] })}
+        />
       )}
 
       {/* ────────────────────────────────────────────────────────────────── */}

@@ -211,6 +211,34 @@ tournamentsRouter.delete('/:id/register', requireAuth, async (req: AuthRequest, 
   res.json({ ok: true })
 })
 
+// DELETE /api/tournaments/:id/registrations/:registrationId [ADMIN]
+tournamentsRouter.delete('/:id/registrations/:registrationId', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
+  const registration = await prisma.tournamentRegistration.findUnique({
+    where: { id: req.params.registrationId },
+  })
+  if (!registration || registration.tournamentId !== req.params.id) {
+    return res.status(404).json({ error: 'Registration not found' })
+  }
+
+  await prisma.tournamentRegistration.delete({ where: { id: registration.id } })
+
+  // Promote first waitlisted to confirmed
+  if (registration.status === 'CONFIRMED') {
+    const firstWaitlisted = await prisma.tournamentRegistration.findFirst({
+      where: { tournamentId: req.params.id, status: 'WAITLISTED' },
+      orderBy: { registeredAt: 'asc' },
+    })
+    if (firstWaitlisted) {
+      await prisma.tournamentRegistration.update({
+        where: { id: firstWaitlisted.id },
+        data: { status: 'CONFIRMED' },
+      })
+    }
+  }
+
+  res.json({ ok: true })
+})
+
 // GET /api/tournaments/:id/registrations [ADMIN]
 tournamentsRouter.get('/:id/registrations', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
   const registrations = await prisma.tournamentRegistration.findMany({
@@ -272,7 +300,7 @@ tournamentsRouter.get('/:id/standings', optionalAuth, async (req: AuthRequest, r
       b.points - a.points || b.roundDiff - a.roundDiff || b.roundsFor - a.roundsFor
     )
 
-    return { zone: zone.zoneNumber, standings: teamStandings }
+    return { zone: zone.zoneNumber, teamsAdvancing: zone.teamsAdvancing ?? 1, standings: teamStandings }
   })
 
   res.json(standings)
@@ -340,6 +368,28 @@ tournamentsRouter.post('/:id/close', requireAuth, requireAdmin, async (req: Auth
       data: { status: 'COMPLETED', completedAt: new Date() },
     }),
   ])
+
+  res.json({ ok: true })
+})
+
+// DELETE /api/tournaments/:id [ADMIN]
+tournamentsRouter.delete('/:id', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
+  const tournament = await prisma.tournament.findUnique({ where: { id: req.params.id } })
+  if (!tournament) return res.status(404).json({ error: 'Tournament not found' })
+
+  // Delete all related data in FK-safe order (Postgres checks constraints per statement)
+  // PlayerMatchStats/MapResults → Matches → TeamMembers → Teams → Zones → Registrations → Medals → Tournament
+  await prisma.$transaction(async (tx) => {
+    await tx.playerMatchStat.deleteMany({ where: { match: { tournamentId: tournament.id } } })
+    await tx.mapResult.deleteMany({ where: { match: { tournamentId: tournament.id } } })
+    await tx.match.deleteMany({ where: { tournamentId: tournament.id } })
+    await tx.teamMember.deleteMany({ where: { team: { tournamentId: tournament.id } } })
+    await tx.draftTeam.deleteMany({ where: { tournamentId: tournament.id } })
+    await tx.zone.deleteMany({ where: { tournamentId: tournament.id } })
+    await tx.tournamentRegistration.deleteMany({ where: { tournamentId: tournament.id } })
+    await tx.medal.deleteMany({ where: { tournamentId: tournament.id } })
+    await tx.tournament.delete({ where: { id: tournament.id } })
+  })
 
   res.json({ ok: true })
 })

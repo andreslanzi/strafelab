@@ -35,6 +35,11 @@ export function initSocket(httpServer: HttpServer) {
   })
 
   io.on('connection', (socket) => {
+    // Auto-join matchmaking personal room for authenticated users
+    if (socket.data.userId) {
+      socket.join(`matchmaking:${socket.data.userId}`)
+    }
+
     socket.on('client:join', async (tournamentId) => {
       socket.join(`tournament:${tournamentId}`)
 

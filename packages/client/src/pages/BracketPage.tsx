@@ -44,12 +44,12 @@ export function BracketPage() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Bracket</h1>
+        <h1 className="text-2xl font-bold">Playoffs</h1>
         <div className="flex rounded-lg overflow-hidden border border-slate-700">
           {(['bracket', 'stats'] as const).map(t => (
             <button key={t} onClick={() => setActiveTab(t)}
               className={`px-4 py-2 text-sm transition-colors ${activeTab === t ? 'bg-brand-600 text-white' : 'text-slate-400 hover:text-slate-100'}`}>
-              {t === 'bracket' ? 'Bracket' : 'Estadísticas'}
+              {t === 'bracket' ? 'Playoffs' : 'Estadísticas'}
             </button>
           ))}
         </div>

@@ -7,6 +7,8 @@ import { TournamentNewPage } from './pages/TournamentNewPage'
 import { DraftRoomPage } from './pages/DraftRoomPage'
 import { BracketPage } from './pages/BracketPage'
 import { ProfilePage } from './pages/ProfilePage'
+import { MatchmakingPage } from './pages/MatchmakingPage'
+import { PaymentResultPage } from './pages/PaymentResultPage'
 
 export default function App() {
   return (
@@ -20,6 +22,8 @@ export default function App() {
         <Route path="/tournaments/:id/bracket" element={<BracketPage />} />
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/profile/:steamId" element={<ProfilePage />} />
+        <Route path="/matchmaking" element={<MatchmakingPage />} />
+        <Route path="/payments/result" element={<PaymentResultPage />} />
       </Route>
     </Routes>
   )

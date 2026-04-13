@@ -1,8 +1,9 @@
 import { useDraggable } from '@dnd-kit/core'
 import type { DraftTeam } from '@drxft/shared'
 import { FaceitLevelBadge } from '../FaceitBadge'
+import { ROLE_LABELS, ROLE_COLORS, type PlayerRole } from '@drxft/shared'
 
-type Player = DraftTeam['captain']
+type Player = DraftTeam['captain'] & { primaryRole?: PlayerRole | null }
 
 interface Props {
   player: Player
@@ -35,6 +36,11 @@ export function PlayerCard({ player, draggable, onPick }: Props) {
         <p className="text-sm font-medium text-slate-100 truncate">{player.steamUsername}</p>
         {player.faceitNickname && (
           <p className="text-xs text-slate-500 truncate">{player.faceitNickname}</p>
+        )}
+        {player.primaryRole && (
+          <span className={`text-[10px] px-1.5 py-0 rounded-full border font-medium mt-0.5 inline-block ${ROLE_COLORS[player.primaryRole]}`}>
+            {ROLE_LABELS[player.primaryRole]}
+          </span>
         )}
       </div>
       {player.faceitLevel && (

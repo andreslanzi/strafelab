@@ -1,0 +1,579 @@
+import { useState, useEffect } from 'react'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { api } from '../lib/api'
+import { useAuth } from '../hooks/useAuth'
+import { socket } from '../lib/socket'
+import {
+  TIER_LABELS, TIER_COLORS, MODE_LABELS, ACCEPT_TIMEOUT_MS,
+  type QueueMode, type MatchmakingTier, type MatchmakingParticipant,
+  ROLE_LABELS, ROLE_COLORS, type PlayerRole,
+} from '@drxft/shared'
+import { FaceitLevelBadge } from '../components/FaceitBadge'
+import { getTierFromLevel } from '../lib/matchmaking'
+
+// ── Types ─────────────────────────────────────────────────────────────────────
+
+type QueueStatus =
+  | { inQueue: false; activeMatch: null }
+  | { inQueue: false; activeMatch: any }
+  | { inQueue: true; position: number; total: number; mode: QueueMode; tier: MatchmakingTier }
+
+// ── Role badge ────────────────────────────────────────────────────────────────
+
+function RoleBadge({ role }: { role: string | null }) {
+  if (!role) return null
+  return (
+    <span className={`text-[10px] px-1.5 py-0 rounded-full border font-medium ${ROLE_COLORS[role as PlayerRole]}`}>
+      {ROLE_LABELS[role as PlayerRole] ?? role}
+    </span>
+  )
+}
+
+// ── Player row in team display ────────────────────────────────────────────────
+
+function ParticipantRow({ p, isCaptain }: { p: MatchmakingParticipant; isCaptain: boolean }) {
+  return (
+    <div className={`flex items-center gap-2 px-3 py-2 rounded-lg ${isCaptain ? 'bg-brand-900/40 border border-brand-700/40' : 'bg-slate-800/60'}`}>
+      {p.user.steamAvatar
+        ? <img src={p.user.steamAvatar} className="w-7 h-7 rounded-full shrink-0" alt="" />
+        : <div className="w-7 h-7 rounded-full bg-slate-700 shrink-0" />
+      }
+      <div className="flex-1 min-w-0">
+        <p className="text-sm font-medium text-slate-100 truncate">
+          {isCaptain && <span className="text-brand-400 text-xs mr-1">C</span>}
+          {p.user.steamUsername}
+        </p>
+        {p.user.faceitNickname && <p className="text-xs text-slate-500 truncate">{p.user.faceitNickname}</p>}
+        <RoleBadge role={p.user.primaryRole} />
+      </div>
+      {p.user.faceitLevel && (
+        <FaceitLevelBadge level={p.user.faceitLevel} elo={p.user.faceitElo} size="sm" />
+      )}
+      {p.accepted !== undefined && (
+        <span className={`text-xs font-bold ${p.accepted ? 'text-green-400' : 'text-slate-600'}`}>
+          {p.accepted ? '✓' : '…'}
+        </span>
+      )}
+    </div>
+  )
+}
+
+// ── Match Found Modal ─────────────────────────────────────────────────────────
+
+function MatchFoundModal({
+  matchId,
+  team1,
+  team2,
+  prizePool,
+  entryFee,
+  acceptedCount,
+  totalCount,
+  onAccept,
+  onDecline,
+  isPending,
+}: {
+  matchId: string
+  team1: MatchmakingParticipant[]
+  team2: MatchmakingParticipant[]
+  prizePool: number
+  entryFee: number
+  acceptedCount: number
+  totalCount: number
+  onAccept: () => void
+  onDecline: () => void
+  isPending: boolean
+}) {
+  const [timeLeft, setTimeLeft] = useState(Math.floor(ACCEPT_TIMEOUT_MS / 1000))
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setTimeLeft(t => {
+        if (t <= 1) { clearInterval(interval); return 0 }
+        return t - 1
+      })
+    }, 1000)
+    return () => clearInterval(interval)
+  }, [])
+
+  const teamElo = (team: MatchmakingParticipant[]) =>
+    team.length > 0 ? Math.round(team.reduce((s, p) => s + (p.user.faceitElo ?? 0), 0) / team.length) : 0
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+      <div className="bg-slate-900 border border-brand-700 rounded-2xl shadow-2xl w-full max-w-2xl space-y-4 p-6">
+        {/* Header */}
+        <div className="flex items-center justify-between">
+          <h2 className="text-xl font-bold text-brand-400">Partida encontrada</h2>
+          <div className="text-center">
+            <div className={`text-2xl font-bold tabular-nums ${timeLeft <= 10 ? 'text-red-400' : 'text-slate-200'}`}>
+              {timeLeft}s
+            </div>
+            <div className="text-xs text-slate-500">para aceptar</div>
+          </div>
+        </div>
+
+        {/* Prize */}
+        <div className="flex gap-4 text-center bg-slate-800 rounded-lg px-4 py-2">
+          <div>
+            <div className="text-xs text-slate-500">Entrada</div>
+            <div className="text-yellow-400 font-bold">{entryFee.toLocaleString()} coins</div>
+          </div>
+          <div className="flex-1">
+            <div className="text-xs text-slate-500">Premio total</div>
+            <div className="text-green-400 font-bold text-lg">{prizePool.toLocaleString()} coins</div>
+          </div>
+          <div>
+            <div className="text-xs text-slate-500">Aceptaron</div>
+            <div className="text-slate-200 font-bold">{acceptedCount}/{totalCount}</div>
+          </div>
+        </div>
+
+        {/* Teams */}
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-xs text-slate-400 px-1">
+              <span className="font-semibold uppercase tracking-wider">Equipo 1</span>
+              <span className="text-slate-500">ELO avg {teamElo(team1).toLocaleString()}</span>
+            </div>
+            {team1.map((p, i) => <ParticipantRow key={p.userId} p={p} isCaptain={i === 0} />)}
+          </div>
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-xs text-slate-400 px-1">
+              <span className="font-semibold uppercase tracking-wider">Equipo 2</span>
+              <span className="text-slate-500">ELO avg {teamElo(team2).toLocaleString()}</span>
+            </div>
+            {team2.map((p, i) => <ParticipantRow key={p.userId} p={p} isCaptain={i === 0} />)}
+          </div>
+        </div>
+
+        {/* Actions */}
+        <div className="flex gap-3 pt-2">
+          <button
+            onClick={onAccept}
+            disabled={isPending || timeLeft === 0}
+            className="flex-1 btn-primary text-base py-3 disabled:opacity-50"
+          >
+            {isPending ? 'Aceptando...' : 'Aceptar'}
+          </button>
+          <button
+            onClick={onDecline}
+            disabled={isPending}
+            className="px-6 btn-secondary border-red-700 text-red-400 hover:bg-red-900/20"
+          >
+            Rechazar
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ── Active match view ─────────────────────────────────────────────────────────
+
+function ActiveMatchView({ match, userId, onAbandon, isAbandoning }: { match: any; userId: string; onAbandon: () => void; isAbandoning: boolean }) {
+  const [confirmAbandon, setConfirmAbandon] = useState(false)
+  const team1 = match.participants.filter((p: any) => p.team === 1)
+  const team2 = match.participants.filter((p: any) => p.team === 2)
+
+  const myTeam: 1 | 2 | null = match.participants.find((p: any) => p.userId === userId)?.team ?? null
+  const opposingTeamSize = myTeam ? match.participants.filter((p: any) => p.team !== myTeam).length : 0
+  const perOpponent = opposingTeamSize > 0 ? Math.floor(match.prizePool / opposingTeamSize) : 0
+
+  return (
+    <div className="card space-y-4">
+      <div className="flex items-center justify-between">
+        <h2 className="font-semibold text-slate-200">Partido en curso</h2>
+        <span className={`text-xs px-2 py-0.5 rounded-full border ${
+          match.status === 'WAITING_ACCEPT'
+            ? 'text-yellow-400 border-yellow-500/30 bg-yellow-500/10'
+            : 'text-green-400 border-green-500/30 bg-green-500/10'
+        }`}>
+          {match.status === 'WAITING_ACCEPT' ? 'Esperando aceptación' : 'En juego'}
+        </span>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-1.5">
+          <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider px-1">Equipo 1</p>
+          {team1.map((p: any, i: number) => <ParticipantRow key={p.userId} p={p} isCaptain={i === 0} />)}
+        </div>
+        <div className="space-y-1.5">
+          <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider px-1">Equipo 2</p>
+          {team2.map((p: any, i: number) => <ParticipantRow key={p.userId} p={p} isCaptain={i === 0} />)}
+        </div>
+      </div>
+      <div className="text-center pt-2 border-t border-slate-700">
+        <p className="text-sm text-slate-400">Jugá en el HUB de FACEIT. El resultado se importará automáticamente.</p>
+        <p className="text-xs text-slate-600 mt-1">Premio: <span className="text-green-400 font-bold">{match.prizePool?.toLocaleString()} coins</span></p>
+      </div>
+
+      {match.status === 'IN_PROGRESS' && (
+        <div className="border-t border-slate-700 pt-3">
+          {!confirmAbandon ? (
+            <button
+              onClick={() => setConfirmAbandon(true)}
+              className="btn-secondary text-sm w-full border-red-800 text-red-400 hover:bg-red-900/20"
+            >
+              Abandonar partida
+            </button>
+          ) : (
+            <div className="space-y-3">
+              <div className="rounded-lg border border-red-800 bg-red-900/10 p-3 space-y-1.5 text-xs">
+                <p className="font-semibold text-red-400">¿Seguro que querés abandonar?</p>
+                <p className="text-slate-400">
+                  Si abandonás, el partido se cancela y el equipo rival recibe el pozo completo:
+                  <span className="text-yellow-400 font-bold"> {perOpponent.toLocaleString()} coins</span> por jugador.
+                </p>
+                <p className="text-slate-500">
+                  Tus <span className="text-slate-300 font-medium">{match.entryFee?.toLocaleString()} coins</span> de entrada no serán reembolsadas.
+                </p>
+              </div>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => setConfirmAbandon(false)}
+                  className="flex-1 btn-secondary text-sm"
+                >
+                  Volver
+                </button>
+                <button
+                  onClick={onAbandon}
+                  disabled={isAbandoning}
+                  className="flex-1 btn-secondary text-sm border-red-700 text-red-400 hover:bg-red-900/20 disabled:opacity-50"
+                >
+                  {isAbandoning ? 'Abandonando...' : 'Sí, abandonar'}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ── History ───────────────────────────────────────────────────────────────────
+
+function MatchHistory({ userId }: { userId: string }) {
+  const { data: history = [] } = useQuery({
+    queryKey: ['matchmaking-history'],
+    queryFn: () => api.get('/matchmaking/matches/history').then(r => r.data),
+  })
+
+  if (history.length === 0) return (
+    <div className="card text-center py-8 text-slate-500 text-sm">No hay partidas registradas aún.</div>
+  )
+
+  return (
+    <div className="card space-y-2">
+      <h2 className="font-semibold text-slate-200 text-sm uppercase tracking-wider">Historial</h2>
+      <div className="space-y-2">
+        {history.map((m: any) => {
+          const myTeam = m.participants.find((p: any) => p.userId === userId)?.team
+          const isWinner = m.winnerTeam === myTeam
+          const prizePerWinner = myTeam ? Math.floor(m.prizePool / (m.participants.length / 2)) : 0
+          return (
+            <div key={m.id} className="flex items-center justify-between px-3 py-2 rounded-lg bg-slate-800 text-sm">
+              <div>
+                <span className="text-slate-300">{MODE_LABELS[m.mode as QueueMode]}</span>
+                <span className={`ml-2 text-xs px-1.5 py-0 rounded-full border ${TIER_COLORS[m.tier as MatchmakingTier]}`}>
+                  {m.tier}
+                </span>
+              </div>
+              <div className="text-right">
+                {m.status === 'COMPLETED' ? (
+                  <span className={isWinner ? 'text-green-400 font-bold' : 'text-red-400'}>
+                    {isWinner ? `+${prizePerWinner.toLocaleString()}` : `-${m.entryFee.toLocaleString()}`} coins
+                  </span>
+                ) : (
+                  <span className="text-slate-500">Cancelada</span>
+                )}
+              </div>
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+// ── Main Page ─────────────────────────────────────────────────────────────────
+
+export function MatchmakingPage() {
+  const { user } = useAuth()
+  const queryClient = useQueryClient()
+  const [selectedMode, setSelectedMode] = useState<QueueMode>('SOLO_5V5')
+  const [faceitTeamId, setFaceitTeamId] = useState('')
+  const [matchFound, setMatchFound] = useState<any | null>(null)
+  const [acceptedCount, setAcceptedCount] = useState(0)
+  const [accepted, setAccepted] = useState(false)
+  const [queueError, setQueueError] = useState<string | null>(null)
+
+  const { data: faceitTeams = [], isLoading: loadingTeams } = useQuery<{ teamId: string; name: string; avatar: string | null }[]>({
+    queryKey: ['faceit-teams'],
+    queryFn: () => api.get('/faceit/my-teams').then(r => r.data),
+    enabled: !!user && selectedMode === 'PREMADE_5V5',
+    retry: false,
+  })
+
+  const tier = user?.faceitLevel ? getTierFromLevel(user.faceitLevel) : null
+
+  const { data: status, refetch: refetchStatus } = useQuery<QueueStatus>({
+    queryKey: ['matchmaking-status'],
+    queryFn: () => api.get('/matchmaking/queue/status').then(r => r.data),
+    refetchInterval: 5000,
+    enabled: !!user,
+  })
+
+  const joinMutation = useMutation({
+    mutationFn: ({ mode, teamId }: { mode: QueueMode; teamId?: string }) =>
+      api.post('/matchmaking/queue/join', { mode, faceitTeamId: teamId || undefined }),
+    onSuccess: () => { setQueueError(null); refetchStatus() },
+    onError: (e: any) => setQueueError(e.response?.data?.error ?? 'Error al entrar en cola'),
+  })
+
+  const leaveMutation = useMutation({
+    mutationFn: () => api.delete('/matchmaking/queue/leave'),
+    onSuccess: () => refetchStatus(),
+  })
+
+  const acceptMutation = useMutation({
+    mutationFn: (matchId: string) => api.post(`/matchmaking/matches/${matchId}/accept`),
+    onSuccess: () => setAccepted(true),
+  })
+
+  const declineMutation = useMutation({
+    mutationFn: (matchId: string) => api.post(`/matchmaking/matches/${matchId}/decline`),
+    onSuccess: () => { setMatchFound(null); refetchStatus() },
+  })
+
+  const abandonMutation = useMutation({
+    mutationFn: (matchId: string) => api.post(`/matchmaking/matches/${matchId}/abandon`),
+    onSuccess: () => {
+      refetchStatus()
+      queryClient.invalidateQueries({ queryKey: ['me'] })
+    },
+  })
+
+  // Socket events
+  useEffect(() => {
+    if (!socket.connected) socket.connect()
+
+    socket.on('matchmaking:match_found', (payload) => {
+      setMatchFound(payload)
+      setAcceptedCount(0)
+      setAccepted(false)
+      refetchStatus()
+    })
+    socket.on('matchmaking:accept_update', ({ accepted: n }) => {
+      setAcceptedCount(n)
+    })
+    socket.on('matchmaking:match_start', () => {
+      setMatchFound(null)
+      refetchStatus()
+      queryClient.invalidateQueries({ queryKey: ['matchmaking-status'] })
+      queryClient.invalidateQueries({ queryKey: ['me'] })
+    })
+    socket.on('matchmaking:match_cancelled', () => {
+      setMatchFound(null)
+      setAccepted(false)
+      refetchStatus()
+    })
+    socket.on('matchmaking:match_completed', () => {
+      queryClient.invalidateQueries({ queryKey: ['matchmaking-status'] })
+      queryClient.invalidateQueries({ queryKey: ['matchmaking-history'] })
+      queryClient.invalidateQueries({ queryKey: ['profile'] })
+    })
+    return () => {
+      socket.off('matchmaking:match_found')
+      socket.off('matchmaking:accept_update')
+      socket.off('matchmaking:match_start')
+      socket.off('matchmaking:match_cancelled')
+      socket.off('matchmaking:match_completed')
+    }
+  }, [queryClient, refetchStatus])
+
+  if (!user) {
+    return (
+      <div className="text-center py-16">
+        <p className="text-slate-400 mb-4">Iniciá sesión para acceder al matchmaking.</p>
+        <a href="/auth/steam" className="btn-primary">Login con Steam</a>
+      </div>
+    )
+  }
+
+  const inQueue = status?.inQueue
+  const activeMatch = !inQueue && status && 'activeMatch' in status ? status.activeMatch : null
+  const totalInMatch = matchFound ? matchFound.team1.length + matchFound.team2.length : 0
+
+  const modes: { mode: QueueMode; players: string; desc: string }[] = [
+    { mode: 'SOLO_1V1', players: '1v1', desc: 'Duelo individual' },
+    { mode: 'SOLO_5V5', players: '5v5', desc: 'Mix balanceado por ELO' },
+    { mode: 'PREMADE_5V5', players: '5v5', desc: 'Tu equipo de FACEIT' },
+  ]
+
+  return (
+    <div className="max-w-2xl space-y-5">
+      {/* Match found modal */}
+      {matchFound && !accepted && (
+        <MatchFoundModal
+          matchId={matchFound.matchId}
+          team1={matchFound.team1}
+          team2={matchFound.team2}
+          prizePool={matchFound.prizePool}
+          entryFee={matchFound.entryFee}
+          acceptedCount={acceptedCount}
+          totalCount={totalInMatch}
+          onAccept={() => acceptMutation.mutate(matchFound.matchId)}
+          onDecline={() => declineMutation.mutate(matchFound.matchId)}
+          isPending={acceptMutation.isPending || declineMutation.isPending}
+        />
+      )}
+
+      {/* Header */}
+      <div>
+        <h1 className="text-2xl font-bold">Matchmaking</h1>
+        <p className="text-slate-400 text-sm mt-1">Jugá partidas pagadas contra jugadores de tu nivel.</p>
+      </div>
+
+      {/* Tier info */}
+      <div className="card flex items-center gap-4">
+        <div className="flex-1">
+          <p className="text-xs text-slate-500 uppercase tracking-wider mb-1">Tu nivel</p>
+          {tier ? (
+            <span className={`text-sm font-bold px-3 py-1 rounded-full border ${TIER_COLORS[tier]}`}>
+              {TIER_LABELS[tier]}
+            </span>
+          ) : (
+            <span className="text-slate-500 text-sm">Sin datos FACEIT</span>
+          )}
+        </div>
+        <div className="text-right">
+          <div className="text-xs text-slate-500">Balance</div>
+          <div className="text-yellow-400 font-bold text-lg">{user.coins?.toLocaleString() ?? 0} coins</div>
+        </div>
+      </div>
+
+      {/* Requirements notice */}
+      <div className="card border-slate-700 bg-slate-800/40 text-xs text-slate-400 space-y-1 py-3">
+        <p className="font-semibold text-slate-300">Requisitos para jugar:</p>
+        <p>• Cuenta FACEIT con <span className="text-slate-200">300+ partidas</span></p>
+        <p>• Cuenta Steam con <span className="text-slate-200">más de 3 años</span> de antigüedad</p>
+        <p>• Mínimo <span className="text-yellow-400 font-bold">1.000 coins</span> para entrar</p>
+      </div>
+
+      {/* Active match */}
+      {activeMatch && (
+        <ActiveMatchView
+          match={activeMatch}
+          userId={user.id}
+          onAbandon={() => abandonMutation.mutate(activeMatch.id)}
+          isAbandoning={abandonMutation.isPending}
+        />
+      )}
+
+      {/* Queue status */}
+      {inQueue && status && 'position' in status && (
+        <div className="card space-y-3">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="font-semibold text-slate-200">En cola — {MODE_LABELS[status.mode]}</p>
+              <p className="text-sm text-slate-400">
+                Posición <span className="text-slate-200 font-bold">#{status.position}</span> de {status.total} jugadores
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
+              <span className="text-xs text-green-400">Buscando</span>
+            </div>
+          </div>
+          <button
+            onClick={() => leaveMutation.mutate()}
+            disabled={leaveMutation.isPending}
+            className="btn-secondary text-sm w-full border-red-800 text-red-400 hover:bg-red-900/20"
+          >
+            Salir de la cola
+          </button>
+        </div>
+      )}
+
+      {/* Mode selector (only when not in queue and no active match) */}
+      {!inQueue && !activeMatch && (
+        <div className="space-y-3">
+          <h2 className="font-semibold text-slate-200">Elegí el modo</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {modes.map(({ mode, players, desc }) => (
+              <button
+                key={mode}
+                onClick={() => { setSelectedMode(mode); setFaceitTeamId('') }}
+                className={`card text-left transition-colors cursor-pointer ${
+                  selectedMode === mode
+                    ? 'border-brand-500 bg-brand-900/20'
+                    : 'border-slate-700 hover:border-slate-600'
+                }`}
+              >
+                <div className="text-lg font-bold text-slate-100">{players}</div>
+                <div className="text-sm text-slate-300">{MODE_LABELS[mode]}</div>
+                <div className="text-xs text-slate-500 mt-1">{desc}</div>
+                <div className="mt-2 text-xs">
+                  <span className="text-yellow-400 font-bold">1.000 coins</span>
+                  <span className="text-slate-500"> entrada</span>
+                </div>
+              </button>
+            ))}
+          </div>
+
+          {/* PREMADE: team selector */}
+          {selectedMode === 'PREMADE_5V5' && (
+            <div className="card border-slate-600 bg-slate-800/60 space-y-2">
+              <label className="text-xs font-semibold text-slate-300 uppercase tracking-wider">
+                Equipo de FACEIT
+              </label>
+              {loadingTeams ? (
+                <p className="text-slate-500 text-sm">Cargando equipos...</p>
+              ) : faceitTeams.length === 0 ? (
+                <p className="text-slate-500 text-sm">
+                  No tenés equipos de CS2 en FACEIT, o tu cuenta FACEIT no está vinculada.
+                </p>
+              ) : (
+                <select
+                  className="input w-full"
+                  value={faceitTeamId}
+                  onChange={e => setFaceitTeamId(e.target.value)}
+                >
+                  <option value="">— Elegir equipo —</option>
+                  {faceitTeams.map(t => (
+                    <option key={t.teamId} value={t.teamId}>{t.name}</option>
+                  ))}
+                </select>
+              )}
+            </div>
+          )}
+
+          {queueError && (
+            <div className="card border-red-800 bg-red-900/10 text-red-400 text-sm py-3">
+              {queueError}
+            </div>
+          )}
+
+          <button
+            onClick={() => joinMutation.mutate({
+              mode: selectedMode,
+              teamId: selectedMode === 'PREMADE_5V5' ? faceitTeamId : undefined,
+            })}
+            disabled={
+              joinMutation.isPending ||
+              !tier ||
+              (user.coins ?? 0) < 1000 ||
+              (selectedMode === 'PREMADE_5V5' && !faceitTeamId)
+            }
+            className="btn-primary w-full text-base py-3 disabled:opacity-50"
+          >
+            {joinMutation.isPending ? 'Entrando...' : `Buscar partida — ${MODE_LABELS[selectedMode]}`}
+          </button>
+        </div>
+      )}
+
+      {/* History */}
+      {user && <MatchHistory userId={user.id} />}
+    </div>
+  )
+}

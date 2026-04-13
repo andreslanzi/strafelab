@@ -3,6 +3,7 @@ import express from 'express'
 import cors from 'cors'
 import cookieParser from 'cookie-parser'
 import { createServer } from 'http'
+import path from 'path'
 import { initSocket } from './socket'
 import { authRouter } from './routes/auth'
 import { usersRouter } from './routes/users'
@@ -10,25 +11,45 @@ import { tournamentsRouter } from './routes/tournaments'
 import { draftRouter } from './routes/draft'
 import { matchesRouter } from './routes/matches'
 import { faceitRouter } from './routes/faceit'
+import { matchmakingRouter } from './routes/matchmaking'
+import { paymentsRouter } from './routes/payments'
 import { startFaceitSyncJob } from './jobs/faceitSync'
 
 const app = express()
 const httpServer = createServer(app)
+const isProd = process.env.NODE_ENV === 'production'
 
-app.use(cors({
-  origin: process.env.CLIENT_URL || 'http://localhost:5173',
-  credentials: true,
-}))
+// In dev, allow Vite dev server origin. In prod, same-origin so CORS is only
+// needed if you ever move to a separate frontend domain.
+if (!isProd) {
+  app.use(cors({
+    origin: process.env.CLIENT_URL || 'http://localhost:5173',
+    credentials: true,
+  }))
+}
+
 app.use(express.json())
 app.use(cookieParser())
 
-// Routes
+// API Routes
 app.use('/auth', authRouter)
 app.use('/api/users', usersRouter)
 app.use('/api/tournaments', tournamentsRouter)
 app.use('/api/tournaments', draftRouter)
 app.use('/api/matches', matchesRouter)
 app.use('/api/faceit', faceitRouter)
+app.use('/api/matchmaking', matchmakingRouter)
+app.use('/api/payments', paymentsRouter)
+
+// Serve React build in production
+if (isProd) {
+  const clientDist = path.join(__dirname, '../../client/dist')
+  app.use(express.static(clientDist))
+  // SPA fallback — all non-API routes return index.html
+  app.get('*', (_req, res) => {
+    res.sendFile(path.join(clientDist, 'index.html'))
+  })
+}
 
 // Socket.io
 initSocket(httpServer)

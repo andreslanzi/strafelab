@@ -114,23 +114,19 @@ export function TournamentDetailPage() {
       )}
 
       {/* Format */}
-      <div className="card space-y-2">
+      <div className="card space-y-3">
         <h2 className="font-semibold text-slate-200">Formato</h2>
-        <div className="grid grid-cols-2 gap-2 text-sm text-slate-400">
+        <div className="space-y-2 text-sm text-slate-400">
           {tournament.formatGroupStage && (
             <div className="flex justify-between">
               <span>Fase de grupos</span>
               <span className="text-slate-200">{FORMAT_LABELS[tournament.formatGroupStage]}</span>
             </div>
           )}
-          {tournament.registrationDeadline && (
-            <div className="flex justify-between col-span-2">
-              <span>Cierre de inscripción</span>
-              <span className="text-slate-200">
-                {new Date(tournament.registrationDeadline).toLocaleString('es-AR', {
-                  dateStyle: 'medium', timeStyle: 'short',
-                })}
-              </span>
+          {tournament.formatElimination && (
+            <div className="flex justify-between">
+              <span>Rondas eliminatorias</span>
+              <span className="text-slate-200">{FORMAT_LABELS[tournament.formatElimination]}</span>
             </div>
           )}
           <div className="flex justify-between">
@@ -141,6 +137,16 @@ export function TournamentDetailPage() {
             <span>Final</span>
             <span className="text-slate-200">{FORMAT_LABELS[tournament.formatFinal]}</span>
           </div>
+          {tournament.registrationDeadline && (
+            <div className="flex justify-between pt-1 border-t border-slate-700">
+              <span>Cierre de inscripción</span>
+              <span className="text-slate-200">
+                {new Date(tournament.registrationDeadline).toLocaleString('es-AR', {
+                  dateStyle: 'medium', timeStyle: 'short',
+                })}
+              </span>
+            </div>
+          )}
         </div>
       </div>
 
@@ -375,6 +381,20 @@ function DraftPlayerCard({ reg }: { reg: RegistrationWithUser }) {
 
 function AdminPanel({ tournamentId, tournament }: { tournamentId: string; tournament: any }) {
   const queryClient = useQueryClient()
+  const [editOpen, setEditOpen] = useState(false)
+  const [editForm, setEditForm] = useState({
+    name: tournament.name ?? '',
+    format: tournament.format ?? 'DRAFT',
+    type: tournament.type ?? 'GROUP_STAGE',
+    minPlayers: tournament.minPlayers ?? 10,
+    maxPlayers: tournament.maxPlayers ?? 20,
+    coinsWinner: tournament.coinsWinner ?? 0,
+    coinsRunnerUp: tournament.coinsRunnerUp ?? 0,
+    formatGroupStage: tournament.formatGroupStage ?? '',
+    formatElimination: tournament.formatElimination ?? '',
+    formatSemiFinal: tournament.formatSemiFinal ?? 'BO3',
+    formatFinal: tournament.formatFinal ?? 'BO3',
+  })
 
   const openRegistrationMutation = useMutation({
     mutationFn: () => api.put(`/tournaments/${tournamentId}`, { status: 'REGISTRATION_OPEN' }),
@@ -385,6 +405,40 @@ function AdminPanel({ tournamentId, tournament }: { tournamentId: string; tourna
     mutationFn: () => api.post(`/tournaments/${tournamentId}/close`),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', tournamentId] }),
   })
+
+  const deleteTournamentMutation = useMutation({
+    mutationFn: () => api.delete(`/tournaments/${tournamentId}`),
+    onSuccess: () => { window.location.href = '/tournaments' },
+  })
+
+  const editMutation = useMutation({
+    mutationFn: (data: Record<string, any>) => api.put(`/tournaments/${tournamentId}`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tournament', tournamentId] })
+      setEditOpen(false)
+    },
+  })
+
+  const canEdit = tournament.status === 'UPCOMING' || tournament.status === 'REGISTRATION_OPEN'
+  const isPremade = editForm.format === 'PREMADE'
+
+  function handleEditSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    const payload: Record<string, any> = {
+      name: editForm.name,
+      format: editForm.format,
+      type: editForm.type,
+      minPlayers: Number(editForm.minPlayers),
+      maxPlayers: Number(editForm.maxPlayers),
+      coinsWinner: Number(editForm.coinsWinner),
+      coinsRunnerUp: Number(editForm.coinsRunnerUp),
+      formatSemiFinal: editForm.formatSemiFinal,
+      formatFinal: editForm.formatFinal,
+      formatGroupStage: editForm.formatGroupStage || null,
+      formatElimination: editForm.formatElimination || null,
+    }
+    editMutation.mutate(payload)
+  }
 
   return (
     <div className="card border-brand-700 space-y-3">
@@ -415,7 +469,208 @@ function AdminPanel({ tournamentId, tournament }: { tournamentId: string; tourna
             Cerrar torneo
           </button>
         )}
+        <button
+          onClick={() => {
+            if (confirm(`¿Eliminar el torneo "${tournament.name}"? Esta acción no se puede deshacer.`)) {
+              if (confirm('Confirmación final: se eliminarán todos los partidos, equipos e inscripciones. ¿Continuar?')) {
+                deleteTournamentMutation.mutate()
+              }
+            }
+          }}
+          disabled={deleteTournamentMutation.isPending}
+          className="btn-secondary text-sm border-red-800 text-red-400 hover:bg-red-900/20 disabled:opacity-50"
+        >
+          {deleteTournamentMutation.isPending ? 'Eliminando...' : 'Eliminar torneo'}
+        </button>
+        {canEdit && (
+          <button
+            onClick={() => {
+              setEditForm({
+                name: tournament.name ?? '',
+                format: tournament.format ?? 'DRAFT',
+                type: tournament.type ?? 'GROUP_STAGE',
+                minPlayers: tournament.minPlayers ?? 10,
+                maxPlayers: tournament.maxPlayers ?? 20,
+                coinsWinner: tournament.coinsWinner ?? 0,
+                coinsRunnerUp: tournament.coinsRunnerUp ?? 0,
+                formatGroupStage: tournament.formatGroupStage ?? '',
+                formatElimination: tournament.formatElimination ?? '',
+                formatSemiFinal: tournament.formatSemiFinal ?? 'BO3',
+                formatFinal: tournament.formatFinal ?? 'BO3',
+              })
+              setEditOpen(v => !v)
+            }}
+            className="btn-secondary text-sm"
+          >
+            {editOpen ? 'Cancelar edición' : 'Editar torneo'}
+          </button>
+        )}
       </div>
+
+      {editOpen && canEdit && (
+        <form onSubmit={handleEditSubmit} className="space-y-3 pt-2 border-t border-brand-700">
+          <p className="text-xs text-zinc-400">Editar configuración del torneo</p>
+
+          {/* Nombre */}
+          <div>
+            <label className="block text-xs text-zinc-400 mb-1">Nombre</label>
+            <input
+              className="input w-full text-sm"
+              value={editForm.name}
+              onChange={e => setEditForm(f => ({ ...f, name: e.target.value }))}
+              required
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            {/* Formato */}
+            <div>
+              <label className="block text-xs text-zinc-400 mb-1">Formato</label>
+              <select
+                className="input w-full text-sm"
+                value={editForm.format}
+                onChange={e => setEditForm(f => ({ ...f, format: e.target.value }))}
+              >
+                <option value="DRAFT">Draft</option>
+                <option value="PREMADE">Premade</option>
+              </select>
+            </div>
+
+            {/* Tipo de bracket */}
+            <div>
+              <label className="block text-xs text-zinc-400 mb-1">Tipo de bracket</label>
+              <select
+                className="input w-full text-sm"
+                value={editForm.type}
+                onChange={e => setEditForm(f => ({ ...f, type: e.target.value }))}
+              >
+                <option value="GROUP_STAGE">Fase de grupos + Playoff</option>
+                <option value="DIRECT_ELIMINATION">Eliminación directa</option>
+              </select>
+            </div>
+
+            {/* Min */}
+            <div>
+              <label className="block text-xs text-zinc-400 mb-1">
+                {isPremade ? 'Mín. equipos' : 'Mín. jugadores'}
+              </label>
+              <input
+                type="number"
+                className="input w-full text-sm"
+                value={editForm.minPlayers}
+                onChange={e => setEditForm(f => ({ ...f, minPlayers: Number(e.target.value) }))}
+                min={2}
+              />
+            </div>
+
+            {/* Max */}
+            <div>
+              <label className="block text-xs text-zinc-400 mb-1">
+                {isPremade ? 'Máx. equipos' : 'Máx. jugadores'}
+              </label>
+              <input
+                type="number"
+                className="input w-full text-sm"
+                value={editForm.maxPlayers}
+                onChange={e => setEditForm(f => ({ ...f, maxPlayers: Number(e.target.value) }))}
+                min={2}
+              />
+            </div>
+
+            {/* Coins winner */}
+            <div>
+              <label className="block text-xs text-zinc-400 mb-1">Coins ganador (total)</label>
+              <input
+                type="number"
+                className="input w-full text-sm"
+                value={editForm.coinsWinner}
+                onChange={e => setEditForm(f => ({ ...f, coinsWinner: Number(e.target.value) }))}
+                min={0}
+              />
+            </div>
+
+            {/* Coins runner-up */}
+            <div>
+              <label className="block text-xs text-zinc-400 mb-1">Coins runner-up (total)</label>
+              <input
+                type="number"
+                className="input w-full text-sm"
+                value={editForm.coinsRunnerUp}
+                onChange={e => setEditForm(f => ({ ...f, coinsRunnerUp: Number(e.target.value) }))}
+                min={0}
+              />
+            </div>
+          </div>
+
+          {/* Formatos de partidos */}
+          <div className="space-y-2">
+            <p className="text-xs text-zinc-500 uppercase tracking-wider">Formatos de partidos</p>
+            <div className="grid grid-cols-2 gap-3">
+              {editForm.type === 'GROUP_STAGE' && (
+                <div>
+                  <label className="block text-xs text-zinc-400 mb-1">Fase de grupos</label>
+                  <select
+                    className="input w-full text-sm"
+                    value={editForm.formatGroupStage}
+                    onChange={e => setEditForm(f => ({ ...f, formatGroupStage: e.target.value }))}
+                  >
+                    <option value="">— sin cambio —</option>
+                    <option value="BO1">BO1</option>
+                    <option value="BO3">BO3</option>
+                  </select>
+                </div>
+              )}
+              <div>
+                <label className="block text-xs text-zinc-400 mb-1">Eliminación</label>
+                <select
+                  className="input w-full text-sm"
+                  value={editForm.formatElimination}
+                  onChange={e => setEditForm(f => ({ ...f, formatElimination: e.target.value }))}
+                >
+                  <option value="">— sin cambio —</option>
+                  <option value="BO1">BO1</option>
+                  <option value="BO3">BO3</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs text-zinc-400 mb-1">Semifinal</label>
+                <select
+                  className="input w-full text-sm"
+                  value={editForm.formatSemiFinal}
+                  onChange={e => setEditForm(f => ({ ...f, formatSemiFinal: e.target.value }))}
+                >
+                  <option value="BO1">BO1</option>
+                  <option value="BO3">BO3</option>
+                  <option value="BO5">BO5</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs text-zinc-400 mb-1">Final</label>
+                <select
+                  className="input w-full text-sm"
+                  value={editForm.formatFinal}
+                  onChange={e => setEditForm(f => ({ ...f, formatFinal: e.target.value }))}
+                >
+                  <option value="BO1">BO1</option>
+                  <option value="BO3">BO3</option>
+                  <option value="BO5">BO5</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={editMutation.isPending}
+            className="btn-primary text-sm w-full"
+          >
+            {editMutation.isPending ? 'Guardando...' : 'Guardar cambios'}
+          </button>
+          {editMutation.isError && (
+            <p className="text-xs text-red-400">Error al guardar. Intentá de nuevo.</p>
+          )}
+        </form>
+      )}
     </div>
   )
 }
