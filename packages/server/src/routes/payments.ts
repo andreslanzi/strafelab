@@ -98,7 +98,7 @@ paymentsRouter.post('/webhook', async (req: Request, res: Response) => {
     const paymentApi = new Payment(client)
     const mpPayment = await paymentApi.get({ id: data.id })
 
-    const preferenceId = mpPayment.preference_id
+    const preferenceId = (mpPayment as any).preference_id as string | null | undefined
     const status = mpPayment.status
     const mpId = String(mpPayment.id)
 
