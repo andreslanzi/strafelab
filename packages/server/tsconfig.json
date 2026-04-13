@@ -3,17 +3,15 @@
     "target": "ES2022",
     "module": "CommonJS",
     "lib": ["ES2022"],
+    "rootDir": "./src",
     "outDir": "./dist",
     "strict": true,
     "noImplicitAny": false,
     "esModuleInterop": true,
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
-    "resolveJsonModule": true,
-    "paths": {
-      "@drxft/shared": ["../shared/src/index.ts"]
-    }
+    "resolveJsonModule": true
   },
-  "include": ["src/**/*", "../shared/src/**/*"],
+  "include": ["src/**/*"],
   "exclude": ["node_modules", "dist", "src/scripts"]
 }
