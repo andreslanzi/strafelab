@@ -170,14 +170,47 @@ function MatchFoundModal({
 
 // ── Active match view ─────────────────────────────────────────────────────────
 
+const FACEIT_QUEUE_URLS: Record<string, string> = {
+  SOLO_1V1: 'https://www.faceit.com/en/club/b13db4cd-aeae-44d4-a2ec-5a873066a3cd/queue/301e2793-a607-41c4-8d5f-1f7a94497e88/chat',
+  SOLO_5V5: 'https://www.faceit.com/en/club/b13db4cd-aeae-44d4-a2ec-5a873066a3cd/queue/71b5a63d-5897-49e9-a08e-d800ac97fcb3/chat',
+  PREMADE_5V5: 'https://www.faceit.com/en/club/b13db4cd-aeae-44d4-a2ec-5a873066a3cd/queue/b54265a1-ba70-47e5-a56f-8bbf9f37939c/chat',
+}
+
 function ActiveMatchView({ match, userId, onAbandon, isAbandoning }: { match: any; userId: string; onAbandon: () => void; isAbandoning: boolean }) {
   const [confirmAbandon, setConfirmAbandon] = useState(false)
+  const [finishRequestCount, setFinishRequestCount] = useState(0)
+  const [iRequested, setIRequested] = useState(false)
+  const [isRequestingFinish, setIsRequestingFinish] = useState(false)
+
   const team1 = match.participants.filter((p: any) => p.team === 1)
   const team2 = match.participants.filter((p: any) => p.team === 2)
 
   const myTeam: 1 | 2 | null = match.participants.find((p: any) => p.userId === userId)?.team ?? null
   const opposingTeamSize = myTeam ? match.participants.filter((p: any) => p.team !== myTeam).length : 0
   const perOpponent = opposingTeamSize > 0 ? Math.floor(match.prizePool / opposingTeamSize) : 0
+  const totalPlayers = match.participants.length
+  const faceitUrl = FACEIT_QUEUE_URLS[match.mode]
+
+  useEffect(() => {
+    socket.on('matchmaking:finish_requested', ({ matchId, requestCount }: { matchId: string; requestCount: number; totalPlayers: number }) => {
+      if (matchId === match.id) setFinishRequestCount(requestCount)
+    })
+    return () => {
+      socket.off('matchmaking:finish_requested')
+    }
+  }, [match.id])
+
+  const handleRequestFinish = async () => {
+    setIsRequestingFinish(true)
+    try {
+      await api.post(`/matchmaking/matches/${match.id}/request-finish`)
+      setIRequested(true)
+    } catch {
+      // ignore
+    } finally {
+      setIsRequestingFinish(false)
+    }
+  }
 
   return (
     <div className="card space-y-4">
@@ -201,13 +234,44 @@ function ActiveMatchView({ match, userId, onAbandon, isAbandoning }: { match: an
           {team2.map((p: any, i: number) => <ParticipantRow key={p.userId} p={p} isCaptain={i === 0} />)}
         </div>
       </div>
-      <div className="text-center pt-2 border-t border-slate-700">
-        <p className="text-sm text-slate-400">Jugá en el HUB de FACEIT. El resultado se importará automáticamente.</p>
-        <p className="text-xs text-slate-600 mt-1">Premio: <span className="text-green-400 font-bold">{match.prizePool?.toLocaleString()} coins</span></p>
+
+      <div className="border-t border-slate-700 pt-3 space-y-3">
+        <div className="text-center">
+          <p className="text-sm text-slate-400">Jugá en el HUB de FACEIT. El resultado se importará automáticamente.</p>
+          <p className="text-xs text-slate-600 mt-1">Premio: <span className="text-green-400 font-bold">{match.prizePool?.toLocaleString()} coins</span></p>
+        </div>
+
+        {faceitUrl && (
+          <a
+            href={faceitUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn-primary text-sm w-full text-center block"
+          >
+            Ir al HUB de FACEIT
+          </a>
+        )}
       </div>
 
       {match.status === 'IN_PROGRESS' && (
-        <div className="border-t border-slate-700 pt-3">
+        <div className="border-t border-slate-700 pt-3 space-y-2">
+          {/* Finish button */}
+          {!iRequested ? (
+            <button
+              onClick={handleRequestFinish}
+              disabled={isRequestingFinish}
+              className="btn-secondary text-sm w-full border-green-700 text-green-400 hover:bg-green-900/20 disabled:opacity-50"
+            >
+              {isRequestingFinish ? 'Enviando...' : 'Finalizar partida'}
+            </button>
+          ) : (
+            <div className="rounded-lg border border-green-800 bg-green-900/10 px-3 py-2 text-xs text-center">
+              <p className="text-green-400 font-medium">Esperando confirmación del rival...</p>
+              <p className="text-slate-500 mt-0.5">{finishRequestCount}/{totalPlayers} confirmaron</p>
+            </div>
+          )}
+
+          {/* Abandon */}
           {!confirmAbandon ? (
             <button
               onClick={() => setConfirmAbandon(true)}
@@ -228,10 +292,7 @@ function ActiveMatchView({ match, userId, onAbandon, isAbandoning }: { match: an
                 </p>
               </div>
               <div className="flex gap-2">
-                <button
-                  onClick={() => setConfirmAbandon(false)}
-                  className="flex-1 btn-secondary text-sm"
-                >
+                <button onClick={() => setConfirmAbandon(false)} className="flex-1 btn-secondary text-sm">
                   Volver
                 </button>
                 <button

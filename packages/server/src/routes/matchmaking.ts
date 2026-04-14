@@ -106,6 +106,52 @@ matchmakingRouter.get('/matches/history', requireAuth, async (req: AuthRequest, 
   res.json(matches)
 })
 
+// In-memory tracking of finish requests per match: matchId → Set<userId>
+const finishRequests = new Map<string, Set<string>>()
+
+// POST /api/matchmaking/matches/:id/request-finish — player signals match is done
+matchmakingRouter.post('/matches/:id/request-finish', requireAuth, async (req: AuthRequest, res: Response) => {
+  const matchId = req.params.id
+  const userId = req.userId!
+
+  const match = await prisma.matchmakingMatch.findUnique({
+    where: { id: matchId },
+    include: { participants: true },
+  })
+  if (!match || match.status !== 'IN_PROGRESS') return res.status(404).json({ error: 'Partida no encontrada' })
+
+  const isParticipant = match.participants.some(p => p.userId === userId)
+  if (!isParticipant) return res.status(403).json({ error: 'No sos participante' })
+
+  if (!finishRequests.has(matchId)) finishRequests.set(matchId, new Set())
+  finishRequests.get(matchId)!.add(userId)
+
+  const requestCount = finishRequests.get(matchId)!.size
+  const totalPlayers = match.participants.length
+
+  console.log(`[Finish Request] Match ${matchId}: ${requestCount}/${totalPlayers} players requested`)
+
+  const io = getSocketServer()
+  // Notify all participants about the count
+  for (const p of match.participants) {
+    io.to(`matchmaking:${p.userId}`).emit('matchmaking:finish_requested', {
+      matchId,
+      requestCount,
+      totalPlayers,
+    })
+  }
+
+  // If all players requested, trigger the poll immediately
+  if (requestCount >= totalPlayers) {
+    finishRequests.delete(matchId)
+    console.log(`[Finish Request] All players confirmed — triggering immediate poll for match ${matchId}`)
+    pollMatchmakingResults().catch(console.error)
+    return res.json({ ok: true, triggered: true })
+  }
+
+  res.json({ ok: true, triggered: false, requestCount, totalPlayers })
+})
+
 // POST /api/matchmaking/webhook/faceit — FACEIT Hub webhook
 matchmakingRouter.post('/webhook/faceit', async (req, res: Response) => {
   console.log('[FACEIT Webhook Route] Received request. Headers:', JSON.stringify(req.headers))
