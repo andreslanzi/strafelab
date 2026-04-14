@@ -405,9 +405,9 @@ export function MatchmakingPage() {
   const totalInMatch = matchFound ? matchFound.team1.length + matchFound.team2.length : 0
 
   const modes: { mode: QueueMode; players: string; desc: string; faceitUrl: string }[] = [
-    { mode: 'SOLO_1V1', players: '1v1', desc: 'Duelo individual', faceitUrl: 'https://www.faceit.com/en/club/251ef6aa-24ac-4d0f-87bb-c256a6181ea7/queue/8255ff24-b847-4ebb-beef-f3738d56b1a7/chat' },
-    { mode: 'SOLO_5V5', players: '5v5', desc: 'Mix balanceado por ELO', faceitUrl: 'https://www.faceit.com/en/club/251ef6aa-24ac-4d0f-87bb-c256a6181ea7/queue/02291f50-369e-4a0b-8c31-6d44ab8a3199/chat' },
-    { mode: 'PREMADE_5V5', players: '5v5', desc: 'Tu equipo de FACEIT', faceitUrl: 'https://www.faceit.com/en/club/251ef6aa-24ac-4d0f-87bb-c256a6181ea7/queue/e63cfc21-d734-4422-9aab-efd9ca7d7e7f/chat' },
+    { mode: 'SOLO_1V1', players: '1v1', desc: 'Duelo individual', faceitUrl: 'https://www.faceit.com/en/club/b13db4cd-aeae-44d4-a2ec-5a873066a3cd/queue/301e2793-a607-41c4-8d5f-1f7a94497e88/chat' },
+    { mode: 'SOLO_5V5', players: '5v5', desc: 'Mix balanceado por ELO', faceitUrl: 'https://www.faceit.com/en/club/b13db4cd-aeae-44d4-a2ec-5a873066a3cd/queue/71b5a63d-5897-49e9-a08e-d800ac97fcb3/chat' },
+    { mode: 'PREMADE_5V5', players: '5v5', desc: 'Tu equipo de FACEIT', faceitUrl: 'https://www.faceit.com/en/club/b13db4cd-aeae-44d4-a2ec-5a873066a3cd/queue/b54265a1-ba70-47e5-a56f-8bbf9f37939c/chat' },
   ]
 
   return (
