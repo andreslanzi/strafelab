@@ -399,10 +399,15 @@ function CoinHistory() {
                   </p>
                   <p className="text-xs text-slate-500 tabular-nums">{tx.balance.toLocaleString()} coins</p>
                 </div>
-                {tx.matchId && (
-                  <div className="text-xs text-slate-600 shrink-0 hidden sm:block">
-                    #{tx.matchId.slice(-6)}
-                  </div>
+                {tx.match?.faceitMatchId && (
+                  <a
+                    href={`https://www.faceit.com/en/cs2/room/${tx.match.faceitMatchId}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs text-brand-400 hover:text-brand-300 shrink-0 hidden sm:block underline"
+                  >
+                    Ver en FACEIT
+                  </a>
                 )}
               </div>
             )
