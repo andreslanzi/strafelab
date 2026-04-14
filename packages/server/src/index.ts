@@ -1,5 +1,6 @@
 import 'dotenv/config'
 import express from 'express'
+import session from 'express-session'
 import cors from 'cors'
 import cookieParser from 'cookie-parser'
 import { createServer } from 'http'
@@ -28,6 +29,12 @@ if (!isProd) {
   }))
 }
 
+app.use(session({
+  secret: process.env.JWT_SECRET || 'dev-secret',
+  resave: false,
+  saveUninitialized: false,
+  cookie: { secure: isProd, sameSite: isProd ? 'lax' : false },
+}))
 app.use(express.json())
 app.use(cookieParser())
 
