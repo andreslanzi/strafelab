@@ -36,8 +36,10 @@ async function getMatchDetails(faceitMatchId: string): Promise<any | null> {
   }
 }
 
-function extractPlayerIds(roster: any[]): string[] {
-  return (roster ?? []).map((p: any) => p.player_id ?? p.id ?? '').filter(Boolean)
+function extractPlayerIds(team: any): string[] {
+  // History endpoint uses "players", match details endpoint uses "roster"
+  const list = team?.players ?? team?.roster ?? []
+  return list.map((p: any) => p.player_id ?? p.id ?? '').filter(Boolean)
 }
 
 export async function pollMatchmakingResults(): Promise<void> {
@@ -72,17 +74,22 @@ export async function pollMatchmakingResults(): Promise<void> {
 
     // Find a finished match where all participants played together
     for (const recentMatch of recentMatches) {
-      if (recentMatch.status !== 'FINISHED') continue
+      const status = (recentMatch.status ?? '').toUpperCase()
+      console.log(`[MM Poll] Recent match ${recentMatch.match_id} status=${status}`)
+
+      if (status !== 'FINISHED') continue
 
       // Get all player IDs from both teams in this FACEIT match
       const teamsRaw = recentMatch.teams ?? {}
       const factionKeys = Object.keys(teamsRaw)
+      console.log(`[MM Poll]   factionKeys=${factionKeys}, playing_players=${JSON.stringify(recentMatch.playing_players)}`)
       if (factionKeys.length < 2) continue
 
       const faction1Key = factionKeys[0]
       const faction2Key = factionKeys[1]
-      const roster1 = extractPlayerIds(teamsRaw[faction1Key]?.roster ?? [])
-      const roster2 = extractPlayerIds(teamsRaw[faction2Key]?.roster ?? [])
+      const roster1 = extractPlayerIds(teamsRaw[faction1Key])
+      const roster2 = extractPlayerIds(teamsRaw[faction2Key])
+      console.log(`[MM Poll]   roster1=${roster1}, roster2=${roster2}`)
       const allFaceitPlayers = [...roster1, ...roster2]
 
       // Check if all our participants are in this match
@@ -103,14 +110,19 @@ export async function pollMatchmakingResults(): Promise<void> {
       if (!details) continue
 
       const winnerFaction: string = details.results?.winner
-      console.log(`[MM Poll] Winner faction: ${winnerFaction}`)
+      console.log(`[MM Poll] Winner faction: ${winnerFaction}, results: ${JSON.stringify(details.results)}`)
       if (!winnerFaction) continue
 
+      // Re-extract rosters from full match details (uses "roster" field)
+      const detailTeams = details.teams ?? {}
+      const detailRoster1 = extractPlayerIds(detailTeams[faction1Key])
+      const detailRoster2 = extractPlayerIds(detailTeams[faction2Key])
+      console.log(`[MM Poll] Detail roster1=${detailRoster1}, roster2=${detailRoster2}`)
+
       // Map faction → our team number (team 1 / team 2 in our DB)
-      // Find which of our teams corresponds to faction1 by checking player IDs
       const team1Participant = match.participants.find(p => p.team === 1)
       const team1FaceitId = team1Participant?.user.faceitId ?? ''
-      const team1IsInFaction1 = roster1.includes(team1FaceitId)
+      const team1IsInFaction1 = detailRoster1.includes(team1FaceitId)
 
       // faction1Key won → if our team 1 is in faction1, team 1 wins. Otherwise team 2.
       let winnerTeam: 1 | 2
