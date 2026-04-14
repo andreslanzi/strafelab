@@ -107,24 +107,92 @@ matchmakingRouter.get('/matches/history', requireAuth, async (req: AuthRequest, 
 
 // POST /api/matchmaking/webhook/faceit — FACEIT Hub webhook
 matchmakingRouter.post('/webhook/faceit', async (req, res: Response) => {
-  // Validate HMAC signature if secret is configured
+  console.log('[FACEIT Webhook Route] Received request. Headers:', JSON.stringify(req.headers))
+  console.log('[FACEIT Webhook Route] Body:', JSON.stringify(req.body))
+
+  // Validate secret header sent by FACEIT webhook subscription
   const secret = process.env.FACEIT_HUB_WEBHOOK_SECRET
   if (secret) {
-    const signature = req.headers['faceit-signature'] as string
-    const expected = crypto
-      .createHmac('sha256', secret)
-      .update(JSON.stringify(req.body))
-      .digest('hex')
-    if (signature !== expected) {
+    const headerValue = (req.headers['secret-header'] ?? req.headers['authorization'] ?? '') as string
+    console.log('[FACEIT Webhook Route] Secret check — expected:', secret, 'got:', headerValue)
+    if (headerValue !== secret) {
+      console.log('[FACEIT Webhook Route] Rejected — invalid secret')
       return res.status(401).json({ error: 'Invalid signature' })
     }
+  } else {
+    console.log('[FACEIT Webhook Route] No secret configured — skipping validation')
   }
 
   try {
     const resolved = await resolveFromFaceitWebhook(req.body)
+    console.log('[FACEIT Webhook Route] Resolved:', resolved)
     res.json({ ok: true, resolved })
   } catch (err) {
     console.error('FACEIT webhook error:', err)
     res.status(500).json({ error: 'Internal error' })
   }
+})
+
+// POST /api/matchmaking/admin/resolve — manually resolve a stuck match
+matchmakingRouter.post('/admin/resolve', requireAuth, async (req: AuthRequest, res: Response) => {
+  if (!req.isAdmin) return res.status(403).json({ error: 'Forbidden' })
+
+  const { matchId, winnerTeam } = req.body as { matchId: string; winnerTeam: 1 | 2 }
+  if (!matchId || ![1, 2].includes(winnerTeam))
+    return res.status(400).json({ error: 'matchId y winnerTeam (1|2) son requeridos' })
+
+  const match = await prisma.matchmakingMatch.findUnique({
+    where: { id: matchId },
+    include: { participants: true },
+  })
+  if (!match) return res.status(404).json({ error: 'Match no encontrado' })
+  if (match.status !== 'IN_PROGRESS' && match.status !== 'WAITING_ACCEPT')
+    return res.status(400).json({ error: `Match en estado ${match.status}, no se puede resolver` })
+
+  const winners = match.participants.filter(p => p.team === winnerTeam)
+  const perWinner = Math.floor(match.prizePool / winners.length)
+
+  await prisma.$transaction(async (tx) => {
+    await tx.matchmakingMatch.update({
+      where: { id: matchId },
+      data: { status: 'COMPLETED', winnerTeam, completedAt: new Date() },
+    })
+    for (const w of winners) {
+      await tx.user.update({ where: { id: w.userId }, data: { coins: { increment: perWinner } } })
+    }
+  })
+
+  const io = getSocketServer()
+  for (const p of match.participants) {
+    io.to(`matchmaking:${p.userId}`).emit('matchmaking:match_completed', {
+      matchId,
+      winnerTeam,
+      coinsWon: p.team === winnerTeam ? perWinner : 0,
+    })
+  }
+
+  res.json({ ok: true, perWinner, winners: winners.map(w => w.userId) })
+})
+
+// GET /api/matchmaking/admin/debug — show active matches + user faceit IDs
+matchmakingRouter.get('/admin/debug', requireAuth, async (req: AuthRequest, res: Response) => {
+  if (!req.isAdmin) return res.status(403).json({ error: 'Forbidden' })
+
+  const [matches, users] = await Promise.all([
+    prisma.matchmakingMatch.findMany({
+      where: { status: { in: ['IN_PROGRESS', 'WAITING_ACCEPT'] } },
+      include: {
+        participants: {
+          include: { user: { select: { id: true, steamUsername: true, faceitId: true, faceitNickname: true } } },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    }),
+    prisma.user.findMany({
+      where: { faceitId: { not: null } },
+      select: { id: true, steamUsername: true, faceitId: true, faceitNickname: true },
+    }),
+  ])
+
+  res.json({ activeMatches: matches, usersWithFaceitId: users })
 })
