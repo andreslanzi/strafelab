@@ -145,15 +145,26 @@ export async function pollMatchmakingResults(): Promise<void> {
 
       console.log(`[MM Poll] Resolving match ${match.id} — team ${winnerTeam} wins, +${perWinner} coins each`)
 
+      const modeLabel = match.mode === 'SOLO_1V1' ? '1v1' : '5v5'
       await prisma.$transaction(async (tx) => {
         await tx.matchmakingMatch.update({
           where: { id: match.id },
           data: { status: 'COMPLETED', winnerTeam, faceitMatchId, completedAt: new Date() },
         })
         for (const w of winners) {
-          await tx.user.update({
+          const updated = await tx.user.update({
             where: { id: w.userId },
             data: { coins: { increment: perWinner } },
+          })
+          await tx.coinTransaction.create({
+            data: {
+              userId: w.userId,
+              type: 'MATCH_WIN',
+              amount: perWinner,
+              balance: updated.coins,
+              description: `Victoria partida ${modeLabel}`,
+              matchId: match.id,
+            },
           })
         }
       })

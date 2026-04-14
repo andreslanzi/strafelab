@@ -356,6 +356,63 @@ function MatchHistory({ userId }: { userId: string }) {
   )
 }
 
+// ── Coin History ──────────────────────────────────────────────────────────────
+
+const TX_LABELS: Record<string, string> = {
+  MATCH_ENTRY: 'Entrada a partida',
+  MATCH_WIN: 'Victoria',
+  MATCH_REFUND: 'Reembolso',
+  MATCH_ABANDON_PENALTY: 'Penalización por abandono',
+  ADMIN_ADJUSTMENT: 'Ajuste manual',
+  PAYMENT: 'Compra de coins',
+}
+
+function CoinHistory() {
+  const { data: txs = [], isLoading } = useQuery({
+    queryKey: ['coin-history'],
+    queryFn: () => api.get('/matchmaking/coins/history').then(r => r.data),
+  })
+
+  return (
+    <div className="card space-y-3">
+      <h2 className="font-semibold text-slate-200 text-sm uppercase tracking-wider">Balance de monedas</h2>
+      {isLoading ? (
+        <p className="text-slate-500 text-sm text-center py-4">Cargando...</p>
+      ) : txs.length === 0 ? (
+        <p className="text-slate-500 text-sm text-center py-4">Sin movimientos registrados aún.</p>
+      ) : (
+        <div className="space-y-1">
+          {txs.map((tx: any) => {
+            const isPositive = tx.amount > 0
+            const date = new Date(tx.createdAt)
+            const dateStr = date.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: '2-digit' })
+            const timeStr = date.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })
+            return (
+              <div key={tx.id} className="flex items-center justify-between px-3 py-2.5 rounded-lg bg-slate-800/60 gap-3">
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm text-slate-200 truncate">{tx.description || TX_LABELS[tx.type] || tx.type}</p>
+                  <p className="text-xs text-slate-500 mt-0.5">{dateStr} · {timeStr}</p>
+                </div>
+                <div className="text-right shrink-0 space-y-0.5">
+                  <p className={`text-sm font-bold tabular-nums ${isPositive ? 'text-green-400' : 'text-red-400'}`}>
+                    {isPositive ? '+' : ''}{tx.amount.toLocaleString()}
+                  </p>
+                  <p className="text-xs text-slate-500 tabular-nums">{tx.balance.toLocaleString()} coins</p>
+                </div>
+                {tx.matchId && (
+                  <div className="text-xs text-slate-600 shrink-0 hidden sm:block">
+                    #{tx.matchId.slice(-6)}
+                  </div>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
+
 // ── Main Page ─────────────────────────────────────────────────────────────────
 
 export function MatchmakingPage() {
@@ -411,6 +468,7 @@ export function MatchmakingPage() {
     onSuccess: () => {
       refetchStatus()
       queryClient.invalidateQueries({ queryKey: ['me'] })
+      queryClient.invalidateQueries({ queryKey: ['coin-history'] })
     },
   })
 
@@ -443,6 +501,7 @@ export function MatchmakingPage() {
       queryClient.invalidateQueries({ queryKey: ['matchmaking-history'] })
       queryClient.invalidateQueries({ queryKey: ['profile'] })
       queryClient.invalidateQueries({ queryKey: ['me'] })
+      queryClient.invalidateQueries({ queryKey: ['coin-history'] })
     })
     return () => {
       socket.off('matchmaking:match_found')
@@ -656,6 +715,9 @@ export function MatchmakingPage() {
 
       {/* History */}
       {user && <MatchHistory userId={user.id} />}
+
+      {/* Coin balance history */}
+      {user && <CoinHistory />}
     </div>
   )
 }

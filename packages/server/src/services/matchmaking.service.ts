@@ -269,13 +269,23 @@ export async function acceptMatch(userId: string, matchId: string): Promise<{ ok
       })
       // Deduct coins from all participants
       for (const p of match.participants) {
-        await tx.user.update({
+        const updated = await tx.user.update({
           where: { id: p.userId },
           data: { coins: { decrement: match.entryFee } },
         })
         await tx.matchmakingParticipant.update({
           where: { id: p.id },
           data: { coinsDeducted: true },
+        })
+        await tx.coinTransaction.create({
+          data: {
+            userId: p.userId,
+            type: 'MATCH_ENTRY',
+            amount: -match.entryFee,
+            balance: updated.coins,
+            description: `Entrada a partida ${match.mode === 'SOLO_1V1' ? '1v1' : '5v5'}`,
+            matchId,
+          },
         })
       }
     })
@@ -320,9 +330,19 @@ export async function abandonMatch(userId: string, matchId: string): Promise<{ o
       data: { status: 'CANCELLED', winnerTeam: opposingTeam },
     })
     for (const opp of opponents) {
-      await tx.user.update({
+      const updated = await tx.user.update({
         where: { id: opp.userId },
         data: { coins: { increment: perWinner } },
+      })
+      await tx.coinTransaction.create({
+        data: {
+          userId: opp.userId,
+          type: 'MATCH_WIN',
+          amount: perWinner,
+          balance: updated.coins,
+          description: 'Victoria por abandono del rival',
+          matchId,
+        },
       })
     }
   })
@@ -355,9 +375,19 @@ async function cancelMatch(matchId: string, reason: 'player_declined' | 'timeout
 
   // Refund any already-deducted coins (shouldn't happen in WAITING_ACCEPT, but safety check)
   for (const p of match.participants.filter(p => p.coinsDeducted)) {
-    await prisma.user.update({
+    const updated = await prisma.user.update({
       where: { id: p.userId },
       data: { coins: { increment: match.entryFee } },
+    })
+    await prisma.coinTransaction.create({
+      data: {
+        userId: p.userId,
+        type: 'MATCH_REFUND',
+        amount: match.entryFee,
+        balance: updated.coins,
+        description: 'Reembolso — partida cancelada',
+        matchId,
+      },
     })
   }
 

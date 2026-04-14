@@ -199,13 +199,24 @@ matchmakingRouter.post('/admin/resolve', requireAuth, async (req: AuthRequest, r
   const winners = match.participants.filter(p => p.team === winnerTeam)
   const perWinner = Math.floor(match.prizePool / winners.length)
 
+  const modeLabel = match.mode === 'SOLO_1V1' ? '1v1' : '5v5'
   await prisma.$transaction(async (tx) => {
     await tx.matchmakingMatch.update({
       where: { id: matchId },
       data: { status: 'COMPLETED', winnerTeam, completedAt: new Date() },
     })
     for (const w of winners) {
-      await tx.user.update({ where: { id: w.userId }, data: { coins: { increment: perWinner } } })
+      const updated = await tx.user.update({ where: { id: w.userId }, data: { coins: { increment: perWinner } } })
+      await tx.coinTransaction.create({
+        data: {
+          userId: w.userId,
+          type: 'MATCH_WIN',
+          amount: perWinner,
+          balance: updated.coins,
+          description: `Victoria partida ${modeLabel}`,
+          matchId,
+        },
+      })
     }
   })
 
@@ -253,4 +264,23 @@ matchmakingRouter.post('/admin/poll', requireAuth, async (req: AuthRequest, res:
   } catch (err: any) {
     res.status(500).json({ error: err?.message })
   }
+})
+
+// GET /api/matchmaking/coins/history — coin transaction history for current user
+matchmakingRouter.get('/coins/history', requireAuth, async (req: AuthRequest, res: Response) => {
+  const transactions = await prisma.coinTransaction.findMany({
+    where: { userId: req.userId },
+    orderBy: { createdAt: 'desc' },
+    take: 50,
+    select: {
+      id: true,
+      type: true,
+      amount: true,
+      balance: true,
+      description: true,
+      matchId: true,
+      createdAt: true,
+    },
+  })
+  res.json(transactions)
 })

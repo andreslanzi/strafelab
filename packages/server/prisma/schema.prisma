@@ -121,6 +121,7 @@ model User {
   queueEntry          QueueEntry?
   matchParticipations MatchmakingParticipant[]
   payments            Payment[]
+  coinTransactions    CoinTransaction[]
 }
 
 model Tournament {
@@ -299,7 +300,8 @@ model MatchmakingMatch {
   createdAt     DateTime          @default(now())
   completedAt   DateTime?
 
-  participants MatchmakingParticipant[]
+  participants     MatchmakingParticipant[]
+  coinTransactions CoinTransaction[]
 }
 
 model MatchmakingParticipant {
@@ -331,4 +333,30 @@ model Payment {
   completedAt   DateTime?
 
   user User @relation(fields: [userId], references: [id])
+}
+
+
+// ── Coin transaction log ──────────────────────────────────────────────────────
+
+enum CoinTxType {
+  MATCH_ENTRY
+  MATCH_WIN
+  MATCH_REFUND
+  MATCH_ABANDON_PENALTY
+  ADMIN_ADJUSTMENT
+  PAYMENT
+}
+
+model CoinTransaction {
+  id          String     @id @default(cuid())
+  userId      String
+  type        CoinTxType
+  amount      Int
+  balance     Int
+  description String
+  matchId     String?
+  createdAt   DateTime   @default(now())
+
+  user  User                @relation(fields: [userId], references: [id])
+  match MatchmakingMatch?   @relation(fields: [matchId], references: [id])
 }
