@@ -370,18 +370,41 @@ async function cancelMatch(matchId: string, reason: 'player_declined' | 'timeout
 // ── FACEIT Hub webhook: resolve match result ───────────────────────────────────
 
 export async function resolveFromFaceitWebhook(payload: any): Promise<boolean> {
-  if (payload.event !== 'match_status_finished') return false
+  console.log('[FACEIT Webhook] Received:', JSON.stringify(payload, null, 2))
+
+  if (payload.event !== 'match_status_finished') {
+    console.log('[FACEIT Webhook] Ignored event:', payload.event)
+    return false
+  }
 
   const faceitMatchId: string = payload.payload?.id
-  const teams: any[] = payload.payload?.teams ?? []
-  if (!faceitMatchId || teams.length < 2) return false
 
-  // Extract FACEIT player IDs from both teams
-  const team1FaceitIds: string[] = teams[0]?.roster?.map((p: any) => p.player_id) ?? []
-  const team2FaceitIds: string[] = teams[1]?.roster?.map((p: any) => p.player_id) ?? []
+  // FACEIT sends teams as object {faction1: ..., faction2: ...} or as array
+  const teamsRaw = payload.payload?.teams
+  let team1FaceitIds: string[] = []
+  let team2FaceitIds: string[] = []
+  let faction1Id: string = ''
+  let faction2Id: string = ''
+
+  if (Array.isArray(teamsRaw)) {
+    // Array format
+    team1FaceitIds = teamsRaw[0]?.roster?.map((p: any) => p.player_id) ?? []
+    team2FaceitIds = teamsRaw[1]?.roster?.map((p: any) => p.player_id) ?? []
+    faction1Id = teamsRaw[0]?.faction_id ?? ''
+    faction2Id = teamsRaw[1]?.faction_id ?? ''
+  } else if (teamsRaw && typeof teamsRaw === 'object') {
+    // Object format {faction1: ..., faction2: ...}
+    const factionKeys = Object.keys(teamsRaw)
+    faction1Id = factionKeys[0] ?? 'faction1'
+    faction2Id = factionKeys[1] ?? 'faction2'
+    team1FaceitIds = teamsRaw[faction1Id]?.roster?.map((p: any) => p.player_id) ?? []
+    team2FaceitIds = teamsRaw[faction2Id]?.roster?.map((p: any) => p.player_id) ?? []
+  }
+
   const allFaceitIds = [...team1FaceitIds, ...team2FaceitIds]
+  console.log('[FACEIT Webhook] Match:', faceitMatchId, 'Players:', allFaceitIds)
 
-  if (allFaceitIds.length === 0) return false
+  if (!faceitMatchId || allFaceitIds.length === 0) return false
 
   // Find users by faceitId
   const users = await prisma.user.findMany({
@@ -389,6 +412,7 @@ export async function resolveFromFaceitWebhook(payload: any): Promise<boolean> {
     select: { id: true, faceitId: true },
   })
   const userIds = users.map(u => u.id)
+  console.log('[FACEIT Webhook] Matched users in DB:', userIds.length, '/', allFaceitIds.length)
 
   if (userIds.length < 2) return false
 
@@ -401,19 +425,20 @@ export async function resolveFromFaceitWebhook(payload: any): Promise<boolean> {
 
   const targetMatch = pendingMatches.find(m => {
     const participantIds = m.participants.map(p => p.userId).sort()
-    const incomingIds = userIds.sort()
+    const incomingIds = [...userIds].sort()
     return (
       participantIds.length === incomingIds.length &&
       participantIds.every((id, i) => id === incomingIds[i])
     )
   })
 
+  console.log('[FACEIT Webhook] Target match found:', targetMatch?.id ?? 'none')
   if (!targetMatch) return false
 
   // Determine winner team from FACEIT result
   const winnerFactionId: string = payload.payload?.results?.winner
-  const team1FaceitTeamId: string = teams[0]?.faction_id
-  const winnerTeam: 1 | 2 = winnerFactionId === team1FaceitTeamId ? 1 : 2
+  console.log('[FACEIT Webhook] Winner faction:', winnerFactionId, '| faction1Id:', faction1Id, '| faction2Id:', faction2Id)
+  const winnerTeam: 1 | 2 = winnerFactionId === faction1Id ? 1 : 2
 
   const perWinner = Math.floor(targetMatch.prizePool / (targetMatch.participants.length / 2))
 
