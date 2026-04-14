@@ -51,9 +51,11 @@ app.use('/api/payments', paymentsRouter)
 // Serve React build in production
 if (isProd) {
   const clientDist = path.join(__dirname, '../../client/dist')
-  app.use(express.static(clientDist))
-  // SPA fallback — all non-API routes return index.html
+  // Static assets (JS/CSS have hashed filenames) — cache aggressively
+  app.use(express.static(clientDist, { maxAge: '1y', immutable: true }))
+  // index.html — never cache so users always get the latest deploy
   app.get('*', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate')
     res.sendFile(path.join(clientDist, 'index.html'))
   })
 }
