@@ -31,9 +31,13 @@ if (!isProd) {
 
 app.use(session({
   secret: process.env.JWT_SECRET || 'dev-secret',
-  resave: false,
-  saveUninitialized: false,
-  cookie: { secure: isProd, sameSite: isProd ? 'lax' : false },
+  resave: true,
+  saveUninitialized: true,
+  cookie: {
+    secure: isProd,
+    sameSite: isProd ? 'lax' : false,
+    maxAge: 5 * 60 * 1000, // 5 min — only needed for the OpenID handshake
+  },
 }))
 app.use(express.json())
 app.use(cookieParser())
