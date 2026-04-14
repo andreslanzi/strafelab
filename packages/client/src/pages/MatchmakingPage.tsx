@@ -455,7 +455,7 @@ export function MatchmakingPage() {
       {/* Requirements notice */}
       <div className="card border-slate-700 bg-slate-800/40 text-xs text-slate-400 space-y-1 py-3">
         <p className="font-semibold text-slate-300">Requisitos para jugar:</p>
-        <p>• Cuenta FACEIT con <span className="text-slate-200">300+ partidas</span></p>
+        <p>• Cuenta FACEIT con <span className="text-slate-200">250+ partidas</span></p>
         <p>• Cuenta Steam con <span className="text-slate-200">más de 3 años</span> de antigüedad</p>
         <p>• Mínimo <span className="text-yellow-400 font-bold">1.000 coins</span> para entrar</p>
       </div>

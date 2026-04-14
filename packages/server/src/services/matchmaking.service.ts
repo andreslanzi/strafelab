@@ -43,8 +43,8 @@ export async function validateEntry(
   if (!tier) return { ok: false, reason: 'Nivel FACEIT inválido para matchmaking' }
 
   const matches = user.faceitStats ? Number((user.faceitStats as any)['Matches'] ?? 0) : 0
-  if (matches < 300)
-    return { ok: false, reason: `Necesitás al menos 300 partidas en FACEIT (tenés ${matches})` }
+  if (matches < 250)
+    return { ok: false, reason: `Necesitás al menos 250 partidas en FACEIT (tenés ${matches})` }
 
   if (!user.steamCreatedAt) {
     return { ok: false, reason: 'No se pudo verificar la antigüedad de tu cuenta Steam' }
