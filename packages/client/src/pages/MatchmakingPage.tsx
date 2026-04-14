@@ -438,7 +438,9 @@ export function MatchmakingPage() {
       <div className="card flex items-center gap-4">
         <div className="flex-1">
           <p className="text-xs text-slate-500 uppercase tracking-wider mb-1">Tu nivel</p>
-          {tier ? (
+          {selectedMode === 'SOLO_1V1' ? (
+            <span className="text-slate-400 text-sm">Abierto a todos los niveles</span>
+          ) : tier ? (
             <span className={`text-sm font-bold px-3 py-1 rounded-full border ${TIER_COLORS[tier]}`}>
               {TIER_LABELS[tier]}
             </span>

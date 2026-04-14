@@ -67,9 +67,9 @@ export async function validateEntry(
 
 type QueueEntryWithUser = Awaited<ReturnType<typeof getQueueEntries>>[number]
 
-async function getQueueEntries(mode: QueueMode, tier: MatchmakingTier) {
+async function getQueueEntries(mode: QueueMode, tier: MatchmakingTier | null) {
   return prisma.queueEntry.findMany({
-    where: { mode, tier },
+    where: { mode, ...(tier ? { tier } : {}) },
     orderBy: { joinedAt: 'asc' },
     include: {
       user: {
@@ -106,9 +106,11 @@ function pickLobby(entries: QueueEntryWithUser[], count: number): QueueEntryWith
 
   // Only enforce the ELO spread limit when there are MORE players than needed.
   // If there are exactly the minimum needed, always proceed — no other option.
-  const tier = entries[0]?.tier
+  // For 1v1, skip the spread limit entirely (no tier filtering).
+  const entryTier = entries[0]?.tier
   const hasAlternatives = entries.length > count
-  if (best && tier && hasAlternatives && minSpread > TIER_ELO_DIFF_LIMIT[tier]) return null
+  const skipSpreadLimit = count === 2 // SOLO_1V1
+  if (best && entryTier && hasAlternatives && !skipSpreadLimit && minSpread > TIER_ELO_DIFF_LIMIT[entryTier]) return null
 
   return best
 }
@@ -157,7 +159,8 @@ function balanceTeams(entries: QueueEntryWithUser[]): { team1: QueueEntryWithUse
 
 export async function tryMatch(mode: QueueMode, tier: MatchmakingTier) {
   const count = mode === 'SOLO_1V1' ? 2 : PLAYERS_PER_5V5
-  const entries = await getQueueEntries(mode, tier)
+  // 1v1: ignore tier — match any two players regardless of level
+  const entries = await getQueueEntries(mode, mode === 'SOLO_1V1' ? null : tier)
 
   const lobby = pickLobby(entries, count)
   if (!lobby) return
