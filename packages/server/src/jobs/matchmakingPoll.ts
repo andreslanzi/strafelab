@@ -75,9 +75,17 @@ export async function pollMatchmakingResults(): Promise<void> {
     // Find a finished match where all participants played together
     for (const recentMatch of recentMatches) {
       const status = (recentMatch.status ?? '').toUpperCase()
-      console.log(`[MM Poll] Recent match ${recentMatch.match_id} status=${status}`)
-
       if (status !== 'FINISHED') continue
+
+      // Only consider FACEIT matches that started after our match was created
+      // This prevents resolving a newer active match with an older completed match's result
+      const faceitStartedAt = recentMatch.started_at ? recentMatch.started_at * 1000 : 0
+      if (faceitStartedAt < match.createdAt.getTime()) {
+        console.log(`[MM Poll] Skipping ${recentMatch.match_id} — started before our match was created`)
+        continue
+      }
+
+      console.log(`[MM Poll] Candidate match ${recentMatch.match_id} status=${status}`)
 
       // Get all player IDs from both teams in this FACEIT match
       const teamsRaw = recentMatch.teams ?? {}
