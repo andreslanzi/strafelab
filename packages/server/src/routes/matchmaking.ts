@@ -131,7 +131,7 @@ matchmakingRouter.post('/matches/:id/request-finish', requireAuth, async (req: A
 
   console.log(`[Finish Request] Match ${matchId}: ${requestCount}/${totalPlayers} players requested`)
 
-  const io = getSocketServer()
+  const io = getSocketServer() as any
   // Notify all participants about the count
   for (const p of match.participants) {
     io.to(`matchmaking:${p.userId}`).emit('matchmaking:finish_requested', {
