@@ -8,6 +8,9 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      workbox: {
+        navigateFallbackDenylist: [/^\/auth/, /^\/api/],
+      },
       manifest: {
         name: 'DRXFT',
         short_name: 'DRXFT',
