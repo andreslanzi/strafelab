@@ -12,6 +12,7 @@ import {
   getQueueStatus,
   resolveFromFaceitWebhook,
 } from '../services/matchmaking.service'
+import { pollMatchmakingResults } from '../jobs/matchmakingPoll'
 import type { QueueMode } from '@drxft/shared'
 
 export const matchmakingRouter = Router()
@@ -195,4 +196,15 @@ matchmakingRouter.get('/admin/debug', requireAuth, async (req: AuthRequest, res:
   ])
 
   res.json({ activeMatches: matches, usersWithFaceitId: users })
+})
+
+// POST /api/matchmaking/admin/poll — manually trigger FACEIT poll right now
+matchmakingRouter.post('/admin/poll', requireAuth, async (req: AuthRequest, res: Response) => {
+  if (!req.isAdmin) return res.status(403).json({ error: 'Forbidden' })
+  try {
+    await pollMatchmakingResults()
+    res.json({ ok: true, message: 'Poll completed — check server logs' })
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message })
+  }
 })
