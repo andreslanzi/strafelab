@@ -381,6 +381,7 @@ export function MatchmakingPage() {
       queryClient.invalidateQueries({ queryKey: ['matchmaking-status'] })
       queryClient.invalidateQueries({ queryKey: ['matchmaking-history'] })
       queryClient.invalidateQueries({ queryKey: ['profile'] })
+      queryClient.invalidateQueries({ queryKey: ['me'] })
     })
     return () => {
       socket.off('matchmaking:match_found')
