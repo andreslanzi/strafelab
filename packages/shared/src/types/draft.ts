@@ -43,6 +43,7 @@ export interface ServerToClientEvents {
   'matchmaking:match_start': (data: { matchId: string }) => void
   'matchmaking:match_cancelled': (data: { reason: string }) => void
   'matchmaking:match_completed': (data: { matchId: string; winnerTeam: number; coinsWon: number }) => void
+  'matchmaking:finish_requested': (data: { matchId: string; requestCount: number; totalPlayers: number }) => void
 }
 
 export interface ClientToServerEvents {
