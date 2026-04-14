@@ -404,10 +404,10 @@ export function MatchmakingPage() {
   const activeMatch = !inQueue && status && 'activeMatch' in status ? status.activeMatch : null
   const totalInMatch = matchFound ? matchFound.team1.length + matchFound.team2.length : 0
 
-  const modes: { mode: QueueMode; players: string; desc: string }[] = [
-    { mode: 'SOLO_1V1', players: '1v1', desc: 'Duelo individual' },
-    { mode: 'SOLO_5V5', players: '5v5', desc: 'Mix balanceado por ELO' },
-    { mode: 'PREMADE_5V5', players: '5v5', desc: 'Tu equipo de FACEIT' },
+  const modes: { mode: QueueMode; players: string; desc: string; faceitUrl: string }[] = [
+    { mode: 'SOLO_1V1', players: '1v1', desc: 'Duelo individual', faceitUrl: 'https://www.faceit.com/en/club/251ef6aa-24ac-4d0f-87bb-c256a6181ea7/queue/8255ff24-b847-4ebb-beef-f3738d56b1a7/chat' },
+    { mode: 'SOLO_5V5', players: '5v5', desc: 'Mix balanceado por ELO', faceitUrl: 'https://www.faceit.com/en/club/251ef6aa-24ac-4d0f-87bb-c256a6181ea7/queue/02291f50-369e-4a0b-8c31-6d44ab8a3199/chat' },
+    { mode: 'PREMADE_5V5', players: '5v5', desc: 'Tu equipo de FACEIT', faceitUrl: 'https://www.faceit.com/en/club/251ef6aa-24ac-4d0f-87bb-c256a6181ea7/queue/e63cfc21-d734-4422-9aab-efd9ca7d7e7f/chat' },
   ]
 
   return (
@@ -485,6 +485,14 @@ export function MatchmakingPage() {
               <span className="text-xs text-green-400">Buscando</span>
             </div>
           </div>
+          <a
+            href={modes.find(m => m.mode === status.mode)?.faceitUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn-primary text-sm w-full text-center"
+          >
+            Ir a la cola en FACEIT ↗
+          </a>
           <button
             onClick={() => leaveMutation.mutate()}
             disabled={leaveMutation.isPending}
@@ -500,7 +508,7 @@ export function MatchmakingPage() {
         <div className="space-y-3">
           <h2 className="font-semibold text-slate-200">Elegí el modo</h2>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            {modes.map(({ mode, players, desc }) => (
+            {modes.map(({ mode, players, desc, faceitUrl }) => (
               <button
                 key={mode}
                 onClick={() => { setSelectedMode(mode); setFaceitTeamId('') }}
@@ -517,6 +525,16 @@ export function MatchmakingPage() {
                   <span className="text-yellow-400 font-bold">1.000 coins</span>
                   <span className="text-slate-500"> entrada</span>
                 </div>
+                <a
+                  href={faceitUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={e => e.stopPropagation()}
+                  className="mt-2 flex items-center gap-1 text-xs text-orange-400 hover:text-orange-300"
+                >
+                  <span>Ir a la cola en FACEIT</span>
+                  <span>↗</span>
+                </a>
               </button>
             ))}
           </div>
