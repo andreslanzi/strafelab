@@ -386,50 +386,66 @@ export async function resolveFromFaceitWebhook(payload: any): Promise<boolean> {
   let faction1Id: string = ''
   let faction2Id: string = ''
 
+  // Helper: extract player ID from a roster item — FACEIT uses 'id' in webhooks, 'player_id' in REST API
+  const extractPlayerId = (p: any): string => p.id ?? p.player_id ?? ''
+
   if (Array.isArray(teamsRaw)) {
     // Array format
-    team1FaceitIds = teamsRaw[0]?.roster?.map((p: any) => p.player_id) ?? []
-    team2FaceitIds = teamsRaw[1]?.roster?.map((p: any) => p.player_id) ?? []
-    faction1Id = teamsRaw[0]?.faction_id ?? ''
-    faction2Id = teamsRaw[1]?.faction_id ?? ''
+    team1FaceitIds = (teamsRaw[0]?.roster ?? []).map(extractPlayerId).filter(Boolean)
+    team2FaceitIds = (teamsRaw[1]?.roster ?? []).map(extractPlayerId).filter(Boolean)
+    faction1Id = teamsRaw[0]?.faction_id ?? teamsRaw[0]?.id ?? ''
+    faction2Id = teamsRaw[1]?.faction_id ?? teamsRaw[1]?.id ?? ''
   } else if (teamsRaw && typeof teamsRaw === 'object') {
     // Object format {faction1: ..., faction2: ...}
     const factionKeys = Object.keys(teamsRaw)
     faction1Id = factionKeys[0] ?? 'faction1'
     faction2Id = factionKeys[1] ?? 'faction2'
-    team1FaceitIds = teamsRaw[faction1Id]?.roster?.map((p: any) => p.player_id) ?? []
-    team2FaceitIds = teamsRaw[faction2Id]?.roster?.map((p: any) => p.player_id) ?? []
+    team1FaceitIds = (teamsRaw[faction1Id]?.roster ?? []).map(extractPlayerId).filter(Boolean)
+    team2FaceitIds = (teamsRaw[faction2Id]?.roster ?? []).map(extractPlayerId).filter(Boolean)
   }
 
+  console.log('[FACEIT Webhook] faction1Id:', faction1Id, 'team1Players:', team1FaceitIds)
+  console.log('[FACEIT Webhook] faction2Id:', faction2Id, 'team2Players:', team2FaceitIds)
+
   const allFaceitIds = [...team1FaceitIds, ...team2FaceitIds]
-  console.log('[FACEIT Webhook] Match:', faceitMatchId, 'Players:', allFaceitIds)
+  console.log('[FACEIT Webhook] Match:', faceitMatchId, 'All player IDs from webhook:', allFaceitIds)
 
-  if (!faceitMatchId || allFaceitIds.length === 0) return false
+  if (!faceitMatchId || allFaceitIds.length === 0) {
+    console.log('[FACEIT Webhook] No match ID or no players extracted — aborting')
+    return false
+  }
 
-  // Find users by faceitId
+  // Find users by faceitId — try all extracted IDs
   const users = await prisma.user.findMany({
     where: { faceitId: { in: allFaceitIds } },
     select: { id: true, faceitId: true },
   })
   const userIds = users.map(u => u.id)
-  console.log('[FACEIT Webhook] Matched users in DB:', userIds.length, '/', allFaceitIds.length)
+  console.log('[FACEIT Webhook] Matched users in DB:', userIds.length, '/', allFaceitIds.length, '— IDs:', userIds)
 
-  if (userIds.length < 2) return false
+  if (userIds.length === 0) {
+    console.log('[FACEIT Webhook] No users found in DB — check that faceitId is stored correctly')
+    return false
+  }
 
-  // Find an IN_PROGRESS match where ALL these users are participants
+  // Find an IN_PROGRESS match where participants overlap with found users
+  // For 1v1: need to match 2 participants; for 5v5: all 10 must match
   const pendingMatches = await prisma.matchmakingMatch.findMany({
     where: { status: 'IN_PROGRESS' },
     include: { participants: { select: { userId: true, team: true } } },
     orderBy: { createdAt: 'desc' },
   })
 
+  console.log('[FACEIT Webhook] Pending IN_PROGRESS matches:', pendingMatches.length)
+
   const targetMatch = pendingMatches.find(m => {
     const participantIds = m.participants.map(p => p.userId).sort()
     const incomingIds = [...userIds].sort()
-    return (
-      participantIds.length === incomingIds.length &&
-      participantIds.every((id, i) => id === incomingIds[i])
-    )
+    // All webhook-matched users must be in the match AND all match participants must be in webhook
+    const allIncomingInMatch = incomingIds.every(id => participantIds.includes(id))
+    const allMatchInIncoming = participantIds.every(id => incomingIds.includes(id))
+    console.log(`[FACEIT Webhook] Match ${m.id}: participants=${participantIds.length}, matched=${incomingIds.length}, allInMatch=${allIncomingInMatch}, allMatchIn=${allMatchInIncoming}`)
+    return allIncomingInMatch && allMatchInIncoming
   })
 
   console.log('[FACEIT Webhook] Target match found:', targetMatch?.id ?? 'none')
