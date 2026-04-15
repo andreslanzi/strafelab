@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, useDroppable, useDraggable } from '@dnd-kit/core'
 import { api } from '../lib/api'
 import { useAuth } from '../hooks/useAuth'
-import type { Match, ZoneStanding, ZoneStandingsRow } from '@drxft/shared'
+import { socket } from '../lib/socket'
+import type { Match, ZoneStanding, ZoneStandingsRow, DraftState } from '@drxft/shared'
 import { FaceitLevelBadge } from '../components/FaceitBadge'
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -1091,6 +1092,227 @@ function CloseTournamentButton({
   )
 }
 
+// ─── Live Draft Room ──────────────────────────────────────────────────────────
+
+type DraftPoolPlayer = DraftState['pickPool'][number]
+
+function DraftPlayerSlot({
+  player,
+  isCaptain = false,
+}: {
+  player: DraftPoolPlayer
+  isCaptain?: boolean
+}) {
+  return (
+    <div className={`flex items-center gap-2 p-1.5 rounded-md ${isCaptain ? 'bg-brand-900/30' : 'bg-slate-800/50'}`}>
+      {player.steamAvatar
+        ? <img src={player.steamAvatar} className="w-6 h-6 rounded-full shrink-0" alt="" />
+        : <div className="w-6 h-6 rounded-full bg-slate-700 shrink-0" />
+      }
+      <div className="min-w-0 flex-1">
+        <p className="text-[11px] font-medium text-slate-200 truncate leading-tight">{player.steamUsername}</p>
+        {player.faceitElo && (
+          <p className="text-[9px] text-slate-500 leading-none">{player.faceitElo}</p>
+        )}
+      </div>
+      {isCaptain && <span className="text-[9px] text-brand-400 font-bold uppercase shrink-0">CAP</span>}
+    </div>
+  )
+}
+
+function LiveDraftRoom({
+  state,
+  isAdmin,
+  currentTurnTeamId,
+  onPick,
+  isPicking,
+  onGenerateBracket,
+  isGenerating,
+}: {
+  state: DraftState
+  isAdmin: boolean
+  currentTurnTeamId: string | null
+  onPick: (userId: string) => void
+  isPicking: boolean
+  onGenerateBracket: () => void
+  isGenerating: boolean
+}) {
+  const isComplete = state.status === 'COMPLETE'
+  const progress = state.totalPicks > 0 ? state.currentPickIndex / state.totalPicks : 0
+  const currentTeam = state.teams.find(t => t.id === currentTurnTeamId)
+  const PICKS_PER_TEAM = 4 // captain + 4 picks = 5 per team
+
+  // Grid cols based on team count
+  const gridCols =
+    state.teams.length <= 2 ? 'grid-cols-2' :
+    state.teams.length <= 4 ? 'grid-cols-2 lg:grid-cols-4' :
+    'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5'
+
+  return (
+    <div className="space-y-4">
+      {/* Progress header */}
+      <div className="card space-y-2.5">
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <div>
+            {!isComplete && currentTeam ? (
+              <>
+                <p className="text-xs text-slate-400 uppercase tracking-wider font-semibold">
+                  Pick {state.currentPickIndex + 1} de {state.totalPicks}
+                </p>
+                <p className="text-sm text-slate-200 mt-0.5">
+                  Turno de{' '}
+                  <span className="font-bold text-yellow-300">
+                    Equipo {currentTeam.teamNumber}
+                  </span>
+                  <span className="text-slate-400 ml-1">
+                    (cap. {currentTeam.captain.steamUsername})
+                  </span>
+                </p>
+              </>
+            ) : isComplete ? (
+              <p className="text-sm font-semibold text-green-400">✓ Draft completado</p>
+            ) : (
+              <p className="text-sm text-slate-400">Iniciando draft...</p>
+            )}
+          </div>
+
+          {isComplete && isAdmin && (
+            <button
+              onClick={onGenerateBracket}
+              disabled={isGenerating}
+              className="btn-primary disabled:opacity-50"
+            >
+              {isGenerating ? 'Generando bracket...' : '⚡ Generar Bracket'}
+            </button>
+          )}
+          {isComplete && !isAdmin && (
+            <span className="text-xs text-slate-400">Esperando que el organizador genere el bracket...</span>
+          )}
+        </div>
+
+        {/* Progress bar */}
+        <div className="h-1.5 rounded-full bg-slate-700 overflow-hidden">
+          <div
+            className="h-full bg-brand-500 transition-all duration-700 ease-out"
+            style={{ width: `${progress * 100}%` }}
+          />
+        </div>
+
+        {/* Snake order row — show upcoming picks */}
+        {!isComplete && (
+          <div className="flex gap-1 overflow-x-auto pb-0.5">
+            {state.snakeOrder.map((teamNumber, i) => {
+              const isPast = i < state.currentPickIndex
+              const isCurrent = i === state.currentPickIndex
+              return (
+                <div
+                  key={i}
+                  className={`shrink-0 w-6 h-6 rounded text-[10px] font-bold flex items-center justify-center transition-colors ${
+                    isPast ? 'bg-slate-800 text-slate-600' :
+                    isCurrent ? 'bg-yellow-500 text-slate-900 ring-2 ring-yellow-300' :
+                    'bg-slate-700 text-slate-400'
+                  }`}
+                >
+                  {teamNumber}
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Teams grid */}
+      <div className={`grid gap-3 ${gridCols}`}>
+        {state.teams.map(team => {
+          const isCurrentTeam = team.id === currentTurnTeamId && !isComplete
+          const emptySlots = PICKS_PER_TEAM - team.members.length
+
+          return (
+            <div
+              key={team.id}
+              className={`card space-y-1.5 transition-all duration-300 ${
+                isCurrentTeam
+                  ? 'border-yellow-500/60 shadow-[0_0_16px_rgba(234,179,8,0.2)]'
+                  : 'border-slate-700'
+              }`}
+            >
+              <div className="flex items-center gap-1.5 mb-0.5">
+                {isCurrentTeam && <span className="text-yellow-400 text-sm animate-pulse">🎙</span>}
+                <span className={`text-xs font-bold ${isCurrentTeam ? 'text-yellow-400' : 'text-slate-400'}`}>
+                  Equipo {team.teamNumber}
+                </span>
+              </div>
+
+              <DraftPlayerSlot player={team.captain} isCaptain />
+
+              {team.members.map(m => (
+                <DraftPlayerSlot key={m.id} player={m.user} />
+              ))}
+
+              {Array.from({ length: emptySlots }).map((_, idx) => (
+                <div
+                  key={`empty-${idx}`}
+                  className={`h-8 rounded-md border border-dashed flex items-center justify-center ${
+                    isCurrentTeam && idx === 0
+                      ? 'border-yellow-500/50 animate-pulse'
+                      : 'border-slate-700/50'
+                  }`}
+                >
+                  {isCurrentTeam && idx === 0 && (
+                    <span className="text-[10px] text-slate-600">eligiendo...</span>
+                  )}
+                </div>
+              ))}
+            </div>
+          )
+        })}
+      </div>
+
+      {/* Player pool */}
+      {!isComplete && (
+        <div className="card space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+              Pool — {state.pickPool.length} jugadores disponibles
+            </h3>
+            {!isAdmin && (
+              <span className="text-xs text-slate-500 animate-pulse">Esperando pick...</span>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2">
+            {state.pickPool.map(player => (
+              <button
+                key={player.id}
+                onClick={() => isAdmin && !isPicking && onPick(player.id)}
+                disabled={!isAdmin || isPicking}
+                className={`flex items-center gap-2 p-2 rounded-lg border text-left transition-all ${
+                  isAdmin && !isPicking
+                    ? 'border-slate-700 hover:border-brand-500 hover:bg-brand-900/20 cursor-pointer active:scale-95'
+                    : 'border-slate-700/50 cursor-default'
+                }`}
+              >
+                {player.steamAvatar
+                  ? <img src={player.steamAvatar} className="w-7 h-7 rounded-full shrink-0" alt="" />
+                  : <div className="w-7 h-7 rounded-full bg-slate-700 shrink-0" />
+                }
+                <div className="min-w-0">
+                  <p className="text-xs font-medium text-slate-100 truncate leading-tight">
+                    {player.steamUsername}
+                  </p>
+                  {player.faceitElo && (
+                    <p className="text-[10px] text-slate-500 leading-none">{player.faceitElo} ELO</p>
+                  )}
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
 // ─── DraftRoomPage ────────────────────────────────────────────────────────────
 
 export function DraftRoomPage() {
@@ -1105,6 +1327,12 @@ export function DraftRoomPage() {
   const [teamPlayers, setTeamPlayers] = useState<PoolPlayer[][]>([])
   const [activePlayerId, setActivePlayerId] = useState<string | null>(null)
   const [playerSearch, setPlayerSearch] = useState('')
+  // Step-2 mode selector: null = choosing, 'live' = live draft, 'manual' = DnD
+  const [draftMode, setDraftMode] = useState<'live' | 'manual' | null>(null)
+  const [selectedCaptains, setSelectedCaptains] = useState<string[]>([])
+
+  // ── Live draft state ──────────────────────────────────────────────────────
+  const [currentTurnTeamId, setCurrentTurnTeamId] = useState<string | null>(null)
 
   // ── Play view state ───────────────────────────────────────────────────────
   const [activeTab, setActiveTab] = useState<'grupos' | 'bracket' | 'stats'>('grupos')
@@ -1163,9 +1391,97 @@ export function DraftRoomPage() {
     },
   })
 
+  // ── Live draft queries & mutations ───────────────────────────────────────
+  const { data: liveDraftData } = useQuery<DraftState>({
+    queryKey: ['draft-state', tournamentId],
+    queryFn: () => api.get(`/tournaments/${tournamentId}/draft`).then(r => r.data),
+    enabled: tournament?.status === 'DRAFT',
+    refetchInterval: 0,
+  })
+
+  const startLiveDraftMutation = useMutation({
+    mutationFn: (captainIds: string[]) =>
+      api.post(`/tournaments/${tournamentId}/draft/start`, { numTeams: captainIds.length, captainIds }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tournament', tournamentId] })
+      queryClient.invalidateQueries({ queryKey: ['draft-state', tournamentId] })
+    },
+  })
+
+  const pickPlayerMutation = useMutation({
+    mutationFn: (targetUserId: string) =>
+      api.post(`/tournaments/${tournamentId}/draft/pick`, { targetUserId }),
+    onSuccess: (res) => {
+      const state = res.data as DraftState
+      queryClient.setQueryData(['draft-state', tournamentId], state)
+      if (state.status === 'IN_PROGRESS') {
+        const nextTeamNumber = state.snakeOrder[state.currentPickIndex]
+        const nextTeam = state.teams.find(t => t.teamNumber === nextTeamNumber)
+        setCurrentTurnTeamId(nextTeam?.id ?? null)
+      } else {
+        setCurrentTurnTeamId(null)
+      }
+    },
+  })
+
+  const generateBracketMutation = useMutation({
+    mutationFn: () =>
+      api.post(`/tournaments/${tournamentId}/draft/generate-bracket`,
+        tournament?.type === 'GROUP_STAGE' ? { zones: zoneConfigs } : {}
+      ),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tournament', tournamentId] })
+      queryClient.invalidateQueries({ queryKey: ['matches', tournamentId] })
+      queryClient.invalidateQueries({ queryKey: ['standings', tournamentId] })
+    },
+  })
+
+  // ── Socket: join tournament room, receive live draft events ──────────────
+  useEffect(() => {
+    if (!tournamentId) return
+    if (!socket.connected) socket.connect()
+    socket.emit('client:join', tournamentId)
+
+    socket.on('draft:state', (state: DraftState) => {
+      queryClient.setQueryData(['draft-state', tournamentId], state)
+      if (state.status === 'IN_PROGRESS') {
+        const nextTeamNumber = state.snakeOrder[state.currentPickIndex]
+        const nextTeam = state.teams.find(t => t.teamNumber === nextTeamNumber)
+        setCurrentTurnTeamId(nextTeam?.id ?? null)
+      }
+    })
+    socket.on('draft:pick', () => {
+      queryClient.invalidateQueries({ queryKey: ['draft-state', tournamentId] })
+    })
+    socket.on('draft:turn_change', ({ teamId }: { teamId: string }) => {
+      setCurrentTurnTeamId(teamId)
+    })
+    socket.on('draft:complete', () => {
+      queryClient.invalidateQueries({ queryKey: ['draft-state', tournamentId] })
+      setCurrentTurnTeamId(null)
+    })
+    socket.on('tournament:status_change', ({ status }: { status: string }) => {
+      queryClient.invalidateQueries({ queryKey: ['tournament', tournamentId] })
+      if (status === 'DRAFT') queryClient.invalidateQueries({ queryKey: ['draft-state', tournamentId] })
+      if (status === 'ONGOING') {
+        queryClient.invalidateQueries({ queryKey: ['matches', tournamentId] })
+        queryClient.invalidateQueries({ queryKey: ['standings', tournamentId] })
+      }
+    })
+
+    return () => {
+      socket.off('draft:state')
+      socket.off('draft:pick')
+      socket.off('draft:turn_change')
+      socket.off('draft:complete')
+      socket.off('tournament:status_change')
+    }
+  }, [tournamentId, queryClient])
+
   if (isLoading) return <div className="animate-pulse card h-64" />
 
   const isOngoing = tournament?.status === 'ONGOING' || tournament?.status === 'COMPLETED'
+  const isDraft = tournament?.status === 'DRAFT'
   const isGroupStage = tournament?.type === 'GROUP_STAGE'
   const isPremade = tournament?.format === 'PREMADE'
 
@@ -1512,6 +1828,35 @@ export function DraftRoomPage() {
     )
   }
 
+  // ── DRAFT: Live draft room (admin + spectators) ───────────────────────────
+  if (isDraft) {
+    return (
+      <div className="space-y-4">
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <h1 className="text-2xl font-bold">🎙 Draft en Vivo</h1>
+          <span className="text-sm px-3 py-1 rounded-full bg-yellow-900/40 text-yellow-300 border border-yellow-700/40">
+            En draft
+          </span>
+        </div>
+        {liveDraftData ? (
+          <LiveDraftRoom
+            state={liveDraftData}
+            isAdmin={!!user?.isAdmin}
+            currentTurnTeamId={currentTurnTeamId}
+            onPick={(userId) => pickPlayerMutation.mutate(userId)}
+            isPicking={pickPlayerMutation.isPending}
+            onGenerateBracket={() => generateBracketMutation.mutate()}
+            isGenerating={generateBracketMutation.isPending}
+          />
+        ) : (
+          <div className="card text-center py-16 animate-pulse text-slate-500">
+            <p>Cargando estado del draft...</p>
+          </div>
+        )}
+      </div>
+    )
+  }
+
   // ── Non-admin waiting view ────────────────────────────────────────────────
   if (!user?.isAdmin) {
     return (
@@ -1676,9 +2021,115 @@ export function DraftRoomPage() {
       )}
 
       {/* ────────────────────────────────────────────────────────────────── */}
-      {/* Step 2: Draft — Team builder (DnD)                                */}
+      {/* Step 2: Draft — Mode selector → Live or Manual                    */}
       {/* ────────────────────────────────────────────────────────────────── */}
-      {wizardStep === 2 && !isPremade && (
+
+      {/* 2A: Choose draft mode */}
+      {wizardStep === 2 && !isPremade && draftMode === null && (
+        <div className="space-y-4 max-w-md">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-semibold text-slate-200">Paso 2 — Modo de armado</h2>
+            <button onClick={() => setWizardStep(1)} className="btn-secondary text-sm">← Volver</button>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button
+              onClick={() => { setDraftMode('live'); setSelectedCaptains([]) }}
+              className="card text-left hover:border-brand-500 hover:bg-brand-900/10 transition-colors cursor-pointer"
+            >
+              <div className="text-2xl mb-2">🎙</div>
+              <div className="font-semibold text-slate-100">Draft en Vivo</div>
+              <div className="text-xs text-slate-400 mt-1">
+                Pick a pick frente a la audiencia. Todos los espectadores lo ven en tiempo real.
+              </div>
+            </button>
+            <button
+              onClick={() => { setDraftMode('manual'); setTeamPlayers(Array.from({ length: totalTeams }, () => [])) }}
+              className="card text-left hover:border-slate-500 transition-colors cursor-pointer"
+            >
+              <div className="text-2xl mb-2">🖱️</div>
+              <div className="font-semibold text-slate-100">Manual (Drag & Drop)</div>
+              <div className="text-xs text-slate-400 mt-1">
+                Armás los equipos vos mismo y generás el bracket de una sola vez.
+              </div>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* 2B: Live draft — captain selector */}
+      {wizardStep === 2 && !isPremade && draftMode === 'live' && (
+        <div className="space-y-4 max-w-lg">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <h2 className="text-base font-semibold text-slate-200">
+              Paso 2 — Elegir Capitanes ({selectedCaptains.length}/{totalTeams})
+            </h2>
+            <div className="flex gap-2">
+              <button onClick={() => setDraftMode(null)} className="btn-secondary text-sm">← Volver</button>
+              <button
+                disabled={selectedCaptains.length !== totalTeams || startLiveDraftMutation.isPending}
+                onClick={() => startLiveDraftMutation.mutate(selectedCaptains)}
+                className="btn-primary text-sm disabled:opacity-50"
+              >
+                {startLiveDraftMutation.isPending ? 'Iniciando...' : '🎙 Iniciar Draft en Vivo'}
+              </button>
+            </div>
+          </div>
+          <p className="text-xs text-slate-400">
+            Seleccioná {totalTeams} jugadores como capitanes de cada equipo.
+            El resto irá al pool de picks.
+          </p>
+          {startLiveDraftMutation.isError && (
+            <p className="text-xs text-red-400">
+              {(startLiveDraftMutation.error as any)?.response?.data?.error ?? 'Error al iniciar'}
+            </p>
+          )}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[50vh] overflow-y-auto pr-1">
+            {allPlayers.map(player => {
+              const isSelected = selectedCaptains.includes(player.id)
+              const isDisabled = !isSelected && selectedCaptains.length >= totalTeams
+              return (
+                <label
+                  key={player.id}
+                  className={`flex items-center gap-3 p-2.5 rounded-lg border cursor-pointer transition-colors select-none ${
+                    isSelected
+                      ? 'border-brand-500 bg-brand-900/20'
+                      : isDisabled
+                      ? 'opacity-40 cursor-not-allowed border-slate-700/50'
+                      : 'border-slate-700 hover:border-slate-600 bg-slate-800/30'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={isSelected}
+                    disabled={isDisabled}
+                    onChange={() =>
+                      setSelectedCaptains(prev =>
+                        prev.includes(player.id)
+                          ? prev.filter(id => id !== player.id)
+                          : [...prev, player.id]
+                      )
+                    }
+                    className="accent-brand-400 shrink-0"
+                  />
+                  {player.steamAvatar
+                    ? <img src={player.steamAvatar} className="w-8 h-8 rounded-full shrink-0" alt="" />
+                    : <div className="w-8 h-8 rounded-full bg-slate-700 shrink-0" />
+                  }
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium text-slate-100 truncate">{player.steamUsername}</p>
+                    {player.faceitElo && (
+                      <p className="text-xs text-slate-500">{player.faceitElo} ELO</p>
+                    )}
+                  </div>
+                </label>
+              )
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* 2C: Manual — existing DnD team builder */}
+      {wizardStep === 2 && !isPremade && draftMode === 'manual' && (
         <DndContext onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
           <div className="space-y-4">
             <div className="flex items-center justify-between flex-wrap gap-2">
@@ -1697,7 +2148,7 @@ export function DraftRoomPage() {
                     {teamPlayers.filter(t => t.length === 5).length}/{totalTeams} equipos completos
                   </span>
                 )}
-                <button onClick={() => setWizardStep(1)} className="btn-secondary text-sm">
+                <button onClick={() => setDraftMode(null)} className="btn-secondary text-sm">
                   ← Volver
                 </button>
                 <button
