@@ -1171,10 +1171,10 @@ function LiveDraftRoom({
                 <p className="text-sm text-slate-200 mt-0.5">
                   Turno de{' '}
                   <span className="font-bold text-yellow-300">
-                    Equipo {currentTeam.teamNumber}
+                    {currentTeam.captain.steamUsername}
                   </span>
                   <span className="text-slate-400 ml-1">
-                    (cap. {currentTeam.captain.steamUsername})
+                    (Equipo {currentTeam.teamNumber})
                   </span>
                 </p>
               </>
@@ -1248,7 +1248,7 @@ function LiveDraftRoom({
               <div className="flex items-center gap-1.5 mb-0.5">
                 {isCurrentTeam && <span className="text-yellow-400 text-sm animate-pulse">🎙</span>}
                 <span className={`text-xs font-bold ${isCurrentTeam ? 'text-yellow-400' : 'text-slate-400'}`}>
-                  Equipo {team.teamNumber}
+                  {team.captain.steamUsername}
                 </span>
               </div>
 
@@ -1349,7 +1349,7 @@ function LiveDraftRoom({
               ¿Confirmás el pick de{' '}
               <span className="font-semibold text-slate-200">{pendingPick.steamUsername}</span>
               {currentTeam && (
-                <> para el <span className="font-semibold text-slate-200">Equipo {currentTeam.teamNumber}</span></>
+                <> al equipo de <span className="font-semibold text-slate-200">{currentTeam.captain.steamUsername}</span></>
               )}?
             </p>
 
