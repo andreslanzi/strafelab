@@ -66,12 +66,21 @@ draftRouter.post('/:id/draft/start', requireAuth, requireAdmin, async (req: Auth
     return res.status(400).json({ error: 'All captains must be confirmed registrants' })
   }
 
+  // Fetch captain usernames to set team names
+  const captainUsers = await prisma.user.findMany({
+    where: { id: { in: captainIds } },
+    select: { id: true, steamUsername: true },
+  })
+  const captainName = (id: string) =>
+    captainUsers.find(u => u.id === id)?.steamUsername ?? `Team ${captainIds.indexOf(id) + 1}`
+
   const teams = await prisma.$transaction(
     captainIds.map((captainId, i) =>
       prisma.draftTeam.create({
         data: {
           tournamentId: req.params.id,
           teamNumber: i + 1,
+          name: `Team ${captainName(captainId)}`,
           captainId,
         },
       })
