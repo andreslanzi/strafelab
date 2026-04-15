@@ -6,7 +6,8 @@ import { api } from '../lib/api'
 import { useAuth } from '../hooks/useAuth'
 import { socket } from '../lib/socket'
 import type { Match, ZoneStanding, ZoneStandingsRow, DraftState } from '@drxft/shared'
-import { FaceitLevelBadge } from '../components/FaceitBadge'
+import { ROLE_LABELS, ROLE_COLORS, type PlayerRole } from '@drxft/shared'
+import { FaceitLevelBadge, FaceitRankingBadge } from '../components/FaceitBadge'
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -1106,6 +1107,8 @@ function DraftPlayerSlot({
   player: DraftPoolPlayer
   isCaptain?: boolean
 }) {
+  const isTopRanked = player.faceitRanking != null && player.faceitRanking <= 1000
+
   return (
     <div className={`flex items-center gap-2 p-1.5 rounded-md ${isCaptain ? 'bg-brand-900/30' : 'bg-slate-800/50'}`}>
       {player.steamAvatar
@@ -1114,11 +1117,20 @@ function DraftPlayerSlot({
       }
       <div className="min-w-0 flex-1">
         <p className="text-[11px] font-medium text-slate-200 truncate leading-tight">{player.steamUsername}</p>
-        {player.faceitElo && (
-          <p className="text-[9px] text-slate-500 leading-none">{player.faceitElo}</p>
+        {player.primaryRole && (
+          <span className={`text-[9px] px-1 py-0 rounded-full border font-medium leading-tight ${ROLE_COLORS[player.primaryRole as PlayerRole]}`}>
+            {ROLE_LABELS[player.primaryRole as PlayerRole]}
+          </span>
         )}
       </div>
-      {isCaptain && <span className="text-[9px] text-brand-400 font-bold uppercase shrink-0">CAP</span>}
+      <div className="shrink-0 flex items-center gap-1">
+        {player.faceitLevel && (
+          isTopRanked
+            ? <FaceitRankingBadge ranking={player.faceitRanking!} />
+            : <FaceitLevelBadge level={player.faceitLevel} size="sm" />
+        )}
+        {isCaptain && <span className="text-[9px] text-brand-400 font-bold uppercase">CAP</span>}
+      </div>
     </div>
   )
 }
@@ -1296,31 +1308,93 @@ function LiveDraftRoom({
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2">
-            {state.pickPool.map(player => (
-              <button
-                key={player.id}
-                onClick={() => canPick && setPendingPick(player)}
-                disabled={!canPick}
-                className={`flex items-center gap-2 p-2 rounded-lg border text-left transition-all ${
-                  canPick
-                    ? 'border-slate-700 hover:border-brand-500 hover:bg-brand-900/20 cursor-pointer active:scale-95'
-                    : 'border-slate-700/50 cursor-default opacity-60'
-                }`}
-              >
-                {player.steamAvatar
-                  ? <img src={player.steamAvatar} className="w-7 h-7 rounded-full shrink-0" alt="" />
-                  : <div className="w-7 h-7 rounded-full bg-slate-700 shrink-0" />
-                }
-                <div className="min-w-0">
-                  <p className="text-xs font-medium text-slate-100 truncate leading-tight">
-                    {player.steamUsername}
-                  </p>
-                  {player.faceitElo && (
-                    <p className="text-[10px] text-slate-500 leading-none">{player.faceitElo} ELO</p>
+            {state.pickPool.map(player => {
+              const isTopRanked = player.faceitRanking != null && player.faceitRanking <= 1000
+              const hasStats = player.kd != null || player.winRate != null || player.hsPercent != null
+              return (
+                <button
+                  key={player.id}
+                  onClick={() => canPick && setPendingPick(player)}
+                  disabled={!canPick}
+                  className={`relative group flex flex-col gap-1.5 p-2 rounded-lg border text-left transition-all ${
+                    canPick
+                      ? 'border-slate-700 hover:border-brand-500 hover:bg-brand-900/20 cursor-pointer active:scale-95'
+                      : 'border-slate-700/50 cursor-default opacity-60'
+                  }`}
+                >
+                  {/* Main card content */}
+                  <div className="flex items-center gap-2">
+                    {player.steamAvatar
+                      ? <img src={player.steamAvatar} className="w-8 h-8 rounded-full shrink-0" alt="" />
+                      : <div className="w-8 h-8 rounded-full bg-slate-700 shrink-0" />
+                    }
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-medium text-slate-100 truncate leading-tight">
+                        {player.steamUsername}
+                      </p>
+                      {player.faceitNickname && player.faceitNickname !== player.steamUsername && (
+                        <p className="text-[10px] text-slate-500 truncate leading-tight">{player.faceitNickname}</p>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Badge row: FACEIT level/ranking + role */}
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {player.faceitLevel && (
+                      isTopRanked
+                        ? <FaceitRankingBadge ranking={player.faceitRanking!} />
+                        : <FaceitLevelBadge level={player.faceitLevel} size="sm" />
+                    )}
+                    {player.primaryRole && (
+                      <span className={`text-[9px] px-1.5 py-0 rounded-full border font-medium ${ROLE_COLORS[player.primaryRole as PlayerRole]}`}>
+                        {ROLE_LABELS[player.primaryRole as PlayerRole]}
+                      </span>
+                    )}
+                    {player.faceitElo && (
+                      <span className="text-[10px] text-slate-400 font-mono ml-auto">{player.faceitElo}</span>
+                    )}
+                  </div>
+
+                  {/* Hover stats overlay */}
+                  {hasStats && (
+                    <div className="absolute inset-0 rounded-lg bg-slate-900/97 border border-slate-600 p-2.5 opacity-0 group-hover:opacity-100 transition-opacity duration-150 pointer-events-none z-20 flex flex-col justify-center gap-1.5">
+                      <p className="text-[11px] font-bold text-slate-100 truncate">{player.steamUsername}</p>
+                      <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-[10px]">
+                        {player.kd != null && (
+                          <>
+                            <span className="text-slate-500">K/D</span>
+                            <span className="text-slate-200 font-mono font-semibold">{Number(player.kd).toFixed(2)}</span>
+                          </>
+                        )}
+                        {player.hsPercent != null && (
+                          <>
+                            <span className="text-slate-500">HS%</span>
+                            <span className="text-slate-200 font-mono font-semibold">{Number(player.hsPercent).toFixed(0)}%</span>
+                          </>
+                        )}
+                        {player.winRate != null && (
+                          <>
+                            <span className="text-slate-500">Win%</span>
+                            <span className="text-slate-200 font-mono font-semibold">{Number(player.winRate).toFixed(0)}%</span>
+                          </>
+                        )}
+                        {player.faceitElo != null && (
+                          <>
+                            <span className="text-slate-500">ELO</span>
+                            <span className="text-brand-400 font-mono font-semibold">{player.faceitElo}</span>
+                          </>
+                        )}
+                      </div>
+                      {player.secondaryRole && (
+                        <span className={`self-start text-[9px] px-1.5 py-0 rounded-full border font-medium ${ROLE_COLORS[player.secondaryRole as PlayerRole]}`}>
+                          {ROLE_LABELS[player.secondaryRole as PlayerRole]}
+                        </span>
+                      )}
+                    </div>
                   )}
-                </div>
-              </button>
-            ))}
+                </button>
+              )
+            })}
           </div>
         </div>
       )}

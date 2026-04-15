@@ -1,12 +1,19 @@
 import type { UserProfile } from './user'
 
+// Fields returned for every player in the draft (pool, captain, team member)
+export type DraftPlayer = Pick<UserProfile,
+  'id' | 'steamId' | 'steamUsername' | 'steamAvatar' |
+  'faceitLevel' | 'faceitElo' | 'faceitNickname' | 'faceitRanking' |
+  'primaryRole' | 'secondaryRole' | 'kd' | 'winRate' | 'hsPercent'
+>
+
 export interface DraftTeam {
   id: string
   tournamentId: string
   teamNumber: number
   captainId: string
   zoneId: string | null
-  captain: Pick<UserProfile, 'id' | 'steamId' | 'steamUsername' | 'steamAvatar' | 'faceitLevel' | 'faceitElo' | 'faceitNickname'>
+  captain: DraftPlayer
   members: DraftTeamMember[]
 }
 
@@ -14,14 +21,14 @@ export interface DraftTeamMember {
   id: string
   userId: string
   pickOrder: number
-  user: Pick<UserProfile, 'id' | 'steamId' | 'steamUsername' | 'steamAvatar' | 'faceitLevel' | 'faceitElo' | 'faceitNickname'>
+  user: DraftPlayer
 }
 
 export interface DraftState {
   tournamentId: string
   status: 'SETUP' | 'IN_PROGRESS' | 'COMPLETE'
   teams: DraftTeam[]
-  pickPool: Pick<UserProfile, 'id' | 'steamId' | 'steamUsername' | 'steamAvatar' | 'faceitLevel' | 'faceitElo' | 'faceitNickname'>[]
+  pickPool: DraftPlayer[]
   snakeOrder: number[]        // e.g. [1,2,3,4,4,3,2,1,1,2,3,4,4,3,2,1]
   currentPickIndex: number    // index into snakeOrder
   totalPicks: number

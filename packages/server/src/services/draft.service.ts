@@ -23,6 +23,12 @@ const PLAYER_SELECT = {
   faceitLevel: true,
   faceitElo: true,
   faceitNickname: true,
+  faceitRanking: true,
+  primaryRole: true,
+  secondaryRole: true,
+  kd: true,
+  winRate: true,
+  hsPercent: true,
 }
 
 export async function getDraftState(tournamentId: string): Promise<DraftState | null> {
