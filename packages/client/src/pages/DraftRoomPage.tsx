@@ -1123,6 +1123,7 @@ function DraftPlayerSlot({
 function LiveDraftRoom({
   state,
   isAdmin,
+  currentUserId,
   currentTurnTeamId,
   onPick,
   isPicking,
@@ -1131,16 +1132,24 @@ function LiveDraftRoom({
 }: {
   state: DraftState
   isAdmin: boolean
+  currentUserId: string | undefined
   currentTurnTeamId: string | null
   onPick: (userId: string) => void
   isPicking: boolean
   onGenerateBracket: () => void
   isGenerating: boolean
 }) {
+  const [pendingPick, setPendingPick] = useState<DraftPoolPlayer | null>(null)
+
   const isComplete = state.status === 'COMPLETE'
   const progress = state.totalPicks > 0 ? state.currentPickIndex / state.totalPicks : 0
   const currentTeam = state.teams.find(t => t.id === currentTurnTeamId)
   const PICKS_PER_TEAM = 4 // captain + 4 picks = 5 per team
+
+  // Can the current user pick? Admin always can; captains only on their turn
+  const myTeam = state.teams.find(t => t.captainId === currentUserId)
+  const isMyTurn = !!myTeam && myTeam.id === currentTurnTeamId
+  const canPick = (isAdmin || isMyTurn) && !isPicking && !isComplete
 
   // Grid cols based on team count
   const gridCols =
@@ -1271,11 +1280,15 @@ function LiveDraftRoom({
       {/* Player pool */}
       {!isComplete && (
         <div className="card space-y-3">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between flex-wrap gap-2">
             <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
               Pool — {state.pickPool.length} jugadores disponibles
             </h3>
-            {!isAdmin && (
+            {canPick ? (
+              <span className="text-xs text-brand-400 font-semibold animate-pulse">
+                {isMyTurn && !isAdmin ? '🎙 Tu turno — elegí un jugador' : '🎙 Elegí un jugador'}
+              </span>
+            ) : (
               <span className="text-xs text-slate-500 animate-pulse">Esperando pick...</span>
             )}
           </div>
@@ -1284,12 +1297,12 @@ function LiveDraftRoom({
             {state.pickPool.map(player => (
               <button
                 key={player.id}
-                onClick={() => isAdmin && !isPicking && onPick(player.id)}
-                disabled={!isAdmin || isPicking}
+                onClick={() => canPick && setPendingPick(player)}
+                disabled={!canPick}
                 className={`flex items-center gap-2 p-2 rounded-lg border text-left transition-all ${
-                  isAdmin && !isPicking
+                  canPick
                     ? 'border-slate-700 hover:border-brand-500 hover:bg-brand-900/20 cursor-pointer active:scale-95'
-                    : 'border-slate-700/50 cursor-default'
+                    : 'border-slate-700/50 cursor-default opacity-60'
                 }`}
               >
                 {player.steamAvatar
@@ -1306,6 +1319,58 @@ function LiveDraftRoom({
                 </div>
               </button>
             ))}
+          </div>
+        </div>
+      )}
+
+      {/* Confirmation modal */}
+      {pendingPick && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="card max-w-sm w-full space-y-4 border-brand-700/60 shadow-2xl">
+            <h3 className="font-semibold text-slate-100 text-base">Confirmar pick</h3>
+
+            <div className="flex items-center gap-3 p-3 rounded-lg bg-slate-800">
+              {pendingPick.steamAvatar
+                ? <img src={pendingPick.steamAvatar} className="w-12 h-12 rounded-full shrink-0" alt="" />
+                : <div className="w-12 h-12 rounded-full bg-slate-700 shrink-0" />
+              }
+              <div>
+                <p className="font-semibold text-slate-100">{pendingPick.steamUsername}</p>
+                {pendingPick.faceitNickname && (
+                  <p className="text-xs text-slate-400">{pendingPick.faceitNickname}</p>
+                )}
+                {pendingPick.faceitElo && (
+                  <p className="text-xs text-brand-400 font-mono">{pendingPick.faceitElo} ELO · Lv {pendingPick.faceitLevel}</p>
+                )}
+              </div>
+            </div>
+
+            <p className="text-sm text-slate-400">
+              ¿Confirmás el pick de{' '}
+              <span className="font-semibold text-slate-200">{pendingPick.steamUsername}</span>
+              {currentTeam && (
+                <> para el <span className="font-semibold text-slate-200">Equipo {currentTeam.teamNumber}</span></>
+              )}?
+            </p>
+
+            <div className="flex gap-2">
+              <button
+                onClick={() => {
+                  onPick(pendingPick.id)
+                  setPendingPick(null)
+                }}
+                disabled={isPicking}
+                className="btn-primary flex-1 disabled:opacity-50"
+              >
+                {isPicking ? 'Pickeando...' : '✓ Confirmar'}
+              </button>
+              <button
+                onClick={() => setPendingPick(null)}
+                className="btn-secondary flex-1"
+              >
+                Cancelar
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -1842,6 +1907,7 @@ export function DraftRoomPage() {
           <LiveDraftRoom
             state={liveDraftData}
             isAdmin={!!user?.isAdmin}
+            currentUserId={user?.id}
             currentTurnTeamId={currentTurnTeamId}
             onPick={(userId) => pickPlayerMutation.mutate(userId)}
             isPicking={pickPlayerMutation.isPending}
