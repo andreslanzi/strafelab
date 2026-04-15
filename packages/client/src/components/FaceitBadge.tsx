@@ -80,38 +80,21 @@ interface FaceitRankingBadgeProps {
 }
 
 export function FaceitRankingBadge({ ranking, elo }: FaceitRankingBadgeProps) {
-  const dims = 48
+  // Same dims as FaceitLevelBadge size="sm" (28px) so player card rows stay uniform height
+  const dims = 28
 
   return (
-    <div className="flex items-center gap-3">
-      <div className="flex flex-col items-center gap-0.5">
-        {/* Gauge-style ranking badge in crimson */}
-        <svg width={dims} height={dims} viewBox="0 0 36 36">
-          {/* Background track */}
-          <path
-            d={GAUGE_D}
-            fill="none"
-            stroke="#3b1010"
-            strokeWidth="3.5"
-            strokeLinecap="round"
-          />
-          {/* Crimson arc */}
-          <path
-            d={GAUGE_D}
-            fill="none"
-            stroke="#AA1111"
-            strokeWidth="3.5"
-            strokeLinecap="round"
-          />
-          {/* Clock hands inside */}
-          <circle cx="18" cy="18" r="1.5" fill="#AA1111" />
-          <line x1="18" y1="18" x2="18" y2="11" stroke="#AA1111" strokeWidth="1.5" strokeLinecap="round" />
-          <line x1="18" y1="18" x2="22" y2="20" stroke="#AA1111" strokeWidth="1.5" strokeLinecap="round" />
-        </svg>
-        <span className="text-xs font-bold tabular-nums" style={{ color: '#AA1111' }}>
-          #{ranking.toLocaleString()}
-        </span>
-      </div>
+    <div className="flex items-center gap-1.5">
+      <svg width={dims} height={dims} viewBox="0 0 36 36" className="shrink-0">
+        <path d={GAUGE_D} fill="none" stroke="#3b1010" strokeWidth="3.5" strokeLinecap="round" />
+        <path d={GAUGE_D} fill="none" stroke="#AA1111" strokeWidth="3.5" strokeLinecap="round" />
+        <circle cx="18" cy="18" r="1.5" fill="#AA1111" />
+        <line x1="18" y1="18" x2="18" y2="11" stroke="#AA1111" strokeWidth="1.5" strokeLinecap="round" />
+        <line x1="18" y1="18" x2="22" y2="20" stroke="#AA1111" strokeWidth="1.5" strokeLinecap="round" />
+      </svg>
+      <span className="text-xs font-bold tabular-nums" style={{ color: '#AA1111' }}>
+        #{ranking.toLocaleString()}
+      </span>
     </div>
   )
 }
