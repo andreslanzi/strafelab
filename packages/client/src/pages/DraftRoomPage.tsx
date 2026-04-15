@@ -1247,8 +1247,8 @@ function LiveDraftRoom({
             >
               <div className="flex items-center gap-1.5 mb-0.5">
                 {isCurrentTeam && <span className="text-yellow-400 text-sm animate-pulse">🎙</span>}
-                <span className={`text-xs font-bold ${isCurrentTeam ? 'text-yellow-400' : 'text-slate-400'}`}>
-                  {team.captain.steamUsername}
+                <span className={`text-sm font-extrabold tracking-wide uppercase ${isCurrentTeam ? 'text-yellow-400' : 'text-slate-300'}`}>
+                  Team {team.captain.steamUsername}
                 </span>
               </div>
 
