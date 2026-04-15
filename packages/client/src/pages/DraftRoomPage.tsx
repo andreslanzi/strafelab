@@ -1207,22 +1207,21 @@ function LiveDraftRoom({
           />
         </div>
 
-        {/* Snake order row — show upcoming picks */}
+        {/* Team turn indicators — one card per team, highlight the active one */}
         {!isComplete && (
-          <div className="flex gap-1 overflow-x-auto pb-0.5">
-            {state.snakeOrder.map((teamNumber, i) => {
-              const isPast = i < state.currentPickIndex
-              const isCurrent = i === state.currentPickIndex
+          <div className="flex gap-2 flex-wrap">
+            {state.teams.map(team => {
+              const isCurrent = team.id === currentTurnTeamId
               return (
                 <div
-                  key={i}
-                  className={`shrink-0 w-6 h-6 rounded text-[10px] font-bold flex items-center justify-center transition-colors ${
-                    isPast ? 'bg-slate-800 text-slate-600' :
-                    isCurrent ? 'bg-yellow-500 text-slate-900 ring-2 ring-yellow-300' :
-                    'bg-slate-700 text-slate-400'
+                  key={team.id}
+                  className={`px-3 py-1.5 rounded-lg text-sm font-bold border transition-all duration-300 ${
+                    isCurrent
+                      ? 'bg-yellow-500/20 border-yellow-500 text-yellow-300 ring-1 ring-yellow-400/40'
+                      : 'bg-slate-800/50 border-slate-700 text-slate-500'
                   }`}
                 >
-                  {teamNumber}
+                  Team {team.captain.steamUsername}
                 </div>
               )
             })}
