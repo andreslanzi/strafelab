@@ -110,7 +110,12 @@ export function TournamentDetailPage() {
 
       {/* Lista de inscriptos */}
       {tournament.registrations && tournament.registrations.length > 0 && (
-        <RegisteredPlayersList registrations={tournament.registrations} isPremade={isPremade} />
+        <RegisteredPlayersList
+          registrations={tournament.registrations}
+          isPremade={isPremade}
+          tournamentId={id!}
+          isAdmin={user?.isAdmin ?? false}
+        />
       )}
 
       {/* Format */}
@@ -297,7 +302,12 @@ type RegistrationWithUser = {
   user: { steamUsername: string; faceitLevel: number | null; faceitRanking: number | null; steamAvatar: string | null }
 }
 
-function RegisteredPlayersList({ registrations, isPremade }: { registrations: RegistrationWithUser[]; isPremade: boolean }) {
+function RegisteredPlayersList({ registrations, isPremade, tournamentId, isAdmin }: {
+  registrations: RegistrationWithUser[]
+  isPremade: boolean
+  tournamentId: string
+  isAdmin: boolean
+}) {
   const [open, setOpen] = useState(false)
   const title = isPremade ? 'Equipos inscriptos' : 'Inscriptos'
   return (
@@ -314,8 +324,8 @@ function RegisteredPlayersList({ registrations, isPremade }: { registrations: Re
         <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
           {registrations.map((reg) =>
             isPremade
-              ? <PremadeTeamCard key={reg.id} reg={reg} />
-              : <DraftPlayerCard key={reg.id} reg={reg} />
+              ? <PremadeTeamCard key={reg.id} reg={reg} tournamentId={tournamentId} isAdmin={isAdmin} />
+              : <DraftPlayerCard key={reg.id} reg={reg} tournamentId={tournamentId} isAdmin={isAdmin} />
           )}
         </div>
       )}
@@ -323,40 +333,74 @@ function RegisteredPlayersList({ registrations, isPremade }: { registrations: Re
   )
 }
 
-function PremadeTeamCard({ reg }: { reg: RegistrationWithUser }) {
+function RemoveButton({ tournamentId, registrationId, name }: { tournamentId: string; registrationId: string; name: string }) {
+  const queryClient = useQueryClient()
+  const [confirm, setConfirm] = useState(false)
+
+  const removeMutation = useMutation({
+    mutationFn: () => api.delete(`/tournaments/${tournamentId}/registrations/${registrationId}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tournament', tournamentId] })
+      setConfirm(false)
+    },
+  })
+
+  if (confirm) {
+    return (
+      <div className="flex items-center gap-1 shrink-0">
+        <button
+          onClick={() => removeMutation.mutate()}
+          disabled={removeMutation.isPending}
+          className="text-[10px] px-1.5 py-0.5 rounded bg-red-700 text-white font-semibold hover:bg-red-600 disabled:opacity-50"
+        >
+          {removeMutation.isPending ? '...' : 'Sí'}
+        </button>
+        <button
+          onClick={() => setConfirm(false)}
+          className="text-[10px] px-1.5 py-0.5 rounded bg-slate-700 text-slate-300 hover:bg-slate-600"
+        >
+          No
+        </button>
+      </div>
+    )
+  }
+
+  return (
+    <button
+      onClick={() => setConfirm(true)}
+      title={`Eliminar a ${name}`}
+      className="shrink-0 w-5 h-5 flex items-center justify-center rounded text-slate-600 hover:text-red-400 hover:bg-red-900/20 transition-colors"
+    >
+      ✕
+    </button>
+  )
+}
+
+function PremadeTeamCard({ reg, tournamentId, isAdmin }: { reg: RegistrationWithUser; tournamentId: string; isAdmin: boolean }) {
   return (
     <div className="flex items-center gap-3 p-3 rounded-lg bg-slate-800 border border-slate-700">
-      {/* Avatar del capitán como icono del equipo */}
       {reg.user.steamAvatar ? (
         <img src={reg.user.steamAvatar} alt={reg.faceitTeamName ?? reg.user.steamUsername} className="w-10 h-10 rounded-full shrink-0" />
       ) : (
         <div className="w-10 h-10 rounded-full bg-slate-700 shrink-0 flex items-center justify-center text-slate-500 text-lg">🛡</div>
       )}
-
       <div className="flex-1 min-w-0">
-        {/* Nombre del equipo como elemento principal */}
-        <p className="font-semibold text-slate-100 truncate leading-tight">
-          {reg.faceitTeamName ?? '—'}
-        </p>
-        {/* Capitán en segundo plano */}
+        <p className="font-semibold text-slate-100 truncate leading-tight">{reg.faceitTeamName ?? '—'}</p>
         <p className="text-xs text-slate-500 truncate">cap. {reg.user.steamUsername}</p>
-        {reg.status === 'WAITLISTED' && (
-          <p className="text-xs text-yellow-500">Lista de espera</p>
-        )}
+        {reg.status === 'WAITLISTED' && <p className="text-xs text-yellow-500">Lista de espera</p>}
       </div>
-
-      {/* ELO promedio del equipo */}
       {reg.faceitTeamAvgElo != null && (
         <div className="shrink-0 text-right">
           <div className="text-sm font-bold text-brand-400 leading-none">{reg.faceitTeamAvgElo}</div>
           <div className="text-[10px] text-slate-500 mt-0.5">avg elo</div>
         </div>
       )}
+      {isAdmin && <RemoveButton tournamentId={tournamentId} registrationId={reg.id} name={reg.faceitTeamName ?? reg.user.steamUsername} />}
     </div>
   )
 }
 
-function DraftPlayerCard({ reg }: { reg: RegistrationWithUser }) {
+function DraftPlayerCard({ reg, tournamentId, isAdmin }: { reg: RegistrationWithUser; tournamentId: string; isAdmin: boolean }) {
   return (
     <div className="flex items-center gap-3 p-3 rounded-lg bg-slate-800 border border-slate-700">
       {reg.user.steamAvatar ? (
@@ -366,15 +410,14 @@ function DraftPlayerCard({ reg }: { reg: RegistrationWithUser }) {
       )}
       <div className="flex-1 min-w-0">
         <p className="font-medium text-slate-100 truncate">{reg.user.steamUsername}</p>
-        {reg.status === 'WAITLISTED' && (
-          <p className="text-xs text-yellow-500">Lista de espera</p>
-        )}
+        {reg.status === 'WAITLISTED' && <p className="text-xs text-yellow-500">Lista de espera</p>}
       </div>
       {reg.user.faceitRanking != null && reg.user.faceitRanking <= 1000 ? (
         <FaceitRankingBadge ranking={reg.user.faceitRanking} />
       ) : reg.user.faceitLevel ? (
         <FaceitLevelBadge level={reg.user.faceitLevel} size="sm" />
       ) : null}
+      {isAdmin && <RemoveButton tournamentId={tournamentId} registrationId={reg.id} name={reg.user.steamUsername} />}
     </div>
   )
 }

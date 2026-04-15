@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams, Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, useDroppable, useDraggable } from '@dnd-kit/core'
 import { api } from '../lib/api'
@@ -1541,9 +1541,14 @@ export function DraftRoomPage() {
       {/* ────────────────────────────────────────────────────────────────── */}
       {wizardStep === 1 && (
         <div className="space-y-4 max-w-md">
-          <h2 className="text-base font-semibold text-slate-200">
-            {isGroupStage ? 'Paso 1 — Configurar zonas' : 'Paso 1 — Configurar equipos'}
-          </h2>
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-semibold text-slate-200">
+              {isGroupStage ? 'Paso 1 — Configurar zonas' : 'Paso 1 — Configurar equipos'}
+            </h2>
+            <Link to={`/tournaments/${tournamentId}`} className="btn-secondary text-sm">
+              ← Volver
+            </Link>
+          </div>
 
           {isGroupStage ? (
             <div className="card space-y-3">
