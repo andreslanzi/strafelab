@@ -1052,10 +1052,11 @@ function CloseTournamentButton({
   onClosed,
 }: {
   tournamentId: string
-  winnerName: string
+  winnerName: string | null   // null = final not played yet
   onClosed: () => void
 }) {
   const [confirmed, setConfirmed] = useState(false)
+  const isReady = !!winnerName
 
   const closeMut = useMutation({
     mutationFn: () => api.post(`/tournaments/${tournamentId}/close`),
@@ -1065,10 +1066,12 @@ function CloseTournamentButton({
   if (!confirmed) {
     return (
       <button
-        onClick={() => setConfirmed(true)}
-        className="btn-primary text-sm"
+        onClick={() => isReady && setConfirmed(true)}
+        disabled={!isReady}
+        title={isReady ? undefined : 'La final aún no tiene ganador'}
+        className="btn-primary text-sm disabled:opacity-40 disabled:cursor-not-allowed"
       >
-        🏆 Finalizar torneo
+        🏆 Finalizar Torneo
       </button>
     )
   }
@@ -1665,13 +1668,15 @@ export function DraftRoomPage() {
         <div className="flex items-center justify-between gap-3">
           <h1 className="text-2xl font-bold">{pageTitle}</h1>
           <div className="flex items-center gap-3">
-            {/* Finish tournament button — only when final is done and not yet closed */}
-            {user?.isAdmin && finalMatch && !isCompleted && (
+            {/* Finish tournament button — always visible for admin while ongoing */}
+            {user?.isAdmin && !isCompleted && (
               <CloseTournamentButton
                 tournamentId={tournamentId!}
-                winnerName={finalMatch.winnerId === finalMatch.team1Id
-                  ? (finalMatch.team1.name ?? `Team ${finalMatch.team1.teamNumber}`)
-                  : (finalMatch.team2.name ?? `Team ${finalMatch.team2.teamNumber}`)}
+                winnerName={finalMatch?.winnerId
+                  ? (finalMatch.winnerId === finalMatch.team1Id
+                    ? (finalMatch.team1.name ?? `Team ${finalMatch.team1.teamNumber}`)
+                    : (finalMatch.team2.name ?? `Team ${finalMatch.team2.teamNumber}`))
+                  : null}
                 onClosed={invalidateAll}
               />
             )}
