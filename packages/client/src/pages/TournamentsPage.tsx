@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
+import { useAuth } from '../hooks/useAuth'
 import type { Tournament, TournamentStatus } from '@drxft/shared'
 
 const STATUS_LABELS: Record<TournamentStatus, string> = {
@@ -23,6 +24,7 @@ const STATUS_COLORS: Record<TournamentStatus, string> = {
 type TournamentWithCounts = Tournament & { confirmedCount: number; waitlistedCount: number }
 
 export function TournamentsPage() {
+  const { user } = useAuth()
   const [tab, setTab] = useState<'upcoming' | 'past'>('upcoming')
 
   const { data: tournaments = [], isLoading } = useQuery<TournamentWithCounts[]>({
@@ -32,9 +34,15 @@ export function TournamentsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">Torneos</h1>
-        <div className="flex rounded-lg overflow-hidden border border-slate-700">
+        <div className="flex items-center gap-3">
+          {user?.isAdmin && (
+            <Link to="/tournaments/new" className="btn-primary text-sm">
+              + Torneo
+            </Link>
+          )}
+          <div className="flex rounded-lg overflow-hidden border border-slate-700">
           {(['upcoming', 'past'] as const).map(t => (
             <button
               key={t}
@@ -46,6 +54,7 @@ export function TournamentsPage() {
               {t === 'upcoming' ? 'Próximos' : 'Historial'}
             </button>
           ))}
+          </div>
         </div>
       </div>
 

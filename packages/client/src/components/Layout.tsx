@@ -32,11 +32,6 @@ export function Layout() {
 
             {user ? (
               <div className="flex items-center gap-3">
-                {user.isAdmin && (
-                  <Link to="/tournaments/new" className="btn-primary text-xs px-3 py-1.5">
-                    + Torneo
-                  </Link>
-                )}
                 <Link to="/profile" className="flex items-center gap-2">
                   {user.steamAvatar && (
                     <img src={user.steamAvatar} alt={user.steamUsername} className="w-7 h-7 rounded-full" />
