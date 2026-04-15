@@ -155,6 +155,14 @@ function balanceTeams(entries: QueueEntryWithUser[]): { team1: QueueEntryWithUse
   return { team1: sortByElo(team1), team2: sortByElo(team2) }
 }
 
+// ── Mode label helper ─────────────────────────────────────────────────────────
+
+export function getModeLabel(mode: QueueMode): string {
+  if (mode === 'SOLO_1V1') return '1v1'
+  if (mode === 'PREMADE_5V5') return '5v5 Premade'
+  return '5v5 Solo'
+}
+
 // ── Try to match ──────────────────────────────────────────────────────────────
 
 export async function tryMatch(mode: QueueMode, tier: MatchmakingTier) {
@@ -162,10 +170,44 @@ export async function tryMatch(mode: QueueMode, tier: MatchmakingTier) {
   // 1v1: ignore tier — match any two players regardless of level
   const entries = await getQueueEntries(mode, mode === 'SOLO_1V1' ? null : tier)
 
-  const lobby = pickLobby(entries, count)
-  if (!lobby) return
+  let team1: QueueEntryWithUser[]
+  let team2: QueueEntryWithUser[]
+  let lobby: QueueEntryWithUser[]
 
-  const { team1, team2 } = balanceTeams(lobby)
+  if (mode === 'PREMADE_5V5') {
+    // Group entries by faceitTeamId — need two complete teams of 5
+    const teamGroups = new Map<string, QueueEntryWithUser[]>()
+    for (const entry of entries) {
+      const teamId = entry.faceitTeamId
+      if (!teamId) continue
+      if (!teamGroups.has(teamId)) teamGroups.set(teamId, [])
+      teamGroups.get(teamId)!.push(entry)
+    }
+    // Only consider teams with exactly 5 players queued
+    const fullTeams = [...teamGroups.values()].filter(t => t.length >= 5).map(t => t.slice(0, 5))
+    if (fullTeams.length < 2) return
+
+    // Pick the two teams with closest average ELO
+    const avgElo = (t: QueueEntryWithUser[]) =>
+      Math.round(t.reduce((s, e) => s + (e.user.faceitElo ?? 0), 0) / t.length)
+
+    let bestPair: [QueueEntryWithUser[], QueueEntryWithUser[]] | null = null
+    let minDiff = Infinity
+    for (let i = 0; i < fullTeams.length; i++) {
+      for (let j = i + 1; j < fullTeams.length; j++) {
+        const diff = Math.abs(avgElo(fullTeams[i]) - avgElo(fullTeams[j]))
+        if (diff < minDiff) { minDiff = diff; bestPair = [fullTeams[i], fullTeams[j]] }
+      }
+    }
+    if (!bestPair) return
+    ;[team1, team2] = bestPair
+    lobby = [...team1, ...team2]
+  } else {
+    const picked = pickLobby(entries, count)
+    if (!picked) return
+    lobby = picked
+    ;({ team1, team2 } = balanceTeams(lobby))
+  }
   const totalCoins = count * ENTRY_FEE
   const prizePool = Math.floor(totalCoins * (1 - COMMISSION))
 
@@ -283,7 +325,7 @@ export async function acceptMatch(userId: string, matchId: string): Promise<{ ok
             type: 'MATCH_ENTRY',
             amount: -match.entryFee,
             balance: updated.coins,
-            description: `Entrada a partida ${match.mode === 'SOLO_1V1' ? '1v1' : '5v5'}`,
+            description: `Entrada a partida ${getModeLabel(match.mode as QueueMode)}`,
             matchId,
           },
         })

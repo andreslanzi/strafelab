@@ -16,6 +16,7 @@ import { matchmakingRouter } from './routes/matchmaking'
 import { paymentsRouter } from './routes/payments'
 import { startFaceitSyncJob } from './jobs/faceitSync'
 import { startMatchmakingPollJob } from './jobs/matchmakingPoll'
+import { startMatchmakingQueueJob } from './jobs/matchmakingQueue'
 
 const app = express()
 const httpServer = createServer(app)
@@ -71,6 +72,7 @@ initSocket(httpServer)
 // Cron jobs
 startFaceitSyncJob()
 startMatchmakingPollJob()
+startMatchmakingQueueJob()
 
 const PORT = process.env.PORT || 3001
 httpServer.listen(PORT, () => {

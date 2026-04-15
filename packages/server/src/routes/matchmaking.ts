@@ -199,7 +199,7 @@ matchmakingRouter.post('/admin/resolve', requireAuth, async (req: AuthRequest, r
   const winners = match.participants.filter(p => p.team === winnerTeam)
   const perWinner = Math.floor(match.prizePool / winners.length)
 
-  const modeLabel = match.mode === 'SOLO_1V1' ? '1v1' : '5v5'
+  const modeLabel = { SOLO_1V1: '1v1', SOLO_5V5: '5v5 Solo', PREMADE_5V5: '5v5 Premade' }[match.mode as string] ?? '5v5'
   await prisma.$transaction(async (tx) => {
     await tx.matchmakingMatch.update({
       where: { id: matchId },

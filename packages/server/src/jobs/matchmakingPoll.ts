@@ -2,17 +2,21 @@ import cron from 'node-cron'
 import axios from 'axios'
 import { prisma } from '../lib/prisma'
 import { getSocketServer } from '../socket'
+import { getModeLabel } from '../services/matchmaking.service'
+import type { QueueMode } from '@drxft/shared'
 
 const FACEIT_API = 'https://open.faceit.com/data/v4'
+// Our FACEIT hub/club ID — used to filter out matches from other competitions
+const HUB_ORGANIZER_ID = 'b13db4cd-aeae-44d4-a2ec-5a873066a3cd'
 
 function faceitHeaders() {
   return { Authorization: `Bearer ${process.env.FACEIT_API_KEY}` }
 }
 
-async function getPlayerRecentMatches(faceitId: string): Promise<any[]> {
+async function getPlayerRecentMatches(faceitId: string, limit = 20): Promise<any[]> {
   try {
     const { data } = await axios.get(`${FACEIT_API}/players/${faceitId}/history`, {
-      params: { game: 'cs2', limit: 10 },
+      params: { game: 'cs2', limit },
       headers: faceitHeaders(),
       timeout: 10000,
     })
@@ -58,18 +62,23 @@ export async function pollMatchmakingResults(): Promise<void> {
 
   for (const match of activeMatches) {
     const participants = match.participants.filter(p => p.user.faceitId)
-    if (participants.length < 2) {
-      console.log(`[MM Poll] Match ${match.id} has fewer than 2 players with faceitId — skipping`)
+    const expectedCount = match.participants.length
+
+    if (participants.length < expectedCount) {
+      console.log(`[MM Poll] Match ${match.id} only ${participants.length}/${expectedCount} participants have faceitId — skipping`)
       continue
     }
+
+    // Fetch more history for 5v5 since players play more frequently
+    const historyLimit = match.mode === 'SOLO_1V1' ? 20 : 30
 
     // Use the first participant to fetch their recent match history
     const p1 = participants[0]
     const p1FaceitId = p1.user.faceitId!
     const allParticipantFaceitIds = participants.map(p => p.user.faceitId!)
 
-    console.log(`[MM Poll] Fetching history for ${p1.user.faceitNickname} (${p1FaceitId})`)
-    const recentMatches = await getPlayerRecentMatches(p1FaceitId)
+    console.log(`[MM Poll] Fetching history for ${p1.user.faceitNickname} (${p1FaceitId}), limit=${historyLimit}`)
+    const recentMatches = await getPlayerRecentMatches(p1FaceitId, historyLimit)
     console.log(`[MM Poll] Got ${recentMatches.length} recent matches`)
 
     // Find a finished match where all participants played together
@@ -85,7 +94,14 @@ export async function pollMatchmakingResults(): Promise<void> {
         continue
       }
 
-      console.log(`[MM Poll] Candidate match ${recentMatch.match_id} status=${status}`)
+      // Only process matches from our hub — ignore matches from other competitions
+      const organizerId: string = recentMatch.organizer_id ?? recentMatch.competition_id ?? ''
+      if (organizerId && organizerId !== HUB_ORGANIZER_ID) {
+        console.log(`[MM Poll] Skipping ${recentMatch.match_id} — different organizer: ${organizerId}`)
+        continue
+      }
+
+      console.log(`[MM Poll] Candidate match ${recentMatch.match_id} status=${status} organizer=${organizerId}`)
 
       // Get all player IDs from both teams in this FACEIT match
       const teamsRaw = recentMatch.teams ?? {}
@@ -145,7 +161,7 @@ export async function pollMatchmakingResults(): Promise<void> {
 
       console.log(`[MM Poll] Resolving match ${match.id} — team ${winnerTeam} wins, +${perWinner} coins each`)
 
-      const modeLabel = match.mode === 'SOLO_1V1' ? '1v1' : '5v5'
+      const modeLabel = getModeLabel(match.mode as QueueMode)
       await prisma.$transaction(async (tx) => {
         await tx.matchmakingMatch.update({
           where: { id: match.id },
