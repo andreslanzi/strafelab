@@ -11,8 +11,12 @@ import {
   abandonMatch,
   getQueueStatus,
   resolveFromFaceitWebhook,
+  getTier,
+  getModeLabel,
+  handleAcceptTimeout,
 } from '../services/matchmaking.service'
 import { pollMatchmakingResults } from '../jobs/matchmakingPoll'
+import { ACCEPT_TIMEOUT_MS } from '@drxft/shared'
 import type { QueueMode } from '@drxft/shared'
 
 export const matchmakingRouter = Router()
@@ -264,6 +268,161 @@ matchmakingRouter.post('/admin/poll', requireAuth, async (req: AuthRequest, res:
   } catch (err: any) {
     res.status(500).json({ error: err?.message })
   }
+})
+
+// POST /api/matchmaking/admin/force-match — skip queue, instantly create a match between given users
+// Useful for testing the full flow without needing real queued players.
+// body: { mode, userIds: string[], autoAccept?: boolean }
+//   mode       — SOLO_1V1 (2 users) | SOLO_5V5 | PREMADE_5V5 (10 users each)
+//   userIds    — list of real user IDs to include (must match mode count)
+//   autoAccept — if true, skip the accept phase and jump straight to IN_PROGRESS (coins deducted immediately)
+matchmakingRouter.post('/admin/force-match', requireAuth, async (req: AuthRequest, res: Response) => {
+  if (!req.isAdmin) return res.status(403).json({ error: 'Forbidden' })
+
+  const { mode, userIds, autoAccept = false } = req.body as {
+    mode: QueueMode
+    userIds: string[]
+    autoAccept?: boolean
+  }
+
+  const VALID_MODES: QueueMode[] = ['SOLO_1V1', 'SOLO_5V5', 'PREMADE_5V5']
+  if (!VALID_MODES.includes(mode))
+    return res.status(400).json({ error: 'Modo inválido' })
+
+  const expectedCount = mode === 'SOLO_1V1' ? 2 : 10
+  if (!Array.isArray(userIds) || userIds.length !== expectedCount)
+    return res.status(400).json({ error: `${mode} requiere exactamente ${expectedCount} jugadores` })
+
+  const users = await prisma.user.findMany({
+    where: { id: { in: userIds } },
+    select: {
+      id: true, steamUsername: true, steamAvatar: true,
+      faceitId: true, faceitNickname: true, faceitLevel: true, faceitElo: true,
+      primaryRole: true, coins: true,
+    },
+  })
+
+  if (users.length !== expectedCount)
+    return res.status(400).json({ error: `Solo se encontraron ${users.length}/${expectedCount} usuarios` })
+
+  // Simple ELO balance across two teams
+  const sorted = [...users].sort((a, b) => (b.faceitElo ?? 0) - (a.faceitElo ?? 0))
+  const team1: typeof users = []
+  const team2: typeof users = []
+  let sum1 = 0, sum2 = 0
+  for (const u of sorted) {
+    if (sum1 <= sum2) { team1.push(u); sum1 += u.faceitElo ?? 0 }
+    else { team2.push(u); sum2 += u.faceitElo ?? 0 }
+  }
+
+  const avgLevel = Math.round(users.reduce((s, u) => s + (u.faceitLevel ?? 5), 0) / users.length)
+  const tier = getTier(avgLevel) ?? 'MID'
+  const entryFee = 1000
+  const prizePool = expectedCount * entryFee // 0% commission for test matches
+
+  const matchStatus = autoAccept ? 'IN_PROGRESS' : 'WAITING_ACCEPT'
+
+  const match = await prisma.matchmakingMatch.create({
+    data: {
+      mode,
+      tier,
+      entryFee,
+      prizePool,
+      status: matchStatus,
+      participants: {
+        create: [
+          ...team1.map(u => ({
+            userId: u.id, team: 1,
+            ...(autoAccept ? { accepted: true, acceptedAt: new Date(), coinsDeducted: true } : {}),
+          })),
+          ...team2.map(u => ({
+            userId: u.id, team: 2,
+            ...(autoAccept ? { accepted: true, acceptedAt: new Date(), coinsDeducted: true } : {}),
+          })),
+        ],
+      },
+    },
+    include: {
+      participants: {
+        include: {
+          user: {
+            select: {
+              id: true, steamUsername: true, steamAvatar: true,
+              faceitNickname: true, faceitLevel: true, faceitElo: true, primaryRole: true,
+            },
+          },
+        },
+      },
+    },
+  })
+
+  // Deduct coins if autoAccept
+  if (autoAccept) {
+    await prisma.$transaction(async (tx) => {
+      for (const p of match.participants) {
+        const updated = await tx.user.update({
+          where: { id: p.userId },
+          data: { coins: { decrement: entryFee } },
+        })
+        await tx.coinTransaction.create({
+          data: {
+            userId: p.userId,
+            type: 'MATCH_ENTRY',
+            amount: -entryFee,
+            balance: updated.coins,
+            description: `[TEST] Entrada a partida ${getModeLabel(mode)}`,
+            matchId: match.id,
+          },
+        })
+      }
+    })
+  }
+
+  // Emit socket events
+  const io = getSocketServer() as any
+  const t1Participants = match.participants.filter(p => p.team === 1)
+  const t2Participants = match.participants.filter(p => p.team === 2)
+
+  const mapP = (p: typeof match.participants[number]) => ({
+    userId: p.userId, team: p.team as 1 | 2, accepted: p.accepted,
+    user: {
+      steamUsername: p.user.steamUsername, steamAvatar: p.user.steamAvatar,
+      faceitLevel: p.user.faceitLevel, faceitElo: p.user.faceitElo,
+      faceitNickname: p.user.faceitNickname, primaryRole: p.user.primaryRole,
+    },
+  })
+
+  if (!autoAccept) {
+    const eventPayload = {
+      matchId: match.id,
+      team1: t1Participants.map(mapP),
+      team2: t2Participants.map(mapP),
+      acceptDeadlineMs: ACCEPT_TIMEOUT_MS,
+      prizePool: match.prizePool,
+      entryFee: match.entryFee,
+    }
+    for (const p of match.participants) {
+      io.to(`matchmaking:${p.userId}`).emit('matchmaking:match_found', eventPayload)
+    }
+    setTimeout(() => handleAcceptTimeout(match.id), ACCEPT_TIMEOUT_MS + 2000)
+  } else {
+    for (const p of match.participants) {
+      io.to(`matchmaking:${p.userId}`).emit('matchmaking:match_start', {
+        matchId: match.id,
+        faceitHubUrl: null,
+      })
+    }
+  }
+
+  res.json({
+    ok: true,
+    matchId: match.id,
+    mode,
+    tier,
+    autoAccept,
+    team1: team1.map(u => u.steamUsername),
+    team2: team2.map(u => u.steamUsername),
+  })
 })
 
 // GET /api/matchmaking/coins/history — coin transaction history for current user

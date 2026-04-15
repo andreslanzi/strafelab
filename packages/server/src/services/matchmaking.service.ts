@@ -397,7 +397,7 @@ export async function abandonMatch(userId: string, matchId: string): Promise<{ o
   return { ok: true }
 }
 
-async function handleAcceptTimeout(matchId: string) {
+export async function handleAcceptTimeout(matchId: string) {
   const match = await prisma.matchmakingMatch.findUnique({ where: { id: matchId } })
   if (!match || match.status !== 'WAITING_ACCEPT') return
   await cancelMatch(matchId, 'timeout')

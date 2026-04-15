@@ -418,6 +418,225 @@ function CoinHistory() {
   )
 }
 
+// ── Admin Test Panel ──────────────────────────────────────────────────────────
+
+function AdminTestPanel() {
+  const queryClient = useQueryClient()
+  const [open, setOpen] = useState(false)
+  const [mode, setMode] = useState<QueueMode>('SOLO_1V1')
+  const [selected, setSelected] = useState<string[]>([])
+  const [autoAccept, setAutoAccept] = useState(false)
+  const [result, setResult] = useState<string | null>(null)
+
+  const needed = mode === 'SOLO_1V1' ? 2 : 10
+
+  // Load all users with faceit IDs from the debug endpoint
+  const { data: debugData, isLoading } = useQuery<{
+    activeMatches: any[]
+    usersWithFaceitId: { id: string; steamUsername: string; faceitId: string | null; faceitNickname: string | null }[]
+  }>({
+    queryKey: ['admin-debug'],
+    queryFn: () => api.get('/matchmaking/admin/debug').then(r => r.data),
+    enabled: open,
+    refetchInterval: open ? 5000 : false,
+  })
+
+  const users = debugData?.usersWithFaceitId ?? []
+  const activeMatches = debugData?.activeMatches ?? []
+
+  const forceMatchMutation = useMutation({
+    mutationFn: () => api.post('/matchmaking/admin/force-match', { mode, userIds: selected, autoAccept }),
+    onSuccess: (res) => {
+      const d = res.data
+      setResult(`✅ Partida creada: ${d.matchId.slice(-6)} | ${d.team1.join(', ')} vs ${d.team2.join(', ')}`)
+      setSelected([])
+      queryClient.invalidateQueries({ queryKey: ['admin-debug'] })
+    },
+    onError: (e: any) => setResult(`❌ ${e.response?.data?.error ?? 'Error'}`),
+  })
+
+  const resolveMutation = useMutation({
+    mutationFn: ({ matchId, winnerTeam }: { matchId: string; winnerTeam: 1 | 2 }) =>
+      api.post('/matchmaking/admin/resolve', { matchId, winnerTeam }),
+    onSuccess: (res) => {
+      setResult(`✅ Partida resuelta — ganó equipo ${res.data.winnerTeam ?? ''}`)
+      queryClient.invalidateQueries({ queryKey: ['admin-debug'] })
+      queryClient.invalidateQueries({ queryKey: ['matchmaking-status'] })
+    },
+    onError: (e: any) => setResult(`❌ ${e.response?.data?.error ?? 'Error'}`),
+  })
+
+  const toggleUser = (id: string) => {
+    setSelected(prev =>
+      prev.includes(id)
+        ? prev.filter(x => x !== id)
+        : prev.length < needed ? [...prev, id] : prev
+    )
+  }
+
+  return (
+    <div className="card border-yellow-700/40 bg-yellow-900/5">
+      <button
+        onClick={() => setOpen(o => !o)}
+        className="w-full flex items-center justify-between text-left"
+      >
+        <span className="text-sm font-semibold text-yellow-400">🛠 Panel de Testing (Admin)</span>
+        <span className="text-slate-500 text-xs">{open ? '▲' : '▼'}</span>
+      </button>
+
+      {open && (
+        <div className="mt-4 space-y-5">
+          {/* ─── Force match section ─────────────────────────────────── */}
+          <div className="space-y-3">
+            <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Forzar Partida</h3>
+
+            {/* Mode selector */}
+            <div className="flex gap-2 flex-wrap">
+              {(['SOLO_1V1', 'SOLO_5V5', 'PREMADE_5V5'] as QueueMode[]).map(m => (
+                <button
+                  key={m}
+                  onClick={() => { setMode(m); setSelected([]) }}
+                  className={`px-3 py-1 rounded text-xs font-semibold border transition-colors ${
+                    mode === m
+                      ? 'border-yellow-500 bg-yellow-900/30 text-yellow-300'
+                      : 'border-slate-700 text-slate-400 hover:border-slate-500'
+                  }`}
+                >
+                  {MODE_LABELS[m]}
+                </button>
+              ))}
+              <label className="flex items-center gap-1.5 ml-auto cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={autoAccept}
+                  onChange={e => setAutoAccept(e.target.checked)}
+                  className="accent-yellow-400"
+                />
+                <span className="text-xs text-slate-400">Auto-aceptar (IN_PROGRESS)</span>
+              </label>
+            </div>
+
+            {/* User picker */}
+            <div className="space-y-1 text-xs">
+              <p className="text-slate-500">
+                Seleccioná {needed} jugadores ({selected.length}/{needed}):
+              </p>
+              {isLoading && <p className="text-slate-600 py-2 text-center">Cargando usuarios...</p>}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 max-h-48 overflow-y-auto pr-1">
+                {users.map(u => {
+                  const isSelected = selected.includes(u.id)
+                  const isDisabled = !isSelected && selected.length >= needed
+                  return (
+                    <label
+                      key={u.id}
+                      className={`flex items-center gap-2 px-2 py-1.5 rounded cursor-pointer transition-colors select-none ${
+                        isSelected
+                          ? 'bg-yellow-900/30 border border-yellow-700/40'
+                          : isDisabled
+                          ? 'opacity-40 cursor-not-allowed bg-slate-800/40'
+                          : 'bg-slate-800/40 hover:bg-slate-800 border border-transparent'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        disabled={isDisabled}
+                        onChange={() => toggleUser(u.id)}
+                        className="accent-yellow-400 shrink-0"
+                      />
+                      <span className="truncate text-slate-200">{u.steamUsername}</span>
+                      <span className="text-slate-500 truncate ml-auto shrink-0">{u.faceitNickname ?? '—'}</span>
+                    </label>
+                  )
+                })}
+                {!isLoading && users.length === 0 && (
+                  <p className="text-slate-600 col-span-2 py-2 text-center">No hay usuarios con FACEIT vinculado</p>
+                )}
+              </div>
+            </div>
+
+            <button
+              onClick={() => { setResult(null); forceMatchMutation.mutate() }}
+              disabled={selected.length !== needed || forceMatchMutation.isPending}
+              className="btn-primary text-sm w-full disabled:opacity-50"
+            >
+              {forceMatchMutation.isPending
+                ? 'Creando...'
+                : `⚡ Forzar Partida (${selected.length}/${needed})`}
+            </button>
+          </div>
+
+          {/* ─── Active matches section ──────────────────────────────── */}
+          {activeMatches.length > 0 && (
+            <div className="space-y-2">
+              <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                Partidas Activas ({activeMatches.length})
+              </h3>
+              <div className="space-y-2">
+                {activeMatches.map((m: any) => (
+                  <div key={m.id} className="bg-slate-800/60 rounded-lg px-3 py-2 space-y-2">
+                    <div className="flex items-center justify-between flex-wrap gap-2">
+                      <div className="space-y-0.5">
+                        <p className="text-xs font-semibold text-slate-200">
+                          {MODE_LABELS[m.mode as QueueMode] ?? m.mode}
+                          <span className="text-slate-500 font-normal ml-2">#{m.id.slice(-6)}</span>
+                        </p>
+                        <p className="text-[10px] text-slate-500">
+                          {m.status} · {new Date(m.createdAt).toLocaleTimeString('es-AR')}
+                        </p>
+                      </div>
+                      <div className="flex gap-1.5">
+                        <button
+                          onClick={() => resolveMutation.mutate({ matchId: m.id, winnerTeam: 1 })}
+                          disabled={resolveMutation.isPending}
+                          className="text-[10px] px-2 py-1 rounded bg-blue-900/40 border border-blue-700/40 text-blue-300 hover:bg-blue-900/60 disabled:opacity-50"
+                        >
+                          Equipo 1 gana
+                        </button>
+                        <button
+                          onClick={() => resolveMutation.mutate({ matchId: m.id, winnerTeam: 2 })}
+                          disabled={resolveMutation.isPending}
+                          className="text-[10px] px-2 py-1 rounded bg-purple-900/40 border border-purple-700/40 text-purple-300 hover:bg-purple-900/60 disabled:opacity-50"
+                        >
+                          Equipo 2 gana
+                        </button>
+                      </div>
+                    </div>
+                    {/* Participants */}
+                    <div className="flex gap-3 text-[10px] text-slate-400 flex-wrap">
+                      {[1, 2].map(team => (
+                        <div key={team} className="space-y-0.5">
+                          <p className="font-semibold text-slate-300">Equipo {team}</p>
+                          {m.participants
+                            .filter((p: any) => p.team === team)
+                            .map((p: any) => (
+                              <p key={p.id}>{p.user.steamUsername}</p>
+                            ))}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Result message */}
+          {result && (
+            <p className={`text-xs px-3 py-2 rounded ${
+              result.startsWith('✅')
+                ? 'bg-green-900/20 border border-green-800/40 text-green-400'
+                : 'bg-red-900/20 border border-red-800/40 text-red-400'
+            }`}>
+              {result}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
 // ── Main Page ─────────────────────────────────────────────────────────────────
 
 export function MatchmakingPage() {
@@ -723,6 +942,9 @@ export function MatchmakingPage() {
 
       {/* Coin balance history */}
       {user && <CoinHistory />}
+
+      {/* Admin test panel */}
+      {user?.isAdmin && <AdminTestPanel />}
     </div>
   )
 }
