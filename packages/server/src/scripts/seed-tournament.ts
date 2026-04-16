@@ -134,6 +134,8 @@ async function main() {
       console.log('No hay jugadores seed que eliminar.')
       return
     }
+    await prisma.matchmakingParticipant.deleteMany({ where: { userId: { in: ids } } })
+    await prisma.queueEntry.deleteMany({ where: { userId: { in: ids } } })
     await prisma.tournamentRegistration.deleteMany({ where: { userId: { in: ids } } })
     await prisma.teamMember.deleteMany({ where: { userId: { in: ids } } })
     await prisma.user.deleteMany({ where: { id: { in: ids } } })
