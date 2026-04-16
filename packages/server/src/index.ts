@@ -14,6 +14,7 @@ import { matchesRouter } from './routes/matches'
 import { faceitRouter } from './routes/faceit'
 import { matchmakingRouter } from './routes/matchmaking'
 import { paymentsRouter } from './routes/payments'
+import { prisma } from './lib/prisma'
 import { startFaceitSyncJob } from './jobs/faceitSync'
 import { startMatchmakingPollJob } from './jobs/matchmakingPoll'
 import { startMatchmakingQueueJob } from './jobs/matchmakingQueue'
@@ -100,10 +101,22 @@ startMatchmakingPollJob()
 startMatchmakingQueueJob()
 
 const PORT = process.env.PORT || 3001
-httpServer.listen(PORT, () => {
+httpServer.listen(PORT, async () => {
   console.log(`Server running on port ${PORT}`)
-  // Log masked DB URL so we can verify the right credentials are being used
+
+  // Log masked DB URL and test the connection immediately
   const dbUrl = process.env.DATABASE_URL ?? '(not set)'
-  const masked = dbUrl.replace(/:([^@]+)@/, ':<pw_hidden>@')
-  console.log(`DATABASE_URL: ${masked}`)
+  try {
+    const url = new URL(dbUrl)
+    console.log(`DATABASE_URL host=${url.hostname} port=${url.port} db=${url.pathname} user=${url.username} pw_length=${url.password.length}`)
+  } catch {
+    console.log(`DATABASE_URL could not be parsed as URL — value starts with: ${dbUrl.slice(0, 30)}`)
+  }
+
+  try {
+    await prisma.$connect()
+    console.log('✅ Database connection OK')
+  } catch (err: any) {
+    console.error('❌ Database connection FAILED:', err?.message ?? err)
+  }
 })
