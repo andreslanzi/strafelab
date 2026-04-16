@@ -1458,7 +1458,7 @@ function LiveDraftRoom({
                       : 'border-slate-700/50 cursor-default opacity-60'
                   }`}
                 >
-                  {/* Left: avatar + name + level + elo + roles */}
+                  {/* Left: avatar + name + level + elo */}
                   <div className="flex flex-col items-center justify-center gap-1 px-2.5 py-2.5 bg-slate-800/50 w-[78px] shrink-0 border-r border-slate-700/40">
                     {player.steamAvatar
                       ? <img src={player.steamAvatar} className="w-9 h-9 rounded-full ring-1 ring-slate-600" alt="" />
@@ -1477,30 +1477,32 @@ function LiveDraftRoom({
                         <span className="text-[10px] font-mono font-bold text-brand-300">{player.faceitElo}</span>
                       )}
                     </div>
+                  </div>
+
+                  {/* Right: stats grid + role pills */}
+                  <div className="flex-1 flex flex-col justify-center gap-1.5 px-3 py-2.5">
+                    <div className="grid grid-cols-3 gap-x-2 gap-y-2">
+                      {statCells.map(({ label, value }) => (
+                        <div key={label}>
+                          <p className="text-[13px] font-bold text-slate-100 leading-none">{value}</p>
+                          <p className="text-[8px] text-slate-500 mt-0.5 leading-none uppercase tracking-wide">{label}</p>
+                        </div>
+                      ))}
+                    </div>
                     {(player.primaryRole || player.secondaryRole) && (
-                      <div className="flex gap-0.5 flex-wrap justify-center mt-0.5">
+                      <div className="flex gap-1 flex-wrap">
                         {player.primaryRole && (
-                          <span className={`text-[8px] px-1 py-0 rounded-full border font-medium leading-tight ${ROLE_COLORS[player.primaryRole as PlayerRole]}`}>
+                          <span className={`text-[9px] px-1.5 py-0 rounded-full border font-medium leading-tight ${ROLE_COLORS[player.primaryRole as PlayerRole]}`}>
                             {ROLE_LABELS[player.primaryRole as PlayerRole]}
                           </span>
                         )}
                         {player.secondaryRole && (
-                          <span className={`text-[8px] px-1 py-0 rounded-full border font-medium leading-tight opacity-60 ${ROLE_COLORS[player.secondaryRole as PlayerRole]}`}>
+                          <span className={`text-[9px] px-1.5 py-0 rounded-full border font-medium leading-tight opacity-60 ${ROLE_COLORS[player.secondaryRole as PlayerRole]}`}>
                             {ROLE_LABELS[player.secondaryRole as PlayerRole]}
                           </span>
                         )}
                       </div>
                     )}
-                  </div>
-
-                  {/* Right: 3×2 stats grid */}
-                  <div className="flex-1 grid grid-cols-3 gap-x-2 gap-y-2 px-3 py-2.5 content-center">
-                    {statCells.map(({ label, value }) => (
-                      <div key={label}>
-                        <p className="text-[13px] font-bold text-slate-100 leading-none">{value}</p>
-                        <p className="text-[8px] text-slate-500 mt-0.5 leading-none uppercase tracking-wide">{label}</p>
-                      </div>
-                    ))}
                   </div>
                 </button>
               )
