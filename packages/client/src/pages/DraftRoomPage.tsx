@@ -1490,6 +1490,8 @@ function LiveDraftRoom({
                       ))}
                     </div>
                     {(player.primaryRole || player.secondaryRole) && (
+                      <>
+                      <p className="text-[8px] text-slate-500 mt-0.5 leading-none uppercase tracking-wide mt-4">Roles</p>
                       <div className="flex gap-1 flex-wrap">
                         {player.primaryRole && (
                           <span className={`text-[9px] px-1.5 py-0 rounded-full border font-medium leading-tight ${ROLE_COLORS[player.primaryRole as PlayerRole]}`}>
@@ -1502,6 +1504,7 @@ function LiveDraftRoom({
                           </span>
                         )}
                       </div>
+                      </>
                     )}
                   </div>
                 </button>
