@@ -44,6 +44,9 @@ app.use(session({
 app.use(express.json())
 app.use(cookieParser())
 
+// Health check — used by Railway and by the client to warm up the server
+app.get('/health', (_req, res) => res.json({ ok: true }))
+
 // API Routes
 app.use('/auth', authRouter)
 app.use('/api/users', usersRouter)

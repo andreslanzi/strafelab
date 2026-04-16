@@ -1,5 +1,6 @@
 import { Outlet, Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
+import { SteamLoginButton } from './SteamLoginButton'
 import axios from 'axios'
 import { useQueryClient } from '@tanstack/react-query'
 
@@ -43,9 +44,7 @@ export function Layout() {
                 </button>
               </div>
             ) : (
-              <a href="/auth/steam" className="btn-primary">
-                Login con Steam
-              </a>
+              <SteamLoginButton className="btn-primary" />
             )}
           </nav>
         </div>

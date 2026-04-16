@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
 import { useAuth } from '../hooks/useAuth'
 import { FaceitLevelBadge, FaceitRankingBadge } from '../components/FaceitBadge'
+import { SteamLoginButton } from '../components/SteamLoginButton'
 
 const FORMAT_LABELS: Record<string, string> = { BO1: 'BO1', BO3: 'BO3', BO5: 'BO5' }
 
@@ -214,9 +215,9 @@ export function TournamentDetailPage() {
 
       {!user && canRegister && (
         <div className="card text-center">
-          <a href="/auth/steam" className="btn-primary">
+          <SteamLoginButton className="btn-primary">
             Iniciar sesión con Steam para inscribirse
-          </a>
+          </SteamLoginButton>
         </div>
       )}
 

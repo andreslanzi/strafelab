@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
+import { SteamLoginButton } from '../components/SteamLoginButton'
 
 export function LandingPage() {
   const { user } = useAuth()
@@ -30,10 +31,10 @@ export function LandingPage() {
             Ver torneos
           </Link>
           {!user && (
-            <a href="/auth/steam" className="btn-secondary text-base px-6 py-3 flex items-center gap-2">
+            <SteamLoginButton className="btn-secondary text-base px-6 py-3 flex items-center gap-2">
               <SteamIcon />
               Login con Steam
-            </a>
+            </SteamLoginButton>
           )}
         </div>
       </section>
@@ -225,10 +226,10 @@ export function LandingPage() {
               Ir al Matchmaking
             </Link>
           ) : (
-            <a href="/auth/steam" className="btn-primary text-base px-8 py-3 flex items-center gap-2">
+            <SteamLoginButton className="btn-primary text-base px-8 py-3 flex items-center gap-2">
               <SteamIcon />
               Login con Steam
-            </a>
+            </SteamLoginButton>
           )}
           <Link to="/tournaments" className="btn-secondary text-base px-6 py-3">
             Ver torneos

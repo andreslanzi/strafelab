@@ -10,6 +10,7 @@ import {
 } from '@drxft/shared'
 import { FaceitLevelBadge } from '../components/FaceitBadge'
 import { getTierFromLevel } from '../lib/matchmaking'
+import { SteamLoginButton } from '../components/SteamLoginButton'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -740,7 +741,7 @@ export function MatchmakingPage() {
     return (
       <div className="text-center py-16">
         <p className="text-slate-400 mb-4">Iniciá sesión para acceder al matchmaking.</p>
-        <a href="/auth/steam" className="btn-primary">Login con Steam</a>
+        <SteamLoginButton className="btn-primary" />
       </div>
     )
   }

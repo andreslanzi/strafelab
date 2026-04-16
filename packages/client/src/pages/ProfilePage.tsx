@@ -6,6 +6,7 @@ import axios from 'axios'
 import { useAuth } from '../hooks/useAuth'
 import { FaceitLevelBadge, FaceitRankingBadge, FACEIT_LEVEL_COLORS } from '../components/FaceitBadge'
 import { PLAYER_ROLES, ROLE_LABELS, ROLE_COLORS, type PlayerRole } from '@drxft/shared'
+import { SteamLoginButton } from '../components/SteamLoginButton'
 
 // ── Stat categories sourced from FACEIT lifetime stats keys ──────────────────
 
@@ -97,7 +98,7 @@ export function ProfilePage() {
     return (
       <div className="text-center py-16">
         <p className="text-slate-400 mb-4">Iniciá sesión para ver tu perfil.</p>
-        <a href="/auth/steam" className="btn-primary">Login con Steam</a>
+        <SteamLoginButton className="btn-primary" />
       </div>
     )
   }
