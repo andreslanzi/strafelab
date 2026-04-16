@@ -102,4 +102,8 @@ startMatchmakingQueueJob()
 const PORT = process.env.PORT || 3001
 httpServer.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`)
+  // Log masked DB URL so we can verify the right credentials are being used
+  const dbUrl = process.env.DATABASE_URL ?? '(not set)'
+  const masked = dbUrl.replace(/:([^@]+)@/, ':<pw_hidden>@')
+  console.log(`DATABASE_URL: ${masked}`)
 })
