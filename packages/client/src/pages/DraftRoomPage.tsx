@@ -1411,21 +1411,40 @@ function LiveDraftRoom({
             {filteredPool.map(player => {
               const isTopRanked = player.faceitRanking != null && player.faceitRanking <= 1000
               const fstats = player.faceitStats as Record<string, string | number> | null
-              const kr = fstats?.['K/R Ratio'] != null ? Number(fstats['K/R Ratio']).toFixed(2) : null
-              const totalMatches = fstats?.['Matches'] ? Number(fstats['Matches']) : 0
+
+              // K/R: direct key (seed users) OR compute from extended stats (real FACEIT users)
+              const extKills   = fstats?.['Total Kills with extended stats'] != null ? Number(fstats['Total Kills with extended stats'])   : null
+              const extRounds  = fstats?.['Total Rounds with extended stats'] != null ? Number(fstats['Total Rounds with extended stats']) : null
+              const extMatches = fstats?.['Total Matches'] != null ? Number(fstats['Total Matches']) : null
+              const kr =
+                fstats?.['K/R Ratio'] != null
+                  ? Number(fstats['K/R Ratio']).toFixed(2)
+                  : extKills != null && extRounds != null && extRounds > 0
+                    ? (extKills / extRounds).toFixed(2)
+                    : null
+
+              // K/D/A: explicit keys (seed users) OR derived from extended stats (real users)
+              const totalMatches    = fstats?.['Matches'] ? Number(fstats['Matches']) : 0
               const lifetimeKills   = fstats?.['Kills']   != null ? Number(fstats['Kills'])   : null
               const lifetimeDeaths  = fstats?.['Deaths']  != null ? Number(fstats['Deaths'])  : null
               const lifetimeAssists = fstats?.['Assists'] != null ? Number(fstats['Assists']) : null
-              const kda = totalMatches > 0 && lifetimeKills != null && lifetimeDeaths != null && lifetimeAssists != null
-                ? `${Math.round(lifetimeKills / totalMatches)}/${Math.round(lifetimeDeaths / totalMatches)}/${Math.round(lifetimeAssists / totalMatches)}`
-                : null
+              let kda: string | null = null
+              if (totalMatches > 0 && lifetimeKills != null && lifetimeDeaths != null && lifetimeAssists != null) {
+                // Full K/D/A from seed data
+                kda = `${Math.round(lifetimeKills / totalMatches)}/${Math.round(lifetimeDeaths / totalMatches)}/${Math.round(lifetimeAssists / totalMatches)}`
+              } else if (extKills != null && extMatches != null && extMatches > 0 && player.kd != null) {
+                // K/D per match from FACEIT extended stats (no assists available)
+                const avgK = Math.round(extKills / extMatches)
+                const avgD = Math.round(avgK / player.kd)
+                kda = `${avgK}/${avgD}`
+              }
 
               const statCells = [
-                { label: 'Win %', value: player.winRate  != null ? `${Number(player.winRate).toFixed(0)}%`   : '—' },
-                { label: 'K/D',   value: player.kd       != null ? Number(player.kd).toFixed(2)              : '—' },
+                { label: 'Win %', value: player.winRate   != null ? `${Number(player.winRate).toFixed(0)}%`   : '—' },
+                { label: 'K/D',   value: player.kd        != null ? Number(player.kd).toFixed(2)              : '—' },
                 { label: 'K/R',   value: kr ?? '—' },
                 { label: 'HS%',   value: player.hsPercent != null ? `${Number(player.hsPercent).toFixed(0)}%` : '—' },
-                { label: 'ADR',   value: player.adr      != null ? Number(player.adr).toFixed(1)             : '—' },
+                { label: 'ADR',   value: player.adr       != null ? Number(player.adr).toFixed(1)             : '—' },
                 { label: 'K/D/A', value: kda ?? '—' },
               ]
 
