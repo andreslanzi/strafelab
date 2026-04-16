@@ -32,6 +32,10 @@ passport.use(new SteamStrategy(
     returnURL: process.env.STEAM_RETURN_URL!,
     realm: process.env.STEAM_REALM!,
     apiKey: process.env.STEAM_API_KEY!,
+    // stateless: don't rely on in-memory session for OpenID association.
+    // Required on Railway/serverless where the container can restart between
+    // the initial /auth/steam redirect and the /auth/steam/return callback.
+    stateless: true,
   },
   async (_identifier: string, profile: any, done: (err: Error | null, user?: any) => void) => {
     try {
