@@ -75,6 +75,9 @@ export async function getDraftState(tournamentId: string): Promise<DraftState | 
 
   const isDraftComplete = currentPickIndex >= totalPicks
 
+  // Prisma returns Json fields as `JsonValue` (string|number|boolean|object|null)
+  // which is broader than the `Record<string,string|number>|null` in DraftPlayer.
+  // The cast is safe: faceitStats is always stored as a JSON object or null.
   return {
     tournamentId,
     status: isDraftComplete
@@ -100,7 +103,7 @@ export async function getDraftState(tournamentId: string): Promise<DraftState | 
     snakeOrder,
     currentPickIndex,
     totalPicks,
-  }
+  } as unknown as DraftState
 }
 
 export async function makePick(
