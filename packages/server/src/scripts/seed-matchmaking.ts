@@ -51,11 +51,33 @@ function fakeSteamId(n: number) {
   return `${FAKE_MM_PREFIX}${String(n).padStart(4, '0')}`
 }
 
+const ROLES = ['IGL', 'LURKER', 'ENTRY', 'SUPPORT', 'AWPER'] as const
+type Role = typeof ROLES[number]
+
 function fakeUser(index: number, tier: Tier) {
   const config = TIER_CONFIG[tier]
   const level = config.levels[index % config.levels.length]
   const elo = randInt(config.eloMin, config.eloMax)
   const name = `${NAMES[index % NAMES.length]}_mm${index}`
+
+  // Varied stats per user
+  const kd       = parseFloat((0.9 + Math.random() * 0.8).toFixed(2))
+  const winRate  = parseFloat((45 + Math.random() * 20).toFixed(1))
+  const hsPercent = parseFloat((30 + Math.random() * 25).toFixed(1))
+  const adr      = parseFloat((62 + Math.random() * 30).toFixed(1))
+  const matches  = randInt(300, 1500)
+
+  const avgKillsPerMatch = kd * 16
+  const avgAssistsPerMatch = randInt(4, 9)
+  const kr = parseFloat((avgKillsPerMatch / 26).toFixed(2))
+  const lifetimeKills   = Math.round(avgKillsPerMatch   * matches)
+  const lifetimeDeaths  = Math.round(16                 * matches)
+  const lifetimeAssists = Math.round(avgAssistsPerMatch * matches)
+
+  const primaryRole: Role = ROLES[index % ROLES.length]
+  const secondaryRole: Role | null = Math.random() > 0.5
+    ? ROLES.find(r => r !== primaryRole) ?? null
+    : null
 
   return {
     steamId: fakeSteamId(index),
@@ -66,19 +88,24 @@ function fakeUser(index: number, tier: Tier) {
     faceitLevel: level,
     faceitElo: elo,
     coins: 5000,
-    // steamCreatedAt must be > 3 years ago
     steamCreatedAt: new Date('2018-01-01'),
+    kd,
+    winRate,
+    hsPercent,
+    adr,
+    primaryRole,
+    secondaryRole,
     faceitStats: {
-      Matches: '350', // over 300 requirement
-      'Win Rate %': '52.0',
-      'Average K/D Ratio': '1.1',
-      'Average Headshots %': '45.0',
-      'ADR': '75.0',
+      Matches:               String(matches),
+      'Win Rate %':          String(winRate),
+      'Average K/D Ratio':   String(kd),
+      'K/R Ratio':           String(kr),
+      'Average Headshots %': String(hsPercent),
+      'ADR':                 String(adr),
+      Kills:                 String(lifetimeKills),
+      Deaths:                String(lifetimeDeaths),
+      Assists:               String(lifetimeAssists),
     },
-    kd: 1.1,
-    winRate: 52.0,
-    hsPercent: 45.0,
-    adr: 75.0,
   }
 }
 

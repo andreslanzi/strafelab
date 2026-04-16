@@ -74,6 +74,9 @@ function fakeFaceitTeamId(n: number) {
   return `${FAKE_FACEIT_TEAM_PREFIX}${String(n).padStart(4, '0')}`
 }
 
+const ROLES = ['IGL', 'LURKER', 'ENTRY', 'SUPPORT', 'AWPER'] as const
+type Role = typeof ROLES[number]
+
 /** Genera datos de un capitán (el usuario drxft que representa al equipo) */
 function fakeCaptain(index: number) {
   const level = randInt(6, 10)
@@ -85,6 +88,18 @@ function fakeCaptain(index: number) {
   const adr = parseFloat(rand(62, 95).toFixed(1))
   const matches = randInt(300, 3000)
   const nickname = `cap_${pick(TEAM_NAMES).replace(/\s/g, '_').toLowerCase()}_${index}`
+
+  const avgKillsPerMatch = kd * 16
+  const avgAssistsPerMatch = randInt(4, 9)
+  const kr = parseFloat((avgKillsPerMatch / 26).toFixed(2))
+  const lifetimeKills   = Math.round(avgKillsPerMatch   * matches)
+  const lifetimeDeaths  = Math.round(16                 * matches)
+  const lifetimeAssists = Math.round(avgAssistsPerMatch * matches)
+
+  const primaryRole: Role = pick(ROLES)
+  const secondaryRole: Role | null = Math.random() > 0.4
+    ? pick(ROLES.filter(r => r !== primaryRole) as Role[])
+    : null
 
   return {
     steamId: fakeSteamId(index),
@@ -98,12 +113,18 @@ function fakeCaptain(index: number) {
     winRate,
     hsPercent,
     adr,
+    primaryRole,
+    secondaryRole,
     faceitStats: {
-      Matches: String(matches),
-      'Win Rate %': String(winRate),
-      'Average K/D Ratio': String(kd),
+      Matches:               String(matches),
+      'Win Rate %':          String(winRate),
+      'Average K/D Ratio':   String(kd),
+      'K/R Ratio':           String(kr),
       'Average Headshots %': String(hsPercent),
-      ADR: String(adr),
+      ADR:                   String(adr),
+      Kills:                 String(lifetimeKills),
+      Deaths:                String(lifetimeDeaths),
+      Assists:               String(lifetimeAssists),
     },
     coins: 0,
   }
