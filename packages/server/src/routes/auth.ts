@@ -22,6 +22,11 @@ async function fetchSteamCreatedAt(steamId: string): Promise<Date | null> {
 
 export const authRouter = Router()
 
+const missingVars = ['STEAM_RETURN_URL', 'STEAM_REALM', 'STEAM_API_KEY'].filter(k => !process.env[k])
+if (missingVars.length > 0) {
+  throw new Error(`Missing required environment variables: ${missingVars.join(', ')}`)
+}
+
 passport.use(new SteamStrategy(
   {
     returnURL: process.env.STEAM_RETURN_URL!,

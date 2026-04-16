@@ -29,6 +29,8 @@ const PLAYER_SELECT = {
   kd: true,
   winRate: true,
   hsPercent: true,
+  adr: true,
+  faceitStats: true,
 }
 
 export async function getDraftState(tournamentId: string): Promise<DraftState | null> {

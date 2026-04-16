@@ -4,7 +4,7 @@ import type { UserProfile } from './user'
 export type DraftPlayer = Pick<UserProfile,
   'id' | 'steamId' | 'steamUsername' | 'steamAvatar' |
   'faceitLevel' | 'faceitElo' | 'faceitNickname' | 'faceitRanking' |
-  'primaryRole' | 'secondaryRole' | 'kd' | 'winRate' | 'hsPercent'
+  'primaryRole' | 'secondaryRole' | 'kd' | 'winRate' | 'hsPercent' | 'adr' | 'faceitStats'
 >
 
 export interface DraftTeam {
