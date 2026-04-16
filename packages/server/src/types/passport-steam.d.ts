@@ -5,6 +5,8 @@ declare module 'passport-steam' {
     returnURL: string
     realm: string
     apiKey: string
+    /** Skip session-based OpenID association — required on stateless/PaaS deployments */
+    stateless?: boolean
   }
 
   type VerifyCallback = (
