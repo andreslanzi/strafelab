@@ -1157,6 +1157,7 @@ function LiveDraftRoom({
   const [pendingPick, setPendingPick] = useState<DraftPoolPlayer | null>(null)
   const [roleFilters, setRoleFilters]   = useState<PlayerRole[]>([])
   const [levelFilters, setLevelFilters] = useState<number[]>([])
+  const [nameFilter, setNameFilter]     = useState('')
 
   // Derived: which levels / roles actually exist in the pool right now
   const availableLevels = Array.from(
@@ -1169,12 +1170,17 @@ function LiveDraftRoom({
 
   // Apply filters — each group is OR-ed internally, groups are AND-ed
   const filteredPool = state.pickPool.filter(p => {
+    const nameLower = nameFilter.trim().toLowerCase()
+    const nameOk  = nameLower === '' || (
+      p.steamUsername.toLowerCase().includes(nameLower) ||
+      (p.faceitNickname ?? '').toLowerCase().includes(nameLower)
+    )
     const levelOk = levelFilters.length === 0 || (p.faceitLevel != null && levelFilters.includes(p.faceitLevel))
     const roleOk  = roleFilters.length  === 0 || (
       (p.primaryRole   != null && roleFilters.includes(p.primaryRole  as PlayerRole)) ||
       (p.secondaryRole != null && roleFilters.includes(p.secondaryRole as PlayerRole))
     )
-    return levelOk && roleOk
+    return nameOk && levelOk && roleOk
   })
 
   function toggleLevel(lvl: number) {
@@ -1184,6 +1190,7 @@ function LiveDraftRoom({
     setRoleFilters(prev => prev.includes(role) ? prev.filter(r => r !== role) : [...prev, role])
   }
   function clearFilters() {
+    setNameFilter('')
     setLevelFilters([])
     setRoleFilters([])
   }
@@ -1330,7 +1337,7 @@ function LiveDraftRoom({
           <div className="flex items-center justify-between flex-wrap gap-2">
             <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
               Pool —{' '}
-              {(roleFilters.length > 0 || levelFilters.length > 0)
+              {(roleFilters.length > 0 || levelFilters.length > 0 || nameFilter.trim() !== '')
                 ? <><span className="text-slate-100">{filteredPool.length}</span><span className="text-slate-600"> / {state.pickPool.length}</span></>
                 : <span className="text-slate-100">{state.pickPool.length}</span>
               }{' '}jugadores
@@ -1341,6 +1348,30 @@ function LiveDraftRoom({
               </span>
             ) : (
               <span className="text-xs text-slate-500 animate-pulse">Esperando pick...</span>
+            )}
+          </div>
+
+          {/* Name search */}
+          <div className="relative">
+            <svg className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-500 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z" />
+            </svg>
+            <input
+              type="text"
+              value={nameFilter}
+              onChange={e => setNameFilter(e.target.value)}
+              placeholder="Buscar jugador..."
+              className="w-full bg-slate-800/60 border border-slate-700 rounded-lg pl-8 pr-8 py-1.5 text-sm text-slate-200 placeholder-slate-600 focus:outline-none focus:border-brand-500 transition-colors"
+            />
+            {nameFilter && (
+              <button
+                onClick={() => setNameFilter('')}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 transition-colors"
+              >
+                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
             )}
           </div>
 
@@ -1389,7 +1420,7 @@ function LiveDraftRoom({
                       </button>
                     )
                   })}
-                  {(roleFilters.length > 0 || levelFilters.length > 0) && (
+                  {(roleFilters.length > 0 || levelFilters.length > 0 || nameFilter.trim() !== '') && (
                     <button
                       onClick={clearFilters}
                       className="text-[9px] text-slate-500 hover:text-slate-300 ml-1 transition-colors"
@@ -1459,7 +1490,7 @@ function LiveDraftRoom({
                   }`}
                 >
                   {/* Left: avatar + name + level + elo */}
-                  <div className="flex flex-col items-center justify-center gap-1 px-2.5 py-2.5 bg-slate-800/50 w-[78px] shrink-0 border-r border-slate-700/40">
+                  <div className="flex flex-col items-center justify-center gap-1 px-2.5 py-2.5 bg-slate-800/50 w-[100px] shrink-0 border-r border-slate-700/40">
                     {player.steamAvatar
                       ? <img src={player.steamAvatar} className="w-9 h-9 rounded-full ring-1 ring-slate-600" alt="" />
                       : <div className="w-9 h-9 rounded-full bg-slate-700" />
