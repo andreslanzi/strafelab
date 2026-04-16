@@ -22,6 +22,11 @@ const app = express()
 const httpServer = createServer(app)
 const isProd = process.env.NODE_ENV === 'production'
 
+// Railway (and most PaaS) terminate TLS at the load balancer and forward
+// requests over HTTP internally. Without this, req.protocol is always 'http'
+// which breaks the OpenID return_to URL comparison (https vs http → 500).
+app.set('trust proxy', 1)
+
 // In dev, allow Vite dev server origin. In prod, same-origin so CORS is only
 // needed if you ever move to a separate frontend domain.
 if (!isProd) {

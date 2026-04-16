@@ -76,11 +76,16 @@ authRouter.use(passport.initialize())
 
 authRouter.get('/steam', passport.authenticate('steam', { session: false }))
 
-authRouter.get(
-  '/steam/return',
-  passport.authenticate('steam', { session: false, failureRedirect: '/' }),
-  (req: Request, res: Response) => {
-    const user = req.user as any
+authRouter.get('/steam/return', (req: Request, res: Response, next) => {
+  passport.authenticate('steam', { session: false }, (err: any, user: any) => {
+    if (err) {
+      console.error('[auth/steam/return] passport error:', err)
+      return res.redirect((process.env.CLIENT_URL || 'http://localhost:5173') + '?login_error=1')
+    }
+    if (!user) {
+      console.warn('[auth/steam/return] no user returned (auth failed silently)')
+      return res.redirect((process.env.CLIENT_URL || 'http://localhost:5173') + '?login_error=1')
+    }
 
     const token = jwt.sign(
       { userId: user.id, steamId: user.steamId },
@@ -96,8 +101,8 @@ authRouter.get(
     })
 
     res.redirect(process.env.CLIENT_URL || 'http://localhost:5173')
-  }
-)
+  })(req, res, next)
+})
 
 authRouter.post('/logout', (_req: Request, res: Response) => {
   res.clearCookie('token')
