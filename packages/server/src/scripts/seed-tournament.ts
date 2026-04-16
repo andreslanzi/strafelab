@@ -134,10 +134,16 @@ async function main() {
       console.log('No hay jugadores seed que eliminar.')
       return
     }
+    // Delete in FK-dependency order (children before parents)
+    await prisma.coinTransaction.deleteMany({ where: { userId: { in: ids } } })
+    await prisma.payment.deleteMany({ where: { userId: { in: ids } } })
     await prisma.matchmakingParticipant.deleteMany({ where: { userId: { in: ids } } })
     await prisma.queueEntry.deleteMany({ where: { userId: { in: ids } } })
-    await prisma.tournamentRegistration.deleteMany({ where: { userId: { in: ids } } })
+    await prisma.medal.deleteMany({ where: { userId: { in: ids } } })
+    await prisma.playerMatchStat.deleteMany({ where: { userId: { in: ids } } })
     await prisma.teamMember.deleteMany({ where: { userId: { in: ids } } })
+    await prisma.tournamentRegistration.deleteMany({ where: { userId: { in: ids } } })
+    await prisma.draftTeam.deleteMany({ where: { captainId: { in: ids } } })
     await prisma.user.deleteMany({ where: { id: { in: ids } } })
     console.log(`✓ Eliminados ${ids.length} jugadores seed.`)
     return
