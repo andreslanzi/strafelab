@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, useDroppable, useDraggable } from '@dnd-kit/core'
-import * as RadixTooltip from '@radix-ui/react-tooltip'
 import { api } from '../lib/api'
 import { useAuth } from '../hooks/useAuth'
 import { socket } from '../lib/socket'
@@ -1403,129 +1402,91 @@ function LiveDraftRoom({
             </div>
           )}
 
-          <RadixTooltip.Provider delayDuration={200} skipDelayDuration={100}>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-              {filteredPool.length === 0 ? (
-                <p className="col-span-full text-center text-sm text-slate-500 py-4">
-                  No hay jugadores con los filtros seleccionados.
-                </p>
-              ) : null}
-              {filteredPool.map(player => {
-                const isTopRanked = player.faceitRanking != null && player.faceitRanking <= 1000
-                const fstats = player.faceitStats as Record<string, string | number> | null
-                const kr = fstats?.['K/R Ratio'] != null ? Number(fstats['K/R Ratio']).toFixed(2) : null
-                const totalMatches = fstats?.['Matches'] ? Number(fstats['Matches']) : 0
-                const lifetimeKills = fstats?.['Kills'] != null ? Number(fstats['Kills']) : null
-                const lifetimeDeaths = fstats?.['Deaths'] != null ? Number(fstats['Deaths']) : null
-                const lifetimeAssists = fstats?.['Assists'] != null ? Number(fstats['Assists']) : null
-                const kda = totalMatches > 0 && lifetimeKills != null && lifetimeDeaths != null && lifetimeAssists != null
-                  ? `${Math.round(lifetimeKills / totalMatches)} / ${Math.round(lifetimeDeaths / totalMatches)} / ${Math.round(lifetimeAssists / totalMatches)}`
-                  : null
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {filteredPool.length === 0 && (
+              <p className="col-span-full text-center text-sm text-slate-500 py-4">
+                No hay jugadores con los filtros seleccionados.
+              </p>
+            )}
+            {filteredPool.map(player => {
+              const isTopRanked = player.faceitRanking != null && player.faceitRanking <= 1000
+              const fstats = player.faceitStats as Record<string, string | number> | null
+              const kr = fstats?.['K/R Ratio'] != null ? Number(fstats['K/R Ratio']).toFixed(2) : null
+              const totalMatches = fstats?.['Matches'] ? Number(fstats['Matches']) : 0
+              const lifetimeKills   = fstats?.['Kills']   != null ? Number(fstats['Kills'])   : null
+              const lifetimeDeaths  = fstats?.['Deaths']  != null ? Number(fstats['Deaths'])  : null
+              const lifetimeAssists = fstats?.['Assists'] != null ? Number(fstats['Assists']) : null
+              const kda = totalMatches > 0 && lifetimeKills != null && lifetimeDeaths != null && lifetimeAssists != null
+                ? `${Math.round(lifetimeKills / totalMatches)}/${Math.round(lifetimeDeaths / totalMatches)}/${Math.round(lifetimeAssists / totalMatches)}`
+                : null
 
-                return (
-                  <RadixTooltip.Root key={player.id}>
-                    <RadixTooltip.Trigger asChild>
-                      {/* Use a div wrapper so tooltip works even when button is disabled */}
-                      <div className="w-full">
-                        <button
-                          onClick={() => canPick && setPendingPick(player)}
-                          className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg border text-left transition-all ${
-                            canPick
-                              ? 'border-slate-700 hover:border-brand-500 hover:bg-brand-900/10 cursor-pointer active:scale-[0.98]'
-                              : 'border-slate-700/50 cursor-default opacity-60'
-                          }`}
-                        >
-                          {player.steamAvatar
-                            ? <img src={player.steamAvatar} className="w-9 h-9 rounded-full shrink-0" alt="" />
-                            : <div className="w-9 h-9 rounded-full bg-slate-700 shrink-0" />
-                          }
-                          <div className="min-w-0 flex-1">
-                            <p className="text-[13px] font-semibold text-slate-100 truncate leading-tight">
-                              {player.faceitNickname || player.steamUsername}
-                            </p>
-                            <div className="flex items-center gap-1.5 mt-0.5">
-                              {player.primaryRole && (
-                                <span className={`text-[9px] px-1.5 py-0 rounded-full border font-medium ${ROLE_COLORS[player.primaryRole as PlayerRole]}`}>
-                                  {ROLE_LABELS[player.primaryRole as PlayerRole]}
-                                </span>
-                              )}
-                              {player.secondaryRole && (
-                                <span className={`text-[9px] px-1.5 py-0 rounded-full border font-medium opacity-60 ${ROLE_COLORS[player.secondaryRole as PlayerRole]}`}>
-                                  {ROLE_LABELS[player.secondaryRole as PlayerRole]}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                          <div className="shrink-0 flex flex-col items-end gap-1">
-                            {player.faceitElo && (
-                              <span className="text-[12px] font-mono font-bold text-brand-300">{player.faceitElo}</span>
-                            )}
-                            {player.faceitLevel && (
-                              isTopRanked
-                                ? <FaceitRankingBadge ranking={player.faceitRanking!} />
-                                : <FaceitLevelBadge level={player.faceitLevel} size="sm" />
-                            )}
-                          </div>
-                        </button>
+              const statCells = [
+                { label: 'Win %', value: player.winRate  != null ? `${Number(player.winRate).toFixed(0)}%`   : '—' },
+                { label: 'K/D',   value: player.kd       != null ? Number(player.kd).toFixed(2)              : '—' },
+                { label: 'K/R',   value: kr ?? '—' },
+                { label: 'HS%',   value: player.hsPercent != null ? `${Number(player.hsPercent).toFixed(0)}%` : '—' },
+                { label: 'ADR',   value: player.adr      != null ? Number(player.adr).toFixed(1)             : '—' },
+                { label: 'K/D/A', value: kda ?? '—' },
+              ]
+
+              return (
+                <button
+                  key={player.id}
+                  onClick={() => canPick && setPendingPick(player)}
+                  className={`w-full flex overflow-hidden rounded-lg border text-left transition-all ${
+                    canPick
+                      ? 'border-slate-700 hover:border-brand-500 cursor-pointer active:scale-[0.98]'
+                      : 'border-slate-700/50 cursor-default opacity-60'
+                  }`}
+                >
+                  {/* Left: avatar + name + level + elo + roles */}
+                  <div className="flex flex-col items-center justify-center gap-1 px-2.5 py-2.5 bg-slate-800/50 w-[78px] shrink-0 border-r border-slate-700/40">
+                    {player.steamAvatar
+                      ? <img src={player.steamAvatar} className="w-9 h-9 rounded-full ring-1 ring-slate-600" alt="" />
+                      : <div className="w-9 h-9 rounded-full bg-slate-700" />
+                    }
+                    <p className="text-[10px] font-semibold text-slate-200 text-center w-full truncate leading-none px-1 mt-0.5">
+                      {player.faceitNickname || player.steamUsername}
+                    </p>
+                    <div className="flex items-center gap-1 justify-center flex-wrap">
+                      {player.faceitLevel && (
+                        isTopRanked
+                          ? <FaceitRankingBadge ranking={player.faceitRanking!} />
+                          : <FaceitLevelBadge level={player.faceitLevel} size="sm" />
+                      )}
+                      {player.faceitElo && (
+                        <span className="text-[10px] font-mono font-bold text-brand-300">{player.faceitElo}</span>
+                      )}
+                    </div>
+                    {(player.primaryRole || player.secondaryRole) && (
+                      <div className="flex gap-0.5 flex-wrap justify-center mt-0.5">
+                        {player.primaryRole && (
+                          <span className={`text-[8px] px-1 py-0 rounded-full border font-medium leading-tight ${ROLE_COLORS[player.primaryRole as PlayerRole]}`}>
+                            {ROLE_LABELS[player.primaryRole as PlayerRole]}
+                          </span>
+                        )}
+                        {player.secondaryRole && (
+                          <span className={`text-[8px] px-1 py-0 rounded-full border font-medium leading-tight opacity-60 ${ROLE_COLORS[player.secondaryRole as PlayerRole]}`}>
+                            {ROLE_LABELS[player.secondaryRole as PlayerRole]}
+                          </span>
+                        )}
                       </div>
-                    </RadixTooltip.Trigger>
+                    )}
+                  </div>
 
-                    <RadixTooltip.Portal>
-                      <RadixTooltip.Content
-                        side="right"
-                        sideOffset={8}
-                        collisionPadding={12}
-                        className="z-[200] pointer-events-none"
-                      >
-                        <div className="flex rounded-xl overflow-hidden border border-slate-700 shadow-2xl w-[280px]">
-                          {/* Left: avatar + name + level + elo */}
-                          <div className="flex flex-col items-center justify-center gap-1.5 px-3 py-4 bg-slate-900 w-[96px] shrink-0 border-r border-slate-700/50">
-                            {player.steamAvatar
-                              ? <img src={player.steamAvatar} className="w-14 h-14 rounded-full ring-2 ring-slate-700" alt="" />
-                              : <div className="w-14 h-14 rounded-full bg-slate-700" />
-                            }
-                            <p className="text-[11px] font-semibold text-slate-200 text-center leading-tight w-full truncate px-1">
-                              {player.faceitNickname || player.steamUsername}
-                            </p>
-                            <div className="flex items-center gap-1 flex-wrap justify-center">
-                              {player.faceitLevel && (
-                                isTopRanked
-                                  ? <FaceitRankingBadge ranking={player.faceitRanking!} />
-                                  : <FaceitLevelBadge level={player.faceitLevel} size="sm" />
-                              )}
-                              {player.faceitElo && (
-                                <span className="text-[11px] font-mono font-bold text-white">{player.faceitElo.toLocaleString()}</span>
-                              )}
-                            </div>
-                          </div>
-
-                          {/* Right: stats grid */}
-                          <div className="flex-1 p-3 bg-slate-950">
-                            <p className="text-[9px] text-slate-500 uppercase tracking-wider font-medium mb-2.5">Lifetime Stats</p>
-                            <div className="grid grid-cols-2 gap-y-3 gap-x-4">
-                              {[
-                                { label: 'Win %', value: player.winRate != null ? `${Number(player.winRate).toFixed(0)}%` : '—' },
-                                { label: 'K/D/A', value: kda ?? '—' },
-                                { label: 'K/D',   value: player.kd != null ? Number(player.kd).toFixed(2) : '—' },
-                                { label: 'K/R',   value: kr ?? '—' },
-                                { label: 'HS%',   value: player.hsPercent != null ? `${Number(player.hsPercent).toFixed(0)}%` : '—' },
-                                { label: 'ADR',   value: player.adr != null ? Number(player.adr).toFixed(1) : '—' },
-                              ].map(({ label, value }) => (
-                                <div key={label}>
-                                  <p className="text-[15px] font-bold text-slate-100 leading-none">{value}</p>
-                                  <p className="text-[9px] text-slate-500 mt-0.5 leading-none">{label}</p>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        </div>
-                      </RadixTooltip.Content>
-                    </RadixTooltip.Portal>
-                  </RadixTooltip.Root>
-                )
-              })}
-            </div>
-          </RadixTooltip.Provider>
+                  {/* Right: 3×2 stats grid */}
+                  <div className="flex-1 grid grid-cols-3 gap-x-2 gap-y-2 px-3 py-2.5 content-center">
+                    {statCells.map(({ label, value }) => (
+                      <div key={label}>
+                        <p className="text-[13px] font-bold text-slate-100 leading-none">{value}</p>
+                        <p className="text-[8px] text-slate-500 mt-0.5 leading-none uppercase tracking-wide">{label}</p>
+                      </div>
+                    ))}
+                  </div>
+                </button>
+              )
+            })}
+          </div>
         </div>
       )}
 
