@@ -113,3 +113,24 @@ authRouter.get('/me', requireAuth, async (req: AuthRequest, res: Response) => {
     isAdmin: req.isAdmin,
   })
 })
+
+// Force re-sync FACEIT data and return the raw faceitStats keys for debugging
+authRouter.post('/sync-faceit', requireAuth, async (req: AuthRequest, res: Response) => {
+  const user = await prisma.user.findUnique({ where: { id: req.userId } })
+  if (!user) return res.status(404).json({ error: 'User not found' })
+
+  await faceitService.forceSyncPlayer(user.steamId, user.id)
+
+  const updated = await prisma.user.findUnique({ where: { id: req.userId } })
+  const stats = updated?.faceitStats as Record<string, unknown> | null
+
+  res.json({
+    ok: true,
+    faceitStatsKeys: stats ? Object.keys(stats) : [],
+    faceitStats: stats,
+    kd: updated?.kd,
+    winRate: updated?.winRate,
+    hsPercent: updated?.hsPercent,
+    adr: updated?.adr,
+  })
+})
