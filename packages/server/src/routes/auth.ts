@@ -77,30 +77,44 @@ authRouter.use(passport.initialize())
 authRouter.get('/steam', passport.authenticate('steam', { session: false }))
 
 authRouter.get('/steam/return', (req: Request, res: Response, next) => {
+  const clientUrl = process.env.CLIENT_URL || 'http://localhost:5173'
+
   passport.authenticate('steam', { session: false }, (err: any, user: any) => {
-    if (err) {
-      console.error('[auth/steam/return] passport error:', err)
-      return res.redirect((process.env.CLIENT_URL || 'http://localhost:5173') + '?login_error=1')
+    try {
+      if (err) {
+        console.error('[auth/steam/return] passport error:', err)
+        return res.redirect(clientUrl + '?login_error=1')
+      }
+      if (!user) {
+        console.warn('[auth/steam/return] no user returned (auth failed silently)')
+        return res.redirect(clientUrl + '?login_error=1')
+      }
+
+      const secret = process.env.JWT_SECRET
+      if (!secret) {
+        console.error('[auth/steam/return] JWT_SECRET is not set!')
+        return res.redirect(clientUrl + '?login_error=1')
+      }
+
+      const token = jwt.sign(
+        { userId: user.id, steamId: user.steamId },
+        secret,
+        { expiresIn: '15d' }
+      )
+
+      res.cookie('token', token, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        maxAge: 15 * 24 * 60 * 60 * 1000,
+      })
+
+      console.log(`[auth/steam/return] login OK — userId=${user.id} steam=${user.steamId}`)
+      res.redirect(clientUrl)
+    } catch (callbackErr) {
+      console.error('[auth/steam/return] unexpected error:', callbackErr)
+      if (!res.headersSent) res.redirect(clientUrl + '?login_error=1')
     }
-    if (!user) {
-      console.warn('[auth/steam/return] no user returned (auth failed silently)')
-      return res.redirect((process.env.CLIENT_URL || 'http://localhost:5173') + '?login_error=1')
-    }
-
-    const token = jwt.sign(
-      { userId: user.id, steamId: user.steamId },
-      process.env.JWT_SECRET!,
-      { expiresIn: '15d' }
-    )
-
-    res.cookie('token', token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 15 * 24 * 60 * 60 * 1000,
-    })
-
-    res.redirect(process.env.CLIENT_URL || 'http://localhost:5173')
   })(req, res, next)
 })
 

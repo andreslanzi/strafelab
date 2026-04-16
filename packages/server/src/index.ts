@@ -1,5 +1,5 @@
 import 'dotenv/config'
-import express from 'express'
+import express, { Request, Response, NextFunction } from 'express'
 import session from 'express-session'
 import cors from 'cors'
 import cookieParser from 'cookie-parser'
@@ -17,6 +17,14 @@ import { paymentsRouter } from './routes/payments'
 import { startFaceitSyncJob } from './jobs/faceitSync'
 import { startMatchmakingPollJob } from './jobs/matchmakingPoll'
 import { startMatchmakingQueueJob } from './jobs/matchmakingQueue'
+
+// Prevent the process from dying on unhandled async errors — log and keep running
+process.on('unhandledRejection', (reason, promise) => {
+  console.error('[unhandledRejection]', promise, 'reason:', reason)
+})
+process.on('uncaughtException', (err) => {
+  console.error('[uncaughtException]', err)
+})
 
 const app = express()
 const httpServer = createServer(app)
@@ -73,6 +81,15 @@ if (isProd) {
     res.sendFile(path.join(clientDist, 'index.html'))
   })
 }
+
+// Global error middleware — catches any unhandled errors thrown in route handlers
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
+  console.error('[Express error]', err)
+  if (!res.headersSent) {
+    res.status(500).json({ error: 'Internal server error' })
+  }
+})
 
 // Socket.io
 initSocket(httpServer)
