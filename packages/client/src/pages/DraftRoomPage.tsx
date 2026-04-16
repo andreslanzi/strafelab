@@ -1156,6 +1156,38 @@ function LiveDraftRoom({
   isGenerating: boolean
 }) {
   const [pendingPick, setPendingPick] = useState<DraftPoolPlayer | null>(null)
+  const [roleFilters, setRoleFilters]   = useState<PlayerRole[]>([])
+  const [levelFilters, setLevelFilters] = useState<number[]>([])
+
+  // Derived: which levels / roles actually exist in the pool right now
+  const availableLevels = Array.from(
+    new Set(state.pickPool.map(p => p.faceitLevel).filter(Boolean) as number[])
+  ).sort((a, b) => a - b)
+
+  const availableRoles = Array.from(
+    new Set(state.pickPool.flatMap(p => [p.primaryRole, p.secondaryRole]).filter(Boolean) as PlayerRole[])
+  )
+
+  // Apply filters — each group is OR-ed internally, groups are AND-ed
+  const filteredPool = state.pickPool.filter(p => {
+    const levelOk = levelFilters.length === 0 || (p.faceitLevel != null && levelFilters.includes(p.faceitLevel))
+    const roleOk  = roleFilters.length  === 0 || (
+      (p.primaryRole   != null && roleFilters.includes(p.primaryRole  as PlayerRole)) ||
+      (p.secondaryRole != null && roleFilters.includes(p.secondaryRole as PlayerRole))
+    )
+    return levelOk && roleOk
+  })
+
+  function toggleLevel(lvl: number) {
+    setLevelFilters(prev => prev.includes(lvl) ? prev.filter(l => l !== lvl) : [...prev, lvl])
+  }
+  function toggleRole(role: PlayerRole) {
+    setRoleFilters(prev => prev.includes(role) ? prev.filter(r => r !== role) : [...prev, role])
+  }
+  function clearFilters() {
+    setLevelFilters([])
+    setRoleFilters([])
+  }
 
   const isComplete = state.status === 'COMPLETE'
   const progress = state.totalPicks > 0 ? state.currentPickIndex / state.totalPicks : 0
@@ -1295,9 +1327,14 @@ function LiveDraftRoom({
       {/* Player pool */}
       {!isComplete && (
         <div className="card space-y-3">
+          {/* Header */}
           <div className="flex items-center justify-between flex-wrap gap-2">
             <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-              Pool — {state.pickPool.length} jugadores disponibles
+              Pool —{' '}
+              {(roleFilters.length > 0 || levelFilters.length > 0)
+                ? <><span className="text-slate-100">{filteredPool.length}</span><span className="text-slate-600"> / {state.pickPool.length}</span></>
+                : <span className="text-slate-100">{state.pickPool.length}</span>
+              }{' '}jugadores
             </h3>
             {canPick ? (
               <span className="text-xs text-brand-400 font-semibold animate-pulse">
@@ -1308,9 +1345,72 @@ function LiveDraftRoom({
             )}
           </div>
 
+          {/* Filters */}
+          {(availableLevels.length > 0 || availableRoles.length > 0) && (
+            <div className="space-y-2">
+              {/* Level pills */}
+              {availableLevels.length > 0 && (
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="text-[10px] text-slate-500 uppercase tracking-wide shrink-0">Nivel</span>
+                  {availableLevels.map(lvl => {
+                    const active = levelFilters.includes(lvl)
+                    // Color by tier
+                    const color =
+                      lvl <= 4  ? active ? 'bg-slate-500 text-white border-slate-400'   : 'bg-transparent text-slate-400 border-slate-600 hover:border-slate-400' :
+                      lvl <= 7  ? active ? 'bg-yellow-500 text-black border-yellow-400' : 'bg-transparent text-yellow-500 border-yellow-700 hover:border-yellow-500' :
+                                  active ? 'bg-orange-500 text-white border-orange-400' : 'bg-transparent text-orange-400 border-orange-700 hover:border-orange-500'
+                    return (
+                      <button
+                        key={lvl}
+                        onClick={() => toggleLevel(lvl)}
+                        className={`text-[11px] font-bold px-2 py-0.5 rounded-full border transition-colors ${color}`}
+                      >
+                        {lvl}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+
+              {/* Role pills */}
+              {availableRoles.length > 0 && (
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="text-[10px] text-slate-500 uppercase tracking-wide shrink-0">Rol</span>
+                  {availableRoles.map(role => {
+                    const active = roleFilters.includes(role)
+                    return (
+                      <button
+                        key={role}
+                        onClick={() => toggleRole(role)}
+                        className={`text-[9px] font-medium px-2 py-0.5 rounded-full border transition-colors ${
+                          active ? ROLE_COLORS[role] + ' opacity-100' : 'bg-transparent text-slate-500 border-slate-700 hover:border-slate-500 hover:text-slate-300'
+                        }`}
+                      >
+                        {ROLE_LABELS[role]}
+                      </button>
+                    )
+                  })}
+                  {(roleFilters.length > 0 || levelFilters.length > 0) && (
+                    <button
+                      onClick={clearFilters}
+                      className="text-[9px] text-slate-500 hover:text-slate-300 ml-1 transition-colors"
+                    >
+                      ✕ limpiar
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
           <RadixTooltip.Provider delayDuration={200} skipDelayDuration={100}>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-              {state.pickPool.map(player => {
+              {filteredPool.length === 0 ? (
+                <p className="col-span-full text-center text-sm text-slate-500 py-4">
+                  No hay jugadores con los filtros seleccionados.
+                </p>
+              ) : null}
+              {filteredPool.map(player => {
                 const isTopRanked = player.faceitRanking != null && player.faceitRanking <= 1000
                 const fstats = player.faceitStats as Record<string, string | number> | null
                 const kr = fstats?.['K/R Ratio'] != null ? Number(fstats['K/R Ratio']).toFixed(2) : null
