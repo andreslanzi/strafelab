@@ -68,13 +68,19 @@ export function Layout() {
                   key={loc.code}
                   onClick={() => setLocale(loc.code)}
                   title={loc.label}
-                  className={`text-sm leading-none px-1 py-0.5 rounded transition-opacity ${
+                  className={`p-0.5 rounded transition-opacity ${
                     locale === loc.code
-                      ? 'opacity-100 ring-1 ring-brand-500/50 bg-brand-500/10'
-                      : 'opacity-40 hover:opacity-75'
+                      ? 'opacity-100 ring-1 ring-brand-500/60 bg-brand-500/10'
+                      : 'opacity-35 hover:opacity-70'
                   }`}
                 >
-                  {loc.flag}
+                  <img
+                    src={`https://flagcdn.com/20x15/${loc.flagCode}.png`}
+                    width="20"
+                    height="15"
+                    alt={loc.label}
+                    className="rounded-[2px] block"
+                  />
                 </button>
               ))}
             </div>

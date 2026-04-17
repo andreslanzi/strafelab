@@ -1,9 +1,9 @@
 export type Locale = 'es' | 'pt' | 'en'
 
-export const LOCALES: { code: Locale; flag: string; label: string }[] = [
-  { code: 'es', flag: '🇦🇷', label: 'Español' },
-  { code: 'pt', flag: '🇧🇷', label: 'Português' },
-  { code: 'en', flag: '🇺🇸', label: 'English' },
+export const LOCALES: { code: Locale; flagCode: string; label: string }[] = [
+  { code: 'es', flagCode: 'ar', label: 'Español' },
+  { code: 'pt', flagCode: 'br', label: 'Português' },
+  { code: 'en', flagCode: 'us', label: 'English' },
 ]
 
 const t = {
