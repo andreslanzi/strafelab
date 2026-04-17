@@ -149,7 +149,7 @@ export function Layout() {
                             key={loc.code}
                             onClick={() => setLocale(loc.code)}
                             title={loc.label}
-                            className={`flex items-center gap-1.5 px-2 py-1 rounded-md text-xs font-medium transition-colors ${
+                            className={`flex items-center gap-1 px-2 py-1 rounded-md text-xs font-semibold transition-colors ${
                               locale === loc.code
                                 ? 'bg-brand-500/10 text-brand-700 dark:text-brand-300 ring-1 ring-brand-500/40'
                                 : 'text-gray-500 dark:text-slate-400 hover:bg-gray-100 dark:hover:bg-slate-800'
@@ -162,7 +162,7 @@ export function Layout() {
                               alt={loc.label}
                               className="rounded-[2px] block"
                             />
-                            {loc.label}
+                            {loc.code.toUpperCase()}
                           </button>
                         ))}
                       </div>
