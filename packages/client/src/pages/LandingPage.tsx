@@ -1,64 +1,66 @@
 import { Link } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
+import { useT } from '../hooks/useT'
 import { SteamLoginButton } from '../components/SteamLoginButton'
 
 export function LandingPage() {
   const { user } = useAuth()
+  const t = useT()
 
   return (
     <div className="flex flex-col">
 
       {/* ── HERO ── */}
       <section className="flex flex-col items-center text-center gap-8 pt-12 pb-20">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-brand-500/30 bg-brand-500/10 text-brand-400 text-xs font-semibold uppercase tracking-widest">
-          CS2 Competitive Platform
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-brand-500/30 bg-brand-500/10 text-brand-600 dark:text-brand-400 text-xs font-semibold uppercase tracking-widest">
+          {t.hero.badge}
         </div>
 
         <div className="space-y-5 max-w-3xl">
-          <h1 className="text-5xl md:text-7xl font-extrabold tracking-widest text-white leading-none">
-            DRX<span className="text-brand-400">FT</span>
+          <h1 className="text-5xl md:text-7xl font-extrabold tracking-widest text-gray-900 dark:text-white leading-none">
+            DRX<span className="text-brand-600 dark:text-brand-400">FT</span>
           </h1>
-          <p className="text-xl md:text-2xl font-semibold text-slate-200 leading-snug">
-            La plataforma competitiva de CS2.
+          <p className="text-xl md:text-2xl font-semibold text-gray-800 dark:text-slate-200 leading-snug">
+            {t.hero.headline}
           </p>
-          <p className="text-base md:text-lg text-slate-400 max-w-xl mx-auto leading-relaxed">
-            Draft en vivo, equipos balanceados y torneos con premios reales.
+          <p className="text-base md:text-lg text-gray-500 dark:text-slate-400 max-w-xl mx-auto leading-relaxed">
+            {t.hero.sub}
           </p>
         </div>
 
         <div className="flex flex-wrap gap-4 justify-center">
           {user ? (
             <Link to="/matchmaking" className="btn-primary text-base px-8 py-3">
-              Entrar en cola →
+              {t.hero.cta_play}
             </Link>
           ) : (
             <SteamLoginButton className="btn-primary text-base px-8 py-3 flex items-center gap-2">
               <SteamIcon />
-              Entrar ahora con Steam
+              {t.hero.cta_steam}
             </SteamLoginButton>
           )}
           <Link to="/tournaments" className="btn-secondary text-base px-6 py-3">
-            Ver torneos
+            {t.hero.cta_tournaments}
           </Link>
         </div>
 
         {/* Trust signals */}
-        <div className="flex flex-wrap gap-x-6 gap-y-2 justify-center text-xs text-slate-500">
-          <span>✓ Sin bots. Sin partidas desbalanceadas.</span>
-          <span>✓ Solo jugadores verificados.</span>
-          <span>✓ Resultados sincronizados con FACEIT.</span>
+        <div className="flex flex-wrap gap-x-6 gap-y-2 justify-center text-xs text-gray-400 dark:text-slate-500">
+          <span>{t.hero.trust_1}</span>
+          <span>{t.hero.trust_2}</span>
+          <span>{t.hero.trust_3}</span>
         </div>
       </section>
 
       {/* ── MATCHMAKING ── */}
-      <section className="py-16 border-t border-slate-800">
+      <section className="py-16 border-t border-gray-200 dark:border-slate-800">
         <div className="flex flex-col items-center text-center gap-2 mb-10">
-          <span className="text-xs font-semibold uppercase tracking-widest text-brand-400">⚔️ Matchmaking</span>
-          <h2 className="text-3xl md:text-4xl font-bold text-white">
-            Matchmaking competitivo, sin RNG.
+          <span className="text-xs font-semibold uppercase tracking-widest text-brand-600 dark:text-brand-400">{t.mm.label}</span>
+          <h2 className="text-3xl md:text-4xl font-bold text-gray-900 dark:text-white">
+            {t.mm.title}
           </h2>
-          <p className="text-slate-400 max-w-lg mt-2">
-            Jugá contra rivales de tu nivel. Nuestro sistema balancea equipos por ELO para que cada partida sea justa y competitiva.
+          <p className="text-gray-500 dark:text-slate-400 max-w-lg mt-2">
+            {t.mm.sub}
           </p>
         </div>
 
@@ -66,99 +68,102 @@ export function LandingPage() {
           {[
             {
               icon: '⚡',
-              title: '1v1 Rápidos',
-              desc: 'Duelo directo para probar tu skill. Rápido, sin vueltas.',
+              title: t.mm.mode_1v1_title,
+              desc: t.mm.mode_1v1_desc,
             },
             {
               icon: '🎮',
-              title: 'Mixes 5v5',
-              desc: '10 jugadores armados automáticamente en 2 equipos balanceados por ELO.',
+              title: t.mm.mode_5v5_title,
+              desc: t.mm.mode_5v5_desc,
+              badge: t.mm.mode_5v5_badge,
               highlight: true,
             },
             {
               icon: '🛡️',
-              title: 'Premades',
-              desc: 'Traé tu equipo de FACEIT y enfrentalo contra equipos reales de tu nivel.',
+              title: t.mm.mode_pre_title,
+              desc: t.mm.mode_pre_desc,
             },
-          ].map(({ icon, title, desc, highlight }) => (
+          ].map(({ icon, title, desc, badge, highlight }) => (
             <div
               key={title}
               className={`card space-y-3 text-center ${
                 highlight
-                  ? 'border-brand-500/50 bg-brand-900/20 shadow-[0_0_20px_rgba(99,102,241,0.08)]'
-                  : 'hover:border-slate-600'
+                  ? 'border-brand-500/50 bg-brand-50 dark:bg-brand-900/20 shadow-[0_0_20px_rgba(99,102,241,0.08)]'
+                  : 'hover:border-gray-400 dark:hover:border-slate-600'
               } transition-colors`}
             >
               <div className="text-3xl">{icon}</div>
-              <h3 className="font-bold text-slate-100">{title}</h3>
-              <p className="text-xs text-slate-400 leading-relaxed">{desc}</p>
-              {highlight && (
-                <span className="inline-block text-[10px] px-2 py-0.5 rounded-full bg-brand-500/20 text-brand-300 border border-brand-500/30 font-semibold uppercase tracking-wide">
-                  Más popular
+              <h3 className="font-bold text-gray-800 dark:text-slate-100">{title}</h3>
+              <p className="text-xs text-gray-500 dark:text-slate-400 leading-relaxed">{desc}</p>
+              {highlight && badge && (
+                <span className="inline-block text-[10px] px-2 py-0.5 rounded-full bg-brand-500/20 text-brand-700 dark:text-brand-300 border border-brand-500/30 font-semibold uppercase tracking-wide">
+                  {badge}
                 </span>
               )}
             </div>
           ))}
         </div>
 
-        <div className="card border-slate-700 bg-slate-800/40 flex flex-wrap items-center justify-between gap-4 mb-8">
-          <p className="text-sm text-slate-400">
-            Entrás en cola en <span className="text-white font-semibold">menos de 10 segundos</span>. El sistema arma el match solo.
+        <div className="card dark:border-slate-700 dark:bg-slate-800/40 flex flex-wrap items-center justify-between gap-4 mb-8">
+          <p className="text-sm text-gray-500 dark:text-slate-400">
+            {t.mm.queue_hint}
           </p>
           <div className="flex gap-6 text-center shrink-0">
             <div>
-              <div className="text-xs text-slate-500">Entrada por partida</div>
-              <div className="text-yellow-400 font-bold text-lg">1.000 coins</div>
+              <div className="text-xs text-gray-400 dark:text-slate-500">{t.mm.entry_label}</div>
+              <div className="text-yellow-600 dark:text-yellow-400 font-bold text-lg">{t.mm.entry_value}</div>
             </div>
             <div>
-              <div className="text-xs text-slate-500">Premio al ganador</div>
-              <div className="text-green-400 font-bold text-lg">2.000 coins</div>
+              <div className="text-xs text-gray-400 dark:text-slate-500">{t.mm.prize_label}</div>
+              <div className="text-green-600 dark:text-green-400 font-bold text-lg">{t.mm.prize_value}</div>
             </div>
           </div>
         </div>
 
         <div className="text-center">
           <Link to="/matchmaking" className="btn-primary px-8 py-3">
-            Entrar en cola →
+            {t.mm.cta}
           </Link>
         </div>
       </section>
 
       {/* ── DRAFT ── */}
-      <section className="py-16 border-t border-slate-800">
+      <section className="py-16 border-t border-gray-200 dark:border-slate-800">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
           <div className="space-y-6">
-            <span className="text-xs font-semibold uppercase tracking-widest text-brand-400">🧠 Draft</span>
-            <h2 className="text-3xl md:text-4xl font-bold text-white leading-snug">
-              Draft en vivo.<br />Estrategia real.
+            <span className="text-xs font-semibold uppercase tracking-widest text-brand-600 dark:text-brand-400">{t.draft.label}</span>
+            <h2 className="text-3xl md:text-4xl font-bold text-gray-900 dark:text-white leading-snug whitespace-pre-line">
+              {t.draft.title}
             </h2>
-            <p className="text-slate-400 leading-relaxed">
-              Capitanes eligen jugadores en tiempo real. Cada decisión importa antes de que empiece la partida.
+            <p className="text-gray-500 dark:text-slate-400 leading-relaxed">
+              {t.draft.sub}
             </p>
             <ul className="space-y-3">
               {[
-                { icon: '🔄', text: 'Snake draft dinámico — el orden rota para mantener el balance' },
-                { icon: '🎯', text: 'Roles visibles — IGL, AWPer, Entry, Support, Lurker' },
-                { icon: '⚖️', text: 'Partidas más balanceadas desde el vamos' },
+                { icon: '🔄', text: t.draft.b1 },
+                { icon: '🎯', text: t.draft.b2 },
+                { icon: '⚖️', text: t.draft.b3 },
               ].map(({ icon, text }) => (
-                <li key={text} className="flex items-start gap-3 text-sm text-slate-300">
+                <li key={text} className="flex items-start gap-3 text-sm text-gray-600 dark:text-slate-300">
                   <span className="text-base mt-0.5 shrink-0">{icon}</span>
                   <span>{text}</span>
                 </li>
               ))}
             </ul>
             <Link to="/tournaments" className="btn-secondary inline-flex px-6 py-2.5 text-sm">
-              Ver cómo funciona →
+              {t.draft.cta}
             </Link>
           </div>
 
           {/* Draft preview visual */}
-          <div className="card border-slate-700 bg-slate-800/60 space-y-3 p-5">
+          <div className="card dark:border-slate-700 dark:bg-slate-800/60 space-y-3 p-5">
             <div className="flex items-center justify-between mb-1">
-              <span className="text-xs font-semibold text-slate-400 uppercase tracking-wide">Draft en vivo</span>
-              <span className="flex items-center gap-1.5 text-xs text-green-400">
-                <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse inline-block" />
-                En curso
+              <span className="text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wide">
+                {t.draft.preview_label}
+              </span>
+              <span className="flex items-center gap-1.5 text-xs text-green-600 dark:text-green-400">
+                <span className="w-1.5 h-1.5 rounded-full bg-green-500 dark:bg-green-400 animate-pulse inline-block" />
+                {t.draft.preview_live}
               </span>
             </div>
             {[
@@ -166,37 +171,39 @@ export function LandingPage() {
               { team: 'Team clutchmaster', pick: 'awpOrNothing', role: 'AWPer', elo: 2310 },
               { team: 'Team xX_headshotr', pick: 'rushB_cyka', role: 'Entry', elo: 1980 },
             ].map((row, i) => (
-              <div key={i} className="flex items-center gap-3 text-sm py-2 border-b border-slate-700/50 last:border-0">
-                <span className={`text-xs font-bold px-2 py-0.5 rounded ${i % 2 === 0 ? 'bg-brand-500/20 text-brand-300' : 'bg-orange-500/20 text-orange-300'}`}>
+              <div key={i} className="flex items-center gap-3 text-sm py-2 border-b border-gray-100 dark:border-slate-700/50 last:border-0">
+                <span className={`text-xs font-bold px-2 py-0.5 rounded ${i % 2 === 0 ? 'bg-brand-500/20 text-brand-700 dark:text-brand-300' : 'bg-orange-500/20 text-orange-700 dark:text-orange-300'}`}>
                   Pick {i + 1}
                 </span>
                 <div className="flex-1 min-w-0">
-                  <span className="text-slate-200 font-medium truncate block">{row.pick}</span>
-                  <span className="text-xs text-slate-500">{row.team}</span>
+                  <span className="text-gray-800 dark:text-slate-200 font-medium truncate block">{row.pick}</span>
+                  <span className="text-xs text-gray-400 dark:text-slate-500">{row.team}</span>
                 </div>
                 <div className="text-right shrink-0">
-                  <span className="text-xs text-yellow-400 font-semibold block">{row.elo} ELO</span>
-                  <span className="text-[10px] text-slate-500">{row.role}</span>
+                  <span className="text-xs text-yellow-600 dark:text-yellow-400 font-semibold block">{row.elo} ELO</span>
+                  <span className="text-[10px] text-gray-400 dark:text-slate-500">{row.role}</span>
                 </div>
               </div>
             ))}
             <div className="flex items-center gap-2 pt-1 animate-pulse">
               <span className="w-2 h-2 rounded-full bg-yellow-400 inline-block" />
-              <span className="text-xs text-yellow-300 font-semibold">Turno de Team clutchmaster...</span>
+              <span className="text-xs text-yellow-600 dark:text-yellow-300 font-semibold">
+                {t.draft.preview_turn} Team clutchmaster...
+              </span>
             </div>
           </div>
         </div>
       </section>
 
       {/* ── PREMIOS / ECONOMÍA ── */}
-      <section className="py-16 border-t border-slate-800">
+      <section className="py-16 border-t border-gray-200 dark:border-slate-800">
         <div className="flex flex-col items-center text-center gap-2 mb-10">
-          <span className="text-xs font-semibold uppercase tracking-widest text-brand-400">💰 Premios</span>
-          <h2 className="text-3xl md:text-4xl font-bold text-white">
-            Jugás. Ganás. Cobrás.
+          <span className="text-xs font-semibold uppercase tracking-widest text-brand-600 dark:text-brand-400">{t.prizes.label}</span>
+          <h2 className="text-3xl md:text-4xl font-bold text-gray-900 dark:text-white">
+            {t.prizes.title}
           </h2>
-          <p className="text-slate-400 max-w-lg mt-2">
-            Cada partida tiene un pozo. El equipo ganador se lleva todo.
+          <p className="text-gray-500 dark:text-slate-400 max-w-lg mt-2">
+            {t.prizes.sub}
           </p>
         </div>
 
@@ -204,88 +211,72 @@ export function LandingPage() {
           {[
             {
               icon: '🪙',
-              title: 'Entrada fija',
-              value: '1.000 coins',
-              desc: 'Igual para todos los jugadores. Sin sorpresas.',
-              color: 'text-yellow-400',
+              title: t.prizes.c1_title,
+              value: t.prizes.c1_value,
+              desc: t.prizes.c1_desc,
+              color: 'text-yellow-600 dark:text-yellow-400',
             },
             {
               icon: '🏆',
-              title: 'Pozo automático',
-              value: '10.000 coins',
-              desc: 'En un 5v5. Se genera solo cuando empieza la partida.',
-              color: 'text-brand-400',
+              title: t.prizes.c2_title,
+              value: t.prizes.c2_value,
+              desc: t.prizes.c2_desc,
+              color: 'text-brand-600 dark:text-brand-400',
               highlight: true,
             },
             {
               icon: '💸',
-              title: 'Premio por ganador',
-              value: '2.000 coins',
-              desc: 'Cada jugador del equipo ganador. Recompensas claras.',
-              color: 'text-green-400',
+              title: t.prizes.c3_title,
+              value: t.prizes.c3_value,
+              desc: t.prizes.c3_desc,
+              color: 'text-green-600 dark:text-green-400',
             },
           ].map(({ icon, title, value, desc, color, highlight }) => (
             <div
               key={title}
-              className={`card text-center space-y-3 ${highlight ? 'border-brand-500/40 bg-brand-900/15' : ''}`}
+              className={`card text-center space-y-3 ${highlight ? 'border-brand-500/40 bg-brand-50 dark:bg-brand-900/15' : ''}`}
             >
               <div className="text-3xl">{icon}</div>
               <div>
-                <div className="text-xs text-slate-500 uppercase tracking-wide mb-1">{title}</div>
+                <div className="text-xs text-gray-400 dark:text-slate-500 uppercase tracking-wide mb-1">{title}</div>
                 <div className={`text-2xl font-extrabold ${color}`}>{value}</div>
               </div>
-              <p className="text-xs text-slate-400 leading-relaxed">{desc}</p>
+              <p className="text-xs text-gray-500 dark:text-slate-400 leading-relaxed">{desc}</p>
             </div>
           ))}
         </div>
 
         <div className="text-center">
           <Link to="/matchmaking" className="btn-secondary px-6 py-2.5 text-sm">
-            Ver premios →
+            {t.prizes.cta}
           </Link>
         </div>
       </section>
 
       {/* ── TORNEOS ── */}
-      <section className="py-16 border-t border-slate-800">
+      <section className="py-16 border-t border-gray-200 dark:border-slate-800">
         <div className="flex flex-col items-center text-center gap-2 mb-10">
-          <span className="text-xs font-semibold uppercase tracking-widest text-brand-400">🏆 Torneos</span>
-          <h2 className="text-3xl md:text-4xl font-bold text-white">
-            Competí en torneos organizados.
+          <span className="text-xs font-semibold uppercase tracking-widest text-brand-600 dark:text-brand-400">{t.tournaments.label}</span>
+          <h2 className="text-3xl md:text-4xl font-bold text-gray-900 dark:text-white">
+            {t.tournaments.title}
           </h2>
-          <p className="text-slate-400 max-w-lg mt-2">
-            Desde grupos hasta playoffs con bracket visual completo.
+          <p className="text-gray-500 dark:text-slate-400 max-w-lg mt-2">
+            {t.tournaments.sub}
           </p>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
           {[
-            {
-              icon: '🗓️',
-              title: 'Draft o Premade',
-              desc: 'Formato flexible — tournaments con draft en vivo o para equipos armados.',
-            },
-            {
-              icon: '📊',
-              title: 'Tablas en tiempo real',
-              desc: 'Posiciones actualizadas automáticamente en fase de grupos.',
-            },
-            {
-              icon: '🌳',
-              title: 'Bracket visual completo',
-              desc: 'Eliminación directa con árbol, conectores, byes y TBD para rondas futuras.',
-            },
-            {
-              icon: '🔗',
-              title: 'Resultados desde FACEIT',
-              desc: 'Importá resultados directamente desde tu sala de FACEIT. BO1, BO3 y BO5.',
-            },
+            { icon: '🗓️', title: t.tournaments.f1_title, desc: t.tournaments.f1_desc },
+            { icon: '📊', title: t.tournaments.f2_title, desc: t.tournaments.f2_desc },
+            { icon: '🌳', title: t.tournaments.f3_title, desc: t.tournaments.f3_desc },
+            { icon: '🔗', title: t.tournaments.f4_title, desc: t.tournaments.f4_desc },
           ].map(({ icon, title, desc }) => (
-            <div key={title} className="card flex gap-4 items-start hover:border-slate-600 transition-colors">
+            <div key={title} className="card flex gap-4 items-start hover:border-gray-400 dark:hover:border-slate-600 transition-colors">
               <div className="text-2xl shrink-0">{icon}</div>
               <div>
-                <h3 className="font-semibold text-slate-100 mb-1">{title}</h3>
-                <p className="text-xs text-slate-400 leading-relaxed">{desc}</p>
+                <h3 className="font-semibold text-gray-800 dark:text-slate-100 mb-1">{title}</h3>
+                <p className="text-xs text-gray-500 dark:text-slate-400 leading-relaxed">{desc}</p>
               </div>
             </div>
           ))}
@@ -293,20 +284,20 @@ export function LandingPage() {
 
         <div className="text-center">
           <Link to="/tournaments" className="btn-primary px-8 py-3">
-            Ver torneos activos →
+            {t.tournaments.cta}
           </Link>
         </div>
       </section>
 
       {/* ── PERFIL ── */}
-      <section className="py-16 border-t border-slate-800">
+      <section className="py-16 border-t border-gray-200 dark:border-slate-800">
         <div className="flex flex-col items-center text-center gap-2 mb-10">
-          <span className="text-xs font-semibold uppercase tracking-widest text-brand-400">📊 Perfil</span>
-          <h2 className="text-3xl md:text-4xl font-bold text-white">
-            Tu identidad competitiva.
+          <span className="text-xs font-semibold uppercase tracking-widest text-brand-600 dark:text-brand-400">{t.profile.label}</span>
+          <h2 className="text-3xl md:text-4xl font-bold text-gray-900 dark:text-white">
+            {t.profile.title}
           </h2>
-          <p className="text-slate-400 max-w-lg mt-2">
-            Mostrá tu nivel real con stats sincronizados de FACEIT.
+          <p className="text-gray-500 dark:text-slate-400 max-w-lg mt-2">
+            {t.profile.sub}
           </p>
         </div>
 
@@ -314,27 +305,27 @@ export function LandingPage() {
           {[
             {
               icon: '📈',
-              title: 'Stats de FACEIT',
-              items: ['ELO y nivel', 'K/D, Win Rate, HS%, ADR', 'Ranking regional'],
+              title: t.profile.s1_title,
+              items: [t.profile.s1_i1, t.profile.s1_i2, t.profile.s1_i3],
             },
             {
               icon: '🎭',
-              title: 'Roles visibles',
-              items: ['IGL, AWPer, Entry', 'Support, Lurker', 'Visibles en partidas y torneos'],
+              title: t.profile.s2_title,
+              items: [t.profile.s2_i1, t.profile.s2_i2, t.profile.s2_i3],
             },
             {
               icon: '🥇',
-              title: 'Medallas & Coins',
-              items: ['Medallas por torneos', 'Coins recargables', 'Historial de partidas'],
+              title: t.profile.s3_title,
+              items: [t.profile.s3_i1, t.profile.s3_i2, t.profile.s3_i3],
             },
           ].map(({ icon, title, items }) => (
             <div key={title} className="card space-y-3">
               <div className="text-2xl">{icon}</div>
-              <h3 className="font-semibold text-slate-100">{title}</h3>
+              <h3 className="font-semibold text-gray-800 dark:text-slate-100">{title}</h3>
               <ul className="space-y-1.5">
                 {items.map(item => (
-                  <li key={item} className="flex items-center gap-2 text-xs text-slate-400">
-                    <span className="text-brand-400 font-bold">·</span>
+                  <li key={item} className="flex items-center gap-2 text-xs text-gray-500 dark:text-slate-400">
+                    <span className="text-brand-600 dark:text-brand-400 font-bold">·</span>
                     {item}
                   </li>
                 ))}
@@ -346,30 +337,28 @@ export function LandingPage() {
         <div className="text-center">
           {user ? (
             <Link to="/profile" className="btn-secondary px-6 py-2.5 text-sm">
-              Ver mi perfil →
+              {t.profile.cta}
             </Link>
           ) : (
             <SteamLoginButton className="btn-secondary px-6 py-2.5 text-sm flex items-center gap-2 mx-auto w-fit">
               <SteamIcon />
-              Ver mi perfil →
+              {t.profile.cta}
             </SteamLoginButton>
           )}
         </div>
       </section>
 
       {/* ── REQUISITOS ── */}
-      <section className="py-10 border-t border-slate-800">
-        <div className="card border-slate-700 bg-slate-800/40">
-          <h3 className="font-semibold text-slate-200 mb-4 text-sm uppercase tracking-wide">Requisitos para matchmaking</h3>
+      <section className="py-10 border-t border-gray-200 dark:border-slate-800">
+        <div className="card dark:border-slate-700 dark:bg-slate-800/40">
+          <h3 className="font-semibold text-gray-700 dark:text-slate-200 mb-4 text-sm uppercase tracking-wide">
+            {t.req.title}
+          </h3>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
-            {[
-              'Cuenta FACEIT vinculada con 300+ partidas jugadas',
-              'Cuenta Steam con más de 3 años de antigüedad',
-              'Mínimo 1.000 monedas (recargables con MercadoPago)',
-            ].map(req => (
+            {[t.req.r1, t.req.r2, t.req.r3].map(req => (
               <div key={req} className="flex items-start gap-2">
-                <span className="text-brand-400 font-bold mt-0.5 shrink-0">✓</span>
-                <span className="text-slate-400">{req}</span>
+                <span className="text-brand-600 dark:text-brand-400 font-bold mt-0.5 shrink-0">✓</span>
+                <span className="text-gray-500 dark:text-slate-400">{req}</span>
               </div>
             ))}
           </div>
@@ -377,21 +366,21 @@ export function LandingPage() {
       </section>
 
       {/* ── CLOSER ── */}
-      <section className="py-20 border-t border-slate-800 flex flex-col items-center text-center gap-8">
+      <section className="py-20 border-t border-gray-200 dark:border-slate-800 flex flex-col items-center text-center gap-8">
         <div className="space-y-4 max-w-2xl">
-          <h2 className="text-4xl md:text-5xl font-extrabold text-white leading-tight">
-            Dejá de jugar matches<br />
-            <span className="text-brand-400">sin sentido.</span>
+          <h2 className="text-4xl md:text-5xl font-extrabold text-gray-900 dark:text-white leading-tight">
+            {t.closer.title_1}<br />
+            <span className="text-brand-600 dark:text-brand-400">{t.closer.title_2}</span>
           </h2>
-          <p className="text-slate-400 text-lg">
-            Acá cada partida importa.
+          <p className="text-gray-500 dark:text-slate-400 text-lg">
+            {t.closer.sub}
           </p>
         </div>
 
         <div className="flex flex-wrap gap-6 justify-center text-sm">
-          {['Jugadores reales', 'Partidas balanceadas', 'Premios reales'].map(item => (
-            <div key={item} className="flex items-center gap-2 text-slate-300">
-              <span className="w-1.5 h-1.5 rounded-full bg-brand-400 inline-block" />
+          {[t.closer.b1, t.closer.b2, t.closer.b3].map(item => (
+            <div key={item} className="flex items-center gap-2 text-gray-600 dark:text-slate-300">
+              <span className="w-1.5 h-1.5 rounded-full bg-brand-500 dark:bg-brand-400 inline-block" />
               {item}
             </div>
           ))}
@@ -400,17 +389,17 @@ export function LandingPage() {
         <div className="flex flex-wrap gap-4 justify-center">
           {user ? (
             <Link to="/matchmaking" className="btn-primary text-lg px-10 py-4">
-              Entrar en cola →
+              {t.closer.cta}
             </Link>
           ) : (
             <SteamLoginButton className="btn-primary text-lg px-10 py-4 flex items-center gap-3">
               <SteamIcon />
-              Entrar ahora con Steam
+              {t.closer.cta_steam}
             </SteamLoginButton>
           )}
         </div>
 
-        <p className="text-xs text-slate-600">Jugá cuando quieras, ganá cuando puedas.</p>
+        <p className="text-xs text-gray-300 dark:text-slate-600">{t.closer.tagline}</p>
       </section>
 
     </div>

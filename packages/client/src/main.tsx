@@ -4,6 +4,9 @@ import { BrowserRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import App from './App'
 import './index.css'
+// Import theme store early so the module-level code applies the saved theme
+// to <html> before React renders (prevents flash of wrong theme)
+import './stores/theme.store'
 
 const queryClient = new QueryClient({
   defaultOptions: {
