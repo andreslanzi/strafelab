@@ -1495,7 +1495,7 @@ function LiveDraftRoom({
               }
 
               const statCells = [
-                { label: 'Win %', value: player.winRate   != null ? `${Number(player.winRate).toFixed(0)}%`   : '—' },
+                { label: 'Win Rate %', value: player.winRate   != null ? `${Number(player.winRate).toFixed(0)}%`   : '—' },
                 { label: 'K/D',   value: player.kd        != null ? Number(player.kd).toFixed(2)              : '—' },
                 { label: 'K/R',   value: kr ?? '—' },
                 { label: 'HS%',   value: player.hsPercent != null ? `${Number(player.hsPercent).toFixed(0)}%` : '—' },
