@@ -1336,42 +1336,26 @@ function LiveDraftRoom({
           />
         </div>
 
-        {/* Team turn indicators — one card per team, highlight the active one */}
+      </div>
+
+      {/* Two-column layout: teams sidebar + player pool */}
+      <div className="flex gap-3 items-start">
+
+        {/* Left: teams column — collapsed by default, highlights current turn */}
+        <div className="w-52 shrink-0 space-y-2">
+          {state.teams.map(team => (
+            <CollapsibleTeamCard
+              key={team.id}
+              team={team}
+              isCurrentTeam={team.id === currentTurnTeamId && !isComplete}
+              emptySlots={PICKS_PER_TEAM - team.members.length}
+            />
+          ))}
+        </div>
+
+        {/* Right: player pool — takes the rest of the space */}
+        <div className="flex-1 min-w-0">
         {!isComplete && (
-          <div className="flex gap-2 flex-wrap">
-            {state.teams.map(team => {
-              const isCurrent = team.id === currentTurnTeamId
-              return (
-                <div
-                  key={team.id}
-                  className={`px-3 py-1.5 rounded-lg text-sm font-bold border transition-all duration-300 ${
-                    isCurrent
-                      ? 'bg-yellow-500/20 border-yellow-500 text-yellow-300 ring-1 ring-yellow-400/40'
-                      : 'bg-slate-800/50 border-slate-700 text-slate-500'
-                  }`}
-                >
-                  Team {team.captain.steamUsername}
-                </div>
-              )
-            })}
-          </div>
-        )}
-      </div>
-
-      {/* Teams grid */}
-      <div className={`grid gap-3 ${gridCols}`}>
-        {state.teams.map(team => (
-          <CollapsibleTeamCard
-            key={team.id}
-            team={team}
-            isCurrentTeam={team.id === currentTurnTeamId && !isComplete}
-            emptySlots={PICKS_PER_TEAM - team.members.length}
-          />
-        ))}
-      </div>
-
-      {/* Player pool */}
-      {!isComplete && (
         <div className="card space-y-3">
           {/* Header */}
           <div className="flex items-center justify-between flex-wrap gap-2">
@@ -1583,7 +1567,9 @@ function LiveDraftRoom({
             })}
           </div>
         </div>
-      )}
+        )}
+        </div>
+      </div>
 
       {/* Confirmation modal */}
       {pendingPick && (
