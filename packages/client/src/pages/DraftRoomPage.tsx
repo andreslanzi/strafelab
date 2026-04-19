@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, useDroppable, useDraggable } from '@dnd-kit/core'
@@ -1135,6 +1135,81 @@ function DraftPlayerSlot({
   )
 }
 
+function CollapsibleTeamCard({
+  team,
+  isCurrentTeam,
+  emptySlots,
+}: {
+  team: DraftState['teams'][number]
+  isCurrentTeam: boolean
+  emptySlots: number
+}) {
+  const [open, setOpen] = useState(isCurrentTeam)
+
+  // Auto-expand when it becomes this team's turn
+  const wasCurrentRef = useRef(isCurrentTeam)
+  useEffect(() => {
+    if (isCurrentTeam && !wasCurrentRef.current) setOpen(true)
+    wasCurrentRef.current = isCurrentTeam
+  }, [isCurrentTeam])
+
+  return (
+    <div
+      className={`card transition-all duration-300 ${
+        isCurrentTeam
+          ? 'border-yellow-500/60 shadow-[0_0_16px_rgba(234,179,8,0.2)]'
+          : 'border-slate-700'
+      }`}
+    >
+      {/* Header — siempre visible */}
+      <button
+        type="button"
+        onClick={() => setOpen(o => !o)}
+        className="w-full flex items-center justify-between gap-2"
+      >
+        <div className="flex items-center gap-1.5 min-w-0">
+          {isCurrentTeam && <span className="text-yellow-400 text-sm animate-pulse shrink-0">🎙</span>}
+          <span className={`text-[11px] font-extrabold tracking-wide uppercase truncate ${isCurrentTeam ? 'text-yellow-400' : 'text-slate-300'}`}>
+            Team {team.captain.steamUsername}
+          </span>
+        </div>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <span className={`text-xs tabular-nums ${emptySlots === 0 ? 'text-green-400' : 'text-slate-500'}`}>
+            {5 - emptySlots}/5
+          </span>
+          <span className={`text-slate-500 text-[10px] transition-transform ${open ? 'rotate-90' : ''}`}>▶</span>
+        </div>
+      </button>
+
+      {/* Contenido colapsable */}
+      {open && (
+        <div className="mt-2 space-y-1.5">
+          <DraftPlayerSlot player={team.captain} isCaptain />
+
+          {team.members.map(m => (
+            <DraftPlayerSlot key={m.id} player={m.user} />
+          ))}
+
+          {Array.from({ length: emptySlots }).map((_, idx) => (
+            <div
+              key={`empty-${idx}`}
+              className={`h-8 rounded-md border border-dashed flex items-center justify-center ${
+                isCurrentTeam && idx === 0
+                  ? 'border-yellow-500/50 animate-pulse'
+                  : 'border-slate-700/50'
+              }`}
+            >
+              {isCurrentTeam && idx === 0 && (
+                <span className="text-[10px] text-slate-600">eligiendo...</span>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 function LiveDraftRoom({
   state,
   isAdmin,
@@ -1285,49 +1360,14 @@ function LiveDraftRoom({
 
       {/* Teams grid */}
       <div className={`grid gap-3 ${gridCols}`}>
-        {state.teams.map(team => {
-          const isCurrentTeam = team.id === currentTurnTeamId && !isComplete
-          const emptySlots = PICKS_PER_TEAM - team.members.length
-
-          return (
-            <div
-              key={team.id}
-              className={`card space-y-1.5 transition-all duration-300 ${
-                isCurrentTeam
-                  ? 'border-yellow-500/60 shadow-[0_0_16px_rgba(234,179,8,0.2)]'
-                  : 'border-slate-700'
-              }`}
-            >
-              <div className="flex items-center gap-1.5 mb-0.5">
-                {isCurrentTeam && <span className="text-yellow-400 text-sm animate-pulse">🎙</span>}
-                <span className={`text-sm font-extrabold tracking-wide uppercase ${isCurrentTeam ? 'text-yellow-400' : 'text-slate-300'}`}>
-                  Team {team.captain.steamUsername}
-                </span>
-              </div>
-
-              <DraftPlayerSlot player={team.captain} isCaptain />
-
-              {team.members.map(m => (
-                <DraftPlayerSlot key={m.id} player={m.user} />
-              ))}
-
-              {Array.from({ length: emptySlots }).map((_, idx) => (
-                <div
-                  key={`empty-${idx}`}
-                  className={`h-8 rounded-md border border-dashed flex items-center justify-center ${
-                    isCurrentTeam && idx === 0
-                      ? 'border-yellow-500/50 animate-pulse'
-                      : 'border-slate-700/50'
-                  }`}
-                >
-                  {isCurrentTeam && idx === 0 && (
-                    <span className="text-[10px] text-slate-600">eligiendo...</span>
-                  )}
-                </div>
-              ))}
-            </div>
-          )
-        })}
+        {state.teams.map(team => (
+          <CollapsibleTeamCard
+            key={team.id}
+            team={team}
+            isCurrentTeam={team.id === currentTurnTeamId && !isComplete}
+            emptySlots={PICKS_PER_TEAM - team.members.length}
+          />
+        ))}
       </div>
 
       {/* Player pool */}
