@@ -187,19 +187,6 @@ function SwissCell({ wins, losses, teams, cellMatches, isAdvanced, isEliminated,
         {isEliminated && <span className="text-[10px] font-bold text-red-500 dark:text-red-400 uppercase tracking-wide">Eliminado</span>}
       </div>
 
-      {/* Teams currently at this record */}
-      {teams.map(t => (
-        <div key={t.teamId} className="flex items-center gap-1.5">
-          <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-            t.status === 'ADVANCED' ? 'bg-green-500' :
-            t.status === 'ELIMINATED' ? 'bg-red-500' : 'bg-yellow-400'
-          }`} />
-          <span className="text-gray-700 dark:text-slate-300 font-medium truncate">
-            {t.name ?? `Team ${t.teamNumber}`}
-          </span>
-        </div>
-      ))}
-
       {/* Matches played from this W:L */}
       {cellMatches.length > 0 && (
         <div className="space-y-1 mt-1 pt-1 border-t border-gray-100 dark:border-slate-800">
