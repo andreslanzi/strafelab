@@ -41,17 +41,6 @@ export function TournamentNewPage() {
     setForm(f => ({ ...f, [key]: value }))
   }
 
-  function handleTypeChange(newType: TournamentType) {
-    setForm(f => ({
-      ...f,
-      type: newType,
-      // Swiss tournaments use PREMADE teams (equipos armados)
-      format: newType === 'SWISS' ? 'PREMADE' : f.format,
-      minPlayers: newType === 'SWISS' ? 8 : f.minPlayers,
-      maxPlayers: newType === 'SWISS' ? 16 : f.maxPlayers,
-    }))
-  }
-
   function handleFormatChange(newFormat: TournamentFormat) {
     setForm(f => ({
       ...f,
@@ -61,8 +50,17 @@ export function TournamentNewPage() {
     }))
   }
 
+  function handleTypeChange(newType: TournamentType) {
+    setForm(f => ({
+      ...f,
+      type: newType,
+      minPlayers: newType === 'SWISS' ? 8 : f.minPlayers,
+      maxPlayers: newType === 'SWISS' ? 16 : f.maxPlayers,
+    }))
+  }
+
   const isSwiss = form.type === 'SWISS'
-  const isPremade = form.format === 'PREMADE' || isSwiss
+  const isPremade = form.format === 'PREMADE'
   const playerLabel = isPremade ? 'equipos' : 'jugadores'
 
   return (
@@ -77,6 +75,15 @@ export function TournamentNewPage() {
           <input className="input" value={form.name} onChange={e => set('name', e.target.value)} required />
         </Field>
 
+        {/* 1. Formato del torneo (DRAFT / PREMADE) — siempre visible */}
+        <Field label="Formato del torneo">
+          <select className="input" value={form.format} onChange={e => handleFormatChange(e.target.value as TournamentFormat)}>
+            <option value="DRAFT">Draft (snake draft)</option>
+            <option value="PREMADE">Premade (equipos armados)</option>
+          </select>
+        </Field>
+
+        {/* 2. Tipo de bracket — siempre visible */}
         <Field label="Tipo de bracket">
           <select className="input" value={form.type} onChange={e => handleTypeChange(e.target.value as TournamentType)}>
             <option value="GROUP_STAGE">Fase de grupos + Playoff</option>
@@ -84,15 +91,6 @@ export function TournamentNewPage() {
             <option value="SWISS">Swiss System (formato CS2 Major)</option>
           </select>
         </Field>
-
-        {!isSwiss && (
-          <Field label="Formato del torneo">
-            <select className="input" value={form.format} onChange={e => handleFormatChange(e.target.value as TournamentFormat)}>
-              <option value="DRAFT">Draft (snake draft)</option>
-              <option value="PREMADE">Premade (equipos armados)</option>
-            </select>
-          </Field>
-        )}
 
         {isSwiss && (
           <div className="card border-brand-500/30 bg-brand-500/5 text-sm space-y-1">
@@ -162,7 +160,7 @@ export function TournamentNewPage() {
           </>
         )}
 
-        {/* Non-Swiss settings */}
+        {/* Non-Swiss match format settings */}
         {!isSwiss && (
           <>
             {form.type === 'GROUP_STAGE' && (
