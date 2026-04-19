@@ -57,8 +57,19 @@ export function BracketPage() {
             <h1 className="text-2xl font-bold">Group play</h1>
             <p className="text-sm text-gray-500 dark:text-slate-400 mt-0.5">Swiss System — {tournament?.name}</p>
           </div>
+          <div className="flex rounded-lg overflow-hidden border border-gray-200 dark:border-slate-700">
+            {(['bracket', 'stats'] as const).map(t => (
+              <button key={t} onClick={() => setActiveTab(t)}
+                className={`px-4 py-2 text-sm transition-colors ${activeTab === t ? 'bg-brand-600 text-white' : 'text-gray-500 dark:text-slate-400 hover:text-gray-900 dark:hover:text-slate-100'}`}>
+                {t === 'bracket' ? 'Bracket' : 'Estadísticas'}
+              </button>
+            ))}
+          </div>
         </div>
-        <SwissBracketView tournamentId={tournamentId!} isAdmin={isAdmin} />
+        {activeTab === 'stats'
+          ? <PlayerStatsTable stats={playerStats} />
+          : <SwissBracketView tournamentId={tournamentId!} isAdmin={isAdmin} />
+        }
       </div>
     )
   }

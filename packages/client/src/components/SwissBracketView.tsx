@@ -208,20 +208,29 @@ function MatchRow({ match, isAdmin, tournamentId, onSaved }: {
   onSaved: () => void
 }) {
   const [editing, setEditing] = useState(false)
+  const [mode, setMode] = useState<'faceit' | 'manual'>('faceit')
   const [r1, setR1] = useState('')
   const [r2, setR2] = useState('')
+  const [faceitUrl, setFaceitUrl] = useState('')
   const queryClient = useQueryClient()
 
-  const submitMutation = useMutation({
+  const invalidate = () => {
+    onSaved()
+    queryClient.invalidateQueries({ queryKey: ['matches', tournamentId] })
+  }
+
+  const manualMutation = useMutation({
     mutationFn: () =>
       api.put(`/matches/${match.id}/result`, {
         mapResults: [{ mapNumber: 1, rounds1: Number(r1), rounds2: Number(r2) }],
       }),
-    onSuccess: () => {
-      setEditing(false)
-      onSaved()
-      queryClient.invalidateQueries({ queryKey: ['matches', tournamentId] })
-    },
+    onSuccess: () => { setEditing(false); invalidate() },
+  })
+
+  const faceitMutation = useMutation({
+    mutationFn: () =>
+      api.post(`/matches/${match.id}/faceit-result`, { faceitMatchUrl: faceitUrl }),
+    onSuccess: () => { setEditing(false); setFaceitUrl(''); invalidate() },
   })
 
   const t1Name = match.team1?.name ?? `Team ${match.team1?.teamNumber}`
@@ -233,7 +242,7 @@ function MatchRow({ match, isAdmin, tournamentId, onSaved }: {
     : null
 
   return (
-    <div className="space-y-1">
+    <div className="space-y-1.5">
       <div className="flex items-center gap-1.5">
         <span className={`truncate flex-1 font-medium ${match.winnerId === match.team1Id ? 'text-green-600 dark:text-green-400' : isCompleted ? 'text-gray-400 dark:text-slate-500' : 'text-gray-700 dark:text-slate-300'}`}>
           {t1Name}
@@ -258,26 +267,58 @@ function MatchRow({ match, isAdmin, tournamentId, onSaved }: {
       )}
 
       {isAdmin && editing && (
-        <div className="flex items-center gap-1">
-          <input
-            type="number" min={0} max={30} placeholder="R1"
-            className="input py-0.5 px-1 text-center text-xs w-12"
-            value={r1} onChange={e => setR1(e.target.value)}
-          />
-          <span className="text-gray-400">–</span>
-          <input
-            type="number" min={0} max={30} placeholder="R2"
-            className="input py-0.5 px-1 text-center text-xs w-12"
-            value={r2} onChange={e => setR2(e.target.value)}
-          />
-          <button
-            onClick={() => submitMutation.mutate()}
-            disabled={submitMutation.isPending || !r1 || !r2}
-            className="btn-primary py-0.5 px-2 text-[10px]"
-          >
-            ✓
-          </button>
-          <button onClick={() => setEditing(false)} className="text-gray-400 text-[10px] hover:text-gray-600 dark:hover:text-slate-300">✕</button>
+        <div className="space-y-1.5 p-2 rounded-lg bg-gray-50 dark:bg-slate-800/60">
+          {/* Mode tabs */}
+          <div className="flex rounded overflow-hidden border border-slate-700 text-[10px]">
+            <button onClick={() => setMode('faceit')}
+              className={`flex-1 py-1 transition-colors ${mode === 'faceit' ? 'bg-orange-600 text-white' : 'text-slate-400 hover:text-slate-200'}`}>
+              FACEIT
+            </button>
+            <button onClick={() => setMode('manual')}
+              className={`flex-1 py-1 transition-colors ${mode === 'manual' ? 'bg-slate-600 text-white' : 'text-slate-400 hover:text-slate-200'}`}>
+              Manual
+            </button>
+          </div>
+
+          {mode === 'faceit' ? (
+            <div className="space-y-1">
+              <input
+                className="input py-0.5 px-2 text-xs w-full"
+                placeholder="https://www.faceit.com/en/cs2/room/..."
+                value={faceitUrl}
+                onChange={e => setFaceitUrl(e.target.value)}
+              />
+              {faceitMutation.isError && (
+                <p className="text-red-400 text-[10px]">{(faceitMutation.error as any)?.response?.data?.error ?? 'Error al importar'}</p>
+              )}
+              <div className="flex gap-1">
+                <button onClick={() => faceitMutation.mutate()}
+                  disabled={faceitMutation.isPending || !faceitUrl.trim()}
+                  className="btn-primary py-0.5 px-2 text-[10px] flex-1">
+                  {faceitMutation.isPending ? 'Importando...' : 'Importar'}
+                </button>
+                <button onClick={() => setEditing(false)} className="text-gray-400 text-[10px] hover:text-gray-600 dark:hover:text-slate-300 px-1">✕</button>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-1">
+              <div className="flex items-center gap-1">
+                <input type="number" min={0} max={30} placeholder="R1"
+                  className="input py-0.5 px-1 text-center text-xs w-12"
+                  value={r1} onChange={e => setR1(e.target.value)} />
+                <span className="text-gray-400 text-xs">–</span>
+                <input type="number" min={0} max={30} placeholder="R2"
+                  className="input py-0.5 px-1 text-center text-xs w-12"
+                  value={r2} onChange={e => setR2(e.target.value)} />
+                <button onClick={() => manualMutation.mutate()}
+                  disabled={manualMutation.isPending || !r1 || !r2}
+                  className="btn-primary py-0.5 px-2 text-[10px] flex-1">
+                  ✓
+                </button>
+                <button onClick={() => setEditing(false)} className="text-gray-400 text-[10px] hover:text-gray-600 dark:hover:text-slate-300 px-1">✕</button>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>
