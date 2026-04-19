@@ -1146,10 +1146,14 @@ function CollapsibleTeamCard({
 }) {
   const [open, setOpen] = useState(isCurrentTeam)
 
-  // Auto-expand when it becomes this team's turn
+  // Auto-expand when it's this team's turn; auto-collapse when it stops being their turn
   const wasCurrentRef = useRef(isCurrentTeam)
   useEffect(() => {
-    if (isCurrentTeam && !wasCurrentRef.current) setOpen(true)
+    if (isCurrentTeam) {
+      setOpen(true)
+    } else if (wasCurrentRef.current) {
+      setOpen(false)
+    }
     wasCurrentRef.current = isCurrentTeam
   }, [isCurrentTeam])
 
