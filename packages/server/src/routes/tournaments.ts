@@ -90,6 +90,7 @@ tournamentsRouter.post('/', requireAuth, requireAdmin, async (req: AuthRequest, 
     name, format, type, minPlayers, maxPlayers, coinsWinner, coinsRunnerUp,
     formatGroupStage, formatElimination, formatSemiFinal, formatFinal,
     registrationDeadline, swissWinsToAdvance, swissLossesToEliminate,
+    swissFormatRegular, swissFormatDeciding,
   } = req.body
 
   const isSwiss = type === 'SWISS'
@@ -116,6 +117,8 @@ tournamentsRouter.post('/', requireAuth, requireAdmin, async (req: AuthRequest, 
       formatFinal: formatFinal || 'BO1',
       swissWinsToAdvance: swissWinsToAdvance ?? 3,
       swissLossesToEliminate: swissLossesToEliminate ?? 3,
+      swissFormatRegular: swissFormatRegular || 'BO1',
+      swissFormatDeciding: swissFormatDeciding || 'BO3',
       registrationDeadline: registrationDeadline ? new Date(registrationDeadline) : null,
       status: 'UPCOMING',
     },

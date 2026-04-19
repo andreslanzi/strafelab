@@ -26,6 +26,8 @@ export function TournamentNewPage() {
     formatFinal: 'BO3' as MatchFormat,
     swissWinsToAdvance: 3,
     swissLossesToEliminate: 3,
+    swissFormatRegular: 'BO1' as MatchFormat,
+    swissFormatDeciding: 'BO3' as MatchFormat,
   })
 
   const createMutation = useMutation({
@@ -136,9 +138,6 @@ export function TournamentNewPage() {
         {/* Swiss-specific settings */}
         {isSwiss && (
           <>
-            <Field label="Formato por ronda">
-              <FormatSelect value={form.formatGroupStage} onChange={v => set('formatGroupStage', v)} />
-            </Field>
             <div className="grid grid-cols-2 gap-3">
               <Field label="Victorias para avanzar">
                 <input type="number" className="input" value={form.swissWinsToAdvance} min={1} max={5}
@@ -149,6 +148,17 @@ export function TournamentNewPage() {
                   onChange={e => set('swissLossesToEliminate', +e.target.value)} />
               </Field>
             </div>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Formato partidos normales">
+                <FormatSelect value={form.swissFormatRegular} onChange={v => set('swissFormatRegular', v)} />
+              </Field>
+              <Field label="Formato partidos decisivos">
+                <FormatSelect value={form.swissFormatDeciding} onChange={v => set('swissFormatDeciding', v)} />
+              </Field>
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-500 -mt-1">
+              Un partido es <strong>decisivo</strong> cuando gana o elimina a alguno de los dos equipos.
+            </p>
           </>
         )}
 

@@ -374,10 +374,29 @@ function pairBucket(
   return pairs
 }
 
+/**
+ * A match is "deciding" when at least one of the two teams is one result away from
+ * advancing (wins === winsToAdvance-1) OR from being eliminated (losses === lossesToEliminate-1).
+ * Deciding matches use swissFormatDeciding (e.g. BO3); regular ones use swissFormatRegular (e.g. BO1).
+ */
+function pickSwissFormat(
+  t1: SwissTeamRecord,
+  t2: SwissTeamRecord,
+  tournament: { swissWinsToAdvance: number; swissLossesToEliminate: number; swissFormatRegular: string; swissFormatDeciding: string },
+): MatchFormat {
+  const deciding =
+    t1.wins === tournament.swissWinsToAdvance - 1 ||
+    t1.losses === tournament.swissLossesToEliminate - 1 ||
+    t2.wins === tournament.swissWinsToAdvance - 1 ||
+    t2.losses === tournament.swissLossesToEliminate - 1
+  return (deciding ? tournament.swissFormatDeciding : tournament.swissFormatRegular) as MatchFormat
+}
+
 /** Generate round 1 of a Swiss tournament: consecutive pairs from shuffled teams. */
 async function generateSwissBracket(tournament: Tournament, teams: any[]): Promise<void> {
   const shuffled = shuffle(teams)
-  const format: MatchFormat = (tournament.formatGroupStage as MatchFormat) ?? 'BO1'
+  // Round 1: all teams are at 0:0 — never deciding on round 1
+  const format: MatchFormat = (tournament.swissFormatRegular as MatchFormat) ?? 'BO1'
   let matchOrder = 0
 
   for (let i = 0; i + 1 < shuffled.length; i += 2) {
@@ -420,9 +439,11 @@ export async function generateNextSwissRound(tournament: Tournament): Promise<vo
     select: { team1Id: true, team2Id: true },
   })
 
-  const format: MatchFormat = (tournament.formatGroupStage as MatchFormat) ?? 'BO1'
   const nextRound = tournament.swissCurrentRound + 1
   let matchOrder = nextRound * 100
+
+  // Build lookup map so we can call pickSwissFormat() per pair
+  const statsByTeamId = new Map(teamStats.map(s => [s.teamId, s]))
 
   // Collect unpaired teams for bubble resolution
   const unpaired: SwissTeamRecord[] = []
@@ -438,14 +459,17 @@ export async function generateNextSwissRound(tournament: Tournament): Promise<vo
     const teams = buckets.get(key)!
     const pairs = pairBucket(teams, allMatches)
 
-    for (const [t1, t2] of pairs) {
+    for (const [t1Id, t2Id] of pairs) {
+      const t1 = statsByTeamId.get(t1Id)!
+      const t2 = statsByTeamId.get(t2Id)!
+      const fmt = pickSwissFormat(t1, t2, tournament)
       await prisma.match.create({
         data: {
           tournamentId: tournament.id,
           phase: 'SWISS',
-          team1Id: t1,
-          team2Id: t2,
-          format,
+          team1Id: t1Id,
+          team2Id: t2Id,
+          format: fmt,
           swissRound: nextRound,
           matchOrder: matchOrder++,
         },
@@ -460,13 +484,16 @@ export async function generateNextSwissRound(tournament: Tournament): Promise<vo
 
   // Bubble: pair leftover teams with each other (cross-bucket, rematch-avoided as best effort)
   for (let i = 0; i + 1 < unpaired.length; i += 2) {
+    const t1 = unpaired[i]
+    const t2 = unpaired[i + 1]
+    const fmt = pickSwissFormat(t1, t2, tournament)
     await prisma.match.create({
       data: {
         tournamentId: tournament.id,
         phase: 'SWISS',
-        team1Id: unpaired[i].teamId,
-        team2Id: unpaired[i + 1].teamId,
-        format,
+        team1Id: t1.teamId,
+        team2Id: t2.teamId,
+        format: fmt,
         swissRound: nextRound,
         matchOrder: matchOrder++,
       },

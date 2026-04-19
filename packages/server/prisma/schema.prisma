@@ -145,6 +145,8 @@ model Tournament {
   swissWinsToAdvance         Int              @default(3)
   swissLossesToEliminate     Int              @default(3)
   swissCurrentRound          Int              @default(0)
+  swissFormatRegular         MatchFormat      @default(BO1)
+  swissFormatDeciding        MatchFormat      @default(BO3)
   status                     TournamentStatus @default(UPCOMING)
   draftStartedAt        DateTime?
   startedAt             DateTime?

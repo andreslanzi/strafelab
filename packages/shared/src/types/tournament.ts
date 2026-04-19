@@ -28,6 +28,8 @@ export interface Tournament {
   swissWinsToAdvance: number
   swissLossesToEliminate: number
   swissCurrentRound: number
+  swissFormatRegular: MatchFormat
+  swissFormatDeciding: MatchFormat
   status: TournamentStatus
   draftStartedAt: string | null
   startedAt: string | null
@@ -71,4 +73,6 @@ export interface CreateTournamentInput {
   formatElimination?: MatchFormat
   formatSemiFinal: MatchFormat
   formatFinal: MatchFormat
+  swissFormatRegular?: MatchFormat
+  swissFormatDeciding?: MatchFormat
 }
