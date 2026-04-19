@@ -207,10 +207,12 @@ function MatchRow({ match, isAdmin, tournamentId, onSaved }: {
   tournamentId: string
   onSaved: () => void
 }) {
+  const mapsCount = ({ BO1: 1, BO3: 3, BO5: 5 } as Record<string, number>)[match.format] ?? 1
   const [editing, setEditing] = useState(false)
   const [mode, setMode] = useState<'faceit' | 'manual'>('faceit')
-  const [r1, setR1] = useState('')
-  const [r2, setR2] = useState('')
+  const [mapInputs, setMapInputs] = useState(
+    Array.from({ length: mapsCount }, () => ({ rounds1: '', rounds2: '' }))
+  )
   const [faceitUrl, setFaceitUrl] = useState('')
   const queryClient = useQueryClient()
 
@@ -222,7 +224,7 @@ function MatchRow({ match, isAdmin, tournamentId, onSaved }: {
   const manualMutation = useMutation({
     mutationFn: () =>
       api.put(`/matches/${match.id}/result`, {
-        mapResults: [{ mapNumber: 1, rounds1: Number(r1), rounds2: Number(r2) }],
+        mapResults: mapInputs.map((m, i) => ({ mapNumber: i + 1, rounds1: Number(m.rounds1), rounds2: Number(m.rounds2) })),
       }),
     onSuccess: () => { setEditing(false); invalidate() },
   })
@@ -236,10 +238,18 @@ function MatchRow({ match, isAdmin, tournamentId, onSaved }: {
   const t1Name = match.team1?.name ?? `Team ${match.team1?.teamNumber}`
   const t2Name = match.team2?.name ?? `Team ${match.team2?.teamNumber}`
   const isCompleted = match.status === 'COMPLETED'
+  const isBO1 = match.format === 'BO1'
 
   const score = isCompleted && match.mapResults.length > 0
-    ? `${match.mapResults[0].rounds1}–${match.mapResults[0].rounds2}`
+    ? isBO1
+      ? `${match.mapResults[0].rounds1}–${match.mapResults[0].rounds2}`
+      : `${match.mapResults.filter(r => r.rounds1 > r.rounds2).length}–${match.mapResults.filter(r => r.rounds2 > r.rounds1).length}`
     : null
+
+  const setMap = (i: number, key: 'rounds1' | 'rounds2', val: string) =>
+    setMapInputs(p => p.map((m, j) => j === i ? { ...m, [key]: val } : m))
+
+  const manualValid = mapInputs.some(m => m.rounds1 !== '' && m.rounds2 !== '')
 
   return (
     <div className="space-y-1.5">
@@ -247,11 +257,9 @@ function MatchRow({ match, isAdmin, tournamentId, onSaved }: {
         <span className={`truncate flex-1 font-medium ${match.winnerId === match.team1Id ? 'text-green-600 dark:text-green-400' : isCompleted ? 'text-gray-400 dark:text-slate-500' : 'text-gray-700 dark:text-slate-300'}`}>
           {t1Name}
         </span>
-        {score ? (
-          <span className="text-gray-400 dark:text-slate-500 font-mono text-[10px] shrink-0">{score}</span>
-        ) : (
-          <span className="text-gray-300 dark:text-slate-600 text-[10px] shrink-0">vs</span>
-        )}
+        <span className={`font-mono text-[10px] shrink-0 ${score ? 'text-gray-400 dark:text-slate-500' : 'text-gray-300 dark:text-slate-600'}`}>
+          {score ?? 'vs'}
+        </span>
         <span className={`truncate flex-1 text-right font-medium ${match.winnerId === match.team2Id ? 'text-green-600 dark:text-green-400' : isCompleted ? 'text-gray-400 dark:text-slate-500' : 'text-gray-700 dark:text-slate-300'}`}>
           {t2Name}
         </span>
@@ -262,7 +270,7 @@ function MatchRow({ match, isAdmin, tournamentId, onSaved }: {
           onClick={() => setEditing(true)}
           className="w-full text-[10px] text-brand-600 dark:text-brand-400 hover:underline text-left"
         >
-          + Ingresar resultado
+          + Ingresar resultado · {match.format}
         </button>
       )}
 
@@ -302,18 +310,23 @@ function MatchRow({ match, isAdmin, tournamentId, onSaved }: {
             </div>
           ) : (
             <div className="space-y-1">
-              <div className="flex items-center gap-1">
-                <input type="number" min={0} max={30} placeholder="R1"
-                  className="input py-0.5 px-1 text-center text-xs w-12"
-                  value={r1} onChange={e => setR1(e.target.value)} />
-                <span className="text-gray-400 text-xs">–</span>
-                <input type="number" min={0} max={30} placeholder="R2"
-                  className="input py-0.5 px-1 text-center text-xs w-12"
-                  value={r2} onChange={e => setR2(e.target.value)} />
+              {mapInputs.map((m, i) => (
+                <div key={i} className="flex items-center gap-1">
+                  {mapsCount > 1 && <span className="text-slate-500 text-[10px] w-8 shrink-0">M{i + 1}</span>}
+                  <input type="number" min={0} max={30} placeholder="0"
+                    className="input py-0.5 px-1 text-center text-xs w-12"
+                    value={m.rounds1} onChange={e => setMap(i, 'rounds1', e.target.value)} />
+                  <span className="text-gray-400 text-xs">–</span>
+                  <input type="number" min={0} max={30} placeholder="0"
+                    className="input py-0.5 px-1 text-center text-xs w-12"
+                    value={m.rounds2} onChange={e => setMap(i, 'rounds2', e.target.value)} />
+                </div>
+              ))}
+              <div className="flex gap-1 mt-1">
                 <button onClick={() => manualMutation.mutate()}
-                  disabled={manualMutation.isPending || !r1 || !r2}
+                  disabled={manualMutation.isPending || !manualValid}
                   className="btn-primary py-0.5 px-2 text-[10px] flex-1">
-                  ✓
+                  ✓ Guardar
                 </button>
                 <button onClick={() => setEditing(false)} className="text-gray-400 text-[10px] hover:text-gray-600 dark:hover:text-slate-300 px-1">✕</button>
               </div>
@@ -391,16 +404,18 @@ function AdminMatchRow({ match, t1Name, t2Name, score, isCompleted, tournamentId
   score: string | null; isCompleted: boolean
   tournamentId: string; onSaved: () => void
 }) {
+  const mapsCount = ({ BO1: 1, BO3: 3, BO5: 5 } as Record<string, number>)[match.format] ?? 1
   const [editing, setEditing] = useState(false)
-  const [r1, setR1] = useState('')
-  const [r2, setR2] = useState('')
+  const [mode, setMode] = useState<'faceit' | 'manual'>('faceit')
+  const [mapInputs, setMapInputs] = useState(
+    Array.from({ length: mapsCount }, () => ({ rounds1: '', rounds2: '' }))
+  )
   const [faceitUrl, setFaceitUrl] = useState('')
-  const queryClient = useQueryClient()
 
   const manualMutation = useMutation({
     mutationFn: () =>
       api.put(`/matches/${match.id}/result`, {
-        mapResults: [{ mapNumber: 1, rounds1: Number(r1), rounds2: Number(r2) }],
+        mapResults: mapInputs.map((m, i) => ({ mapNumber: i + 1, rounds1: Number(m.rounds1), rounds2: Number(m.rounds2) })),
       }),
     onSuccess: () => { setEditing(false); onSaved() },
   })
@@ -408,8 +423,13 @@ function AdminMatchRow({ match, t1Name, t2Name, score, isCompleted, tournamentId
   const faceitMutation = useMutation({
     mutationFn: () =>
       api.post(`/matches/${match.id}/faceit-result`, { faceitMatchUrl: faceitUrl }),
-    onSuccess: () => { setEditing(false); onSaved() },
+    onSuccess: () => { setEditing(false); setFaceitUrl(''); onSaved() },
   })
+
+  const setMap = (i: number, key: 'rounds1' | 'rounds2', val: string) =>
+    setMapInputs(p => p.map((m, j) => j === i ? { ...m, [key]: val } : m))
+
+  const manualValid = mapInputs.some(m => m.rounds1 !== '' && m.rounds2 !== '')
 
   return (
     <div className="flex flex-col gap-2 py-2 border-b border-gray-100 dark:border-slate-800 last:border-0">
@@ -418,7 +438,7 @@ function AdminMatchRow({ match, t1Name, t2Name, score, isCompleted, tournamentId
           {t1Name}
         </span>
         <span className="text-xs text-gray-400 dark:text-slate-500 font-mono w-16 text-center">
-          {score ?? 'vs'}
+          {score ?? match.format}
         </span>
         <span className={`flex-1 text-right font-medium ${match.winnerId === match.team2Id ? 'text-green-600 dark:text-green-400' : isCompleted ? 'text-gray-400 dark:text-slate-500' : 'text-gray-700 dark:text-slate-200'}`}>
           {t2Name}
@@ -433,30 +453,56 @@ function AdminMatchRow({ match, t1Name, t2Name, score, isCompleted, tournamentId
 
       {editing && (
         <div className="space-y-2 p-2 rounded-lg bg-gray-50 dark:bg-slate-800/60">
-          {/* Manual */}
-          <div className="flex items-center gap-2">
-            <input type="number" min={0} max={30} placeholder="R1" className="input py-1 px-2 text-xs w-16 text-center"
-              value={r1} onChange={e => setR1(e.target.value)} />
-            <span className="text-gray-400 text-xs">–</span>
-            <input type="number" min={0} max={30} placeholder="R2" className="input py-1 px-2 text-xs w-16 text-center"
-              value={r2} onChange={e => setR2(e.target.value)} />
-            <button onClick={() => manualMutation.mutate()}
-              disabled={manualMutation.isPending || !r1 || !r2}
-              className="btn-primary text-xs py-1 px-3">
-              Guardar
-            </button>
-          </div>
-          {/* FACEIT */}
-          <div className="flex items-center gap-2">
-            <input className="input py-1 px-2 text-xs flex-1" placeholder="URL de FACEIT (opcional)"
-              value={faceitUrl} onChange={e => setFaceitUrl(e.target.value)} />
-            <button onClick={() => faceitMutation.mutate()}
-              disabled={faceitMutation.isPending || !faceitUrl}
-              className="btn-secondary text-xs py-1 px-3">
+          {/* Mode tabs */}
+          <div className="flex rounded overflow-hidden border border-slate-700 text-xs">
+            <button onClick={() => setMode('faceit')}
+              className={`flex-1 py-1 transition-colors ${mode === 'faceit' ? 'bg-orange-600 text-white' : 'text-slate-400 hover:text-slate-200'}`}>
               FACEIT
             </button>
+            <button onClick={() => setMode('manual')}
+              className={`flex-1 py-1 transition-colors ${mode === 'manual' ? 'bg-slate-600 text-white' : 'text-slate-400 hover:text-slate-200'}`}>
+              Manual
+            </button>
           </div>
-          <button onClick={() => setEditing(false)} className="text-xs text-gray-400 hover:text-gray-600 dark:hover:text-slate-300">Cancelar</button>
+
+          {mode === 'faceit' ? (
+            <div className="space-y-2">
+              <input className="input py-1 px-2 text-xs w-full" placeholder="https://www.faceit.com/en/cs2/room/..."
+                value={faceitUrl} onChange={e => setFaceitUrl(e.target.value)} />
+              {faceitMutation.isError && (
+                <p className="text-red-400 text-xs">{(faceitMutation.error as any)?.response?.data?.error ?? 'Error al importar'}</p>
+              )}
+              <div className="flex gap-2">
+                <button onClick={() => faceitMutation.mutate()}
+                  disabled={faceitMutation.isPending || !faceitUrl.trim()}
+                  className="btn-primary text-xs py-1 flex-1">
+                  {faceitMutation.isPending ? 'Importando...' : 'Importar de FACEIT'}
+                </button>
+                <button onClick={() => setEditing(false)} className="btn-ghost text-xs py-1 px-3">Cancelar</button>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {mapInputs.map((m, i) => (
+                <div key={i} className="flex items-center gap-2">
+                  {mapsCount > 1 && <span className="text-slate-500 text-xs w-10 shrink-0">Mapa {i + 1}</span>}
+                  <input type="number" min={0} max={30} placeholder="0" className="input py-1 px-2 text-xs w-16 text-center"
+                    value={m.rounds1} onChange={e => setMap(i, 'rounds1', e.target.value)} />
+                  <span className="text-gray-400 text-xs">–</span>
+                  <input type="number" min={0} max={30} placeholder="0" className="input py-1 px-2 text-xs w-16 text-center"
+                    value={m.rounds2} onChange={e => setMap(i, 'rounds2', e.target.value)} />
+                </div>
+              ))}
+              <div className="flex gap-2">
+                <button onClick={() => manualMutation.mutate()}
+                  disabled={manualMutation.isPending || !manualValid}
+                  className="btn-primary text-xs py-1 flex-1">
+                  {manualMutation.isPending ? '...' : 'Guardar'}
+                </button>
+                <button onClick={() => setEditing(false)} className="btn-ghost text-xs py-1 px-3">Cancelar</button>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>
