@@ -15,6 +15,7 @@ enum TournamentFormat {
 enum TournamentType {
   GROUP_STAGE
   DIRECT_ELIMINATION
+  SWISS
 }
 
 enum TournamentStatus {
@@ -38,6 +39,7 @@ enum MatchFormat {
 
 enum MatchPhase {
   GROUP
+  SWISS
   SEMI_FINAL
   FINAL
   ELIMINATION
@@ -136,11 +138,14 @@ model Tournament {
   numZones              Int?
   teamsAdvancingPerZone Int?
   registrationDeadline  DateTime?
-  formatGroupStage      MatchFormat?
-  formatElimination     MatchFormat?
-  formatSemiFinal       MatchFormat
-  formatFinal           MatchFormat
-  status                TournamentStatus @default(UPCOMING)
+  formatGroupStage           MatchFormat?
+  formatElimination          MatchFormat?
+  formatSemiFinal            MatchFormat
+  formatFinal                MatchFormat
+  swissWinsToAdvance         Int              @default(3)
+  swissLossesToEliminate     Int              @default(3)
+  swissCurrentRound          Int              @default(0)
+  status                     TournamentStatus @default(UPCOMING)
   draftStartedAt        DateTime?
   startedAt             DateTime?
   completedAt           DateTime?
@@ -219,6 +224,7 @@ model Match {
   format        MatchFormat
   winnerId      String?
   matchOrder    Int
+  swissRound    Int?
   status        MatchStatus @default(PENDING)
   scheduledAt   DateTime?
   completedAt   DateTime?

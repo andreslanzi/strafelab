@@ -1,6 +1,6 @@
 import type { MatchFormat } from './tournament'
 
-export type MatchPhase = 'GROUP' | 'SEMI_FINAL' | 'FINAL' | 'ELIMINATION'
+export type MatchPhase = 'GROUP' | 'SWISS' | 'SEMI_FINAL' | 'FINAL' | 'ELIMINATION'
 export type MatchStatus = 'PENDING' | 'ONGOING' | 'COMPLETED'
 
 export interface MapResult {
@@ -50,6 +50,7 @@ export interface Match {
   format: MatchFormat
   winnerId: string | null
   matchOrder: number
+  swissRound: number | null
   status: MatchStatus
   completedAt: string | null
   faceitMatchId: string | null
@@ -80,4 +81,31 @@ export interface ZoneStandingsRow {
 
 export interface SubmitResultInput {
   mapResults: { mapNumber: number; rounds1: number; rounds2: number }[]
+}
+
+// ── Swiss system ──────────────────────────────────────────────────────────────
+
+export type SwissTeamStatus = 'ONGOING' | 'ADVANCED' | 'ELIMINATED'
+
+export interface SwissTeamStat {
+  teamId: string
+  teamNumber: number
+  name: string | null
+  wins: number
+  losses: number
+  status: SwissTeamStatus
+}
+
+export interface SwissBucket {
+  wins: number
+  losses: number
+  teams: SwissTeamStat[]
+}
+
+export interface SwissStandings {
+  currentRound: number
+  winsToAdvance: number
+  lossesToEliminate: number
+  buckets: SwissBucket[]
+  matches: Match[]
 }

@@ -1,5 +1,5 @@
 export type TournamentFormat = 'DRAFT' | 'PREMADE'
-export type TournamentType = 'GROUP_STAGE' | 'DIRECT_ELIMINATION'
+export type TournamentType = 'GROUP_STAGE' | 'DIRECT_ELIMINATION' | 'SWISS'
 export type TournamentStatus = 'UPCOMING' | 'REGISTRATION_OPEN' | 'DRAFT' | 'ONGOING' | 'COMPLETED'
 export type RegistrationStatus = 'CONFIRMED' | 'WAITLISTED'
 export type MatchFormat = 'BO1' | 'BO3' | 'BO5'
@@ -25,6 +25,9 @@ export interface Tournament {
   formatElimination: MatchFormat | null
   formatSemiFinal: MatchFormat
   formatFinal: MatchFormat
+  swissWinsToAdvance: number
+  swissLossesToEliminate: number
+  swissCurrentRound: number
   status: TournamentStatus
   draftStartedAt: string | null
   startedAt: string | null

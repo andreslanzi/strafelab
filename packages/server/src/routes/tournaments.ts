@@ -2,6 +2,7 @@ import { Router, Response } from 'express'
 import { prisma } from '../lib/prisma'
 import { requireAuth, requireAdmin, optionalAuth, AuthRequest } from '../middleware/auth'
 import { faceitService } from '../services/faceit.service'
+import { getSwissTeamStats } from '../services/bracket.service'
 
 export const tournamentsRouter = Router()
 
@@ -88,10 +89,15 @@ tournamentsRouter.post('/', requireAuth, requireAdmin, async (req: AuthRequest, 
   const {
     name, format, type, minPlayers, maxPlayers, coinsWinner, coinsRunnerUp,
     formatGroupStage, formatElimination, formatSemiFinal, formatFinal,
-    registrationDeadline,
+    registrationDeadline, swissWinsToAdvance, swissLossesToEliminate,
   } = req.body
 
-  if (!name || !type || !minPlayers || !maxPlayers || !coinsWinner || !coinsRunnerUp || !formatSemiFinal || !formatFinal) {
+  const isSwiss = type === 'SWISS'
+
+  if (!name || !type || !minPlayers || !maxPlayers || !coinsWinner || !coinsRunnerUp) {
+    return res.status(400).json({ error: 'Missing required fields' })
+  }
+  if (!isSwiss && (!formatSemiFinal || !formatFinal)) {
     return res.status(400).json({ error: 'Missing required fields' })
   }
 
@@ -106,8 +112,10 @@ tournamentsRouter.post('/', requireAuth, requireAdmin, async (req: AuthRequest, 
       coinsRunnerUp,
       formatGroupStage: formatGroupStage || null,
       formatElimination: formatElimination || null,
-      formatSemiFinal,
-      formatFinal,
+      formatSemiFinal: formatSemiFinal || 'BO1',
+      formatFinal: formatFinal || 'BO1',
+      swissWinsToAdvance: swissWinsToAdvance ?? 3,
+      swissLossesToEliminate: swissLossesToEliminate ?? 3,
       registrationDeadline: registrationDeadline ? new Date(registrationDeadline) : null,
       status: 'UPCOMING',
     },
@@ -392,6 +400,47 @@ tournamentsRouter.delete('/:id', requireAuth, requireAdmin, async (req: AuthRequ
   })
 
   res.json({ ok: true })
+})
+
+// GET /api/tournaments/:id/swiss-standings
+tournamentsRouter.get('/:id/swiss-standings', optionalAuth, async (req: AuthRequest, res: Response) => {
+  const tournament = await prisma.tournament.findUnique({ where: { id: req.params.id } })
+  if (!tournament) return res.status(404).json({ error: 'Tournament not found' })
+  if (tournament.type !== 'SWISS') return res.status(400).json({ error: 'Not a Swiss tournament' })
+
+  const teamStats = await getSwissTeamStats(req.params.id)
+
+  // Build buckets (only include valid W:L combinations)
+  const bucketMap = new Map<string, typeof teamStats>()
+  for (const team of teamStats) {
+    const key = `${team.wins}:${team.losses}`
+    if (!bucketMap.has(key)) bucketMap.set(key, [])
+    bucketMap.get(key)!.push(team)
+  }
+
+  const buckets = [...bucketMap.entries()].map(([key, teams]) => {
+    const [wins, losses] = key.split(':').map(Number)
+    return { wins, losses, teams }
+  }).sort((a, b) => (b.wins - a.wins) || (a.losses - b.losses))
+
+  const matches = await prisma.match.findMany({
+    where: { tournamentId: req.params.id, phase: 'SWISS' },
+    include: {
+      team1: true,
+      team2: true,
+      winner: true,
+      mapResults: { orderBy: { mapNumber: 'asc' } },
+    },
+    orderBy: [{ swissRound: 'asc' }, { matchOrder: 'asc' }],
+  })
+
+  res.json({
+    currentRound: tournament.swissCurrentRound,
+    winsToAdvance: tournament.swissWinsToAdvance,
+    lossesToEliminate: tournament.swissLossesToEliminate,
+    buckets,
+    matches,
+  })
 })
 
 // GET /api/tournaments/:id/player-stats

@@ -24,6 +24,8 @@ export function TournamentNewPage() {
     formatElimination: 'BO1' as MatchFormat,
     formatSemiFinal: 'BO3' as MatchFormat,
     formatFinal: 'BO3' as MatchFormat,
+    swissWinsToAdvance: 3,
+    swissLossesToEliminate: 3,
   })
 
   const createMutation = useMutation({
@@ -37,17 +39,28 @@ export function TournamentNewPage() {
     setForm(f => ({ ...f, [key]: value }))
   }
 
+  function handleTypeChange(newType: TournamentType) {
+    setForm(f => ({
+      ...f,
+      type: newType,
+      // Swiss tournaments use PREMADE teams (equipos armados)
+      format: newType === 'SWISS' ? 'PREMADE' : f.format,
+      minPlayers: newType === 'SWISS' ? 8 : f.minPlayers,
+      maxPlayers: newType === 'SWISS' ? 16 : f.maxPlayers,
+    }))
+  }
+
   function handleFormatChange(newFormat: TournamentFormat) {
     setForm(f => ({
       ...f,
       format: newFormat,
-      // Ajustar defaults de min/max según formato
       minPlayers: newFormat === 'PREMADE' ? 4 : 10,
       maxPlayers: newFormat === 'PREMADE' ? 8 : 20,
     }))
   }
 
-  const isPremade = form.format === 'PREMADE'
+  const isSwiss = form.type === 'SWISS'
+  const isPremade = form.format === 'PREMADE' || isSwiss
   const playerLabel = isPremade ? 'equipos' : 'jugadores'
 
   return (
@@ -62,19 +75,32 @@ export function TournamentNewPage() {
           <input className="input" value={form.name} onChange={e => set('name', e.target.value)} required />
         </Field>
 
-        <Field label="Formato del torneo">
-          <select className="input" value={form.format} onChange={e => handleFormatChange(e.target.value as TournamentFormat)}>
-            <option value="DRAFT">Draft (snake draft)</option>
-            <option value="PREMADE">Premade (equipos armados)</option>
+        <Field label="Tipo de bracket">
+          <select className="input" value={form.type} onChange={e => handleTypeChange(e.target.value as TournamentType)}>
+            <option value="GROUP_STAGE">Fase de grupos + Playoff</option>
+            <option value="DIRECT_ELIMINATION">Eliminación directa</option>
+            <option value="SWISS">Swiss System (formato CS2 Major)</option>
           </select>
         </Field>
 
-        <Field label="Tipo de bracket">
-          <select className="input" value={form.type} onChange={e => set('type', e.target.value as TournamentType)}>
-            <option value="GROUP_STAGE">Fase de grupos + Playoff</option>
-            <option value="DIRECT_ELIMINATION">Eliminación directa</option>
-          </select>
-        </Field>
+        {!isSwiss && (
+          <Field label="Formato del torneo">
+            <select className="input" value={form.format} onChange={e => handleFormatChange(e.target.value as TournamentFormat)}>
+              <option value="DRAFT">Draft (snake draft)</option>
+              <option value="PREMADE">Premade (equipos armados)</option>
+            </select>
+          </Field>
+        )}
+
+        {isSwiss && (
+          <div className="card border-brand-500/30 bg-brand-500/5 text-sm space-y-1">
+            <p className="font-semibold text-brand-400">Swiss System</p>
+            <p className="text-gray-500 dark:text-slate-400 text-xs">
+              Equipos con el mismo récord W:L se enfrentan cada ronda. Llegás a N victorias = avanzás, N derrotas = eliminado.
+              Ideal para 8–16 equipos.
+            </p>
+          </div>
+        )}
 
         <div className="grid grid-cols-2 gap-3">
           <Field label={`Mín. ${playerLabel}`}>
@@ -107,25 +133,49 @@ export function TournamentNewPage() {
           />
         </Field>
 
-        {form.type === 'GROUP_STAGE' && (
-          <Field label="Formato — Fase de grupos">
-            <FormatSelect value={form.formatGroupStage} onChange={v => set('formatGroupStage', v)} />
-          </Field>
+        {/* Swiss-specific settings */}
+        {isSwiss && (
+          <>
+            <Field label="Formato por ronda">
+              <FormatSelect value={form.formatGroupStage} onChange={v => set('formatGroupStage', v)} />
+            </Field>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Victorias para avanzar">
+                <input type="number" className="input" value={form.swissWinsToAdvance} min={1} max={5}
+                  onChange={e => set('swissWinsToAdvance', +e.target.value)} />
+              </Field>
+              <Field label="Derrotas para eliminar">
+                <input type="number" className="input" value={form.swissLossesToEliminate} min={1} max={5}
+                  onChange={e => set('swissLossesToEliminate', +e.target.value)} />
+              </Field>
+            </div>
+          </>
         )}
 
-        {form.type === 'DIRECT_ELIMINATION' && (
-          <Field label="Formato — Rondas eliminatorias (previas a semis)">
-            <FormatSelect value={form.formatElimination} onChange={v => set('formatElimination', v)} />
-          </Field>
+        {/* Non-Swiss settings */}
+        {!isSwiss && (
+          <>
+            {form.type === 'GROUP_STAGE' && (
+              <Field label="Formato — Fase de grupos">
+                <FormatSelect value={form.formatGroupStage} onChange={v => set('formatGroupStage', v)} />
+              </Field>
+            )}
+
+            {form.type === 'DIRECT_ELIMINATION' && (
+              <Field label="Formato — Rondas eliminatorias (previas a semis)">
+                <FormatSelect value={form.formatElimination} onChange={v => set('formatElimination', v)} />
+              </Field>
+            )}
+
+            <Field label="Formato — Semifinales">
+              <FormatSelect value={form.formatSemiFinal} onChange={v => set('formatSemiFinal', v)} />
+            </Field>
+
+            <Field label="Formato — Final">
+              <FormatSelect value={form.formatFinal} onChange={v => set('formatFinal', v)} />
+            </Field>
+          </>
         )}
-
-        <Field label="Formato — Semifinales">
-          <FormatSelect value={form.formatSemiFinal} onChange={v => set('formatSemiFinal', v)} />
-        </Field>
-
-        <Field label="Formato — Final">
-          <FormatSelect value={form.formatFinal} onChange={v => set('formatFinal', v)} />
-        </Field>
 
         {createMutation.isError && (
           <p className="text-red-400 text-sm">Error al crear el torneo.</p>

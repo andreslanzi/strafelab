@@ -2,7 +2,7 @@ import { Router, Response } from 'express'
 import { prisma } from '../lib/prisma'
 import { requireAuth, requireAdmin, optionalAuth, AuthRequest } from '../middleware/auth'
 import { getSocketServer } from '../socket'
-import { generatePlayoffMatches } from '../services/bracket.service'
+import { generatePlayoffMatches, tryGenerateNextSwissRound } from '../services/bracket.service'
 
 export const matchesRouter = Router()
 
@@ -76,6 +76,7 @@ matchesRouter.put('/:id/result', requireAuth, requireAdmin, async (req: AuthRequ
   // Phase progression triggers
   if (winnerId) {
     if (match.phase === 'GROUP')       await tryGeneratePlayoffs(match.tournamentId)
+    if (match.phase === 'SWISS')       await tryGenerateNextSwissRound(match.tournamentId)
     if (match.phase === 'ELIMINATION') await tryCreateSemifinals(match.tournamentId)
     if (match.phase === 'SEMI_FINAL')  await tryCreateFinal(match.tournamentId)
   }
@@ -318,6 +319,7 @@ matchesRouter.post('/:id/faceit-result', requireAuth, requireAdmin, async (req: 
   // Downstream triggers
   if (winnerId) {
     if (match.phase === 'GROUP')       await tryGeneratePlayoffs(match.tournamentId)
+    if (match.phase === 'SWISS')       await tryGenerateNextSwissRound(match.tournamentId)
     if (match.phase === 'ELIMINATION') await tryCreateSemifinals(match.tournamentId)
     if (match.phase === 'SEMI_FINAL')  await tryCreateFinal(match.tournamentId)
   }

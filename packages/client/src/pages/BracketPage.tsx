@@ -3,7 +3,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { api } from '../lib/api'
 import { useAuth } from '../hooks/useAuth'
-import type { Match, ZoneStanding, TournamentPlayerStat } from '@drxft/shared'
+import { SwissBracketView } from '../components/SwissBracketView'
+import type { Match, ZoneStanding, TournamentPlayerStat, Tournament } from '@drxft/shared'
 
 const PHASE_LABELS: Record<string, string> = {
   GROUP: 'Fase de grupos',
@@ -18,10 +19,19 @@ export function BracketPage() {
   const queryClient = useQueryClient()
   const [activeTab, setActiveTab] = useState<'bracket' | 'stats'>('bracket')
 
+  const { data: tournament } = useQuery<Tournament>({
+    queryKey: ['tournament', tournamentId],
+    queryFn: () => api.get(`/tournaments/${tournamentId}`).then(r => r.data),
+  })
+
+  const isSwiss = tournament?.type === 'SWISS'
+  const isAdmin = !!user?.isAdmin
+
   const { data: matches = [], isLoading } = useQuery<Match[]>({
     queryKey: ['matches', tournamentId],
     queryFn: () => api.get(`/matches?tournamentId=${tournamentId}`).then(r => r.data),
     refetchInterval: 15_000,
+    enabled: !isSwiss,
   })
 
   const { data: standings = [] } = useQuery<{ zone: number; standings: ZoneStanding[] }[]>({
@@ -36,7 +46,22 @@ export function BracketPage() {
     refetchInterval: 30_000,
   })
 
-  if (isLoading) return <div className="animate-pulse card h-64" />
+  if (isLoading && !isSwiss) return <div className="animate-pulse card h-64" />
+
+  // ── Swiss view ────────────────────────────────────────────────────────────
+  if (isSwiss) {
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center justify-between flex-wrap gap-3">
+          <div>
+            <h1 className="text-2xl font-bold">Group play</h1>
+            <p className="text-sm text-gray-500 dark:text-slate-400 mt-0.5">Swiss System — {tournament?.name}</p>
+          </div>
+        </div>
+        <SwissBracketView tournamentId={tournamentId!} isAdmin={isAdmin} />
+      </div>
+    )
+  }
 
   const groupMatches = matches.filter(m => m.phase === 'GROUP')
   const playoffMatches = matches.filter(m => m.phase !== 'GROUP')
@@ -45,10 +70,10 @@ export function BracketPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">Playoffs</h1>
-        <div className="flex rounded-lg overflow-hidden border border-slate-700">
+        <div className="flex rounded-lg overflow-hidden border border-gray-200 dark:border-slate-700">
           {(['bracket', 'stats'] as const).map(t => (
             <button key={t} onClick={() => setActiveTab(t)}
-              className={`px-4 py-2 text-sm transition-colors ${activeTab === t ? 'bg-brand-600 text-white' : 'text-slate-400 hover:text-slate-100'}`}>
+              className={`px-4 py-2 text-sm transition-colors ${activeTab === t ? 'bg-brand-600 text-white' : 'text-gray-500 dark:text-slate-400 hover:text-gray-900 dark:hover:text-slate-100'}`}>
               {t === 'bracket' ? 'Playoffs' : 'Estadísticas'}
             </button>
           ))}

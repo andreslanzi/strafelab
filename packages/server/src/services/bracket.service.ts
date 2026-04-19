@@ -23,7 +23,9 @@ export async function generateBracket(tournament: Tournament, zoneConfigs?: Zone
 
   if (teams.length < 2) throw new Error('Need at least 2 teams to generate bracket')
 
-  if (tournament.type === 'GROUP_STAGE') {
+  if (tournament.type === 'SWISS') {
+    await generateSwissBracket(tournament, teams)
+  } else if (tournament.type === 'GROUP_STAGE') {
     if (!zoneConfigs || zoneConfigs.length === 0) {
       throw new Error('zoneConfigs requerido para GROUP_STAGE')
     }
@@ -286,4 +288,211 @@ async function generateEliminationFromPool(
       })
     }
   }
+}
+
+// ── Swiss system ──────────────────────────────────────────────────────────────
+
+interface SwissTeamRecord {
+  teamId: string
+  teamNumber: number
+  name: string | null
+  elo: number
+  wins: number
+  losses: number
+  status: 'ONGOING' | 'ADVANCED' | 'ELIMINATED'
+}
+
+/** Compute W/L/status for every team in a Swiss tournament from existing match results. */
+export async function getSwissTeamStats(tournamentId: string): Promise<SwissTeamRecord[]> {
+  const tournament = await prisma.tournament.findUnique({ where: { id: tournamentId } })
+  if (!tournament) return []
+
+  const teams = await prisma.draftTeam.findMany({
+    where: { tournamentId },
+    include: { captain: { select: { faceitElo: true } } },
+  })
+
+  const matches = await prisma.match.findMany({
+    where: { tournamentId, phase: 'SWISS', status: 'COMPLETED' },
+  })
+
+  return teams.map(team => {
+    const teamMatches = matches.filter(m => m.team1Id === team.id || m.team2Id === team.id)
+    const wins = teamMatches.filter(m => m.winnerId === team.id).length
+    const losses = teamMatches.length - wins
+
+    let status: 'ONGOING' | 'ADVANCED' | 'ELIMINATED'
+    if (wins >= tournament.swissWinsToAdvance) status = 'ADVANCED'
+    else if (losses >= tournament.swissLossesToEliminate) status = 'ELIMINATED'
+    else status = 'ONGOING'
+
+    return {
+      teamId: team.id,
+      teamNumber: team.teamNumber,
+      name: team.name,
+      elo: team.captain.faceitElo ?? 1000,
+      wins,
+      losses,
+      status,
+    }
+  })
+}
+
+/** Returns true when every team is either ADVANCED or ELIMINATED. */
+function isSwissComplete(stats: SwissTeamRecord[]): boolean {
+  return stats.every(s => s.status !== 'ONGOING')
+}
+
+/** Pair teams within a single W:L bucket, avoiding rematches. ELO-sorted then fold-paired. */
+function pairBucket(
+  teams: SwissTeamRecord[],
+  allMatches: { team1Id: string; team2Id: string }[],
+): [string, string][] {
+  const sorted = [...teams].sort((a, b) => b.elo - a.elo)
+  const used = new Set<string>()
+  const pairs: [string, string][] = []
+
+  for (let i = 0; i < sorted.length; i++) {
+    if (used.has(sorted[i].teamId)) continue
+    for (let j = i + 1; j < sorted.length; j++) {
+      if (used.has(sorted[j].teamId)) continue
+      const played = allMatches.some(
+        m =>
+          (m.team1Id === sorted[i].teamId && m.team2Id === sorted[j].teamId) ||
+          (m.team1Id === sorted[j].teamId && m.team2Id === sorted[i].teamId),
+      )
+      if (!played) {
+        pairs.push([sorted[i].teamId, sorted[j].teamId])
+        used.add(sorted[i].teamId)
+        used.add(sorted[j].teamId)
+        break
+      }
+    }
+  }
+
+  // Teams left without a partner (odd bucket) get bubbled up — handled in generateNextSwissRound
+  return pairs
+}
+
+/** Generate round 1 of a Swiss tournament: consecutive pairs from shuffled teams. */
+async function generateSwissBracket(tournament: Tournament, teams: any[]): Promise<void> {
+  const shuffled = shuffle(teams)
+  const format: MatchFormat = (tournament.formatGroupStage as MatchFormat) ?? 'BO1'
+  let matchOrder = 0
+
+  for (let i = 0; i + 1 < shuffled.length; i += 2) {
+    await prisma.match.create({
+      data: {
+        tournamentId: tournament.id,
+        phase: 'SWISS',
+        team1Id: shuffled[i].id,
+        team2Id: shuffled[i + 1].id,
+        format,
+        swissRound: 1,
+        matchOrder: matchOrder++,
+      },
+    })
+  }
+
+  await prisma.tournament.update({
+    where: { id: tournament.id },
+    data: { swissCurrentRound: 1 },
+  })
+}
+
+/** Generate the next Swiss round after the current one is fully complete. */
+export async function generateNextSwissRound(tournament: Tournament): Promise<void> {
+  const teamStats = await getSwissTeamStats(tournament.id)
+  if (isSwissComplete(teamStats)) return
+
+  const ongoingTeams = teamStats.filter(s => s.status === 'ONGOING')
+
+  // Group ONGOING teams by their W:L bucket
+  const buckets = new Map<string, SwissTeamRecord[]>()
+  for (const team of ongoingTeams) {
+    const key = `${team.wins}:${team.losses}`
+    if (!buckets.has(key)) buckets.set(key, [])
+    buckets.get(key)!.push(team)
+  }
+
+  const allMatches = await prisma.match.findMany({
+    where: { tournamentId: tournament.id, phase: 'SWISS' },
+    select: { team1Id: true, team2Id: true },
+  })
+
+  const format: MatchFormat = (tournament.formatGroupStage as MatchFormat) ?? 'BO1'
+  const nextRound = tournament.swissCurrentRound + 1
+  let matchOrder = nextRound * 100
+
+  // Collect unpaired teams for bubble resolution
+  const unpaired: SwissTeamRecord[] = []
+
+  // Sort bucket keys so higher-win buckets are processed first
+  const sortedKeys = [...buckets.keys()].sort((a, b) => {
+    const [aw] = a.split(':').map(Number)
+    const [bw] = b.split(':').map(Number)
+    return bw - aw
+  })
+
+  for (const key of sortedKeys) {
+    const teams = buckets.get(key)!
+    const pairs = pairBucket(teams, allMatches)
+
+    for (const [t1, t2] of pairs) {
+      await prisma.match.create({
+        data: {
+          tournamentId: tournament.id,
+          phase: 'SWISS',
+          team1Id: t1,
+          team2Id: t2,
+          format,
+          swissRound: nextRound,
+          matchOrder: matchOrder++,
+        },
+      })
+    }
+
+    // Find unpaired team (odd bucket)
+    const pairedIds = new Set(pairs.flat())
+    const leftover = teams.filter(t => !pairedIds.has(t.teamId))
+    unpaired.push(...leftover)
+  }
+
+  // Bubble: pair leftover teams with each other (cross-bucket, rematch-avoided as best effort)
+  for (let i = 0; i + 1 < unpaired.length; i += 2) {
+    await prisma.match.create({
+      data: {
+        tournamentId: tournament.id,
+        phase: 'SWISS',
+        team1Id: unpaired[i].teamId,
+        team2Id: unpaired[i + 1].teamId,
+        format,
+        swissRound: nextRound,
+        matchOrder: matchOrder++,
+      },
+    })
+  }
+
+  await prisma.tournament.update({
+    where: { id: tournament.id },
+    data: { swissCurrentRound: nextRound },
+  })
+}
+
+/** Check if Swiss round is complete and trigger next round if so. */
+export async function tryGenerateNextSwissRound(tournamentId: string): Promise<void> {
+  const tournament = await prisma.tournament.findUnique({ where: { id: tournamentId } })
+  if (!tournament || tournament.type !== 'SWISS') return
+
+  const currentRoundMatches = await prisma.match.findMany({
+    where: { tournamentId, phase: 'SWISS', swissRound: tournament.swissCurrentRound },
+  })
+
+  const allDone = currentRoundMatches.length > 0 && currentRoundMatches.every(m => m.status === 'COMPLETED')
+  if (!allDone) return
+
+  const teamStats = await getSwissTeamStats(tournamentId)
+  if (isSwissComplete(teamStats)) return
+
+  await generateNextSwissRound(tournament)
 }
