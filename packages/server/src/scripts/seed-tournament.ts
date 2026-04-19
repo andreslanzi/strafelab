@@ -134,12 +134,32 @@ async function main() {
       console.log('No hay jugadores seed que eliminar.')
       return
     }
+    // Resolve team IDs before deleting anything
+    const fakeTeams = await prisma.draftTeam.findMany({
+      where: { captainId: { in: ids } },
+      select: { id: true },
+    })
+    const teamIds = fakeTeams.map(t => t.id)
+
+    // Find matches that reference these teams
+    const fakeMatches = await prisma.match.findMany({
+      where: { OR: [{ team1Id: { in: teamIds } }, { team2Id: { in: teamIds } }] },
+      select: { id: true },
+    })
+    const matchIds = fakeMatches.map(m => m.id)
+
     // Delete in FK-dependency order (children before parents)
     await prisma.coinTransaction.deleteMany({ where: { userId: { in: ids } } })
     await prisma.payment.deleteMany({ where: { userId: { in: ids } } })
     await prisma.matchmakingParticipant.deleteMany({ where: { userId: { in: ids } } })
     await prisma.queueEntry.deleteMany({ where: { userId: { in: ids } } })
     await prisma.medal.deleteMany({ where: { userId: { in: ids } } })
+    // Match children first
+    if (matchIds.length > 0) {
+      await prisma.playerMatchStat.deleteMany({ where: { matchId: { in: matchIds } } })
+      await prisma.mapResult.deleteMany({ where: { matchId: { in: matchIds } } })
+      await prisma.match.deleteMany({ where: { id: { in: matchIds } } })
+    }
     await prisma.playerMatchStat.deleteMany({ where: { userId: { in: ids } } })
     await prisma.teamMember.deleteMany({ where: { userId: { in: ids } } })
     await prisma.tournamentRegistration.deleteMany({ where: { userId: { in: ids } } })
