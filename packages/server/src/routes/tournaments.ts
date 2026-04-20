@@ -3,6 +3,8 @@ import { prisma } from '../lib/prisma'
 import { requireAuth, requireAdmin, optionalAuth, AuthRequest } from '../middleware/auth'
 import { faceitService } from '../services/faceit.service'
 import { getSwissTeamStats } from '../services/bracket.service'
+import { confirmTeam } from '../services/draft.service'
+import { getSocketServer } from '../socket'
 
 export const tournamentsRouter = Router()
 
@@ -499,4 +501,114 @@ tournamentsRouter.get('/:id/player-stats', optionalAuth, async (req: AuthRequest
   })).sort((a, b) => b.kills - a.kills)
 
   res.json(result)
+})
+
+// POST /api/tournaments/:id/teams/:teamId/verify-faceit [AUTH]
+// Verifies that a FACEIT team contains exactly the same 5 players as the draft team.
+// On success, also confirms the team so the status is broadcast via socket.
+tournamentsRouter.post('/:id/teams/:teamId/verify-faceit', requireAuth, async (req: AuthRequest, res: Response) => {
+  const { id: tournamentId, teamId } = req.params
+  const { faceitTeamUrl } = req.body as { faceitTeamUrl?: string }
+
+  if (!faceitTeamUrl?.trim()) {
+    return res.status(400).json({ ok: false, error: 'Ingresá el link del equipo de FACEIT.' })
+  }
+
+  // Extract team UUID from URL — accepts both full URL and bare UUID
+  const match = faceitTeamUrl.trim().match(
+    /([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i
+  )
+  if (!match) {
+    return res.status(400).json({ ok: false, error: 'No se pudo extraer el ID del equipo del link. Verificá que el link sea correcto (ej: https://www.faceit.com/en/teams/abc123...).' })
+  }
+  const faceitTeamId = match[1]
+
+  // Load the draft team with all members + their faceitNickname
+  const draftTeam = await prisma.draftTeam.findFirst({
+    where: { id: teamId, tournamentId },
+    include: {
+      captain: { select: { id: true, steamUsername: true, faceitNickname: true, faceitId: true } },
+      members: {
+        include: {
+          user: { select: { id: true, steamUsername: true, faceitNickname: true, faceitId: true } },
+        },
+      },
+    },
+  })
+
+  if (!draftTeam) {
+    return res.status(404).json({ ok: false, error: 'Equipo no encontrado.' })
+  }
+
+  // Authorization: must be captain or admin
+  if (!req.isAdmin && draftTeam.captainId !== req.userId) {
+    return res.status(403).json({ ok: false, error: 'Solo el capitán puede verificar el equipo.' })
+  }
+
+  // All draft players (captain + members)
+  const draftPlayers = [
+    { steamUsername: draftTeam.captain.steamUsername, faceitNickname: draftTeam.captain.faceitNickname },
+    ...draftTeam.members.map(m => ({ steamUsername: m.user.steamUsername, faceitNickname: m.user.faceitNickname })),
+  ]
+
+  // Fetch FACEIT team
+  let faceitTeam: Awaited<ReturnType<typeof faceitService.getTeamById>>
+  try {
+    faceitTeam = await faceitService.getTeamById(faceitTeamId)
+  } catch {
+    return res.status(502).json({ ok: false, error: 'No se pudo conectar con la API de FACEIT. Intentá de nuevo.' })
+  }
+
+  if (!faceitTeam) {
+    return res.status(404).json({ ok: false, error: 'No se encontró el equipo en FACEIT. Verificá el link.' })
+  }
+
+  const faceitNicknames = new Set(faceitTeam.members.map(m => m.nickname.toLowerCase()))
+
+  // Find players that should be in the team but are missing
+  const missingPlayers: string[] = []
+  const noFaceitPlayers: string[] = []
+
+  for (const player of draftPlayers) {
+    if (!player.faceitNickname) {
+      noFaceitPlayers.push(player.steamUsername)
+      continue
+    }
+    if (!faceitNicknames.has(player.faceitNickname.toLowerCase())) {
+      missingPlayers.push(player.faceitNickname)
+    }
+  }
+
+  if (noFaceitPlayers.length > 0) {
+    return res.json({
+      ok: false,
+      faceitTeamName: faceitTeam.name,
+      error: `Los siguientes jugadores no tienen perfil de FACEIT vinculado en la app: ${noFaceitPlayers.join(', ')}`,
+      noFaceitPlayers,
+    })
+  }
+
+  if (missingPlayers.length > 0) {
+    return res.json({
+      ok: false,
+      faceitTeamName: faceitTeam.name,
+      error: `Faltan jugadores en el equipo de FACEIT`,
+      missingPlayers,
+    })
+  }
+
+  // All players verified — confirm the team and broadcast via socket
+  const confirmedTeams = confirmTeam(tournamentId, teamId)
+  try {
+    const io = getSocketServer()
+    io.to(`tournament:${tournamentId}`).emit('draft:team_confirmed', { teamId, confirmedTeams })
+  } catch {
+    // Socket may not be initialized in test environments
+  }
+
+  res.json({
+    ok: true,
+    faceitTeamName: faceitTeam.name,
+    confirmedTeams,
+  })
 })

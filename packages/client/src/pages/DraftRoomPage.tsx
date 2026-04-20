@@ -1216,16 +1216,22 @@ function CollapsibleTeamCard({
 
 // ─── CompletedMyTeamPanel ────────────────────────────────────────────────────
 
+type VerifyResult =
+  | { ok: true;  faceitTeamName: string }
+  | { ok: false; error: string; missingPlayers?: string[]; noFaceitPlayers?: string[] }
+
 function CompletedMyTeamPanel({
   team,
+  tournamentId,
   isConfirmed,
-  onConfirm,
 }: {
   team: DraftState['teams'][number]
+  tournamentId: string
   isConfirmed: boolean
-  onConfirm: () => void
 }) {
-  const [copiedId, setCopiedId] = useState<string | null>(null)
+  const [copiedId, setCopiedId]         = useState<string | null>(null)
+  const [faceitTeamUrl, setFaceitTeamUrl] = useState('')
+  const [verifyResult, setVerifyResult] = useState<VerifyResult | null>(null)
 
   const players = [
     { ...team.captain, isCaptain: true  },
@@ -1237,6 +1243,21 @@ function CompletedMyTeamPanel({
     setCopiedId(id)
     setTimeout(() => setCopiedId(c => (c === id ? null : c)), 2000)
   }
+
+  const verifyMutation = useMutation({
+    mutationFn: () =>
+      api.post<VerifyResult>(
+        `/tournaments/${tournamentId}/teams/${team.id}/verify-faceit`,
+        { faceitTeamUrl }
+      ).then(r => r.data),
+    onSuccess: (data) => {
+      setVerifyResult(data)
+    },
+    onError: (err: any) => {
+      const msg = err?.response?.data?.error ?? 'Error al verificar. Intentá de nuevo.'
+      setVerifyResult({ ok: false, error: msg })
+    },
+  })
 
   return (
     <div className="max-w-xl mx-auto space-y-4">
@@ -1255,11 +1276,11 @@ function CompletedMyTeamPanel({
           </li>
           <li className="flex gap-2">
             <span className="shrink-0 w-5 h-5 rounded-full bg-brand-600 text-white text-[11px] font-bold flex items-center justify-center">3</span>
-            <span>Invitá a los 5 miembros al equipo y esperá que todos acepten.</span>
+            <span>Invitá a los 5 miembros y esperá que todos acepten. Una vez aceptados, pegá el link de tu equipo abajo.</span>
           </li>
           <li className="flex gap-2">
             <span className="shrink-0 w-5 h-5 rounded-full bg-brand-600 text-white text-[11px] font-bold flex items-center justify-center">4</span>
-            <span>Una vez que tengas a los <strong className="text-slate-100">5 jugadores dentro del equipo</strong>, presioná el botón de abajo.</span>
+            <span>Hacé click en <strong className="text-slate-100">Verificar equipo</strong> — vamos a confirmar que todos están.</span>
           </li>
         </ol>
       </div>
@@ -1274,8 +1295,8 @@ function CompletedMyTeamPanel({
           </div>
           {isConfirmed && (
             <span className="text-sm font-bold text-green-400 flex items-center gap-1.5">
-              <span className="w-5 h-5 rounded-full bg-green-500/20 flex items-center justify-center text-green-400">✓</span>
-              Confirmado
+              <span className="w-5 h-5 rounded-full bg-green-500/20 flex items-center justify-center">✓</span>
+              Verificado
             </span>
           )}
         </div>
@@ -1285,10 +1306,13 @@ function CompletedMyTeamPanel({
           {players.map(p => (
             <div
               key={p.id}
-              className={`rounded-lg border p-2.5 ${
-                p.isCaptain
-                  ? 'border-brand-700/50 bg-brand-950/20'
-                  : 'border-slate-700 bg-slate-800/40'
+              className={`rounded-lg border p-2.5 transition-colors ${
+                verifyResult?.ok === false && p.faceitNickname &&
+                verifyResult.missingPlayers?.includes(p.faceitNickname)
+                  ? 'border-red-600/60 bg-red-950/20'
+                  : p.isCaptain
+                    ? 'border-brand-700/50 bg-brand-950/20'
+                    : 'border-slate-700 bg-slate-800/40'
               }`}
             >
               {/* Avatar + name row */}
@@ -1305,6 +1329,19 @@ function CompletedMyTeamPanel({
                     {p.isCaptain && (
                       <span className="text-[9px] bg-brand-500/20 text-brand-400 px-1.5 py-0.5 rounded font-bold uppercase tracking-wide">
                         Capitán
+                      </span>
+                    )}
+                    {/* Missing indicator */}
+                    {verifyResult?.ok === false && p.faceitNickname &&
+                      verifyResult.missingPlayers?.includes(p.faceitNickname) && (
+                      <span className="text-[9px] bg-red-900/60 text-red-400 px-1.5 py-0.5 rounded font-bold">
+                        ✗ Falta en FACEIT
+                      </span>
+                    )}
+                    {verifyResult?.ok === false && !p.faceitNickname &&
+                      verifyResult.noFaceitPlayers?.includes(p.steamUsername) && (
+                      <span className="text-[9px] bg-yellow-900/60 text-yellow-400 px-1.5 py-0.5 rounded font-bold">
+                        Sin FACEIT
                       </span>
                     )}
                   </div>
@@ -1350,19 +1387,64 @@ function CompletedMyTeamPanel({
           ))}
         </div>
 
-        {/* Confirm button */}
-        <div className="pt-2 border-t border-slate-700/50">
+        {/* ── Verification section ──────────────────────────────────── */}
+        <div className="pt-2 border-t border-slate-700/50 space-y-3">
           {isConfirmed ? (
-            <div className="flex items-center justify-center gap-2 py-2.5 rounded-lg bg-green-900/30 border border-green-700/40 text-green-400 font-semibold text-sm">
-              ✅ Equipo listo — esperando al organizador para generar el bracket
+            <div className="flex items-center justify-center gap-2 py-3 rounded-lg bg-green-900/30 border border-green-700/40 text-green-400 font-semibold text-sm">
+              ✅ Equipo verificado y listo — esperando al organizador
             </div>
           ) : (
-            <button
-              onClick={onConfirm}
-              className="w-full btn-primary py-3 text-sm font-bold"
-            >
-              ✅ Equipo completado — todos están en FACEIT
-            </button>
+            <>
+              {/* URL input */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-400 uppercase tracking-wide">
+                  Link de tu equipo de FACEIT
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={faceitTeamUrl}
+                    onChange={e => { setFaceitTeamUrl(e.target.value); setVerifyResult(null) }}
+                    placeholder="https://www.faceit.com/en/teams/..."
+                    className="input flex-1 text-sm font-mono"
+                    disabled={verifyMutation.isPending}
+                  />
+                </div>
+                <p className="text-[10px] text-slate-500">
+                  Encontrás el link en tu perfil de FACEIT → Teams → tu equipo → copiar URL del navegador.
+                </p>
+              </div>
+
+              {/* Error result */}
+              {verifyResult?.ok === false && (
+                <div className="rounded-lg border border-red-700/50 bg-red-950/20 p-3 space-y-1.5">
+                  <p className="text-sm font-semibold text-red-400">⚠ Verificación fallida</p>
+                  <p className="text-xs text-red-300/80">{verifyResult.error}</p>
+                  {verifyResult.missingPlayers && verifyResult.missingPlayers.length > 0 && (
+                    <ul className="mt-1 space-y-1">
+                      {verifyResult.missingPlayers.map(nick => (
+                        <li key={nick} className="text-xs text-red-300 flex items-center gap-1.5">
+                          <span className="text-red-500">✗</span>
+                          <span className="font-mono">{nick}</span>
+                          <span className="text-red-400/60">— no está en el equipo de FACEIT</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+
+              {/* Verify button */}
+              <button
+                onClick={() => verifyMutation.mutate()}
+                disabled={!faceitTeamUrl.trim() || verifyMutation.isPending}
+                className="w-full btn-primary py-3 text-sm font-bold disabled:opacity-50"
+              >
+                {verifyMutation.isPending
+                  ? '🔄 Verificando con FACEIT...'
+                  : '🔍 Verificar equipo'}
+              </button>
+            </>
           )}
         </div>
       </div>
@@ -1608,8 +1690,8 @@ function LiveDraftRoom({
       {isComplete && myTeam && (
         <CompletedMyTeamPanel
           team={myTeam}
+          tournamentId={state.tournamentId}
           isConfirmed={state.confirmedTeams.includes(myTeam.id)}
-          onConfirm={() => onConfirmTeam(myTeam.id)}
         />
       )}
       {isComplete && isAdmin && (

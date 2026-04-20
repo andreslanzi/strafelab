@@ -37,6 +37,23 @@ async function getPlayerTeams(faceitId: string) {
   return response.data
 }
 
+async function getTeamById(teamId: string): Promise<{
+  team_id: string
+  name: string
+  game: string
+  members: Array<{ user_id: string; nickname: string; status: string }>
+} | null> {
+  try {
+    const response = await axios.get(`${FACEIT_API}/teams/${teamId}`, {
+      headers: faceitHeaders(),
+    })
+    return response.data
+  } catch (err: any) {
+    if (err?.response?.status === 404) return null
+    throw err
+  }
+}
+
 /**
  * Calcula el ELO promedio de los 5 miembros de un equipo FACEIT.
  * Busca el equipo en la lista de equipos del capitán, obtiene los
@@ -186,5 +203,6 @@ export const faceitService = {
   syncAllUsers,
   getPlayerTeams,
   getTeamAvgElo,
+  getTeamById,
   forceSyncPlayer: (steamId: string, userId: string) => syncPlayer(steamId, userId, true),
 }
