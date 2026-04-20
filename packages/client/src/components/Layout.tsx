@@ -28,12 +28,13 @@ function MoonIcon() {
 
 function StrafeLabLogo() {
   return (
-    <img
-      src="/logo.png"
-      alt="StrafeLab"
-      className="h-8 w-auto"
-      draggable={false}
-    />
+    <span
+      className="text-xl font-black tracking-tight select-none"
+      style={{ fontFamily: 'Sora, system-ui, sans-serif' }}
+    >
+      <span className="text-white">Strafe</span>
+      <span className="text-brand-400">Lab</span>
+    </span>
   )
 }
 
