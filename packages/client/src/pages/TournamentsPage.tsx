@@ -5,6 +5,28 @@ import { api } from '../lib/api'
 import { useAuth } from '../hooks/useAuth'
 import type { Tournament, TournamentStatus } from '@drxft/shared'
 
+const TYPE_LABELS: Record<string, string> = {
+  GROUP_STAGE: 'Grupos + Playoff',
+  DIRECT_ELIMINATION: 'Eliminación directa',
+  SWISS: 'Swiss System',
+}
+
+const TYPE_COLORS: Record<string, string> = {
+  GROUP_STAGE: 'bg-blue-900/50 text-blue-300',
+  DIRECT_ELIMINATION: 'bg-orange-900/50 text-orange-300',
+  SWISS: 'bg-brand-900/50 text-brand-300',
+}
+
+const FORMAT_LABELS: Record<string, string> = {
+  DRAFT: 'Draft',
+  PREMADE: 'Premade',
+}
+
+const FORMAT_COLORS: Record<string, string> = {
+  DRAFT: 'bg-purple-900/50 text-purple-300',
+  PREMADE: 'bg-teal-900/50 text-teal-300',
+}
+
 const STATUS_LABELS: Record<TournamentStatus, string> = {
   UPCOMING: 'Próximamente',
   REGISTRATION_OPEN: 'Inscripciones abiertas',
@@ -101,10 +123,20 @@ function TournamentCard({ tournament: t }: { tournament: TournamentWithCounts })
   const isCompleted = t.status === 'COMPLETED'
   return (
     <Link to={`/tournaments/${t.id}`} className="card hover:border-brand-600 transition-colors block">
-      <div className="flex items-start justify-between mb-3">
+      <div className="flex items-start justify-between mb-2">
         <h2 className="font-semibold text-slate-100 truncate">{t.name}</h2>
         <span className={`text-xs px-2 py-0.5 rounded-full ml-2 shrink-0 ${STATUS_COLORS[t.status]}`}>
           {STATUS_LABELS[t.status]}
+        </span>
+      </div>
+
+      {/* Modality badges */}
+      <div className="flex flex-wrap gap-1.5 mb-3">
+        <span className={`text-[11px] font-medium px-2 py-0.5 rounded-full ${TYPE_COLORS[t.type] ?? 'bg-slate-700 text-slate-300'}`}>
+          {TYPE_LABELS[t.type] ?? t.type}
+        </span>
+        <span className={`text-[11px] font-medium px-2 py-0.5 rounded-full ${FORMAT_COLORS[t.format] ?? 'bg-slate-700 text-slate-300'}`}>
+          {FORMAT_LABELS[t.format] ?? t.format}
         </span>
       </div>
 
@@ -121,10 +153,6 @@ function TournamentCard({ tournament: t }: { tournament: TournamentWithCounts })
             <span className="text-yellow-400">{t.waitlistedCount}</span>
           </div>
         )}
-        <div className="flex justify-between">
-          <span>Tipo</span>
-          <span className="text-slate-200">{t.type === 'GROUP_STAGE' ? 'Grupos + Playoff' : 'Eliminación directa'}</span>
-        </div>
         <div className="flex justify-between">
           <span>Premio</span>
           <span className="text-yellow-400 font-medium">{t.coinsWinner.toLocaleString()} Coins</span>
