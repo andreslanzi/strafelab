@@ -30,7 +30,7 @@ const t = {
     // ── Matchmaking ───────────────────────────────────────────────────────
     mm: {
       label: '⚔️ Matchmaking',
-      title: 'Matchmaking competitivo, sin RNG.',
+      title: 'Matchmaking competitivo.',
       sub: 'Jugá contra rivales de tu nivel. Nuestro sistema balancea equipos por ELO para que cada partida sea justa y competitiva.',
       mode_1v1_title: '1v1 Rápidos',
       mode_1v1_desc: 'Duelo directo para probar tu skill. Rápido, sin vueltas.',
@@ -151,7 +151,7 @@ const t = {
     },
     mm: {
       label: '⚔️ Matchmaking',
-      title: 'Matchmaking competitivo, sem RNG.',
+      title: 'Matchmaking competitivo.',
       sub: 'Jogue contra rivais do seu nível. Nosso sistema balanceia times por ELO para que cada partida seja justa.',
       mode_1v1_title: '1v1 Rápidos',
       mode_1v1_desc: 'Duelo direto para testar sua skill. Rápido e direto ao ponto.',
@@ -266,7 +266,7 @@ const t = {
     },
     mm: {
       label: '⚔️ Matchmaking',
-      title: 'Competitive matchmaking, no RNG.',
+      title: 'Competitive matchmaking.',
       sub: 'Play against rivals at your level. Our system balances teams by ELO so every match is fair.',
       mode_1v1_title: 'Quick 1v1',
       mode_1v1_desc: 'Head-to-head duel to test your skill. Fast and straightforward.',
