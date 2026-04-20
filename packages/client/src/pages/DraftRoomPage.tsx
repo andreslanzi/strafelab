@@ -1459,6 +1459,7 @@ function AdminTeamsOverview({
   confirmedTeams,
   tournamentId,
   onConfirmTeam,
+  onUnconfirmTeam,
   onGenerateBracket,
   isGenerating,
 }: {
@@ -1466,6 +1467,7 @@ function AdminTeamsOverview({
   confirmedTeams: string[]
   tournamentId: string
   onConfirmTeam: (teamId: string) => void
+  onUnconfirmTeam: (teamId: string) => void
   onGenerateBracket: () => void
   isGenerating: boolean
 }) {
@@ -1638,15 +1640,25 @@ function AdminTeamsOverview({
                 ))}
               </div>
 
-              {/* Admin confirm button */}
-              {!isConfirmed && (
-                <button
-                  onClick={() => onConfirmTeam(team.id)}
-                  className="w-full text-xs py-1.5 rounded-lg bg-slate-700 text-slate-300 hover:bg-brand-600 hover:text-white transition-colors font-medium"
-                >
-                  Confirmar manualmente
-                </button>
-              )}
+              {/* Admin confirm / unconfirm buttons */}
+              <div className="flex gap-1.5">
+                {!isConfirmed && (
+                  <button
+                    onClick={() => onConfirmTeam(team.id)}
+                    className="flex-1 text-xs py-1.5 rounded-lg bg-slate-700 text-slate-300 hover:bg-brand-600 hover:text-white transition-colors font-medium"
+                  >
+                    Confirmar manualmente
+                  </button>
+                )}
+                {isConfirmed && (
+                  <button
+                    onClick={() => onUnconfirmTeam(team.id)}
+                    className="flex-1 text-xs py-1.5 rounded-lg bg-slate-700 text-slate-500 hover:bg-red-900/60 hover:text-red-400 transition-colors font-medium"
+                  >
+                    Desconfirmar
+                  </button>
+                )}
+              </div>
             </div>
           )
         })}
@@ -1790,6 +1802,7 @@ function LiveDraftRoom({
           confirmedTeams={state.confirmedTeams}
           tournamentId={state.tournamentId}
           onConfirmTeam={onConfirmTeam}
+          onUnconfirmTeam={(teamId) => socket.emit('client:unconfirm_team', { tournamentId: state.tournamentId, teamId })}
           onGenerateBracket={onGenerateBracket}
           isGenerating={isGenerating}
         />

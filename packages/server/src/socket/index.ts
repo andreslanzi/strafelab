@@ -2,7 +2,7 @@ import { Server } from 'socket.io'
 import { Server as HttpServer } from 'http'
 import jwt from 'jsonwebtoken'
 import type { ServerToClientEvents, ClientToServerEvents } from '@drxft/shared'
-import { getDraftState, makePick, confirmTeam } from '../services/draft.service'
+import { getDraftState, makePick, confirmTeam, unconfirmTeam } from '../services/draft.service'
 
 let io: Server<ClientToServerEvents, ServerToClientEvents>
 
@@ -61,6 +61,14 @@ export function initSocket(httpServer: HttpServer) {
       if (!isAdmin && team.captainId !== socketUserId) return
 
       const confirmedTeams = confirmTeam(tournamentId, teamId)
+      io.to(`tournament:${tournamentId}`).emit('draft:team_confirmed', { teamId, confirmedTeams })
+    })
+
+    socket.on('client:unconfirm_team', async ({ tournamentId, teamId }: { tournamentId: string; teamId: string }) => {
+      const { isAdmin } = socket.data
+      if (!isAdmin) return
+
+      const confirmedTeams = unconfirmTeam(tournamentId, teamId)
       io.to(`tournament:${tournamentId}`).emit('draft:team_confirmed', { teamId, confirmedTeams })
     })
 

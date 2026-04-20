@@ -59,4 +59,5 @@ export interface ClientToServerEvents {
   'client:pick': (data: { tournamentId: string; userId: string }) => void
   'client:join': (tournamentId: string) => void
   'client:confirm_team': (data: { tournamentId: string; teamId: string }) => void
+  'client:unconfirm_team': (data: { tournamentId: string; teamId: string }) => void
 }

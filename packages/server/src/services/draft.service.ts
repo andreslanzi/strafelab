@@ -17,6 +17,11 @@ export function confirmTeam(tournamentId: string, teamId: string): string[] {
   return getConfirmedTeams(tournamentId)
 }
 
+export function unconfirmTeam(tournamentId: string, teamId: string): string[] {
+  confirmedTeamsStore.get(tournamentId)?.delete(teamId)
+  return getConfirmedTeams(tournamentId)
+}
+
 // Snake draft order generation
 // e.g. 4 teams, 4 picks each → [1,2,3,4,4,3,2,1,1,2,3,4,4,3,2,1]
 export function getSnakeOrder(numTeams: number, picksPerTeam: number): number[] {
