@@ -1218,7 +1218,17 @@ function CollapsibleTeamCard({
 
 type VerifyResult =
   | { ok: true;  faceitTeamName: string }
-  | { ok: false; error: string; missingPlayers?: string[]; noFaceitPlayers?: string[] }
+  | {
+      ok: false
+      error: string
+      missingPlayers?: string[]
+      noFaceitPlayers?: string[]
+      debug?: {
+        faceitTeamMemberIds: string[]
+        faceitMembersRaw: Record<string, unknown>[]
+        ourPlayers: { display: string; faceitId: string | null; inTeam: boolean }[]
+      }
+    }
 
 function CompletedMyTeamPanel({
   team,
@@ -1417,11 +1427,11 @@ function CompletedMyTeamPanel({
 
               {/* Error result */}
               {verifyResult?.ok === false && (
-                <div className="rounded-lg border border-red-700/50 bg-red-950/20 p-3 space-y-1.5">
+                <div className="rounded-lg border border-red-700/50 bg-red-950/20 p-3 space-y-2">
                   <p className="text-sm font-semibold text-red-400">⚠ Verificación fallida</p>
                   <p className="text-xs text-red-300/80">{verifyResult.error}</p>
                   {verifyResult.missingPlayers && verifyResult.missingPlayers.length > 0 && (
-                    <ul className="mt-1 space-y-1">
+                    <ul className="space-y-1">
                       {verifyResult.missingPlayers.map(nick => (
                         <li key={nick} className="text-xs text-red-300 flex items-center gap-1.5">
                           <span className="text-red-500">✗</span>
@@ -1430,6 +1440,39 @@ function CompletedMyTeamPanel({
                         </li>
                       ))}
                     </ul>
+                  )}
+                  {/* Debug panel — shows raw IDs for diagnosing mismatches */}
+                  {verifyResult.debug && (
+                    <details className="mt-2">
+                      <summary className="text-[10px] text-slate-500 cursor-pointer hover:text-slate-300 select-none">
+                        🔍 Debug info
+                      </summary>
+                      <div className="mt-2 space-y-2 text-[10px] font-mono">
+                        <div>
+                          <p className="text-slate-400 mb-1">IDs del equipo FACEIT ({verifyResult.debug.faceitTeamMemberIds.length}):</p>
+                          {verifyResult.debug.faceitTeamMemberIds.length > 0
+                            ? verifyResult.debug.faceitTeamMemberIds.map(id => (
+                                <p key={id} className="text-slate-300 pl-2">• {id}</p>
+                              ))
+                            : <p className="text-yellow-400 pl-2">⚠ Sin IDs — posible problema con el campo del API</p>
+                          }
+                        </div>
+                        <div>
+                          <p className="text-slate-400 mb-1">Primeros campos del miembro raw:</p>
+                          <p className="text-slate-300 pl-2 break-all">
+                            {JSON.stringify(Object.keys(verifyResult.debug.faceitMembersRaw[0] ?? {}))}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-slate-400 mb-1">Nuestros jugadores:</p>
+                          {verifyResult.debug.ourPlayers.map(p => (
+                            <p key={p.display} className={`pl-2 ${p.inTeam ? 'text-green-400' : 'text-red-400'}`}>
+                              {p.inTeam ? '✓' : '✗'} {p.display} — faceitId: {p.faceitId ?? 'null'}
+                            </p>
+                          ))}
+                        </div>
+                      </div>
+                    </details>
                   )}
                 </div>
               )}

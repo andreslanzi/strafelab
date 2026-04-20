@@ -572,9 +572,16 @@ tournamentsRouter.post('/:id/teams/:teamId/verify-faceit', requireAuth, async (r
     return res.status(404).json({ ok: false, error: 'No se encontró el equipo en FACEIT. Verificá el link.' })
   }
 
-  // Compare by FACEIT player ID (permanent UUID) — immune to nickname changes.
-  // Display name is faceitNickname if available, otherwise steamUsername.
-  const faceitMemberIds = new Set(faceitTeam.members.map(m => m.user_id))
+  // Log the raw member objects so we can see the exact field names the API uses
+  console.log('[verify-faceit] raw members sample:', JSON.stringify(faceitTeam.members[0] ?? null))
+
+  // FACEIT API may use 'user_id' or 'guid' — extract whatever UUID-like field is present
+  const extractMemberId = (m: Record<string, unknown>): string | null =>
+    (m.user_id ?? m.guid ?? m.player_id ?? null) as string | null
+
+  const faceitMemberIds = new Set(
+    faceitTeam.members.map(m => extractMemberId(m as Record<string, unknown>)).filter(Boolean)
+  )
 
   const missingPlayers: string[] = []   // have faceitId but not in team
   const noFaceitPlayers: string[] = []  // no faceitId stored at all
@@ -585,9 +592,19 @@ tournamentsRouter.post('/:id/teams/:teamId/verify-faceit', requireAuth, async (r
       continue
     }
     if (!faceitMemberIds.has(player.faceitId)) {
-      // Show nickname if known, otherwise steam name
       missingPlayers.push(player.faceitNickname ?? player.steamUsername)
     }
+  }
+
+  // Debug info — always returned so we can diagnose mismatches during testing
+  const debugInfo = {
+    faceitTeamMemberIds: Array.from(faceitMemberIds),
+    faceitMembersRaw: faceitTeam.members,
+    ourPlayers: draftPlayers.map(p => ({
+      display: p.faceitNickname ?? p.steamUsername,
+      faceitId: p.faceitId,
+      inTeam: p.faceitId ? faceitMemberIds.has(p.faceitId) : false,
+    })),
   }
 
   if (noFaceitPlayers.length > 0) {
@@ -596,6 +613,7 @@ tournamentsRouter.post('/:id/teams/:teamId/verify-faceit', requireAuth, async (r
       faceitTeamName: faceitTeam.name,
       error: `Los siguientes jugadores no tienen cuenta de FACEIT vinculada en la app: ${noFaceitPlayers.join(', ')}`,
       noFaceitPlayers,
+      debug: debugInfo,
     })
   }
 
@@ -605,6 +623,7 @@ tournamentsRouter.post('/:id/teams/:teamId/verify-faceit', requireAuth, async (r
       faceitTeamName: faceitTeam.name,
       error: `Faltan jugadores en el equipo de FACEIT`,
       missingPlayers,
+      debug: debugInfo,
     })
   }
 

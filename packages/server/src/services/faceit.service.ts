@@ -54,7 +54,7 @@ async function getTeamById(teamId: string): Promise<{
   team_id: string
   name: string
   game: string
-  members: Array<{ user_id: string; nickname: string; status: string }>
+  members: Array<Record<string, unknown> & { nickname: string }>
 } | null> {
   try {
     const response = await axios.get(`${FACEIT_API}/teams/${teamId}`, {
