@@ -63,6 +63,10 @@ html:not(.dark) .text-brand-400  { color: #4f46e5; /* brand-600  */ }
     @apply bg-gray-50 text-gray-900 antialiased transition-colors duration-200
            dark:bg-slate-950 dark:text-slate-100;
   }
+
+  h1, h2, h3, h4 {
+    font-family: 'Sora', system-ui, sans-serif;
+  }
 }
 
 @layer components {

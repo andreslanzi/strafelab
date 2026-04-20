@@ -12,9 +12,9 @@ export default defineConfig({
         navigateFallbackDenylist: [/^\/auth/, /^\/api/],
       },
       manifest: {
-        name: 'DRXFT',
-        short_name: 'DRXFT',
-        description: 'CS2 Draft Tournament Platform',
+        name: 'StrafeLab',
+        short_name: 'StrafeLab',
+        description: 'Play. Draft. Win.',
         theme_color: '#0f172a',
         background_color: '#0f172a',
         display: 'standalone',

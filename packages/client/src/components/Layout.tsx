@@ -26,6 +26,31 @@ function MoonIcon() {
   )
 }
 
+function StrafeLabLogo() {
+  return (
+    <span className="inline-flex flex-col items-start leading-none select-none gap-[3px]">
+      {/* Wordmark */}
+      <span
+        className="text-[19px] font-black tracking-tight leading-none"
+        style={{ fontFamily: 'Sora, system-ui, sans-serif', letterSpacing: '-0.02em' }}
+      >
+        <span className="text-slate-100">STRAFE</span>
+        <span className="text-brand-400">LAB</span>
+      </span>
+      {/* Swoosh — mirrors the speed-line underline from the logo */}
+      <svg viewBox="0 0 116 7" fill="none" className="w-[116px] h-[7px]">
+        <path
+          d="M1 5.2 C18 5 38 4.2 58 3.5 C72 3 80 2.2 86 1.5 L90 3.8 L95 1.2 L116 3.8"
+          stroke="#818cf8"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </span>
+  )
+}
+
 function ChevronIcon({ open }: { open: boolean }) {
   return (
     <svg
@@ -73,8 +98,8 @@ export function Layout() {
     <div className="min-h-screen flex flex-col">
       <header className="border-b border-gray-200 dark:border-slate-800 bg-white/80 dark:bg-slate-950/80 backdrop-blur sticky top-0 z-50">
         <div className="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between">
-          <Link to="/" className="text-xl font-bold tracking-widest text-brand-600 dark:text-brand-400">
-            DRXFT
+          <Link to="/" className="hover:opacity-80 transition-opacity">
+            <StrafeLabLogo />
           </Link>
 
           <nav className="flex items-center gap-3 sm:gap-4">
@@ -194,8 +219,15 @@ export function Layout() {
         <Outlet />
       </main>
 
-      <footer className="border-t border-gray-200 dark:border-slate-800 text-center text-xs text-gray-400 dark:text-slate-600 py-4">
-        DRXFT © {new Date().getFullYear()}
+      <footer className="border-t border-gray-200 dark:border-slate-800 py-5">
+        <div className="max-w-6xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
+          <span className="text-xs text-gray-400 dark:text-slate-600">
+            © {new Date().getFullYear()} <span className="font-semibold text-gray-500 dark:text-slate-500">StrafeLab</span>
+          </span>
+          <span className="text-xs text-gray-400 dark:text-slate-700 tracking-wide font-medium">
+            Play. Draft. Win.
+          </span>
+        </div>
       </footer>
     </div>
   )
