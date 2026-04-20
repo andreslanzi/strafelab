@@ -1214,6 +1214,112 @@ function CollapsibleTeamCard({
   )
 }
 
+// ─── CompletedMyTeamPanel ────────────────────────────────────────────────────
+// Shown on the right side after draft completes, for the player whose team
+// was drafted. Lists every teammate with a one-click copy of their FACEIT
+// profile URL so the captain can add them as friends before creating the team.
+
+function CompletedMyTeamPanel({ team }: { team: DraftState['teams'][number] }) {
+  const [copiedId, setCopiedId] = useState<string | null>(null)
+
+  const players = [
+    { ...team.captain, isCaptain: true  },
+    ...team.members.map(m => ({ ...m.user, isCaptain: false })),
+  ]
+
+  function copyLink(nickname: string, id: string) {
+    navigator.clipboard.writeText(`https://www.faceit.com/en/players/${nickname}`)
+    setCopiedId(id)
+    setTimeout(() => setCopiedId(c => (c === id ? null : c)), 2000)
+  }
+
+  return (
+    <div className="card border-brand-500/40 space-y-3">
+      {/* Header */}
+      <div>
+        <p className="text-[10px] text-brand-400 uppercase tracking-wider font-semibold">Tu equipo</p>
+        <h3 className="text-sm font-bold text-slate-100 mt-0.5">
+          Team {team.captain.steamUsername}
+        </h3>
+      </div>
+
+      {/* Players */}
+      <div className="space-y-2">
+        {players.map(p => (
+          <div
+            key={p.id}
+            className={`rounded-lg border p-2.5 ${
+              p.isCaptain
+                ? 'border-brand-700/50 bg-brand-900/20'
+                : 'border-slate-700 bg-slate-800/40'
+            }`}
+          >
+            {/* Avatar + name row */}
+            <div className="flex items-center gap-2">
+              {p.steamAvatar
+                ? <img src={p.steamAvatar} className="w-7 h-7 rounded-full shrink-0" alt="" />
+                : <div className="w-7 h-7 rounded-full bg-slate-700 shrink-0" />
+              }
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="text-sm font-semibold text-slate-100 truncate leading-tight">
+                    {p.steamUsername}
+                  </span>
+                  {p.isCaptain && (
+                    <span className="text-[9px] bg-brand-500/20 text-brand-400 px-1.5 py-0.5 rounded font-bold uppercase tracking-wide">
+                      Cap
+                    </span>
+                  )}
+                </div>
+                {p.faceitNickname && (
+                  <span className="text-[11px] text-slate-500 leading-tight">{p.faceitNickname}</span>
+                )}
+              </div>
+              {p.faceitLevel != null && (
+                <FaceitLevelBadge level={p.faceitLevel} elo={null} size="sm" />
+              )}
+            </div>
+
+            {/* FACEIT link row */}
+            {p.faceitNickname ? (
+              <div className="flex items-center gap-1.5 mt-2">
+                <span className="flex-1 text-[10px] text-slate-400 bg-slate-900 dark:bg-slate-950 border border-slate-700 rounded px-2 py-1 truncate font-mono select-all">
+                  faceit.com/en/players/{p.faceitNickname}
+                </span>
+                <button
+                  onClick={() => copyLink(p.faceitNickname!, p.id)}
+                  className={`shrink-0 text-[10px] font-semibold px-2.5 py-1 rounded transition-all ${
+                    copiedId === p.id
+                      ? 'bg-green-600 text-white scale-95'
+                      : 'bg-slate-700 text-slate-300 hover:bg-brand-600 hover:text-white'
+                  }`}
+                >
+                  {copiedId === p.id ? '✓ Copiado' : 'Copiar'}
+                </button>
+                <a
+                  href={`https://www.faceit.com/en/players/${p.faceitNickname}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="shrink-0 text-[10px] px-2.5 py-1 rounded bg-orange-600/20 text-orange-400 hover:bg-orange-600 hover:text-white transition-colors font-semibold"
+                  title="Abrir perfil FACEIT"
+                >
+                  ↗
+                </a>
+              </div>
+            ) : (
+              <p className="text-[10px] text-slate-600 mt-1.5 italic">Sin perfil FACEIT vinculado</p>
+            )}
+          </div>
+        ))}
+      </div>
+
+      <p className="text-[10px] text-slate-500 leading-relaxed border-t border-slate-700/50 pt-2">
+        📋 Copiá el link de cada compañero y agregalo como amigo en FACEIT. Es requisito para poder invitarlos al equipo.
+      </p>
+    </div>
+  )
+}
+
 function LiveDraftRoom({
   state,
   isAdmin,
@@ -1345,21 +1451,27 @@ function LiveDraftRoom({
       {/* Two-column layout: teams sidebar + player pool */}
       <div className="flex gap-3 items-start">
 
-        {/* Left: teams column — collapsed by default, highlights current turn */}
+        {/* Left: teams column — collapsed by default, highlights current turn.
+            When draft is complete and the viewer has a team, their team is
+            removed from here and shown expanded on the right instead. */}
         <div className="w-52 shrink-0 space-y-2">
-          {state.teams.map(team => (
-            <CollapsibleTeamCard
-              key={team.id}
-              team={team}
-              isCurrentTeam={team.id === currentTurnTeamId && !isComplete}
-              emptySlots={PICKS_PER_TEAM - team.members.length}
-            />
-          ))}
+          {state.teams
+            .filter(team => !(isComplete && myTeam && team.id === myTeam.id))
+            .map(team => (
+              <CollapsibleTeamCard
+                key={team.id}
+                team={team}
+                isCurrentTeam={team.id === currentTurnTeamId && !isComplete}
+                emptySlots={PICKS_PER_TEAM - team.members.length}
+              />
+            ))}
         </div>
 
-        {/* Right: player pool — takes the rest of the space */}
+        {/* Right: player pool while in progress; own team panel when complete */}
         <div className="flex-1 min-w-0">
-        {!isComplete && (
+        {isComplete && myTeam ? (
+          <CompletedMyTeamPanel team={myTeam} />
+        ) : !isComplete && (
         <div className="card space-y-3">
           {/* Header */}
           <div className="flex items-center justify-between flex-wrap gap-2">
