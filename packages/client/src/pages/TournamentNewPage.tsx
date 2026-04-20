@@ -157,6 +157,20 @@ export function TournamentNewPage() {
             <p className="text-xs text-slate-500 dark:text-slate-500 -mt-1">
               Un partido es <strong>decisivo</strong> cuando gana o elimina a alguno de los dos equipos.
             </p>
+
+            {/* Playoff formats */}
+            <div className="border-t border-slate-700/50 pt-3 space-y-3">
+              <p className="text-sm font-semibold text-slate-300">Playoffs (tras el Swiss)</p>
+              <p className="text-xs text-slate-500 -mt-1">Los clasificados juegan eliminación directa al finalizar la fase Swiss.</p>
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Formato — Eliminatorias / Semis">
+                  <FormatSelect value={form.formatSemiFinal} onChange={v => set('formatSemiFinal', v)} />
+                </Field>
+                <Field label="Formato — Final">
+                  <FormatSelect value={form.formatFinal} onChange={v => set('formatFinal', v)} />
+                </Field>
+              </div>
+            </div>
           </>
         )}
 

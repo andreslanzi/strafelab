@@ -31,7 +31,6 @@ export function BracketPage() {
     queryKey: ['matches', tournamentId],
     queryFn: () => api.get(`/matches?tournamentId=${tournamentId}`).then(r => r.data),
     refetchInterval: 15_000,
-    enabled: !isSwiss,
   })
 
   const { data: standings = [] } = useQuery<{ zone: number; standings: ZoneStanding[] }[]>({
@@ -50,11 +49,14 @@ export function BracketPage() {
 
   // ── Swiss view ────────────────────────────────────────────────────────────
   if (isSwiss) {
+    const playoffMatches = matches.filter(m => ['ELIMINATION', 'SEMI_FINAL', 'FINAL'].includes(m.phase))
+    const hasPlayoffs = playoffMatches.length > 0
+
     return (
       <div className="space-y-6">
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div>
-            <h1 className="text-2xl font-bold">Group play</h1>
+            <h1 className="text-2xl font-bold">{hasPlayoffs ? 'Swiss + Playoffs' : 'Group play'}</h1>
             <p className="text-sm text-gray-500 dark:text-slate-400 mt-0.5">Swiss System — {tournament?.name}</p>
           </div>
           <div className="flex rounded-lg overflow-hidden border border-gray-200 dark:border-slate-700">
@@ -66,9 +68,42 @@ export function BracketPage() {
             ))}
           </div>
         </div>
+
         {activeTab === 'stats'
           ? <PlayerStatsTable stats={playerStats} />
-          : <SwissBracketView tournamentId={tournamentId!} isAdmin={isAdmin} />
+          : <>
+              {/* Swiss group-play grid */}
+              <SwissBracketView tournamentId={tournamentId!} isAdmin={isAdmin} />
+
+              {/* Direct-elimination playoffs (auto-generated after Swiss completes) */}
+              {hasPlayoffs && (
+                <section className="space-y-4 pt-2">
+                  <div className="flex items-center gap-3 border-t border-slate-700/50 pt-4">
+                    <h2 className="text-lg font-bold text-slate-200">🏆 Playoffs</h2>
+                    <span className="text-xs text-slate-500 bg-slate-800 px-2 py-0.5 rounded-full">Eliminación directa</span>
+                  </div>
+                  {(['ELIMINATION', 'SEMI_FINAL', 'FINAL'] as const).map(phase => {
+                    const phaseMatches = playoffMatches.filter(m => m.phase === phase)
+                    if (!phaseMatches.length) return null
+                    return (
+                      <div key={phase} className="space-y-2">
+                        <h3 className="text-sm text-slate-400 font-medium">{PHASE_LABELS[phase]}</h3>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                          {phaseMatches.map(match => (
+                            <MatchCard key={match.id} match={match} isAdmin={user?.isAdmin ?? false}
+                              onResultSaved={() => {
+                                queryClient.invalidateQueries({ queryKey: ['matches', tournamentId] })
+                                queryClient.invalidateQueries({ queryKey: ['player-stats', tournamentId] })
+                              }}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    )
+                  })}
+                </section>
+              )}
+            </>
         }
       </div>
     )

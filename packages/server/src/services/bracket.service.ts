@@ -506,7 +506,36 @@ export async function generateNextSwissRound(tournament: Tournament): Promise<vo
   })
 }
 
-/** Check if Swiss round is complete and trigger next round if so. */
+/**
+ * Seed and generate direct-elimination playoffs from all ADVANCED Swiss teams.
+ * Seeding: fewer losses = better seed; within same losses, higher ELO = better.
+ * Uses the same bracketSeedOrder logic as other brackets (seed 1 vs last, etc.).
+ */
+async function generateSwissPlayoffs(tournament: Tournament): Promise<void> {
+  // Idempotency guard — don't create twice
+  const existingPlayoff = await prisma.match.findFirst({
+    where: { tournamentId: tournament.id, phase: { in: ['ELIMINATION', 'SEMI_FINAL', 'FINAL'] } },
+  })
+  if (existingPlayoff) return
+
+  const teamStats = await getSwissTeamStats(tournament.id)
+  const advancedStats = teamStats.filter(s => s.status === 'ADVANCED')
+  if (advancedStats.length < 2) return
+
+  // Seed: fewer losses = better; same losses → higher ELO wins
+  const sorted = [...advancedStats].sort((a, b) => a.losses - b.losses || b.elo - a.elo)
+
+  // Fetch full DraftTeam objects (generateEliminationFromPool needs them)
+  const allTeams = await prisma.draftTeam.findMany({
+    where: { id: { in: sorted.map(s => s.teamId) } },
+  })
+  const teamMap = new Map(allTeams.map(t => [t.id, t]))
+  const seededTeams = sorted.map(s => teamMap.get(s.teamId)).filter(Boolean)
+
+  await generateEliminationFromPool(tournament, seededTeams, 1000)
+}
+
+/** Check if Swiss round is complete and trigger next round (or playoffs) if so. */
 export async function tryGenerateNextSwissRound(tournamentId: string): Promise<void> {
   const tournament = await prisma.tournament.findUnique({ where: { id: tournamentId } })
   if (!tournament || tournament.type !== 'SWISS') return
@@ -519,7 +548,11 @@ export async function tryGenerateNextSwissRound(tournamentId: string): Promise<v
   if (!allDone) return
 
   const teamStats = await getSwissTeamStats(tournamentId)
-  if (isSwissComplete(teamStats)) return
+  if (isSwissComplete(teamStats)) {
+    // All teams decided — seed ADVANCED teams and generate the playoff bracket
+    await generateSwissPlayoffs(tournament)
+    return
+  }
 
   await generateNextSwissRound(tournament)
 }
