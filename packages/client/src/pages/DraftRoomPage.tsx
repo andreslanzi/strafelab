@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { useParams, Link } from 'react-router-dom'
+import { useParams, Link, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, useDroppable, useDraggable } from '@dnd-kit/core'
 import { api } from '../lib/api'
@@ -1636,6 +1636,7 @@ export function DraftRoomPage() {
   const { id: tournamentId } = useParams<{ id: string }>()
   const { user } = useAuth()
   const queryClient = useQueryClient()
+  const navigate = useNavigate()
 
   // ── Wizard state ─────────────────────────────────────────────────────────
   const [wizardStep, setWizardStep] = useState<1 | 2 | 3>(1)
@@ -1705,6 +1706,11 @@ export function DraftRoomPage() {
       queryClient.invalidateQueries({ queryKey: ['tournament', tournamentId] })
       queryClient.invalidateQueries({ queryKey: ['matches', tournamentId] })
       queryClient.invalidateQueries({ queryKey: ['standings', tournamentId] })
+      // PREMADE tournaments always go to /bracket after setup — /draft is only for live snake draft
+      const t = queryClient.getQueryData<any>(['tournament', tournamentId])
+      if (t?.format === 'PREMADE') {
+        navigate(`/tournaments/${tournamentId}/bracket`, { replace: true })
+      }
     },
   })
 
@@ -1801,6 +1807,13 @@ export function DraftRoomPage() {
   const isDraft = tournament?.status === 'DRAFT'
   const isGroupStage = tournament?.type === 'GROUP_STAGE'
   const isPremade = tournament?.format === 'PREMADE'
+
+  // PREMADE tournaments have no ongoing view on /draft — redirect to /bracket
+  // DRAFT+SWISS also has no ongoing play view here — redirect too
+  if (isOngoing && (isPremade || tournament?.type === 'SWISS')) {
+    navigate(`/tournaments/${tournamentId}/bracket`, { replace: true })
+    return null
+  }
 
   // ── Player pool from confirmed registrations ──────────────────────────────
   const allPlayers: PoolPlayer[] = (tournament?.registrations ?? [])

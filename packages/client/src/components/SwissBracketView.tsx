@@ -22,9 +22,42 @@ export function SwissBracketView({ tournamentId, isAdmin }: Props) {
 
   const { currentRound, winsToAdvance, lossesToEliminate, buckets, matches } = swiss
 
-  const advanced = buckets.flatMap(b => b.teams).filter(t => t.status === 'ADVANCED')
-  const eliminated = buckets.flatMap(b => b.teams).filter(t => t.status === 'ELIMINATED')
-  const ongoing = buckets.flatMap(b => b.teams).filter(t => t.status === 'ONGOING')
+  // ── Derive team W:L records from match data (most reliable source) ──────────
+  // This covers all teams that have played at least one match, including terminal ones.
+  type TeamRec = { teamId: string; name: string | null; teamNumber: number; wins: number; losses: number; status: 'ONGOING' | 'ADVANCED' | 'ELIMINATED' }
+  const teamRecordMap = new Map<string, TeamRec>()
+
+  for (const m of matches) {
+    for (const side of [{ id: m.team1Id, info: m.team1 }, { id: m.team2Id, info: m.team2 }] as const) {
+      if (!teamRecordMap.has(side.id)) {
+        teamRecordMap.set(side.id, { teamId: side.id, name: side.info.name, teamNumber: side.info.teamNumber, wins: 0, losses: 0, status: 'ONGOING' })
+      }
+    }
+    if (m.status === 'COMPLETED' && m.winnerId) {
+      const loserId = m.winnerId === m.team1Id ? m.team2Id : m.team1Id
+      teamRecordMap.get(m.winnerId)!.wins++
+      teamRecordMap.get(loserId)!.losses++
+    }
+  }
+  // Also seed teams that haven't played yet (e.g. round 0) from buckets
+  for (const b of buckets) {
+    for (const t of b.teams) {
+      if (!teamRecordMap.has(t.teamId)) {
+        teamRecordMap.set(t.teamId, { teamId: t.teamId, name: t.name, teamNumber: t.teamNumber, wins: 0, losses: 0, status: 'ONGOING' })
+      }
+    }
+  }
+  // Apply status
+  for (const rec of teamRecordMap.values()) {
+    if (rec.wins >= winsToAdvance) rec.status = 'ADVANCED'
+    else if (rec.losses >= lossesToEliminate) rec.status = 'ELIMINATED'
+    else rec.status = 'ONGOING'
+  }
+
+  const allTeamRecs = [...teamRecordMap.values()]
+  const advanced  = allTeamRecs.filter(t => t.status === 'ADVANCED')
+  const eliminated = allTeamRecs.filter(t => t.status === 'ELIMINATED')
+  const ongoing   = allTeamRecs.filter(t => t.status === 'ONGOING')
 
   // Group matches by swissRound
   const matchesByRound = new Map<number, Match[]>()
@@ -34,8 +67,6 @@ export function SwissBracketView({ tournamentId, isAdmin }: Props) {
     matchesByRound.get(r)!.push(m)
   }
 
-  // Build grid: columns = 0..winsToAdvance, rows = 0..lossesToEliminate
-  // Cell (w, l) is valid when w+l <= winsToAdvance + lossesToEliminate - 1 and (w<winsToAdvance || l<lossesToEliminate)
   const cols = winsToAdvance + 1
   const rows = lossesToEliminate + 1
 
@@ -73,22 +104,17 @@ export function SwissBracketView({ tournamentId, isAdmin }: Props) {
         >
           {Array.from({ length: rows }, (_, l) =>
             Array.from({ length: cols }, (_, w) => {
-              // Only render valid cells
               const isStartCell = w === 0 && l === 0
               const isAdvancedCol = w === winsToAdvance
               const isEliminatedRow = l === lossesToEliminate
 
-              // Skip impossible combinations (can't have too many matches)
               if (w + l > winsToAdvance + lossesToEliminate - 1) return null
               if (w + l === 0 && !isStartCell) return null
 
-              // Find teams currently at this W:L bucket
-              const bucket = buckets.find(b => b.wins === w && b.losses === l)
-              const teamsHere = bucket?.teams ?? []
+              // Teams at this exact W:L record right now (derived from match data)
+              const teamsHere = allTeamRecs.filter(t => t.wins === w && t.losses === l)
 
-              // Find matches played from this W:L (teams that were at w:l and played a match)
-              // A match "belongs" to bucket (w,l) when both teams had that record before the match
-              // We approximate: the match round where both teams were at the right record
+              // Matches played from this W:L
               const cellMatches = getCellMatches(w, l, matches, winsToAdvance, lossesToEliminate)
 
               if (!isStartCell && teamsHere.length === 0 && cellMatches.length === 0) return null
@@ -151,10 +177,12 @@ function getCellMatches(
 
 // ── Cell component ────────────────────────────────────────────────────────────
 
+type CellTeam = { teamId: string; name: string | null; teamNumber: number; wins: number; losses: number; status: 'ONGOING' | 'ADVANCED' | 'ELIMINATED' }
+
 interface CellProps {
   wins: number
   losses: number
-  teams: SwissStandings['buckets'][number]['teams']
+  teams: CellTeam[]
   cellMatches: Match[]
   isAdvanced: boolean
   isEliminated: boolean
@@ -162,6 +190,19 @@ interface CellProps {
   tournamentId: string
   onResultSaved: () => void
   style: React.CSSProperties
+}
+
+function TeamChip({ team }: { team: CellTeam }) {
+  const cls = team.status === 'ADVANCED'
+    ? 'bg-green-500/20 border-green-500/40 text-green-300'
+    : team.status === 'ELIMINATED'
+      ? 'bg-red-500/20 border-red-500/40 text-red-300'
+      : 'bg-yellow-400/10 border-yellow-500/30 text-yellow-200'
+  return (
+    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold border ${cls}`}>
+      {team.name ?? `Team ${team.teamNumber}`}
+    </span>
+  )
 }
 
 function SwissCell({ wins, losses, teams, cellMatches, isAdvanced, isEliminated, isAdmin, tournamentId, onResultSaved, style }: CellProps) {
@@ -173,23 +214,44 @@ function SwissCell({ wins, losses, teams, cellMatches, isAdvanced, isEliminated,
       ? 'border-red-500/40 bg-red-500/8 dark:bg-red-900/20'
       : 'border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900'
 
+  // For intermediate cells: hide teams that already have a match shown here
+  const matchedTeamIds = new Set(cellMatches.flatMap(m => [m.team1Id, m.team2Id]))
+  const visibleTeams = teams.filter(t => !matchedTeamIds.has(t.teamId))
+
   return (
-    <div
-      className={`rounded-xl border p-3 space-y-2 text-xs ${baseClass}`}
-      style={style}
-    >
+    <div className={`rounded-xl border p-3 text-xs ${baseClass}`} style={style}>
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <span className={`font-bold text-sm ${isAdvanced ? 'text-green-600 dark:text-green-400' : isEliminated ? 'text-red-500 dark:text-red-400' : 'text-gray-600 dark:text-slate-400'}`}>
+      <div className="flex items-center justify-between mb-2">
+        <span className={`font-bold text-sm ${isAdvanced ? 'text-green-400' : isEliminated ? 'text-red-400' : 'text-slate-400'}`}>
           {label}
         </span>
-        {isAdvanced && <span className="text-[10px] font-bold text-green-600 dark:text-green-400 uppercase tracking-wide">Avanzado</span>}
-        {isEliminated && <span className="text-[10px] font-bold text-red-500 dark:text-red-400 uppercase tracking-wide">Eliminado</span>}
+        {isAdvanced && <span className="text-[10px] font-bold text-green-400 uppercase tracking-wide">Avanzado</span>}
+        {isEliminated && <span className="text-[10px] font-bold text-red-400 uppercase tracking-wide">Eliminado</span>}
       </div>
+
+      {/* Team names — always rendered when teams exist */}
+      {visibleTeams.length > 0 && (
+        <div className="space-y-1 mb-2">
+          {visibleTeams.map(t => (
+            <div
+              key={t.teamId}
+              className={`text-[11px] font-semibold px-2 py-1 rounded ${
+                isAdvanced
+                  ? 'text-green-300 bg-green-900/40'
+                  : isEliminated
+                    ? 'text-red-300 bg-red-900/40'
+                    : 'text-yellow-300 bg-yellow-900/30'
+              }`}
+            >
+              {t.name ?? `Team ${t.teamNumber}`}
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Matches played from this W:L */}
       {cellMatches.length > 0 && (
-        <div className="space-y-1 mt-1 pt-1 border-t border-gray-100 dark:border-slate-800">
+        <div className="space-y-1 pt-1 border-t border-gray-100 dark:border-slate-800">
           {cellMatches.map(m => (
             <MatchRow key={m.id} match={m} isAdmin={isAdmin} tournamentId={tournamentId} onSaved={onResultSaved} />
           ))}
