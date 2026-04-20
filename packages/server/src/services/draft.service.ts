@@ -1,6 +1,22 @@
 import { prisma } from '../lib/prisma'
 import type { DraftState } from '@drxft/shared'
 
+// In-memory store for confirmed teams (teamId) per tournament.
+// Resets on server restart — acceptable for draft session lifecycle.
+const confirmedTeamsStore = new Map<string, Set<string>>()
+
+export function getConfirmedTeams(tournamentId: string): string[] {
+  return Array.from(confirmedTeamsStore.get(tournamentId) ?? [])
+}
+
+export function confirmTeam(tournamentId: string, teamId: string): string[] {
+  if (!confirmedTeamsStore.has(tournamentId)) {
+    confirmedTeamsStore.set(tournamentId, new Set())
+  }
+  confirmedTeamsStore.get(tournamentId)!.add(teamId)
+  return getConfirmedTeams(tournamentId)
+}
+
 // Snake draft order generation
 // e.g. 4 teams, 4 picks each → [1,2,3,4,4,3,2,1,1,2,3,4,4,3,2,1]
 export function getSnakeOrder(numTeams: number, picksPerTeam: number): number[] {
@@ -103,6 +119,7 @@ export async function getDraftState(tournamentId: string): Promise<DraftState | 
     snakeOrder,
     currentPickIndex,
     totalPicks,
+    confirmedTeams: getConfirmedTeams(tournamentId),
   } as unknown as DraftState
 }
 

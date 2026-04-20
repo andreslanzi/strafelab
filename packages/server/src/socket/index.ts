@@ -2,7 +2,7 @@ import { Server } from 'socket.io'
 import { Server as HttpServer } from 'http'
 import jwt from 'jsonwebtoken'
 import type { ServerToClientEvents, ClientToServerEvents } from '@drxft/shared'
-import { getDraftState, makePick } from '../services/draft.service'
+import { getDraftState, makePick, confirmTeam } from '../services/draft.service'
 
 let io: Server<ClientToServerEvents, ServerToClientEvents>
 
@@ -46,6 +46,22 @@ export function initSocket(httpServer: HttpServer) {
       // Send current draft state on join
       const state = await getDraftState(tournamentId)
       if (state) socket.emit('draft:state', state)
+    })
+
+    socket.on('client:confirm_team', async ({ tournamentId, teamId }) => {
+      const { userId: socketUserId, isAdmin } = socket.data
+      if (!socketUserId) return
+
+      // Validate: must be captain of this team OR admin
+      const { prisma } = await import('../lib/prisma')
+      const team = await prisma.draftTeam.findFirst({
+        where: { id: teamId, tournamentId },
+      })
+      if (!team) return
+      if (!isAdmin && team.captainId !== socketUserId) return
+
+      const confirmedTeams = confirmTeam(tournamentId, teamId)
+      io.to(`tournament:${tournamentId}`).emit('draft:team_confirmed', { teamId, confirmedTeams })
     })
 
     socket.on('client:pick', async ({ tournamentId, userId }) => {

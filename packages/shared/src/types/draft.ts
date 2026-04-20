@@ -32,6 +32,7 @@ export interface DraftState {
   snakeOrder: number[]        // e.g. [1,2,3,4,4,3,2,1,1,2,3,4,4,3,2,1]
   currentPickIndex: number    // index into snakeOrder
   totalPicks: number
+  confirmedTeams: string[]    // teamIds that have confirmed their FACEIT lineup
 }
 
 // Socket.io events
@@ -41,6 +42,7 @@ export interface ServerToClientEvents {
   'draft:pick': (data: { teamId: string; user: DraftTeamMember['user']; pickOrder: number }) => void
   'draft:turn_change': (data: { teamId: string; captainId: string; pickIndex: number }) => void
   'draft:complete': (teams: DraftTeam[]) => void
+  'draft:team_confirmed': (data: { teamId: string; confirmedTeams: string[] }) => void
   'match:result_updated': (data: { matchId: string; winnerId: string }) => void
   'tournament:status_change': (data: { tournamentId: string; status: string }) => void
   // Matchmaking events
@@ -56,4 +58,5 @@ export interface ServerToClientEvents {
 export interface ClientToServerEvents {
   'client:pick': (data: { tournamentId: string; userId: string }) => void
   'client:join': (tournamentId: string) => void
+  'client:confirm_team': (data: { tournamentId: string; teamId: string }) => void
 }

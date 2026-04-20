@@ -1215,11 +1215,16 @@ function CollapsibleTeamCard({
 }
 
 // ─── CompletedMyTeamPanel ────────────────────────────────────────────────────
-// Shown on the right side after draft completes, for the player whose team
-// was drafted. Lists every teammate with a one-click copy of their FACEIT
-// profile URL so the captain can add them as friends before creating the team.
 
-function CompletedMyTeamPanel({ team }: { team: DraftState['teams'][number] }) {
+function CompletedMyTeamPanel({
+  team,
+  isConfirmed,
+  onConfirm,
+}: {
+  team: DraftState['teams'][number]
+  isConfirmed: boolean
+  onConfirm: () => void
+}) {
   const [copiedId, setCopiedId] = useState<string | null>(null)
 
   const players = [
@@ -1234,88 +1239,246 @@ function CompletedMyTeamPanel({ team }: { team: DraftState['teams'][number] }) {
   }
 
   return (
-    <div className="card border-brand-500/40 space-y-3">
-      {/* Header */}
-      <div>
-        <p className="text-[10px] text-brand-400 uppercase tracking-wider font-semibold">Tu equipo</p>
-        <h3 className="text-sm font-bold text-slate-100 mt-0.5">
-          Team {team.captain.steamUsername}
-        </h3>
+    <div className="max-w-xl mx-auto space-y-4">
+
+      {/* ── Instructions banner ─────────────────────────────────────── */}
+      <div className="card border-brand-500/50 bg-brand-950/30 space-y-3">
+        <h2 className="text-base font-bold text-brand-300">📋 ¿Cómo armar tu equipo en FACEIT?</h2>
+        <ol className="space-y-2 text-sm text-slate-300">
+          <li className="flex gap-2">
+            <span className="shrink-0 w-5 h-5 rounded-full bg-brand-600 text-white text-[11px] font-bold flex items-center justify-center">1</span>
+            <span>Copiá el link de cada compañero y agregalo como <strong className="text-slate-100">amigo en FACEIT</strong> (requisito para invitarlo al equipo).</span>
+          </li>
+          <li className="flex gap-2">
+            <span className="shrink-0 w-5 h-5 rounded-full bg-brand-600 text-white text-[11px] font-bold flex items-center justify-center">2</span>
+            <span>Creá un equipo en FACEIT usando <strong className="text-slate-100">exactamente el mismo nombre</strong> que aparece abajo.</span>
+          </li>
+          <li className="flex gap-2">
+            <span className="shrink-0 w-5 h-5 rounded-full bg-brand-600 text-white text-[11px] font-bold flex items-center justify-center">3</span>
+            <span>Invitá a los 5 miembros al equipo y esperá que todos acepten.</span>
+          </li>
+          <li className="flex gap-2">
+            <span className="shrink-0 w-5 h-5 rounded-full bg-brand-600 text-white text-[11px] font-bold flex items-center justify-center">4</span>
+            <span>Una vez que tengas a los <strong className="text-slate-100">5 jugadores dentro del equipo</strong>, presioná el botón de abajo.</span>
+          </li>
+        </ol>
       </div>
 
-      {/* Players */}
-      <div className="space-y-2">
-        {players.map(p => (
-          <div
-            key={p.id}
-            className={`rounded-lg border p-2.5 ${
-              p.isCaptain
-                ? 'border-brand-700/50 bg-brand-900/20'
-                : 'border-slate-700 bg-slate-800/40'
-            }`}
-          >
-            {/* Avatar + name row */}
-            <div className="flex items-center gap-2">
-              {p.steamAvatar
-                ? <img src={p.steamAvatar} className="w-7 h-7 rounded-full shrink-0" alt="" />
-                : <div className="w-7 h-7 rounded-full bg-slate-700 shrink-0" />
-              }
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="text-sm font-semibold text-slate-100 truncate leading-tight">
-                    {p.steamUsername}
-                  </span>
-                  {p.isCaptain && (
-                    <span className="text-[9px] bg-brand-500/20 text-brand-400 px-1.5 py-0.5 rounded font-bold uppercase tracking-wide">
-                      Cap
+      {/* ── Team card ───────────────────────────────────────────────── */}
+      <div className="card space-y-3">
+        {/* Team name header */}
+        <div className="flex items-center gap-2 pb-2 border-b border-slate-700/50">
+          <div className="flex-1">
+            <p className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">Nombre de tu equipo en FACEIT</p>
+            <p className="text-lg font-bold text-slate-100 mt-0.5">Team {team.captain.steamUsername}</p>
+          </div>
+          {isConfirmed && (
+            <span className="text-sm font-bold text-green-400 flex items-center gap-1.5">
+              <span className="w-5 h-5 rounded-full bg-green-500/20 flex items-center justify-center text-green-400">✓</span>
+              Confirmado
+            </span>
+          )}
+        </div>
+
+        {/* Players */}
+        <div className="space-y-2">
+          {players.map(p => (
+            <div
+              key={p.id}
+              className={`rounded-lg border p-2.5 ${
+                p.isCaptain
+                  ? 'border-brand-700/50 bg-brand-950/20'
+                  : 'border-slate-700 bg-slate-800/40'
+              }`}
+            >
+              {/* Avatar + name row */}
+              <div className="flex items-center gap-2">
+                {p.steamAvatar
+                  ? <img src={p.steamAvatar} className="w-8 h-8 rounded-full shrink-0" alt="" />
+                  : <div className="w-8 h-8 rounded-full bg-slate-700 shrink-0" />
+                }
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-sm font-semibold text-slate-100 leading-tight">
+                      {p.steamUsername}
                     </span>
+                    {p.isCaptain && (
+                      <span className="text-[9px] bg-brand-500/20 text-brand-400 px-1.5 py-0.5 rounded font-bold uppercase tracking-wide">
+                        Capitán
+                      </span>
+                    )}
+                  </div>
+                  {p.faceitNickname && (
+                    <span className="text-[11px] text-slate-500 leading-tight">{p.faceitNickname}</span>
                   )}
                 </div>
-                {p.faceitNickname && (
-                  <span className="text-[11px] text-slate-500 leading-tight">{p.faceitNickname}</span>
+                {p.faceitLevel != null && (
+                  <FaceitLevelBadge level={p.faceitLevel} elo={p.faceitElo} size="sm" />
                 )}
               </div>
-              {p.faceitLevel != null && (
-                <FaceitLevelBadge level={p.faceitLevel} elo={null} size="sm" />
+
+              {/* FACEIT link row */}
+              {p.faceitNickname ? (
+                <div className="flex items-center gap-1.5 mt-2">
+                  <span className="flex-1 text-[10px] text-slate-400 bg-slate-900 dark:bg-slate-950 border border-slate-700 rounded px-2 py-1 truncate font-mono select-all">
+                    faceit.com/en/players/{p.faceitNickname}
+                  </span>
+                  <button
+                    onClick={() => copyLink(p.faceitNickname!, p.id)}
+                    className={`shrink-0 text-[10px] font-semibold px-2.5 py-1 rounded transition-all ${
+                      copiedId === p.id
+                        ? 'bg-green-600 text-white scale-95'
+                        : 'bg-slate-700 text-slate-300 hover:bg-brand-600 hover:text-white'
+                    }`}
+                  >
+                    {copiedId === p.id ? '✓ Copiado' : 'Copiar'}
+                  </button>
+                  <a
+                    href={`https://www.faceit.com/en/players/${p.faceitNickname}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="shrink-0 text-[10px] px-2.5 py-1 rounded bg-orange-600/20 text-orange-400 hover:bg-orange-600 hover:text-white transition-colors font-semibold"
+                    title="Abrir perfil FACEIT"
+                  >
+                    ↗
+                  </a>
+                </div>
+              ) : (
+                <p className="text-[10px] text-slate-600 mt-1.5 italic">Sin perfil FACEIT vinculado</p>
               )}
             </div>
+          ))}
+        </div>
 
-            {/* FACEIT link row */}
-            {p.faceitNickname ? (
-              <div className="flex items-center gap-1.5 mt-2">
-                <span className="flex-1 text-[10px] text-slate-400 bg-slate-900 dark:bg-slate-950 border border-slate-700 rounded px-2 py-1 truncate font-mono select-all">
-                  faceit.com/en/players/{p.faceitNickname}
-                </span>
-                <button
-                  onClick={() => copyLink(p.faceitNickname!, p.id)}
-                  className={`shrink-0 text-[10px] font-semibold px-2.5 py-1 rounded transition-all ${
-                    copiedId === p.id
-                      ? 'bg-green-600 text-white scale-95'
-                      : 'bg-slate-700 text-slate-300 hover:bg-brand-600 hover:text-white'
-                  }`}
-                >
-                  {copiedId === p.id ? '✓ Copiado' : 'Copiar'}
-                </button>
-                <a
-                  href={`https://www.faceit.com/en/players/${p.faceitNickname}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="shrink-0 text-[10px] px-2.5 py-1 rounded bg-orange-600/20 text-orange-400 hover:bg-orange-600 hover:text-white transition-colors font-semibold"
-                  title="Abrir perfil FACEIT"
-                >
-                  ↗
-                </a>
-              </div>
-            ) : (
-              <p className="text-[10px] text-slate-600 mt-1.5 italic">Sin perfil FACEIT vinculado</p>
-            )}
-          </div>
-        ))}
+        {/* Confirm button */}
+        <div className="pt-2 border-t border-slate-700/50">
+          {isConfirmed ? (
+            <div className="flex items-center justify-center gap-2 py-2.5 rounded-lg bg-green-900/30 border border-green-700/40 text-green-400 font-semibold text-sm">
+              ✅ Equipo listo — esperando al organizador para generar el bracket
+            </div>
+          ) : (
+            <button
+              onClick={onConfirm}
+              className="w-full btn-primary py-3 text-sm font-bold"
+            >
+              ✅ Equipo completado — todos están en FACEIT
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ─── AdminTeamsOverview ───────────────────────────────────────────────────────
+// Shown to admin after draft completes. Displays all teams with their
+// confirmation status and allows admin to confirm any team manually.
+
+function AdminTeamsOverview({
+  teams,
+  confirmedTeams,
+  onConfirmTeam,
+  onGenerateBracket,
+  isGenerating,
+}: {
+  teams: DraftState['teams']
+  confirmedTeams: string[]
+  onConfirmTeam: (teamId: string) => void
+  onGenerateBracket: () => void
+  isGenerating: boolean
+}) {
+  const confirmedCount = teams.filter(t => confirmedTeams.includes(t.id)).length
+  const allConfirmed = confirmedCount === teams.length
+
+  return (
+    <div className="space-y-4">
+      {/* Summary bar */}
+      <div className="card flex items-center justify-between gap-3 flex-wrap">
+        <div>
+          <p className="text-sm font-semibold text-slate-100">
+            {confirmedCount}/{teams.length} equipos confirmados
+          </p>
+          <p className="text-xs text-slate-400 mt-0.5">
+            {allConfirmed
+              ? 'Todos los equipos están listos. Podés generar el bracket.'
+              : 'Esperando que los capitanes confirmen sus equipos en FACEIT.'}
+          </p>
+        </div>
+        <button
+          onClick={onGenerateBracket}
+          disabled={isGenerating}
+          className="btn-primary disabled:opacity-50"
+        >
+          {isGenerating ? 'Generando...' : '⚡ Generar Bracket'}
+        </button>
       </div>
 
-      <p className="text-[10px] text-slate-500 leading-relaxed border-t border-slate-700/50 pt-2">
-        📋 Copiá el link de cada compañero y agregalo como amigo en FACEIT. Es requisito para poder invitarlos al equipo.
-      </p>
+      {/* Teams grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        {teams.map(team => {
+          const isConfirmed = confirmedTeams.includes(team.id)
+          const players = [
+            { ...team.captain, isCaptain: true },
+            ...team.members.map(m => ({ ...m.user, isCaptain: false })),
+          ]
+          return (
+            <div
+              key={team.id}
+              className={`card space-y-2.5 transition-colors ${
+                isConfirmed
+                  ? 'border-green-700/50 bg-green-950/10'
+                  : 'border-slate-700'
+              }`}
+            >
+              {/* Team header */}
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <p className="text-[10px] text-slate-500 uppercase tracking-wide">Equipo {team.teamNumber}</p>
+                  <p className="text-sm font-bold text-slate-100 leading-tight">Team {team.captain.steamUsername}</p>
+                </div>
+                {isConfirmed ? (
+                  <span className="text-xs font-bold text-green-400 bg-green-900/40 px-2 py-0.5 rounded-full border border-green-700/40">
+                    ✓ Listo
+                  </span>
+                ) : (
+                  <span className="text-xs text-slate-500 bg-slate-800 px-2 py-0.5 rounded-full border border-slate-700">
+                    Pendiente
+                  </span>
+                )}
+              </div>
+
+              {/* Players list */}
+              <div className="space-y-1">
+                {players.map(p => (
+                  <div key={p.id} className="flex items-center gap-2 py-1">
+                    {p.steamAvatar
+                      ? <img src={p.steamAvatar} className="w-6 h-6 rounded-full shrink-0" alt="" />
+                      : <div className="w-6 h-6 rounded-full bg-slate-700 shrink-0" />
+                    }
+                    <span className="text-xs text-slate-200 truncate flex-1">{p.steamUsername}</span>
+                    {p.isCaptain && (
+                      <span className="text-[9px] text-brand-400 font-bold shrink-0">CAP</span>
+                    )}
+                    {p.faceitLevel != null && (
+                      <FaceitLevelBadge level={p.faceitLevel} elo={null} size="sm" />
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              {/* Admin confirm button */}
+              {!isConfirmed && (
+                <button
+                  onClick={() => onConfirmTeam(team.id)}
+                  className="w-full text-xs py-1.5 rounded-lg bg-slate-700 text-slate-300 hover:bg-brand-600 hover:text-white transition-colors font-medium"
+                >
+                  Confirmar manualmente
+                </button>
+              )}
+            </div>
+          )
+        })}
+      </div>
     </div>
   )
 }
@@ -1329,6 +1492,7 @@ function LiveDraftRoom({
   isPicking,
   onGenerateBracket,
   isGenerating,
+  onConfirmTeam,
 }: {
   state: DraftState
   isAdmin: boolean
@@ -1338,6 +1502,7 @@ function LiveDraftRoom({
   isPicking: boolean
   onGenerateBracket: () => void
   isGenerating: boolean
+  onConfirmTeam: (teamId: string) => void
 }) {
   const [pendingPick, setPendingPick] = useState<DraftPoolPlayer | null>(null)
   const [roleFilters, setRoleFilters]   = useState<PlayerRole[]>([])
@@ -1424,16 +1589,7 @@ function LiveDraftRoom({
             )}
           </div>
 
-          {isComplete && isAdmin && (
-            <button
-              onClick={onGenerateBracket}
-              disabled={isGenerating}
-              className="btn-primary disabled:opacity-50"
-            >
-              {isGenerating ? 'Generando bracket...' : '⚡ Generar Bracket'}
-            </button>
-          )}
-          {isComplete && !isAdmin && (
+          {isComplete && !isAdmin && !myTeam && (
             <span className="text-xs text-slate-400">Esperando que el organizador genere el bracket...</span>
           )}
         </div>
@@ -1448,15 +1604,31 @@ function LiveDraftRoom({
 
       </div>
 
-      {/* Two-column layout: teams sidebar + player pool */}
+      {/* ── Draft complete: full-width panels ────────────────────────────────── */}
+      {isComplete && myTeam && (
+        <CompletedMyTeamPanel
+          team={myTeam}
+          isConfirmed={state.confirmedTeams.includes(myTeam.id)}
+          onConfirm={() => onConfirmTeam(myTeam.id)}
+        />
+      )}
+      {isComplete && isAdmin && (
+        <AdminTeamsOverview
+          teams={state.teams}
+          confirmedTeams={state.confirmedTeams}
+          onConfirmTeam={onConfirmTeam}
+          onGenerateBracket={onGenerateBracket}
+          isGenerating={isGenerating}
+        />
+      )}
+
+      {/* Two-column layout: teams sidebar + player pool (only while in progress) */}
+      {!isComplete && (
       <div className="flex gap-3 items-start">
 
-        {/* Left: teams column — collapsed by default, highlights current turn.
-            When draft is complete and the viewer has a team, their team is
-            removed from here and shown expanded on the right instead. */}
+        {/* Left: teams column — collapsed by default, highlights current turn */}
         <div className="w-52 shrink-0 space-y-2">
           {state.teams
-            .filter(team => !(isComplete && myTeam && team.id === myTeam.id))
             .map(team => (
               <CollapsibleTeamCard
                 key={team.id}
@@ -1467,11 +1639,8 @@ function LiveDraftRoom({
             ))}
         </div>
 
-        {/* Right: player pool while in progress; own team panel when complete */}
+        {/* Right: player pool */}
         <div className="flex-1 min-w-0">
-        {isComplete && myTeam ? (
-          <CompletedMyTeamPanel team={myTeam} />
-        ) : !isComplete && (
         <div className="card space-y-3">
           {/* Header */}
           <div className="flex items-center justify-between flex-wrap gap-2">
@@ -1683,9 +1852,9 @@ function LiveDraftRoom({
             })}
           </div>
         </div>
-        )}
         </div>
       </div>
+      )}
 
       {/* Confirmation modal */}
       {pendingPick && (
@@ -1895,6 +2064,11 @@ export function DraftRoomPage() {
       queryClient.invalidateQueries({ queryKey: ['draft-state', tournamentId] })
       setCurrentTurnTeamId(null)
     })
+    socket.on('draft:team_confirmed', ({ confirmedTeams }: { teamId: string; confirmedTeams: string[] }) => {
+      queryClient.setQueryData(['draft-state', tournamentId], (prev: DraftState | undefined) =>
+        prev ? { ...prev, confirmedTeams } : prev
+      )
+    })
     socket.on('tournament:status_change', ({ status }: { status: string }) => {
       queryClient.invalidateQueries({ queryKey: ['tournament', tournamentId] })
       if (status === 'DRAFT') queryClient.invalidateQueries({ queryKey: ['draft-state', tournamentId] })
@@ -1909,6 +2083,7 @@ export function DraftRoomPage() {
       socket.off('draft:pick')
       socket.off('draft:turn_change')
       socket.off('draft:complete')
+      socket.off('draft:team_confirmed')
       socket.off('tournament:status_change')
     }
   }, [tournamentId, queryClient])
@@ -2292,6 +2467,7 @@ export function DraftRoomPage() {
             isPicking={pickPlayerMutation.isPending}
             onGenerateBracket={() => generateBracketMutation.mutate()}
             isGenerating={generateBracketMutation.isPending}
+            onConfirmTeam={(teamId) => socket.emit('client:confirm_team', { tournamentId: tournamentId!, teamId })}
           />
         ) : (
           <div className="card text-center py-16 animate-pulse text-slate-500">
