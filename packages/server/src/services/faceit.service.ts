@@ -15,6 +15,19 @@ async function getPlayerBySteamId(steamId: string) {
   return response.data
 }
 
+async function getPlayerByNickname(nickname: string): Promise<{ player_id: string; nickname: string } | null> {
+  try {
+    const response = await axios.get(`${FACEIT_API}/players`, {
+      params: { nickname },
+      headers: faceitHeaders(),
+    })
+    return response.data
+  } catch (err: any) {
+    if (err?.response?.status === 404) return null
+    throw err
+  }
+}
+
 async function getPlayerStats(faceitId: string) {
   const response = await axios.get(`${FACEIT_API}/players/${faceitId}/stats/cs2`, {
     headers: faceitHeaders(),
@@ -204,5 +217,6 @@ export const faceitService = {
   getPlayerTeams,
   getTeamAvgElo,
   getTeamById,
+  getPlayerByNickname,
   forceSyncPlayer: (steamId: string, userId: string) => syncPlayer(steamId, userId, true),
 }

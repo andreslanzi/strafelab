@@ -1599,7 +1599,7 @@ function AdminTeamsOverview({
                             if (e.key === 'Enter') saveEdit(p.id)
                             if (e.key === 'Escape') cancelEdit()
                           }}
-                          placeholder="nickname de FACEIT"
+                          placeholder="ej: s1mple"
                           className="flex-1 bg-slate-900 border border-brand-500 rounded px-2 py-0.5 text-[11px] text-slate-100 font-mono focus:outline-none"
                           disabled={nicknameMutation.isPending}
                         />
@@ -1634,7 +1634,9 @@ function AdminTeamsOverview({
 
                     {/* Save error */}
                     {nicknameMutation.isError && editingId === p.id && (
-                      <p className="text-[10px] text-red-400 ml-8 mt-0.5">Error al guardar</p>
+                      <p className="text-[10px] text-red-400 ml-8 mt-0.5">
+                        {(nicknameMutation.error as any)?.response?.data?.error ?? 'Error al guardar'}
+                      </p>
                     )}
                   </div>
                 ))}

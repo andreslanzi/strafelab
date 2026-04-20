@@ -44,7 +44,9 @@ usersRouter.get('/:steamId', async (req, res: Response) => {
   res.json(user)
 })
 
-// PATCH /api/users/:id/faceit-nickname [ADMIN] — override faceitNickname for testing
+// PATCH /api/users/:id/faceit-nickname [ADMIN]
+// Resolves the given nickname via FACEIT API and stores both faceitId + faceitNickname.
+// This ensures the permanent player UUID is also updated, so verification works correctly.
 usersRouter.patch('/:id/faceit-nickname', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
   const { faceitNickname } = req.body as { faceitNickname?: string }
 
@@ -54,10 +56,35 @@ usersRouter.patch('/:id/faceit-nickname', requireAuth, requireAdmin, async (req:
 
   const trimmed = faceitNickname.trim()
 
+  // If clearing the nickname, just null both fields
+  if (!trimmed) {
+    const user = await prisma.user.update({
+      where: { id: req.params.id },
+      data: { faceitNickname: null, faceitId: null },
+      select: { id: true, steamUsername: true, faceitNickname: true, faceitId: true },
+    })
+    return res.json(user)
+  }
+
+  // Look up the player by nickname to get their permanent FACEIT ID
+  let faceitPlayer: { player_id: string; nickname: string } | null
+  try {
+    faceitPlayer = await faceitService.getPlayerByNickname(trimmed)
+  } catch {
+    return res.status(502).json({ error: 'No se pudo conectar con FACEIT. Intentá de nuevo.' })
+  }
+
+  if (!faceitPlayer) {
+    return res.status(404).json({ error: `No se encontró el jugador "${trimmed}" en FACEIT.` })
+  }
+
   const user = await prisma.user.update({
     where: { id: req.params.id },
-    data: { faceitNickname: trimmed || null },
-    select: { id: true, steamUsername: true, faceitNickname: true },
+    data: {
+      faceitNickname: faceitPlayer.nickname, // use canonical casing from API
+      faceitId: faceitPlayer.player_id,
+    },
+    select: { id: true, steamUsername: true, faceitNickname: true, faceitId: true },
   })
 
   res.json(user)
