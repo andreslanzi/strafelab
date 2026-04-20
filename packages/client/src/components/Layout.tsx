@@ -28,26 +28,12 @@ function MoonIcon() {
 
 function StrafeLabLogo() {
   return (
-    <span className="inline-flex flex-col items-start leading-none select-none gap-[3px]">
-      {/* Wordmark */}
-      <span
-        className="text-[19px] font-black tracking-tight leading-none"
-        style={{ fontFamily: 'Sora, system-ui, sans-serif', letterSpacing: '-0.02em' }}
-      >
-        <span className="text-slate-100">STRAFE</span>
-        <span className="text-brand-400">LAB</span>
-      </span>
-      {/* Swoosh — mirrors the speed-line underline from the logo */}
-      <svg viewBox="0 0 116 7" fill="none" className="w-[116px] h-[7px]">
-        <path
-          d="M1 5.2 C18 5 38 4.2 58 3.5 C72 3 80 2.2 86 1.5 L90 3.8 L95 1.2 L116 3.8"
-          stroke="#818cf8"
-          strokeWidth="2.2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-    </span>
+    <img
+      src="/logo.png"
+      alt="StrafeLab"
+      className="h-8 w-auto"
+      draggable={false}
+    />
   )
 }
 
