@@ -1260,33 +1260,33 @@ function CompletedMyTeamPanel({
   })
 
   return (
-    <div className="max-w-xl mx-auto space-y-4">
+    <div className="flex gap-4 items-start">
 
-      {/* ── Instructions banner ─────────────────────────────────────── */}
-      <div className="card border-brand-500/50 bg-brand-950/30 space-y-3">
-        <h2 className="text-base font-bold text-brand-300">📋 ¿Cómo armar tu equipo en FACEIT?</h2>
-        <ol className="space-y-2 text-sm text-slate-300">
+      {/* ── Instructions panel (left, fixed width) ──────────────────── */}
+      <div className="w-64 shrink-0 card border-brand-500/50 bg-brand-950/30 space-y-3 self-start">
+        <h2 className="text-sm font-bold text-brand-300">📋 ¿Cómo armar tu equipo en FACEIT?</h2>
+        <ol className="space-y-2.5 text-xs text-slate-300">
           <li className="flex gap-2">
-            <span className="shrink-0 w-5 h-5 rounded-full bg-brand-600 text-white text-[11px] font-bold flex items-center justify-center">1</span>
-            <span>Copiá el link de cada compañero y agregalo como <strong className="text-slate-100">amigo en FACEIT</strong> (requisito para invitarlo al equipo).</span>
+            <span className="shrink-0 w-5 h-5 rounded-full bg-brand-600 text-white text-[10px] font-bold flex items-center justify-center">1</span>
+            <span>Copiá el link de cada compañero y agregalo como <strong className="text-slate-100">amigo en FACEIT</strong> (requisito para invitarlo).</span>
           </li>
           <li className="flex gap-2">
-            <span className="shrink-0 w-5 h-5 rounded-full bg-brand-600 text-white text-[11px] font-bold flex items-center justify-center">2</span>
-            <span>Creá un equipo en FACEIT usando <strong className="text-slate-100">exactamente el mismo nombre</strong> que aparece abajo.</span>
+            <span className="shrink-0 w-5 h-5 rounded-full bg-brand-600 text-white text-[10px] font-bold flex items-center justify-center">2</span>
+            <span>Creá el equipo en FACEIT con <strong className="text-slate-100">exactamente el mismo nombre</strong> que aparece a la derecha.</span>
           </li>
           <li className="flex gap-2">
-            <span className="shrink-0 w-5 h-5 rounded-full bg-brand-600 text-white text-[11px] font-bold flex items-center justify-center">3</span>
-            <span>Invitá a los 5 miembros y esperá que todos acepten. Una vez aceptados, pegá el link de tu equipo abajo.</span>
+            <span className="shrink-0 w-5 h-5 rounded-full bg-brand-600 text-white text-[10px] font-bold flex items-center justify-center">3</span>
+            <span>Invitá a los 5 miembros y esperá que todos acepten.</span>
           </li>
           <li className="flex gap-2">
-            <span className="shrink-0 w-5 h-5 rounded-full bg-brand-600 text-white text-[11px] font-bold flex items-center justify-center">4</span>
-            <span>Hacé click en <strong className="text-slate-100">Verificar equipo</strong> — vamos a confirmar que todos están.</span>
+            <span className="shrink-0 w-5 h-5 rounded-full bg-brand-600 text-white text-[10px] font-bold flex items-center justify-center">4</span>
+            <span>Pegá el link de tu equipo y hacé click en <strong className="text-slate-100">Verificar equipo</strong>.</span>
           </li>
         </ol>
       </div>
 
-      {/* ── Team card ───────────────────────────────────────────────── */}
-      <div className="card space-y-3">
+      {/* ── Team card (right, fills remaining space) ─────────────────── */}
+      <div className="flex-1 min-w-0 card space-y-3">
         {/* Team name header */}
         <div className="flex items-center gap-2 pb-2 border-b border-slate-700/50">
           <div className="flex-1">
