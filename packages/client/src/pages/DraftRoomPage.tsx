@@ -2308,15 +2308,34 @@ export function DraftRoomPage() {
             </div>
           ) : (
             <div className="card space-y-3">
+              {/* Player count summary */}
+              <div className="flex items-center justify-between rounded-lg bg-slate-800 px-3 py-2">
+                <span className="text-xs text-slate-400">
+                  Jugadores confirmados
+                </span>
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-bold text-slate-100">{allPlayers.length}</span>
+                  <span className="text-xs text-slate-500">
+                    → hasta{' '}
+                    <span className="font-semibold text-brand-400">
+                      {Math.floor(allPlayers.length / 5)} equipos
+                    </span>
+                  </span>
+                </div>
+              </div>
+
               <label className="text-sm text-slate-300">Cantidad de equipos</label>
               <input
-                type="number" min={2} max={32}
+                type="number" min={2} max={Math.floor(allPlayers.length / 5) || 32}
                 className="input w-32 text-sm"
                 value={numTeamsDirect}
                 onChange={e => setNumTeamsDirect(Math.max(2, +e.target.value))}
               />
-              <p className="text-xs text-slate-500">
-                Se necesitan {numTeamsDirect * 5} jugadores confirmados.
+              <p className={`text-xs ${numTeamsDirect * 5 > allPlayers.length ? 'text-red-400' : 'text-slate-500'}`}>
+                {numTeamsDirect * 5 > allPlayers.length
+                  ? `⚠ Faltan ${numTeamsDirect * 5 - allPlayers.length} jugadores (tenés ${allPlayers.length}, necesitás ${numTeamsDirect * 5}).`
+                  : `Se necesitan ${numTeamsDirect * 5} jugadores — quedan ${allPlayers.length - numTeamsDirect * 5} sin asignar.`
+                }
               </p>
             </div>
           )}
