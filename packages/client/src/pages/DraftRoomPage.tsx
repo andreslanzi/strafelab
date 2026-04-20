@@ -1453,24 +1453,53 @@ function CompletedMyTeamPanel({
 }
 
 // ─── AdminTeamsOverview ───────────────────────────────────────────────────────
-// Shown to admin after draft completes. Displays all teams with their
-// confirmation status and allows admin to confirm any team manually.
 
 function AdminTeamsOverview({
   teams,
   confirmedTeams,
+  tournamentId,
   onConfirmTeam,
   onGenerateBracket,
   isGenerating,
 }: {
   teams: DraftState['teams']
   confirmedTeams: string[]
+  tournamentId: string
   onConfirmTeam: (teamId: string) => void
   onGenerateBracket: () => void
   isGenerating: boolean
 }) {
+  const queryClient = useQueryClient()
   const confirmedCount = teams.filter(t => confirmedTeams.includes(t.id)).length
   const allConfirmed = confirmedCount === teams.length
+
+  // editingId: userId being edited; draftValue: current input value
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [draftValue, setDraftValue] = useState('')
+
+  const nicknameMutation = useMutation({
+    mutationFn: ({ userId, nickname }: { userId: string; nickname: string }) =>
+      api.patch(`/users/${userId}/faceit-nickname`, { faceitNickname: nickname }).then(r => r.data),
+    onSuccess: () => {
+      // Refresh draft state so the new nickname is reflected immediately
+      queryClient.invalidateQueries({ queryKey: ['draft-state', tournamentId] })
+      setEditingId(null)
+    },
+  })
+
+  function startEdit(userId: string, current: string | null | undefined) {
+    setEditingId(userId)
+    setDraftValue(current ?? '')
+  }
+
+  function cancelEdit() {
+    setEditingId(null)
+    nicknameMutation.reset()
+  }
+
+  function saveEdit(userId: string) {
+    nicknameMutation.mutate({ userId, nickname: draftValue })
+  }
 
   return (
     <div className="space-y-4">
@@ -1493,6 +1522,14 @@ function AdminTeamsOverview({
         >
           {isGenerating ? 'Generando...' : '⚡ Generar Bracket'}
         </button>
+      </div>
+
+      {/* Testing helper banner */}
+      <div className="flex items-start gap-2 rounded-lg border border-yellow-700/40 bg-yellow-950/20 px-3 py-2.5 text-xs text-yellow-300/80">
+        <span className="shrink-0 text-yellow-400 mt-0.5">🧪</span>
+        <span>
+          <strong className="text-yellow-300">Modo testing:</strong> hacé click en el ícono de lápiz junto al nickname de FACEIT de cualquier jugador para sobreescribirlo con un nombre real. Así podés verificar el equipo contra un equipo tuyo en FACEIT.
+        </span>
       </div>
 
       {/* Teams grid */}
@@ -1529,20 +1566,73 @@ function AdminTeamsOverview({
                 )}
               </div>
 
-              {/* Players list */}
-              <div className="space-y-1">
+              {/* Players list with editable nicknames */}
+              <div className="space-y-1.5">
                 {players.map(p => (
-                  <div key={p.id} className="flex items-center gap-2 py-1">
-                    {p.steamAvatar
-                      ? <img src={p.steamAvatar} className="w-6 h-6 rounded-full shrink-0" alt="" />
-                      : <div className="w-6 h-6 rounded-full bg-slate-700 shrink-0" />
-                    }
-                    <span className="text-xs text-slate-200 truncate flex-1">{p.steamUsername}</span>
-                    {p.isCaptain && (
-                      <span className="text-[9px] text-brand-400 font-bold shrink-0">CAP</span>
+                  <div key={p.id}>
+                    {/* Steam username row */}
+                    <div className="flex items-center gap-2">
+                      {p.steamAvatar
+                        ? <img src={p.steamAvatar} className="w-6 h-6 rounded-full shrink-0" alt="" />
+                        : <div className="w-6 h-6 rounded-full bg-slate-700 shrink-0" />
+                      }
+                      <span className="text-xs text-slate-200 truncate flex-1">{p.steamUsername}</span>
+                      {p.isCaptain && (
+                        <span className="text-[9px] text-brand-400 font-bold shrink-0">CAP</span>
+                      )}
+                      {p.faceitLevel != null && (
+                        <FaceitLevelBadge level={p.faceitLevel} elo={null} size="sm" />
+                      )}
+                    </div>
+
+                    {/* FACEIT nickname row (editable) */}
+                    {editingId === p.id ? (
+                      <div className="flex items-center gap-1 mt-1 ml-8">
+                        <input
+                          autoFocus
+                          type="text"
+                          value={draftValue}
+                          onChange={e => { nicknameMutation.reset(); setDraftValue(e.target.value) }}
+                          onKeyDown={e => {
+                            if (e.key === 'Enter') saveEdit(p.id)
+                            if (e.key === 'Escape') cancelEdit()
+                          }}
+                          placeholder="nickname de FACEIT"
+                          className="flex-1 bg-slate-900 border border-brand-500 rounded px-2 py-0.5 text-[11px] text-slate-100 font-mono focus:outline-none"
+                          disabled={nicknameMutation.isPending}
+                        />
+                        <button
+                          onClick={() => saveEdit(p.id)}
+                          disabled={nicknameMutation.isPending}
+                          className="text-[10px] px-2 py-0.5 rounded bg-brand-600 text-white hover:bg-brand-700 disabled:opacity-50 font-semibold shrink-0"
+                        >
+                          {nicknameMutation.isPending ? '…' : '✓'}
+                        </button>
+                        <button
+                          onClick={cancelEdit}
+                          className="text-[10px] px-2 py-0.5 rounded bg-slate-700 text-slate-300 hover:bg-slate-600 shrink-0"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        onClick={() => startEdit(p.id, p.faceitNickname)}
+                        className="flex items-center gap-1.5 mt-0.5 ml-8 group"
+                        title="Editar nickname de FACEIT"
+                      >
+                        <span className={`text-[11px] font-mono ${p.faceitNickname ? 'text-slate-400' : 'text-slate-600 italic'}`}>
+                          {p.faceitNickname ?? 'sin nickname'}
+                        </span>
+                        <svg className="w-3 h-3 text-slate-600 group-hover:text-brand-400 transition-colors shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M15.232 5.232l3.536 3.536M9 13l6.586-6.586a2 2 0 012.828 0l.172.172a2 2 0 010 2.828L12 16H9v-3z" />
+                        </svg>
+                      </button>
                     )}
-                    {p.faceitLevel != null && (
-                      <FaceitLevelBadge level={p.faceitLevel} elo={null} size="sm" />
+
+                    {/* Save error */}
+                    {nicknameMutation.isError && editingId === p.id && (
+                      <p className="text-[10px] text-red-400 ml-8 mt-0.5">Error al guardar</p>
                     )}
                   </div>
                 ))}
@@ -1698,6 +1788,7 @@ function LiveDraftRoom({
         <AdminTeamsOverview
           teams={state.teams}
           confirmedTeams={state.confirmedTeams}
+          tournamentId={state.tournamentId}
           onConfirmTeam={onConfirmTeam}
           onGenerateBracket={onGenerateBracket}
           isGenerating={isGenerating}

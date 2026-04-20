@@ -1,6 +1,6 @@
 import { Router, Response } from 'express'
 import { prisma } from '../lib/prisma'
-import { requireAuth, AuthRequest } from '../middleware/auth'
+import { requireAuth, requireAdmin, AuthRequest } from '../middleware/auth'
 import { faceitService } from '../services/faceit.service'
 
 export const usersRouter = Router()
@@ -40,6 +40,25 @@ usersRouter.get('/:steamId', async (req, res: Response) => {
   })
 
   if (!user) return res.status(404).json({ error: 'User not found' })
+
+  res.json(user)
+})
+
+// PATCH /api/users/:id/faceit-nickname [ADMIN] — override faceitNickname for testing
+usersRouter.patch('/:id/faceit-nickname', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
+  const { faceitNickname } = req.body as { faceitNickname?: string }
+
+  if (typeof faceitNickname !== 'string') {
+    return res.status(400).json({ error: 'faceitNickname requerido' })
+  }
+
+  const trimmed = faceitNickname.trim()
+
+  const user = await prisma.user.update({
+    where: { id: req.params.id },
+    data: { faceitNickname: trimmed || null },
+    select: { id: true, steamUsername: true, faceitNickname: true },
+  })
 
   res.json(user)
 })
