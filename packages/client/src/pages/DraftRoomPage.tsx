@@ -1518,6 +1518,8 @@ function AdminTeamsOverview({
   const confirmedCount = teams.filter(t => confirmedTeams.includes(t.id)).length
   const allConfirmed = confirmedCount === teams.length
 
+  const [showGenerateConfirm, setShowGenerateConfirm] = useState(false)
+
   // editingId: userId being edited; draftValue: current input value
   const [editingId, setEditingId] = useState<string | null>(null)
   const [draftValue, setDraftValue] = useState('')
@@ -1561,13 +1563,72 @@ function AdminTeamsOverview({
           </p>
         </div>
         <button
-          onClick={onGenerateBracket}
+          onClick={() => setShowGenerateConfirm(true)}
           disabled={isGenerating}
           className="btn-primary disabled:opacity-50"
         >
           {isGenerating ? 'Generando...' : '⚡ Generar Bracket'}
         </button>
       </div>
+
+      {/* ── Confirmation modal ──────────────────────────────────────── */}
+      {showGenerateConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="card max-w-sm w-full space-y-4 border-brand-700/60 shadow-2xl">
+            <h3 className="font-semibold text-slate-100 text-base">⚡ Generar bracket</h3>
+
+            {/* Confirmed / pending summary */}
+            <div className="rounded-lg overflow-hidden border border-slate-700">
+              <div className={`flex items-center justify-between px-3 py-2 ${
+                allConfirmed ? 'bg-green-900/30' : 'bg-slate-800/60'
+              }`}>
+                <span className="text-xs text-slate-300">Equipos confirmados</span>
+                <span className={`text-sm font-bold ${allConfirmed ? 'text-green-400' : 'text-slate-100'}`}>
+                  {confirmedCount} / {teams.length}
+                </span>
+              </div>
+              {!allConfirmed && (
+                <div className="px-3 py-2 bg-yellow-950/30 border-t border-slate-700">
+                  <p className="text-xs text-yellow-400/90 font-medium mb-1.5">
+                    Equipos sin confirmar ({teams.length - confirmedCount}):
+                  </p>
+                  <ul className="space-y-0.5">
+                    {teams
+                      .filter(t => !confirmedTeams.includes(t.id))
+                      .map(t => (
+                        <li key={t.id} className="text-xs text-yellow-300/70 flex items-center gap-1.5">
+                          <span className="text-yellow-600">•</span>
+                          Team {t.captain.steamUsername}
+                        </li>
+                      ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+
+            <p className="text-sm text-slate-400">
+              {allConfirmed
+                ? 'Todos los equipos están listos. ¿Confirmás la generación del bracket?'
+                : 'Algunos equipos aún no confirmaron su lineup en FACEIT. ¿Querés generar el bracket de todas formas?'}
+            </p>
+
+            <div className="flex gap-2">
+              <button
+                onClick={() => { setShowGenerateConfirm(false); onGenerateBracket() }}
+                className="btn-primary flex-1"
+              >
+                Sí, generar
+              </button>
+              <button
+                onClick={() => setShowGenerateConfirm(false)}
+                className="btn-secondary flex-1"
+              >
+                Cancelar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Testing helper banner */}
       <div className="flex items-start gap-2 rounded-lg border border-yellow-700/40 bg-yellow-950/20 px-3 py-2.5 text-xs text-yellow-300/80">
