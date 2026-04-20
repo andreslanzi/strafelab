@@ -194,10 +194,10 @@ interface CellProps {
 
 function TeamChip({ team }: { team: CellTeam }) {
   const cls = team.status === 'ADVANCED'
-    ? 'bg-green-500/20 border-green-500/40 text-green-300'
+    ? 'bg-green-100 border-green-300 text-green-700 dark:bg-green-500/20 dark:border-green-500/40 dark:text-green-300'
     : team.status === 'ELIMINATED'
-      ? 'bg-red-500/20 border-red-500/40 text-red-300'
-      : 'bg-yellow-400/10 border-yellow-500/30 text-yellow-200'
+      ? 'bg-red-100 border-red-300 text-red-700 dark:bg-red-500/20 dark:border-red-500/40 dark:text-red-300'
+      : 'bg-yellow-50 border-yellow-300 text-yellow-700 dark:bg-yellow-400/10 dark:border-yellow-500/30 dark:text-yellow-200'
   return (
     <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold border ${cls}`}>
       {team.name ?? `Team ${team.teamNumber}`}
@@ -222,11 +222,11 @@ function SwissCell({ wins, losses, teams, cellMatches, isAdvanced, isEliminated,
     <div className={`rounded-xl border p-3 text-xs ${baseClass}`} style={style}>
       {/* Header */}
       <div className="flex items-center justify-between mb-2">
-        <span className={`font-bold text-sm ${isAdvanced ? 'text-green-400' : isEliminated ? 'text-red-400' : 'text-slate-400'}`}>
+        <span className={`font-bold text-sm ${isAdvanced ? 'text-green-600 dark:text-green-400' : isEliminated ? 'text-red-600 dark:text-red-400' : 'text-slate-400'}`}>
           {label}
         </span>
-        {isAdvanced && <span className="text-[10px] font-bold text-green-400 uppercase tracking-wide">Avanzado</span>}
-        {isEliminated && <span className="text-[10px] font-bold text-red-400 uppercase tracking-wide">Eliminado</span>}
+        {isAdvanced && <span className="text-[10px] font-bold text-green-600 dark:text-green-400 uppercase tracking-wide">Avanzado</span>}
+        {isEliminated && <span className="text-[10px] font-bold text-red-600 dark:text-red-400 uppercase tracking-wide">Eliminado</span>}
       </div>
 
       {/* Team names — always rendered when teams exist */}
@@ -237,10 +237,10 @@ function SwissCell({ wins, losses, teams, cellMatches, isAdvanced, isEliminated,
               key={t.teamId}
               className={`text-[11px] font-semibold px-2 py-1 rounded ${
                 isAdvanced
-                  ? 'text-green-300 bg-green-900/40'
+                  ? 'text-green-700 bg-green-100 dark:text-green-300 dark:bg-green-900/40'
                   : isEliminated
-                    ? 'text-red-300 bg-red-900/40'
-                    : 'text-yellow-300 bg-yellow-900/30'
+                    ? 'text-red-700 bg-red-100 dark:text-red-300 dark:bg-red-900/40'
+                    : 'text-yellow-700 bg-yellow-50 dark:text-yellow-300 dark:bg-yellow-900/30'
               }`}
             >
               {t.name ?? `Team ${t.teamNumber}`}

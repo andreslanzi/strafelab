@@ -12,9 +12,9 @@ const TYPE_LABELS: Record<string, string> = {
 }
 
 const TYPE_COLORS: Record<string, string> = {
-  GROUP_STAGE: 'bg-blue-900/50 text-blue-300',
-  DIRECT_ELIMINATION: 'bg-orange-900/50 text-orange-300',
-  SWISS: 'bg-brand-900/50 text-brand-300',
+  GROUP_STAGE:        'bg-blue-100   text-blue-700   dark:bg-blue-900/50   dark:text-blue-300',
+  DIRECT_ELIMINATION: 'bg-orange-100 text-orange-700 dark:bg-orange-900/50 dark:text-orange-300',
+  SWISS:              'bg-brand-100  text-brand-700  dark:bg-brand-900/50  dark:text-brand-300',
 }
 
 const FORMAT_LABELS: Record<string, string> = {
@@ -23,8 +23,8 @@ const FORMAT_LABELS: Record<string, string> = {
 }
 
 const FORMAT_COLORS: Record<string, string> = {
-  DRAFT: 'bg-purple-900/50 text-purple-300',
-  PREMADE: 'bg-teal-900/50 text-teal-300',
+  DRAFT:   'bg-purple-100 text-purple-700 dark:bg-purple-900/50 dark:text-purple-300',
+  PREMADE: 'bg-teal-100   text-teal-700   dark:bg-teal-900/50   dark:text-teal-300',
 }
 
 const STATUS_LABELS: Record<TournamentStatus, string> = {
@@ -36,11 +36,11 @@ const STATUS_LABELS: Record<TournamentStatus, string> = {
 }
 
 const STATUS_COLORS: Record<TournamentStatus, string> = {
-  UPCOMING: 'bg-slate-700 text-slate-300',
-  REGISTRATION_OPEN: 'bg-green-900 text-green-300',
-  DRAFT: 'bg-purple-900 text-purple-300',
-  ONGOING: 'bg-blue-900 text-blue-300',
-  COMPLETED: 'bg-slate-800 text-slate-500',
+  UPCOMING:          'bg-slate-700 text-slate-300',
+  REGISTRATION_OPEN: 'bg-green-100  text-green-700  dark:bg-green-900  dark:text-green-300',
+  DRAFT:             'bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300',
+  ONGOING:           'bg-blue-100   text-blue-700   dark:bg-blue-900   dark:text-blue-300',
+  COMPLETED:         'bg-slate-800 text-slate-500',
 }
 
 type TournamentWithCounts = Tournament & { confirmedCount: number; waitlistedCount: number }

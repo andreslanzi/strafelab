@@ -2,6 +2,62 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ─── Slate CSS variables ─────────────────────────────────────────────────────
+   The slate colour palette is overridden in tailwind.config.js to use these
+   CSS variables so that every `text-slate-*`, `bg-slate-*`, `border-slate-*`
+   usage adapts automatically without needing explicit `dark:` pairs everywhere.
+
+   Light mode: slate-100–600 map to dark grays (readable on white bg).
+               slate-700–950 map to light grays (for borders/backgrounds).
+   Dark mode:  original Tailwind slate values.
+────────────────────────────────────────────────────────────────────────────── */
+:root {
+  --sl-50:  249 250 251;   /* gray-50   — lightest bg */
+  --sl-100: 17  24  39;    /* gray-900  — primary text */
+  --sl-200: 31  41  55;    /* gray-800  — dark text */
+  --sl-300: 55  65  81;    /* gray-700  — body text */
+  --sl-400: 75  85  99;    /* gray-600  — secondary text */
+  --sl-500: 107 114 128;   /* gray-500  — muted text */
+  --sl-600: 107 114 128;   /* gray-500  — very muted */
+  --sl-700: 209 213 219;   /* gray-300  — borders */
+  --sl-800: 243 244 246;   /* gray-100  — panel bg */
+  --sl-900: 249 250 251;   /* gray-50   — page bg */
+  --sl-950: 255 255 255;   /* white */
+}
+
+.dark {
+  --sl-50:  248 250 252;
+  --sl-100: 241 245 249;
+  --sl-200: 226 232 240;
+  --sl-300: 203 213 225;
+  --sl-400: 148 163 184;
+  --sl-500: 100 116 139;
+  --sl-600: 71  85  105;
+  --sl-700: 51  65  85;
+  --sl-800: 30  41  59;
+  --sl-900: 15  23  42;
+  --sl-950: 2   6   23;
+}
+
+/* ─── Accent text colours: light-mode contrast fix ───────────────────────────
+   Light-tinted shades (300/400) used as text are invisible on white.
+   These overrides bump them to darker equivalents in light mode.
+   `dark:text-green-400` etc. are unaffected because those generate a
+   `.dark .dark\:text-green-400` selector, not `.text-green-400`.
+────────────────────────────────────────────────────────────────────────────── */
+html:not(.dark) .text-green-300,
+html:not(.dark) .text-green-400  { color: #15803d; /* green-700  */ }
+
+html:not(.dark) .text-red-300,
+html:not(.dark) .text-red-400    { color: #b91c1c; /* red-700    */ }
+
+html:not(.dark) .text-yellow-200,
+html:not(.dark) .text-yellow-300,
+html:not(.dark) .text-yellow-400 { color: #a16207; /* yellow-700 */ }
+
+html:not(.dark) .text-brand-300  { color: #4338ca; /* brand-700  */ }
+html:not(.dark) .text-brand-400  { color: #4f46e5; /* brand-600  */ }
+
 @layer base {
   body {
     @apply bg-gray-50 text-gray-900 antialiased transition-colors duration-200
