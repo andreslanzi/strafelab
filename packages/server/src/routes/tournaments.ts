@@ -545,10 +545,19 @@ tournamentsRouter.post('/:id/teams/:teamId/verify-faceit', requireAuth, async (r
     return res.status(403).json({ ok: false, error: 'Solo el capitán puede verificar el equipo.' })
   }
 
-  // All draft players (captain + members)
+  // All draft players (captain + members) — we verify by faceitId (permanent UUID),
+  // falling back to display name for error messages.
   const draftPlayers = [
-    { steamUsername: draftTeam.captain.steamUsername, faceitNickname: draftTeam.captain.faceitNickname },
-    ...draftTeam.members.map(m => ({ steamUsername: m.user.steamUsername, faceitNickname: m.user.faceitNickname })),
+    {
+      steamUsername: draftTeam.captain.steamUsername,
+      faceitNickname: draftTeam.captain.faceitNickname,
+      faceitId: draftTeam.captain.faceitId,
+    },
+    ...draftTeam.members.map(m => ({
+      steamUsername: m.user.steamUsername,
+      faceitNickname: m.user.faceitNickname,
+      faceitId: m.user.faceitId,
+    })),
   ]
 
   // Fetch FACEIT team
@@ -563,19 +572,21 @@ tournamentsRouter.post('/:id/teams/:teamId/verify-faceit', requireAuth, async (r
     return res.status(404).json({ ok: false, error: 'No se encontró el equipo en FACEIT. Verificá el link.' })
   }
 
-  const faceitNicknames = new Set(faceitTeam.members.map(m => m.nickname.toLowerCase()))
+  // Compare by FACEIT player ID (permanent UUID) — immune to nickname changes.
+  // Display name is faceitNickname if available, otherwise steamUsername.
+  const faceitMemberIds = new Set(faceitTeam.members.map(m => m.user_id))
 
-  // Find players that should be in the team but are missing
-  const missingPlayers: string[] = []
-  const noFaceitPlayers: string[] = []
+  const missingPlayers: string[] = []   // have faceitId but not in team
+  const noFaceitPlayers: string[] = []  // no faceitId stored at all
 
   for (const player of draftPlayers) {
-    if (!player.faceitNickname) {
+    if (!player.faceitId) {
       noFaceitPlayers.push(player.steamUsername)
       continue
     }
-    if (!faceitNicknames.has(player.faceitNickname.toLowerCase())) {
-      missingPlayers.push(player.faceitNickname)
+    if (!faceitMemberIds.has(player.faceitId)) {
+      // Show nickname if known, otherwise steam name
+      missingPlayers.push(player.faceitNickname ?? player.steamUsername)
     }
   }
 
@@ -583,7 +594,7 @@ tournamentsRouter.post('/:id/teams/:teamId/verify-faceit', requireAuth, async (r
     return res.json({
       ok: false,
       faceitTeamName: faceitTeam.name,
-      error: `Los siguientes jugadores no tienen perfil de FACEIT vinculado en la app: ${noFaceitPlayers.join(', ')}`,
+      error: `Los siguientes jugadores no tienen cuenta de FACEIT vinculada en la app: ${noFaceitPlayers.join(', ')}`,
       noFaceitPlayers,
     })
   }
