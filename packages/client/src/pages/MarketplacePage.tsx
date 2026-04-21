@@ -639,10 +639,11 @@ export function MarketplacePage() {
   const queryClient = useQueryClient()
 
   const [activeTab, setActiveTab] = useState<'all' | 'GIFT_CARD' | 'CS2_SKIN' | 'orders'>('all')
+  const [sortPrice, setSortPrice] = useState<'asc' | 'desc' | null>(null)
   const [selectedItem, setSelectedItem] = useState<MarketplaceItem | null>(null)
   const [purchaseError, setPurchaseError] = useState<string | null>(null)
 
-  const { data: items = [] } = useQuery<MarketplaceItem[]>({
+  const { data: rawItems = [] } = useQuery<MarketplaceItem[]>({
     queryKey: ['marketplace-items', activeTab],
     queryFn: () => {
       const params = activeTab !== 'all' && activeTab !== 'orders'
@@ -651,8 +652,14 @@ export function MarketplacePage() {
       return api.get(`/marketplace/items${params}`).then(r => r.data)
     },
     enabled: activeTab !== 'orders',
-    staleTime: 60 * 1000, // 1 min — no refetch on every focus
+    staleTime: 60 * 1000,
   })
+
+  const items = sortPrice
+    ? [...rawItems].sort((a, b) =>
+        sortPrice === 'asc' ? a.priceCoins - b.priceCoins : b.priceCoins - a.priceCoins
+      )
+    : rawItems
 
   const purchaseMutation = useMutation({
     mutationFn: (itemId: string) => api.post('/marketplace/orders', { itemId }),
@@ -729,6 +736,33 @@ export function MarketplacePage() {
           {/* Items grid */}
           {activeTab !== 'orders' && (
             <>
+              {/* Sort control */}
+              {items.length > 0 && (
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-slate-500">Ordenar por precio:</span>
+                  <button
+                    onClick={() => setSortPrice(s => s === 'asc' ? null : 'asc')}
+                    className={`text-xs px-2.5 py-1 rounded-md border transition-colors ${
+                      sortPrice === 'asc'
+                        ? 'bg-brand-500/15 text-brand-400 border-brand-500/40'
+                        : 'text-slate-400 border-slate-700 hover:border-slate-500'
+                    }`}
+                  >
+                    Menor primero ↑
+                  </button>
+                  <button
+                    onClick={() => setSortPrice(s => s === 'desc' ? null : 'desc')}
+                    className={`text-xs px-2.5 py-1 rounded-md border transition-colors ${
+                      sortPrice === 'desc'
+                        ? 'bg-brand-500/15 text-brand-400 border-brand-500/40'
+                        : 'text-slate-400 border-slate-700 hover:border-slate-500'
+                    }`}
+                  >
+                    Mayor primero ↓
+                  </button>
+                </div>
+              )}
+
               {items.length === 0 ? (
                 <div className="text-center py-16 text-slate-500">
                   <p>No hay items disponibles en esta categoría.</p>
