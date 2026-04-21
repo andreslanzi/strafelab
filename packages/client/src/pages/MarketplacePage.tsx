@@ -1,0 +1,766 @@
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { api } from '../lib/api'
+import { useAuth } from '../hooks/useAuth'
+import { SteamLoginButton } from '../components/SteamLoginButton'
+import type { MarketplaceItem, MarketplaceOrder, ItemCategory, OrderStatus } from '@drxft/shared'
+import { ITEM_CATEGORY_LABELS, ORDER_STATUS_LABELS } from '@drxft/shared'
+
+// ── Icons ─────────────────────────────────────────────────────────────────────
+
+function GiftCardIcon() {
+  return (
+    <svg className="w-8 h-8 text-green-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="2" y="7" width="20" height="14" rx="2" />
+      <path d="M16 7V5a2 2 0 0 0-4 0v2M8 7V5a2 2 0 0 0-4 0v2M12 12v5M9.5 12H15" />
+    </svg>
+  )
+}
+
+function SkinIcon() {
+  return (
+    <svg className="w-8 h-8 text-orange-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M8.5 3 3 8.5l9 9 5.5-5.5-9-9Z" />
+      <path d="m14.5 3 3 3-1.5 1.5" />
+      <path d="M3 14.5 6 17.5" />
+      <circle cx="18.5" cy="18.5" r="2.5" />
+    </svg>
+  )
+}
+
+function CoinIcon({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M14.5 9a2.5 2.5 0 0 0-5 0v6a2.5 2.5 0 0 0 5 0" />
+    </svg>
+  )
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+function statusBadge(status: OrderStatus) {
+  const base = 'text-xs px-2 py-0.5 rounded-full font-medium border'
+  if (status === 'PENDING') return `${base} bg-yellow-500/10 text-yellow-400 border-yellow-500/30`
+  if (status === 'FULFILLED') return `${base} bg-green-500/10 text-green-400 border-green-500/30`
+  return `${base} bg-slate-500/10 text-slate-400 border-slate-500/30`
+}
+
+function categoryBadge(category: ItemCategory) {
+  const base = 'text-xs px-2 py-0.5 rounded-full font-medium border'
+  if (category === 'GIFT_CARD') return `${base} bg-green-500/10 text-green-400 border-green-500/30`
+  return `${base} bg-orange-500/10 text-orange-400 border-orange-500/30`
+}
+
+function formatDate(iso: string) {
+  return new Date(iso).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })
+}
+
+// ── Item Card ─────────────────────────────────────────────────────────────────
+
+function ItemCard({
+  item,
+  userCoins,
+  onBuy,
+}: {
+  item: MarketplaceItem
+  userCoins: number | undefined
+  onBuy: (item: MarketplaceItem) => void
+}) {
+  const canAfford = userCoins != null && userCoins >= item.priceCoins
+  const lowStock = item.stock <= 3
+
+  return (
+    <div className="card flex flex-col gap-3 hover:border-brand-500/40 transition-colors">
+      {/* Image / placeholder */}
+      <div className="aspect-video rounded-lg bg-slate-800 overflow-hidden flex items-center justify-center">
+        {item.imageUrl ? (
+          <img src={item.imageUrl} alt={item.name} className="w-full h-full object-cover" />
+        ) : (
+          <div className="flex flex-col items-center gap-2 text-slate-600">
+            {item.category === 'GIFT_CARD' ? <GiftCardIcon /> : <SkinIcon />}
+          </div>
+        )}
+      </div>
+
+      {/* Info */}
+      <div className="flex-1 space-y-1.5">
+        <div className="flex items-start justify-between gap-2">
+          <h3 className="font-semibold text-slate-200 text-sm leading-tight">{item.name}</h3>
+          <span className={categoryBadge(item.category)}>{ITEM_CATEGORY_LABELS[item.category]}</span>
+        </div>
+        {item.description && (
+          <p className="text-xs text-slate-500 leading-relaxed">{item.description}</p>
+        )}
+      </div>
+
+      {/* Footer */}
+      <div className="flex items-center justify-between pt-1 border-t border-slate-800">
+        <div className="flex items-center gap-1.5">
+          <CoinIcon className="w-4 h-4 text-yellow-400" />
+          <span className="font-bold text-yellow-400 tabular-nums">{item.priceCoins.toLocaleString()}</span>
+        </div>
+        <span className={`text-xs ${lowStock ? 'text-red-400' : 'text-slate-500'}`}>
+          {item.stock} disponible{item.stock !== 1 ? 's' : ''}
+        </span>
+      </div>
+
+      <button
+        onClick={() => onBuy(item)}
+        disabled={!canAfford || item.stock === 0}
+        className="btn-primary text-sm py-1.5 disabled:opacity-40"
+        title={!canAfford ? `Necesitás ${item.priceCoins.toLocaleString()} coins` : undefined}
+      >
+        {item.stock === 0 ? 'Sin stock' : !canAfford ? 'Coins insuficientes' : 'Canjear'}
+      </button>
+    </div>
+  )
+}
+
+// ── Purchase Modal ────────────────────────────────────────────────────────────
+
+function PurchaseModal({
+  item,
+  userCoins,
+  tradeUrl,
+  onConfirm,
+  onClose,
+  isPending,
+  error,
+}: {
+  item: MarketplaceItem
+  userCoins: number
+  tradeUrl: string | null | undefined
+  onConfirm: () => void
+  onClose: () => void
+  isPending: boolean
+  error: string | null
+}) {
+  const balanceAfter = userCoins - item.priceCoins
+  const needsTradeUrl = item.category === 'CS2_SKIN'
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+      <div className="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-sm space-y-4 p-6">
+        <h2 className="text-lg font-bold text-slate-200">Confirmar canje</h2>
+
+        {/* Item preview */}
+        <div className="flex items-center gap-3 p-3 bg-slate-800 rounded-xl">
+          <div className="w-12 h-12 rounded-lg bg-slate-700 flex items-center justify-center shrink-0 overflow-hidden">
+            {item.imageUrl
+              ? <img src={item.imageUrl} alt={item.name} className="w-full h-full object-cover" />
+              : item.category === 'GIFT_CARD' ? <GiftCardIcon /> : <SkinIcon />
+            }
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="font-semibold text-slate-200 text-sm truncate">{item.name}</p>
+            <p className="text-xs text-slate-500">{ITEM_CATEGORY_LABELS[item.category]}</p>
+          </div>
+          <div className="flex items-center gap-1 shrink-0">
+            <CoinIcon className="w-4 h-4 text-yellow-400" />
+            <span className="font-bold text-yellow-400">{item.priceCoins.toLocaleString()}</span>
+          </div>
+        </div>
+
+        {/* Balance */}
+        <div className="space-y-1 text-sm">
+          <div className="flex justify-between text-slate-400">
+            <span>Balance actual</span>
+            <span className="font-medium text-slate-200 tabular-nums">{userCoins.toLocaleString()} coins</span>
+          </div>
+          <div className="flex justify-between text-slate-400">
+            <span>Costo</span>
+            <span className="font-medium text-red-400 tabular-nums">−{item.priceCoins.toLocaleString()} coins</span>
+          </div>
+          <div className="border-t border-slate-700 my-1.5" />
+          <div className="flex justify-between">
+            <span className="text-slate-400">Balance después</span>
+            <span className={`font-bold tabular-nums ${balanceAfter < 0 ? 'text-red-400' : 'text-yellow-400'}`}>
+              {balanceAfter.toLocaleString()} coins
+            </span>
+          </div>
+        </div>
+
+        {/* Trade URL warning for skins */}
+        {needsTradeUrl && (
+          <div className={`rounded-lg p-3 text-xs ${tradeUrl ? 'bg-green-500/10 border border-green-500/20 text-green-300' : 'bg-yellow-500/10 border border-yellow-500/20 text-yellow-300'}`}>
+            {tradeUrl ? (
+              <span>✓ Se usará tu Steam Trade URL configurada en el perfil.</span>
+            ) : (
+              <span>
+                ⚠️ Necesitás configurar tu{' '}
+                <Link to="/profile" onClick={onClose} className="underline">
+                  Steam Trade URL en el perfil
+                </Link>{' '}
+                antes de canjear skins.
+              </span>
+            )}
+          </div>
+        )}
+
+        {error && (
+          <p className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg p-3">
+            {error}
+          </p>
+        )}
+
+        <div className="flex gap-3 pt-1">
+          <button
+            onClick={onConfirm}
+            disabled={isPending || (needsTradeUrl && !tradeUrl)}
+            className="flex-1 btn-primary text-sm disabled:opacity-50"
+          >
+            {isPending ? 'Procesando...' : 'Confirmar canje'}
+          </button>
+          <button onClick={onClose} className="btn-secondary text-sm">
+            Cancelar
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ── Admin Panel ───────────────────────────────────────────────────────────────
+
+function AdminPanel() {
+  const queryClient = useQueryClient()
+  const [orderPage, setOrderPage] = useState(1)
+  const [orderStatusFilter, setOrderStatusFilter] = useState<string>('')
+  const [showItemForm, setShowItemForm] = useState(false)
+  const [editingItem, setEditingItem] = useState<MarketplaceItem | null>(null)
+
+  const { data: ordersData } = useQuery({
+    queryKey: ['marketplace-orders-admin', orderPage, orderStatusFilter],
+    queryFn: () => {
+      const params = new URLSearchParams({ page: String(orderPage) })
+      if (orderStatusFilter) params.set('status', orderStatusFilter)
+      return api.get(`/marketplace/orders?${params}`).then(r => r.data)
+    },
+  })
+
+  const updateOrderMutation = useMutation({
+    mutationFn: ({ id, status, adminNotes }: { id: string; status: string; adminNotes?: string }) =>
+      api.put(`/marketplace/orders/${id}`, { status, adminNotes }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['marketplace-orders-admin'] })
+      queryClient.invalidateQueries({ queryKey: ['marketplace-items'] })
+    },
+  })
+
+  const createItemMutation = useMutation({
+    mutationFn: (data: any) => api.post('/marketplace/items', data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['marketplace-items'] })
+      setShowItemForm(false)
+      setItemForm({ name: '', description: '', imageUrl: '', category: 'GIFT_CARD', priceCoins: 1000, stock: 1 })
+    },
+  })
+
+  const updateItemMutation = useMutation({
+    mutationFn: ({ id, ...data }: any) => api.put(`/marketplace/items/${id}`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['marketplace-items'] })
+      setEditingItem(null)
+    },
+  })
+
+  const [itemForm, setItemForm] = useState({
+    name: '',
+    description: '',
+    imageUrl: '',
+    category: 'GIFT_CARD' as ItemCategory,
+    priceCoins: 1000,
+    stock: 1,
+  })
+  const [editForm, setEditForm] = useState<Partial<MarketplaceItem & { isActive: boolean }>>({})
+
+  function openEdit(item: MarketplaceItem) {
+    setEditingItem(item)
+    setEditForm({
+      name: item.name,
+      description: item.description ?? '',
+      imageUrl: item.imageUrl ?? '',
+      priceCoins: item.priceCoins,
+      stock: item.stock,
+      isActive: item.isActive,
+    })
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <h2 className="text-lg font-bold text-slate-200">Panel Admin — Marketplace</h2>
+        <button onClick={() => setShowItemForm(v => !v)} className="btn-primary text-sm">
+          {showItemForm ? 'Cerrar' : '+ Agregar item'}
+        </button>
+      </div>
+
+      {/* Create item form */}
+      {showItemForm && (
+        <div className="card space-y-3 border-brand-500/40">
+          <h3 className="font-semibold text-slate-200 text-sm">Nuevo item</h3>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="col-span-2 space-y-1">
+              <label className="label text-xs">Nombre *</label>
+              <input className="input text-sm" value={itemForm.name} onChange={e => setItemForm(f => ({ ...f, name: e.target.value }))} placeholder="Gift Card Steam $10" />
+            </div>
+            <div className="space-y-1">
+              <label className="label text-xs">Categoría *</label>
+              <select className="input text-sm" value={itemForm.category} onChange={e => setItemForm(f => ({ ...f, category: e.target.value as ItemCategory }))}>
+                <option value="GIFT_CARD">Gift Card Steam</option>
+                <option value="CS2_SKIN">CS2 Skin</option>
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label className="label text-xs">Precio (coins) *</label>
+              <input type="number" className="input text-sm" value={itemForm.priceCoins} onChange={e => setItemForm(f => ({ ...f, priceCoins: Number(e.target.value) }))} min={1} />
+            </div>
+            <div className="space-y-1">
+              <label className="label text-xs">Stock *</label>
+              <input type="number" className="input text-sm" value={itemForm.stock} onChange={e => setItemForm(f => ({ ...f, stock: Number(e.target.value) }))} min={0} />
+            </div>
+            <div className="space-y-1">
+              <label className="label text-xs">URL de imagen</label>
+              <input className="input text-sm" value={itemForm.imageUrl} onChange={e => setItemForm(f => ({ ...f, imageUrl: e.target.value }))} placeholder="https://..." />
+            </div>
+            <div className="col-span-2 space-y-1">
+              <label className="label text-xs">Descripción</label>
+              <input className="input text-sm" value={itemForm.description} onChange={e => setItemForm(f => ({ ...f, description: e.target.value }))} placeholder="Descripción corta del item" />
+            </div>
+          </div>
+          {createItemMutation.isError && (
+            <p className="text-xs text-red-400">{(createItemMutation.error as any)?.response?.data?.error ?? 'Error'}</p>
+          )}
+          <button
+            onClick={() => createItemMutation.mutate(itemForm)}
+            disabled={createItemMutation.isPending || !itemForm.name}
+            className="btn-primary text-sm disabled:opacity-50"
+          >
+            {createItemMutation.isPending ? 'Creando...' : 'Crear item'}
+          </button>
+        </div>
+      )}
+
+      {/* Edit item modal */}
+      {editingItem && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+          <div className="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-sm space-y-4 p-6">
+            <h3 className="font-semibold text-slate-200">Editar item</h3>
+            <div className="space-y-3">
+              <div className="space-y-1">
+                <label className="label text-xs">Nombre</label>
+                <input className="input text-sm" value={editForm.name ?? ''} onChange={e => setEditForm(f => ({ ...f, name: e.target.value }))} />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="label text-xs">Precio (coins)</label>
+                  <input type="number" className="input text-sm" value={editForm.priceCoins ?? ''} onChange={e => setEditForm(f => ({ ...f, priceCoins: Number(e.target.value) }))} min={1} />
+                </div>
+                <div className="space-y-1">
+                  <label className="label text-xs">Stock</label>
+                  <input type="number" className="input text-sm" value={editForm.stock ?? ''} onChange={e => setEditForm(f => ({ ...f, stock: Number(e.target.value) }))} min={0} />
+                </div>
+              </div>
+              <div className="space-y-1">
+                <label className="label text-xs">URL de imagen</label>
+                <input className="input text-sm" value={editForm.imageUrl ?? ''} onChange={e => setEditForm(f => ({ ...f, imageUrl: e.target.value }))} />
+              </div>
+              <div className="space-y-1">
+                <label className="label text-xs">Descripción</label>
+                <input className="input text-sm" value={editForm.description ?? ''} onChange={e => setEditForm(f => ({ ...f, description: e.target.value }))} />
+              </div>
+              <label className="flex items-center gap-2 text-sm text-slate-300 cursor-pointer">
+                <input type="checkbox" checked={editForm.isActive ?? true} onChange={e => setEditForm(f => ({ ...f, isActive: e.target.checked }))} className="rounded" />
+                Activo (visible en tienda)
+              </label>
+            </div>
+            {updateItemMutation.isError && (
+              <p className="text-xs text-red-400">{(updateItemMutation.error as any)?.response?.data?.error ?? 'Error'}</p>
+            )}
+            <div className="flex gap-3">
+              <button
+                onClick={() => updateItemMutation.mutate({ id: editingItem.id, ...editForm })}
+                disabled={updateItemMutation.isPending}
+                className="flex-1 btn-primary text-sm disabled:opacity-50"
+              >
+                {updateItemMutation.isPending ? 'Guardando...' : 'Guardar'}
+              </button>
+              <button onClick={() => setEditingItem(null)} className="btn-secondary text-sm">Cancelar</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Orders table */}
+      <div className="card space-y-3">
+        <div className="flex items-center gap-3 flex-wrap">
+          <h3 className="font-semibold text-slate-200">Órdenes</h3>
+          <select
+            className="input text-xs py-1 w-auto"
+            value={orderStatusFilter}
+            onChange={e => { setOrderStatusFilter(e.target.value); setOrderPage(1) }}
+          >
+            <option value="">Todos los estados</option>
+            <option value="PENDING">Pendientes</option>
+            <option value="FULFILLED">Entregados</option>
+            <option value="CANCELLED">Cancelados</option>
+          </select>
+        </div>
+
+        {!ordersData?.orders?.length ? (
+          <p className="text-slate-500 text-sm">No hay órdenes.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-xs text-slate-500 border-b border-slate-800">
+                  <th className="text-left py-2 pr-4">Fecha</th>
+                  <th className="text-left py-2 pr-4">Usuario</th>
+                  <th className="text-left py-2 pr-4">Item</th>
+                  <th className="text-right py-2 pr-4">Coins</th>
+                  <th className="text-left py-2 pr-4">Estado</th>
+                  <th className="text-left py-2 pr-4">Trade URL</th>
+                  <th className="text-left py-2">Acciones</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800">
+                {ordersData.orders.map((order: any) => (
+                  <tr key={order.id} className="text-slate-300 hover:bg-slate-800/40 transition-colors">
+                    <td className="py-2.5 pr-4 text-slate-500 text-xs whitespace-nowrap">{formatDate(order.createdAt)}</td>
+                    <td className="py-2.5 pr-4">
+                      <div className="flex items-center gap-2">
+                        {order.user?.steamAvatar && (
+                          <img src={order.user.steamAvatar} className="w-5 h-5 rounded-full" alt="" />
+                        )}
+                        <span className="text-xs">{order.user?.steamUsername}</span>
+                      </div>
+                    </td>
+                    <td className="py-2.5 pr-4">
+                      <div>
+                        <span className="text-xs font-medium">{order.item?.name}</span>
+                        <span className={`ml-2 ${categoryBadge(order.item?.category)}`}>{ITEM_CATEGORY_LABELS[order.item?.category as ItemCategory]}</span>
+                      </div>
+                      {order.adminNotes && (
+                        <p className="text-xs text-slate-500 mt-0.5">{order.adminNotes}</p>
+                      )}
+                    </td>
+                    <td className="py-2.5 pr-4 text-right text-yellow-400 font-mono text-xs">{order.coinsSpent.toLocaleString()}</td>
+                    <td className="py-2.5 pr-4">
+                      <span className={statusBadge(order.status as OrderStatus)}>{ORDER_STATUS_LABELS[order.status as OrderStatus]}</span>
+                    </td>
+                    <td className="py-2.5 pr-4 max-w-[160px]">
+                      {order.tradeUrl ? (
+                        <a
+                          href={order.tradeUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-xs text-brand-400 hover:text-brand-300 underline truncate block max-w-[160px]"
+                          title={order.tradeUrl}
+                        >
+                          Ver Trade URL
+                        </a>
+                      ) : (
+                        <span className="text-xs text-slate-600">—</span>
+                      )}
+                    </td>
+                    <td className="py-2.5">
+                      {order.status === 'PENDING' && (
+                        <div className="flex gap-2">
+                          <button
+                            onClick={() => updateOrderMutation.mutate({ id: order.id, status: 'FULFILLED' })}
+                            disabled={updateOrderMutation.isPending}
+                            className="text-xs px-2 py-1 rounded-md bg-green-500/10 text-green-400 hover:bg-green-500/20 border border-green-500/30 transition-colors disabled:opacity-50"
+                          >
+                            Cumplir
+                          </button>
+                          <button
+                            onClick={() => {
+                              const notes = prompt('Motivo de cancelación (opcional):')
+                              updateOrderMutation.mutate({ id: order.id, status: 'CANCELLED', adminNotes: notes ?? undefined })
+                            }}
+                            disabled={updateOrderMutation.isPending}
+                            className="text-xs px-2 py-1 rounded-md bg-red-500/10 text-red-400 hover:bg-red-500/20 border border-red-500/30 transition-colors disabled:opacity-50"
+                          >
+                            Cancelar
+                          </button>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {/* Pagination */}
+        {ordersData && ordersData.pages > 1 && (
+          <div className="flex items-center justify-between text-sm">
+            <span className="text-slate-500 text-xs">{ordersData.total} órdenes totales</span>
+            <div className="flex gap-2">
+              <button onClick={() => setOrderPage(p => Math.max(1, p - 1))} disabled={orderPage === 1} className="btn-secondary text-xs py-1 px-3 disabled:opacity-40">← Ant</button>
+              <span className="text-slate-400 text-xs self-center">{orderPage} / {ordersData.pages}</span>
+              <button onClick={() => setOrderPage(p => Math.min(ordersData.pages, p + 1))} disabled={orderPage === ordersData.pages} className="btn-secondary text-xs py-1 px-3 disabled:opacity-40">Sig →</button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Items management table */}
+      <div className="card space-y-3">
+        <h3 className="font-semibold text-slate-200">Items del marketplace</h3>
+        <AdminItemsTable onEdit={openEdit} />
+      </div>
+    </div>
+  )
+}
+
+function AdminItemsTable({ onEdit }: { onEdit: (item: MarketplaceItem) => void }) {
+  const { data: items } = useQuery<MarketplaceItem[]>({
+    queryKey: ['marketplace-items-admin'],
+    queryFn: () => api.get('/marketplace/items').then(r => r.data),
+  })
+
+  if (!items?.length) return <p className="text-slate-500 text-sm">No hay items creados.</p>
+
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="text-xs text-slate-500 border-b border-slate-800">
+            <th className="text-left py-2 pr-4">Nombre</th>
+            <th className="text-left py-2 pr-4">Categoría</th>
+            <th className="text-right py-2 pr-4">Precio</th>
+            <th className="text-right py-2 pr-4">Stock</th>
+            <th className="text-left py-2 pr-4">Estado</th>
+            <th className="text-left py-2">Acciones</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-800">
+          {items.map(item => (
+            <tr key={item.id} className="text-slate-300 hover:bg-slate-800/40 transition-colors">
+              <td className="py-2.5 pr-4 font-medium text-xs">{item.name}</td>
+              <td className="py-2.5 pr-4">
+                <span className={categoryBadge(item.category)}>{ITEM_CATEGORY_LABELS[item.category]}</span>
+              </td>
+              <td className="py-2.5 pr-4 text-right text-yellow-400 font-mono text-xs">{item.priceCoins.toLocaleString()}</td>
+              <td className={`py-2.5 pr-4 text-right font-mono text-xs ${item.stock <= 3 ? 'text-red-400' : 'text-slate-300'}`}>{item.stock}</td>
+              <td className="py-2.5 pr-4">
+                <span className={`text-xs px-2 py-0.5 rounded-full border ${item.isActive ? 'bg-green-500/10 text-green-400 border-green-500/30' : 'bg-slate-700 text-slate-500 border-slate-600'}`}>
+                  {item.isActive ? 'Activo' : 'Inactivo'}
+                </span>
+              </td>
+              <td className="py-2.5">
+                <button onClick={() => onEdit(item)} className="text-xs px-2 py-1 rounded-md bg-slate-700 text-slate-300 hover:bg-slate-600 transition-colors">
+                  Editar
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+// ── My Orders Tab ─────────────────────────────────────────────────────────────
+
+function MyOrders() {
+  const { data: orders } = useQuery<MarketplaceOrder[]>({
+    queryKey: ['marketplace-orders-mine'],
+    queryFn: () => api.get('/marketplace/orders/mine').then(r => r.data),
+  })
+
+  if (!orders?.length) {
+    return (
+      <div className="text-center py-12 text-slate-500">
+        <p>No tenés órdenes todavía.</p>
+        <p className="text-sm mt-1">Canjeá algo del marketplace y aparecerá acá.</p>
+      </div>
+    )
+  }
+
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="text-xs text-slate-500 border-b border-slate-800">
+            <th className="text-left py-2 pr-4">Fecha</th>
+            <th className="text-left py-2 pr-4">Item</th>
+            <th className="text-right py-2 pr-4">Coins</th>
+            <th className="text-left py-2 pr-4">Estado</th>
+            <th className="text-left py-2">Notas</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-800">
+          {orders.map(order => (
+            <tr key={order.id} className="text-slate-300">
+              <td className="py-2.5 pr-4 text-xs text-slate-500 whitespace-nowrap">{formatDate(order.createdAt)}</td>
+              <td className="py-2.5 pr-4">
+                <div>
+                  <span className="text-xs font-medium">{order.item?.name}</span>
+                  {order.item?.category && (
+                    <span className={`ml-2 ${categoryBadge(order.item.category)}`}>{ITEM_CATEGORY_LABELS[order.item.category]}</span>
+                  )}
+                </div>
+              </td>
+              <td className="py-2.5 pr-4 text-right text-yellow-400 font-mono text-xs">{order.coinsSpent.toLocaleString()}</td>
+              <td className="py-2.5 pr-4">
+                <span className={statusBadge(order.status)}>{ORDER_STATUS_LABELS[order.status]}</span>
+              </td>
+              <td className="py-2.5 text-xs text-slate-500">{order.adminNotes ?? '—'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+// ── Main Page ─────────────────────────────────────────────────────────────────
+
+export function MarketplacePage() {
+  const { user } = useAuth()
+  const queryClient = useQueryClient()
+
+  const [activeTab, setActiveTab] = useState<'all' | 'GIFT_CARD' | 'CS2_SKIN' | 'orders'>('all')
+  const [selectedItem, setSelectedItem] = useState<MarketplaceItem | null>(null)
+  const [purchaseError, setPurchaseError] = useState<string | null>(null)
+
+  const { data: items = [] } = useQuery<MarketplaceItem[]>({
+    queryKey: ['marketplace-items', activeTab],
+    queryFn: () => {
+      const params = activeTab !== 'all' && activeTab !== 'orders'
+        ? `?category=${activeTab}`
+        : ''
+      return api.get(`/marketplace/items${params}`).then(r => r.data)
+    },
+    enabled: activeTab !== 'orders',
+  })
+
+  // Load user profile to get tradeUrl
+  const { data: profile } = useQuery({
+    queryKey: ['me'],
+    queryFn: () => api.get('/auth/me').then(r => r.data),
+  })
+
+  const purchaseMutation = useMutation({
+    mutationFn: (itemId: string) => api.post('/marketplace/orders', { itemId }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['me'] })
+      queryClient.invalidateQueries({ queryKey: ['marketplace-orders-mine'] })
+      setSelectedItem(null)
+      setPurchaseError(null)
+    },
+    onError: (err: any) => {
+      setPurchaseError(err?.response?.data?.error ?? 'Error al procesar el canje')
+    },
+  })
+
+  const tabs: { key: typeof activeTab; label: string }[] = [
+    { key: 'all', label: 'Todos' },
+    { key: 'GIFT_CARD', label: 'Gift Cards Steam' },
+    { key: 'CS2_SKIN', label: 'CS2 Skins' },
+    { key: 'orders', label: 'Mis órdenes' },
+  ]
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div>
+          <h1 className="text-2xl font-bold">Marketplace</h1>
+          <p className="text-slate-400 text-sm mt-0.5">Canjeá tus coins por premios reales</p>
+        </div>
+        {user && (
+          <div className="flex items-center gap-2 bg-slate-800 px-4 py-2 rounded-xl">
+            <CoinIcon className="w-5 h-5 text-yellow-400" />
+            <span className="font-bold text-yellow-400 tabular-nums text-lg">
+              {(profile?.coins ?? user.coins ?? 0).toLocaleString()}
+            </span>
+            <span className="text-slate-500 text-sm">coins</span>
+          </div>
+        )}
+      </div>
+
+      {!user && (
+        <div className="card text-center py-8 space-y-3">
+          <p className="text-slate-400">Iniciá sesión para acceder al marketplace</p>
+          <SteamLoginButton className="btn-primary" />
+        </div>
+      )}
+
+      {user && (
+        <>
+          {/* Tabs */}
+          <div className="flex gap-1 border-b border-slate-800 pb-0">
+            {tabs.map(tab => (
+              <button
+                key={tab.key}
+                onClick={() => setActiveTab(tab.key)}
+                className={`px-4 py-2.5 text-sm font-medium transition-colors rounded-t-lg -mb-px border-b-2 ${
+                  activeTab === tab.key
+                    ? 'text-brand-400 border-brand-500'
+                    : 'text-slate-400 border-transparent hover:text-slate-200'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Orders tab */}
+          {activeTab === 'orders' && (
+            <div className="card">
+              <MyOrders />
+            </div>
+          )}
+
+          {/* Items grid */}
+          {activeTab !== 'orders' && (
+            <>
+              {items.length === 0 ? (
+                <div className="text-center py-16 text-slate-500">
+                  <p>No hay items disponibles en esta categoría.</p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {items.map(item => (
+                    <ItemCard
+                      key={item.id}
+                      item={item}
+                      userCoins={profile?.coins ?? user.coins}
+                      onBuy={(item) => { setSelectedItem(item); setPurchaseError(null) }}
+                    />
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+
+          {/* Admin panel */}
+          {user.isAdmin && (
+            <div className="mt-8 border-t border-slate-800 pt-8">
+              <AdminPanel />
+            </div>
+          )}
+        </>
+      )}
+
+      {/* Purchase confirmation modal */}
+      {selectedItem && user && (
+        <PurchaseModal
+          item={selectedItem}
+          userCoins={profile?.coins ?? user.coins ?? 0}
+          tradeUrl={profile?.tradeUrl ?? null}
+          onConfirm={() => purchaseMutation.mutate(selectedItem.id)}
+          onClose={() => { setSelectedItem(null); setPurchaseError(null) }}
+          isPending={purchaseMutation.isPending}
+          error={purchaseError}
+        />
+      )}
+    </div>
+  )
+}

@@ -7,9 +7,9 @@ export const usersRouter = Router()
 
 const VALID_ROLES = ['IGL', 'LURKER', 'ENTRY', 'SUPPORT', 'AWPER'] as const
 
-// PUT /api/users/me — update primary/secondary role
+// PUT /api/users/me — update primary/secondary role and tradeUrl
 usersRouter.put('/me', requireAuth, async (req: AuthRequest, res: Response) => {
-  const { primaryRole, secondaryRole } = req.body
+  const { primaryRole, secondaryRole, tradeUrl } = req.body
 
   if (primaryRole !== undefined && primaryRole !== null && !VALID_ROLES.includes(primaryRole)) {
     return res.status(400).json({ error: 'Rol primario inválido' })
@@ -21,12 +21,24 @@ usersRouter.put('/me', requireAuth, async (req: AuthRequest, res: Response) => {
     return res.status(400).json({ error: 'El rol primario y secundario deben ser distintos' })
   }
 
+  // Validate tradeUrl if provided
+  if (tradeUrl !== undefined && tradeUrl !== null && tradeUrl !== '') {
+    if (typeof tradeUrl !== 'string' || !tradeUrl.startsWith('https://steamcommunity.com/tradeoffer/new/')) {
+      return res.status(400).json({ error: 'Trade URL inválida. Debe ser una URL de Steam Trade (https://steamcommunity.com/tradeoffer/new/...)' })
+    }
+  }
+
+  const updateData: any = {
+    primaryRole: primaryRole ?? null,
+    secondaryRole: secondaryRole ?? null,
+  }
+  if (tradeUrl !== undefined) {
+    updateData.tradeUrl = tradeUrl?.trim() || null
+  }
+
   const user = await prisma.user.update({
     where: { id: req.userId },
-    data: {
-      primaryRole: primaryRole ?? null,
-      secondaryRole: secondaryRole ?? null,
-    },
+    data: updateData,
     include: { medals: true },
   })
 

@@ -81,8 +81,18 @@ export function ProfilePage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['profile'] }),
   })
 
+  const tradeUrlMutation = useMutation({
+    mutationFn: (tradeUrl: string | null) => api.put('/users/me', { tradeUrl }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['profile'] })
+      queryClient.invalidateQueries({ queryKey: ['me'] })
+      setTradeUrlInput(null)
+    },
+  })
+
   const [rechargeOpen, setRechargeOpen] = useState(false)
   const [rechargeAmount, setRechargeAmount] = useState(1000)
+  const [tradeUrlInput, setTradeUrlInput] = useState<string | null>(null)
 
   const rechargeMutation = useMutation({
     mutationFn: (amountARS: number) =>
@@ -246,6 +256,86 @@ export function ProfilePage() {
           </div>
           {roleMutation.isError && (
             <p className="text-xs text-red-400">{(roleMutation.error as any)?.response?.data?.error ?? 'Error al guardar'}</p>
+          )}
+        </div>
+      )}
+
+      {/* Steam Trade URL (own profile) */}
+      {isOwnProfile && (
+        <div className="card space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="font-semibold text-slate-200 text-sm uppercase tracking-wider">Steam Trade URL</h2>
+            {profile.tradeUrl && tradeUrlInput === null && (
+              <span className="text-xs text-green-400 flex items-center gap-1">
+                <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                  <polyline points="20 6 9 17 4 12"/>
+                </svg>
+                Configurada
+              </span>
+            )}
+          </div>
+          <p className="text-xs text-slate-500">
+            Necesaria para recibir skins de CS2 en el marketplace.{' '}
+            <a
+              href="https://steamcommunity.com/id/me/tradeoffers/privacy"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-brand-400 hover:text-brand-300 underline underline-offset-2"
+            >
+              ¿Cómo obtenerla?
+            </a>
+          </p>
+          {tradeUrlInput === null ? (
+            <div className="flex items-center gap-2">
+              <span className="flex-1 text-sm text-slate-400 truncate font-mono">
+                {profile.tradeUrl ?? 'No configurada'}
+              </span>
+              <button
+                onClick={() => setTradeUrlInput(profile.tradeUrl ?? '')}
+                className="btn-secondary text-xs py-1 px-3 shrink-0"
+              >
+                {profile.tradeUrl ? 'Editar' : 'Agregar'}
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <input
+                type="url"
+                className="input text-sm font-mono"
+                placeholder="https://steamcommunity.com/tradeoffer/new/?partner=...&token=..."
+                value={tradeUrlInput}
+                onChange={e => setTradeUrlInput(e.target.value)}
+              />
+              {tradeUrlMutation.isError && (
+                <p className="text-xs text-red-400">
+                  {(tradeUrlMutation.error as any)?.response?.data?.error ?? 'Error al guardar'}
+                </p>
+              )}
+              <div className="flex gap-2">
+                <button
+                  onClick={() => tradeUrlMutation.mutate(tradeUrlInput || null)}
+                  disabled={tradeUrlMutation.isPending}
+                  className="btn-primary text-xs py-1 px-3 disabled:opacity-50"
+                >
+                  {tradeUrlMutation.isPending ? 'Guardando...' : 'Guardar'}
+                </button>
+                <button
+                  onClick={() => setTradeUrlInput(null)}
+                  className="btn-secondary text-xs py-1 px-3"
+                >
+                  Cancelar
+                </button>
+                {profile.tradeUrl && (
+                  <button
+                    onClick={() => tradeUrlMutation.mutate(null)}
+                    disabled={tradeUrlMutation.isPending}
+                    className="btn-ghost text-xs py-1 px-3 text-red-400 hover:bg-red-500/10"
+                  >
+                    Eliminar
+                  </button>
+                )}
+              </div>
+            </div>
           )}
         </div>
       )}

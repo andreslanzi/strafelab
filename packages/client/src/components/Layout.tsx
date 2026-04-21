@@ -102,6 +102,12 @@ export function Layout() {
             >
               {t.nav.matchmaking}
             </Link>
+            <Link
+              to="/marketplace"
+              className="text-sm text-gray-600 dark:text-slate-400 hover:text-gray-900 dark:hover:text-slate-100 transition-colors"
+            >
+              Marketplace
+            </Link>
 
             {user ? (
               /* ── User menu ── */

@@ -37,6 +37,7 @@ export interface UserProfile {
   coins: number
   primaryRole: PlayerRole | null
   secondaryRole: PlayerRole | null
+  tradeUrl: string | null
   createdAt: string
   medals: Medal[]
 }

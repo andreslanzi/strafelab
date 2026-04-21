@@ -112,6 +112,7 @@ model User {
   coins          Int         @default(0)
   primaryRole    PlayerRole?
   secondaryRole  PlayerRole?
+  tradeUrl       String?
   lastFaceitSync DateTime?
   createdAt      DateTime    @default(now())
 
@@ -124,6 +125,7 @@ model User {
   matchParticipations MatchmakingParticipant[]
   payments            Payment[]
   coinTransactions    CoinTransaction[]
+  marketplaceOrders   MarketplaceOrder[]
 }
 
 model Tournament {
@@ -353,6 +355,21 @@ enum CoinTxType {
   MATCH_ABANDON_PENALTY
   ADMIN_ADJUSTMENT
   PAYMENT
+  MARKETPLACE_PURCHASE
+  MARKETPLACE_REFUND
+}
+
+// ── Marketplace ───────────────────────────────────────────────────────────────
+
+enum ItemCategory {
+  GIFT_CARD
+  CS2_SKIN
+}
+
+enum OrderStatus {
+  PENDING
+  FULFILLED
+  CANCELLED
 }
 
 model CoinTransaction {
@@ -367,4 +384,36 @@ model CoinTransaction {
 
   user  User                @relation(fields: [userId], references: [id])
   match MatchmakingMatch?   @relation(fields: [matchId], references: [id])
+}
+
+// ── Marketplace models ────────────────────────────────────────────────────────
+
+model MarketplaceItem {
+  id          String       @id @default(cuid())
+  name        String
+  description String?
+  imageUrl    String?
+  category    ItemCategory
+  priceCoins  Int
+  stock       Int          @default(0)
+  isActive    Boolean      @default(true)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  orders MarketplaceOrder[]
+}
+
+model MarketplaceOrder {
+  id          String      @id @default(cuid())
+  userId      String
+  itemId      String
+  coinsSpent  Int
+  status      OrderStatus @default(PENDING)
+  tradeUrl    String?
+  adminNotes  String?
+  createdAt   DateTime    @default(now())
+  fulfilledAt DateTime?
+
+  user User             @relation(fields: [userId], references: [id])
+  item MarketplaceItem  @relation(fields: [itemId], references: [id])
 }
