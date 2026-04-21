@@ -21,9 +21,10 @@ usersRouter.put('/me', requireAuth, async (req: AuthRequest, res: Response) => {
     return res.status(400).json({ error: 'El rol primario y secundario deben ser distintos' })
   }
 
-  // Validate tradeUrl if provided
-  if (tradeUrl !== undefined && tradeUrl !== null && tradeUrl !== '') {
-    if (typeof tradeUrl !== 'string' || !tradeUrl.startsWith('https://steamcommunity.com/tradeoffer/new/')) {
+  // Validate tradeUrl if provided — trim first so leading/trailing spaces don't cause false negatives
+  const trimmedTradeUrl = typeof tradeUrl === 'string' ? tradeUrl.trim() : tradeUrl
+  if (trimmedTradeUrl !== undefined && trimmedTradeUrl !== null && trimmedTradeUrl !== '') {
+    if (!trimmedTradeUrl.includes('steamcommunity.com/tradeoffer/new/')) {
       return res.status(400).json({ error: 'Trade URL inválida. Debe ser una URL de Steam Trade (https://steamcommunity.com/tradeoffer/new/...)' })
     }
   }
@@ -33,7 +34,7 @@ usersRouter.put('/me', requireAuth, async (req: AuthRequest, res: Response) => {
     secondaryRole: secondaryRole ?? null,
   }
   if (tradeUrl !== undefined) {
-    updateData.tradeUrl = tradeUrl?.trim() || null
+    updateData.tradeUrl = trimmedTradeUrl || null
   }
 
   const user = await prisma.user.update({
