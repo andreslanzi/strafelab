@@ -51,6 +51,7 @@ paymentsRouter.post('/create-preference', requireAuth, async (req: AuthRequest, 
       },
       auto_return: 'approved',
       notification_url: `${process.env.SERVER_URL || 'http://localhost:3001'}/api/payments/webhook`,
+      external_reference: req.userId!,
       metadata: { userId: req.userId! },
     },
   })
@@ -100,19 +101,27 @@ paymentsRouter.post('/webhook', async (req: Request, res: Response) => {
     const mpPayment = await paymentApi.get({ id: data.id })
 
     const preferenceId = (mpPayment as any).preference_id as string | null | undefined
+    const externalRef = (mpPayment as any).external_reference as string | null | undefined
     const status = mpPayment.status
     const mpId = String(mpPayment.id)
 
-    console.log('[Webhook] payment fetched:', { mpId, status, preferenceId })
+    console.log('[Webhook] payment fetched:', { mpId, status, preferenceId, externalRef })
 
-    if (!preferenceId) {
-      console.log('[Webhook] no preferenceId, skipping')
-      return res.sendStatus(200)
+    // Look up payment: prefer preferenceId, fall back to external_reference (userId)
+    let payment = preferenceId
+      ? await prisma.payment.findUnique({ where: { preferenceId } })
+      : null
+
+    if (!payment && externalRef) {
+      console.log('[Webhook] preferenceId not found, trying external_reference (userId):', externalRef)
+      payment = await prisma.payment.findFirst({
+        where: { userId: externalRef, status: 'PENDING' },
+        orderBy: { createdAt: 'desc' },
+      })
     }
 
-    const payment = await prisma.payment.findUnique({ where: { preferenceId } })
     if (!payment) {
-      console.log('[Webhook] no payment found for preferenceId:', preferenceId)
+      console.log('[Webhook] no payment found for preferenceId:', preferenceId, 'externalRef:', externalRef)
       return res.sendStatus(200)
     }
     if (payment.status === 'APPROVED') {
