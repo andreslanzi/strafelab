@@ -18,7 +18,7 @@ export function LandingPage() {
 
         <div className="space-y-5 max-w-3xl">
           <h1 className="text-5xl md:text-7xl font-extrabold tracking-widest text-gray-900 dark:text-white leading-none">
-            DRX<span className="text-brand-600 dark:text-brand-400">FT</span>
+            Strafe<span className="text-brand-600 dark:text-brand-400">Lab</span>
           </h1>
           <p className="text-xl md:text-2xl font-semibold text-gray-800 dark:text-slate-200 leading-snug">
             {t.hero.headline}
