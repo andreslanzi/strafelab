@@ -91,7 +91,9 @@ export function ProfilePage() {
   })
 
   const [rechargeOpen, setRechargeOpen] = useState(false)
-  const [rechargeAmount, setRechargeAmount] = useState(1000)
+  const [rechargeRaw, setRechargeRaw] = useState('1000') // string so user can type freely
+  const rechargeAmount = Number(rechargeRaw) || 0
+  const rechargeValid = rechargeAmount >= 100 && rechargeAmount <= 50000
   const [tradeUrlInput, setTradeUrlInput] = useState<string | null>(null)
 
   const rechargeMutation = useMutation({
@@ -166,28 +168,57 @@ export function ProfilePage() {
           <div className="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-sm space-y-4 p-6">
             <h2 className="text-lg font-bold text-slate-200">Recargar monedas</h2>
             <p className="text-sm text-slate-400">1 peso argentino = 1 moneda</p>
+
+            {/* Quick amount buttons */}
+            <div className="flex gap-2">
+              {[500, 1000, 2000, 5000].map(amt => (
+                <button
+                  key={amt}
+                  onClick={() => setRechargeRaw(String(amt))}
+                  className={`flex-1 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                    rechargeAmount === amt
+                      ? 'bg-brand-500/20 border-brand-500/50 text-brand-300'
+                      : 'border-slate-700 text-slate-400 hover:border-slate-500 hover:text-slate-200'
+                  }`}
+                >
+                  ${amt.toLocaleString()}
+                </button>
+              ))}
+            </div>
+
             <div className="space-y-2">
-              <label className="text-xs text-slate-400">Monto en ARS</label>
-              <input
-                type="number"
-                min={100}
-                max={50000}
-                className="input w-full text-sm"
-                value={rechargeAmount}
-                onChange={e => setRechargeAmount(Math.max(100, Math.min(50000, Number(e.target.value))))}
-              />
-              <div className="flex justify-between text-xs text-slate-500">
-                <span>Mínimo: $100 ARS</span>
-                <span className="text-yellow-400 font-bold">{rechargeAmount.toLocaleString()} coins</span>
+              <label className="text-xs text-slate-400">O ingresá un monto en ARS</label>
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-sm font-medium">$</span>
+                <input
+                  type="number"
+                  className={`input w-full text-sm pl-7 ${!rechargeValid && rechargeRaw !== '' ? 'border-red-500/60 focus:ring-red-500' : ''}`}
+                  value={rechargeRaw}
+                  onChange={e => setRechargeRaw(e.target.value)}
+                  onBlur={() => {
+                    const clamped = Math.max(100, Math.min(50000, rechargeAmount || 100))
+                    setRechargeRaw(String(clamped))
+                  }}
+                  placeholder="1000"
+                />
+              </div>
+              <div className="flex justify-between text-xs">
+                <span className={!rechargeValid && rechargeRaw !== '' ? 'text-red-400' : 'text-slate-500'}>
+                  {rechargeAmount < 100 && rechargeRaw !== '' ? 'Mínimo $100 ARS' : rechargeAmount > 50000 ? 'Máximo $50.000 ARS' : 'Mínimo $100 — Máximo $50.000 ARS'}
+                </span>
+                {rechargeValid && (
+                  <span className="text-yellow-400 font-bold">{rechargeAmount.toLocaleString()} coins</span>
+                )}
               </div>
             </div>
+
             {rechargeMutation.isError && (
               <p className="text-xs text-red-400">{(rechargeMutation.error as any)?.response?.data?.error ?? 'Error'}</p>
             )}
             <div className="flex gap-3 pt-1">
               <button
                 onClick={() => rechargeMutation.mutate(rechargeAmount)}
-                disabled={rechargeMutation.isPending}
+                disabled={rechargeMutation.isPending || !rechargeValid}
                 className="flex-1 btn-primary text-sm disabled:opacity-50"
               >
                 {rechargeMutation.isPending ? 'Redirigiendo...' : 'Pagar con MercadoPago'}
