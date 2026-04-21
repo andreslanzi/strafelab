@@ -309,7 +309,7 @@ function AdminPanel() {
             <div className="space-y-1">
               <label className="label text-xs">Categoría *</label>
               <select className="input text-sm" value={itemForm.category} onChange={e => setItemForm(f => ({ ...f, category: e.target.value as ItemCategory }))}>
-                <option value="GIFT_CARD">Gift Card Steam</option>
+                <option value="GIFT_CARD">Steam</option>
                 <option value="CS2_SKIN">CS2 Skin</option>
               </select>
             </div>
@@ -656,7 +656,7 @@ export function MarketplacePage() {
 
   const tabs: { key: typeof activeTab; label: string }[] = [
     { key: 'all', label: 'Todos' },
-    { key: 'GIFT_CARD', label: 'Gift Cards Steam' },
+    { key: 'GIFT_CARD', label: 'Steam' },
     { key: 'CS2_SKIN', label: 'CS2 Skins' },
     { key: 'orders', label: 'Mis órdenes' },
   ]

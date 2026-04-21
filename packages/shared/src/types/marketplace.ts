@@ -2,7 +2,7 @@ export type ItemCategory = 'GIFT_CARD' | 'CS2_SKIN'
 export type OrderStatus = 'PENDING' | 'FULFILLED' | 'CANCELLED'
 
 export const ITEM_CATEGORY_LABELS: Record<ItemCategory, string> = {
-  GIFT_CARD: 'Gift Card Steam',
+  GIFT_CARD: 'Steam',
   CS2_SKIN: 'CS2 Skin',
 }
 
