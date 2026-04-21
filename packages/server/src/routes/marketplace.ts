@@ -64,7 +64,7 @@ marketplaceRouter.post('/items', requireAuth, requireAdmin, async (req: AuthRequ
 // ── PUT /api/marketplace/items/:id ────────────────────────────────────────────
 // Admin — update item fields (name, price, stock, isActive, etc.)
 marketplaceRouter.put('/items/:id', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
-  const { name, description, imageUrl, priceCoins, stock, isActive } = req.body
+  const { name, description, imageUrl, category, priceCoins, stock, isActive } = req.body
 
   const existing = await prisma.marketplaceItem.findUnique({ where: { id: req.params.id } })
   if (!existing) return res.status(404).json({ error: 'Item no encontrado' })
@@ -73,6 +73,12 @@ marketplaceRouter.put('/items/:id', requireAuth, requireAdmin, async (req: AuthR
   if (name !== undefined) data.name = String(name).trim()
   if (description !== undefined) data.description = description?.trim() || null
   if (imageUrl !== undefined) data.imageUrl = imageUrl?.trim() || null
+  if (category !== undefined) {
+    if (category !== 'GIFT_CARD' && category !== 'CS2_SKIN') {
+      return res.status(400).json({ error: 'Categoría inválida' })
+    }
+    data.category = category
+  }
   if (priceCoins !== undefined) data.priceCoins = Number(priceCoins)
   if (stock !== undefined) data.stock = Number(stock)
   if (isActive !== undefined) data.isActive = Boolean(isActive)
