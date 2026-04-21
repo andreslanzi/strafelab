@@ -285,6 +285,7 @@ function AdminPanel() {
     setEditingItem(item)
     setEditForm({
       name: item.name,
+      category: item.category,
       description: item.description ?? '',
       imageUrl: item.imageUrl ?? '',
       priceCoins: item.priceCoins,
@@ -357,6 +358,13 @@ function AdminPanel() {
               <div className="space-y-1">
                 <label className="label text-xs">Nombre</label>
                 <input className="input text-sm" value={editForm.name ?? ''} onChange={e => setEditForm(f => ({ ...f, name: e.target.value }))} />
+              </div>
+              <div className="space-y-1">
+                <label className="label text-xs">Categoría</label>
+                <select className="input text-sm" value={editForm.category ?? ''} onChange={e => setEditForm(f => ({ ...f, category: e.target.value as ItemCategory }))}>
+                  <option value="GIFT_CARD">Steam</option>
+                  <option value="CS2_SKIN">CS2 Skin</option>
+                </select>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
