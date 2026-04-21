@@ -240,19 +240,24 @@ function AdminPanel() {
     },
   })
 
+  const invalidateItems = () => {
+    queryClient.invalidateQueries({ queryKey: ['marketplace-items'] })
+    queryClient.invalidateQueries({ queryKey: ['marketplace-items-admin'] })
+  }
+
   const updateOrderMutation = useMutation({
     mutationFn: ({ id, status, adminNotes }: { id: string; status: string; adminNotes?: string }) =>
       api.put(`/marketplace/orders/${id}`, { status, adminNotes }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['marketplace-orders-admin'] })
-      queryClient.invalidateQueries({ queryKey: ['marketplace-items'] })
+      invalidateItems()
     },
   })
 
   const createItemMutation = useMutation({
     mutationFn: (data: any) => api.post('/marketplace/items', data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['marketplace-items'] })
+      invalidateItems()
       setShowItemForm(false)
       setItemForm({ name: '', description: '', imageUrl: '', category: 'GIFT_CARD', priceCoins: 1000, stock: 1 })
     },
@@ -261,7 +266,7 @@ function AdminPanel() {
   const updateItemMutation = useMutation({
     mutationFn: ({ id, ...data }: any) => api.put(`/marketplace/items/${id}`, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['marketplace-items'] })
+      invalidateItems()
       setEditingItem(null)
     },
   })
