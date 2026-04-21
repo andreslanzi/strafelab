@@ -638,12 +638,7 @@ export function MarketplacePage() {
       return api.get(`/marketplace/items${params}`).then(r => r.data)
     },
     enabled: activeTab !== 'orders',
-  })
-
-  // Load user profile to get tradeUrl
-  const { data: profile } = useQuery({
-    queryKey: ['me'],
-    queryFn: () => api.get('/auth/me').then(r => r.data),
+    staleTime: 60 * 1000, // 1 min — no refetch on every focus
   })
 
   const purchaseMutation = useMutation({
@@ -678,7 +673,7 @@ export function MarketplacePage() {
           <div className="flex items-center gap-2 bg-slate-800 px-4 py-2 rounded-xl">
             <CoinIcon className="w-5 h-5 text-yellow-400" />
             <span className="font-bold text-yellow-400 tabular-nums text-lg">
-              {(profile?.coins ?? user.coins ?? 0).toLocaleString()}
+              {(user.coins ?? 0).toLocaleString()}
             </span>
             <span className="text-slate-500 text-sm">coins</span>
           </div>
@@ -731,7 +726,7 @@ export function MarketplacePage() {
                     <ItemCard
                       key={item.id}
                       item={item}
-                      userCoins={profile?.coins ?? user.coins}
+                      userCoins={user.coins}
                       onBuy={(item) => { setSelectedItem(item); setPurchaseError(null) }}
                     />
                   ))}
@@ -753,8 +748,8 @@ export function MarketplacePage() {
       {selectedItem && user && (
         <PurchaseModal
           item={selectedItem}
-          userCoins={profile?.coins ?? user.coins ?? 0}
-          tradeUrl={profile?.tradeUrl ?? null}
+          userCoins={user.coins ?? 0}
+          tradeUrl={user.tradeUrl ?? null}
           onConfirm={() => purchaseMutation.mutate(selectedItem.id)}
           onClose={() => { setSelectedItem(null); setPurchaseError(null) }}
           isPending={purchaseMutation.isPending}
