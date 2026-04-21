@@ -101,7 +101,7 @@ function MatchFoundModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-      <div className="bg-slate-900 border border-brand-700 rounded-2xl shadow-2xl w-full max-w-2xl space-y-4 p-6">
+      <div className="bg-slate-900 border border-brand-700 rounded-2xl shadow-2xl w-full space-y-4 p-6">
         {/* Header */}
         <div className="flex items-center justify-between">
           <h2 className="text-xl font-bold text-brand-400">Partida encontrada</h2>
@@ -757,7 +757,7 @@ export function MatchmakingPage() {
   ]
 
   return (
-    <div className="max-w-2xl space-y-5">
+    <div className="space-y-5">
       {/* Match found modal */}
       {matchFound && !accepted && (
         <MatchFoundModal

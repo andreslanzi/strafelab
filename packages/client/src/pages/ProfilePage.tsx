@@ -119,7 +119,7 @@ export function ProfilePage() {
   const levelColor = profile.faceitLevel ? FACEIT_LEVEL_COLORS[profile.faceitLevel] : null
 
   return (
-    <div className="max-w-2xl space-y-6">
+    <div className="space-y-6">
       {/* Header */}
       <div className="card flex items-center gap-4 flex-wrap">
         {profile.steamAvatar && (
