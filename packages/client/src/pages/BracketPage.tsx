@@ -281,12 +281,12 @@ function MatchCard({
         <div className={`flex-1 text-center ${match.winnerId === match.team1Id ? 'text-green-300' : 'text-slate-400'}`}>
           <div className="font-semibold text-sm truncate">{team1Label}</div>
           {hasResults && isBO1 && (
-            <div className="text-2xl font-bold leading-tight">{match.mapResults[0].rounds1}</div>
+            <div className="text-3xl font-bold leading-tight">{match.mapResults[0].rounds1}</div>
           )}
         </div>
         <div className="text-center shrink-0">
           {hasResults && !isBO1 ? (
-            <div className="text-base font-bold">
+            <div className="text-xl font-bold">
               <span className={mapsWon1 > mapsWon2 ? 'text-green-300' : 'text-slate-400'}>{mapsWon1}</span>
               <span className="text-slate-600 mx-1">—</span>
               <span className={mapsWon2 > mapsWon1 ? 'text-green-300' : 'text-slate-400'}>{mapsWon2}</span>
@@ -298,7 +298,7 @@ function MatchCard({
         <div className={`flex-1 text-center ${match.winnerId === match.team2Id ? 'text-green-300' : 'text-slate-400'}`}>
           <div className="font-semibold text-sm truncate">{team2Label}</div>
           {hasResults && isBO1 && (
-            <div className="text-2xl font-bold leading-tight">{match.mapResults[0].rounds2}</div>
+            <div className="text-3xl font-bold leading-tight">{match.mapResults[0].rounds2}</div>
           )}
         </div>
       </div>
@@ -310,9 +310,9 @@ function MatchCard({
             const t1w = map.rounds1 > map.rounds2
             const t2w = map.rounds2 > map.rounds1
             return (
-              <div key={map.mapNumber} className="flex items-center text-xs gap-1">
+              <div key={map.mapNumber} className="flex items-center text-sm gap-1">
                 <span className={`flex-1 text-right font-medium ${t1w ? 'text-green-300' : 'text-slate-400'}`}>{map.rounds1}</span>
-                <span className="text-slate-600 w-10 text-center text-[10px]">M{map.mapNumber}</span>
+                <span className="text-slate-600 w-10 text-center text-xs">M{map.mapNumber}</span>
                 <span className={`flex-1 font-medium ${t2w ? 'text-green-300' : 'text-slate-400'}`}>{map.rounds2}</span>
               </div>
             )
