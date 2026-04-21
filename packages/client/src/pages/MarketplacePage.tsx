@@ -86,10 +86,8 @@ function ItemCard({
 
       {/* Info */}
       <div className="flex-1 space-y-1.5">
-        <div className="flex items-start justify-between gap-2">
-          <h3 className="font-semibold text-slate-200 text-sm leading-tight">{item.name}</h3>
-          <span className={categoryBadge(item.category)}>{ITEM_CATEGORY_LABELS[item.category]}</span>
-        </div>
+        <h3 className="font-semibold text-slate-200 text-sm leading-tight">{item.name}</h3>
+        <span className={categoryBadge(item.category)}>{ITEM_CATEGORY_LABELS[item.category]}</span>
         {item.description && (
           <p className="text-xs text-slate-500 leading-relaxed">{item.description}</p>
         )}
