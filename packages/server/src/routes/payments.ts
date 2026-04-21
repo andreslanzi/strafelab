@@ -91,6 +91,7 @@ paymentsRouter.post('/webhook', async (req: Request, res: Response) => {
   }
 
   const { type, data } = req.body
+  console.log('[Webhook] received:', JSON.stringify({ type, dataId: data?.id, body: req.body }))
   if (type !== 'payment' || !data?.id) return res.sendStatus(200)
 
   try {
@@ -102,11 +103,24 @@ paymentsRouter.post('/webhook', async (req: Request, res: Response) => {
     const status = mpPayment.status
     const mpId = String(mpPayment.id)
 
-    if (!preferenceId) return res.sendStatus(200)
+    console.log('[Webhook] payment fetched:', { mpId, status, preferenceId })
+
+    if (!preferenceId) {
+      console.log('[Webhook] no preferenceId, skipping')
+      return res.sendStatus(200)
+    }
 
     const payment = await prisma.payment.findUnique({ where: { preferenceId } })
-    if (!payment) return res.sendStatus(200)
-    if (payment.status === 'APPROVED') return res.sendStatus(200) // idempotent
+    if (!payment) {
+      console.log('[Webhook] no payment found for preferenceId:', preferenceId)
+      return res.sendStatus(200)
+    }
+    if (payment.status === 'APPROVED') {
+      console.log('[Webhook] already approved, skipping (idempotent)')
+      return res.sendStatus(200)
+    }
+
+    console.log('[Webhook] processing status:', status, 'for payment:', payment.id)
 
     if (status === 'approved') {
       await prisma.$transaction(async (tx) => {
@@ -114,9 +128,18 @@ paymentsRouter.post('/webhook', async (req: Request, res: Response) => {
           where: { id: payment.id },
           data: { status: 'APPROVED', mercadopagoId: mpId, completedAt: new Date() },
         })
-        await tx.user.update({
+        const updatedUser = await tx.user.update({
           where: { id: payment.userId },
           data: { coins: { increment: payment.coinsAwarded } },
+        })
+        await tx.coinTransaction.create({
+          data: {
+            userId: payment.userId,
+            type: 'PAYMENT',
+            amount: payment.coinsAwarded,
+            balance: updatedUser.coins,
+            description: `Recarga MercadoPago — $${payment.amountARS.toLocaleString()} ARS`,
+          },
         })
       })
     } else if (status === 'rejected') {
