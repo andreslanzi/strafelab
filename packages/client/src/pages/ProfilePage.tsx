@@ -463,7 +463,7 @@ export function ProfilePage() {
                             }`}
                           >
                             <span className="text-sm text-slate-300">{def.label}</span>
-                            <span className="text-sm font-bold tabular-nums text-white">
+                            <span className="text-sm font-bold tabular-nums text-slate-100">
                               {formatStatValue(profile.faceitStats![def.key], def)}
                             </span>
                           </div>
@@ -516,8 +516,8 @@ function CoreStat({
     <div className="bg-slate-800 rounded-lg px-3 py-2.5 flex flex-col items-center justify-center text-center">
       <span className="text-xs font-medium text-slate-400 mb-1 leading-tight">{label}</span>
       <span
-        className="text-lg font-bold tabular-nums leading-none"
-        style={{ color: color ?? '#f1f5f9' }}
+        className="text-lg font-bold tabular-nums leading-none text-slate-100"
+        style={color ? { color } : undefined}
       >
         {value}
       </span>
