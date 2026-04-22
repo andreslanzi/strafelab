@@ -414,7 +414,7 @@ function DraftPlayerCard({ reg, tournamentId, isAdmin }: { reg: RegistrationWith
         {reg.status === 'WAITLISTED' && <p className="text-xs text-yellow-500">Lista de espera</p>}
       </div>
       {reg.user.faceitRanking != null && reg.user.faceitRanking <= 1000 ? (
-        <span className="text-xs font-bold text-brand-400">#{reg.user.faceitRanking}</span>
+        <span className="text-xs font-bold" style={{ color: '#AA1111' }}>#{reg.user.faceitRanking}</span>
       ) : reg.user.faceitLevel ? (
         <FaceitLevelBadge level={reg.user.faceitLevel} size="sm" />
       ) : null}

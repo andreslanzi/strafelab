@@ -1122,7 +1122,7 @@ function DraftPlayerSlot({
       <div className="shrink-0 flex items-center gap-1">
         {player.faceitLevel && (
           isTopRanked
-            ? <span className="text-xs font-bold text-brand-400">#{player.faceitRanking}</span>
+            ? <span className="text-xs font-bold" style={{ color: '#AA1111' }}>#{player.faceitRanking}</span>
             : <FaceitLevelBadge level={player.faceitLevel} size="sm" />
         )}
         {isCaptain && <span className="text-[9px] text-brand-400 font-bold uppercase">CAP</span>}
@@ -2118,7 +2118,7 @@ function LiveDraftRoom({
                       <div className="flex items-center justify-center gap-1.5">
                         {player.faceitLevel && (
                           isTopRanked
-                            ? <span className="text-[10px] font-bold text-brand-400">#{player.faceitRanking}</span>
+                            ? <span className="text-[10px] font-bold" style={{ color: '#AA1111' }}>#{player.faceitRanking}</span>
                             : <FaceitLevelBadge level={player.faceitLevel} size="xs" />
                         )}
                         {player.faceitElo && (
