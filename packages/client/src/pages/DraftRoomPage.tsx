@@ -7,7 +7,7 @@ import { useAuth } from '../hooks/useAuth'
 import { socket } from '../lib/socket'
 import type { Match, ZoneStanding, ZoneStandingsRow, DraftState } from '@drxft/shared'
 import { ROLE_LABELS, ROLE_COLORS, type PlayerRole } from '@drxft/shared'
-import { FaceitLevelBadge, FaceitRankingBadge } from '../components/FaceitBadge'
+import { FaceitLevelBadge } from '../components/FaceitBadge'
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -1126,7 +1126,7 @@ function DraftPlayerSlot({
       <div className="shrink-0 flex items-center gap-1">
         {player.faceitLevel && (
           isTopRanked
-            ? <FaceitRankingBadge ranking={player.faceitRanking!} />
+            ? <span className="text-xs font-bold text-brand-400">#{player.faceitRanking}</span>
             : <FaceitLevelBadge level={player.faceitLevel} size="sm" />
         )}
         {isCaptain && <span className="text-[9px] text-brand-400 font-bold uppercase">CAP</span>}
@@ -2102,7 +2102,7 @@ function LiveDraftRoom({
                     <div className="flex items-center gap-1 justify-center flex-wrap">
                       {player.faceitLevel && (
                         isTopRanked
-                          ? <FaceitRankingBadge ranking={player.faceitRanking!} />
+                          ? <span className="text-[10px] font-bold text-brand-400">#{player.faceitRanking}</span>
                           : <FaceitLevelBadge level={player.faceitLevel} size="sm" />
                       )}
                       {player.faceitElo && (

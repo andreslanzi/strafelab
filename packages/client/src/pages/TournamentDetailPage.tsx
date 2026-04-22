@@ -3,7 +3,7 @@ import { useParams, Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
 import { useAuth } from '../hooks/useAuth'
-import { FaceitLevelBadge, FaceitRankingBadge } from '../components/FaceitBadge'
+import { FaceitLevelBadge } from '../components/FaceitBadge'
 import { SteamLoginButton } from '../components/SteamLoginButton'
 
 const FORMAT_LABELS: Record<string, string> = { BO1: 'BO1', BO3: 'BO3', BO5: 'BO5' }
@@ -414,7 +414,7 @@ function DraftPlayerCard({ reg, tournamentId, isAdmin }: { reg: RegistrationWith
         {reg.status === 'WAITLISTED' && <p className="text-xs text-yellow-500">Lista de espera</p>}
       </div>
       {reg.user.faceitRanking != null && reg.user.faceitRanking <= 1000 ? (
-        <FaceitRankingBadge ranking={reg.user.faceitRanking} />
+        <span className="text-xs font-bold text-brand-400">#{reg.user.faceitRanking}</span>
       ) : reg.user.faceitLevel ? (
         <FaceitLevelBadge level={reg.user.faceitLevel} size="sm" />
       ) : null}

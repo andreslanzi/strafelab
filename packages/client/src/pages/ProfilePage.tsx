@@ -4,7 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
 import axios from 'axios'
 import { useAuth } from '../hooks/useAuth'
-import { FaceitLevelBadge, FaceitRankingBadge, FACEIT_LEVEL_COLORS } from '../components/FaceitBadge'
+import { FaceitLevelBadge, FACEIT_LEVEL_COLORS } from '../components/FaceitBadge'
 import { PLAYER_ROLES, ROLE_LABELS, ROLE_COLORS, type PlayerRole } from '@drxft/shared'
 import { SteamLoginButton } from '../components/SteamLoginButton'
 
@@ -425,14 +425,7 @@ export function ProfilePage() {
             <div className="grid grid-cols-4 sm:grid-cols-7 gap-2">
               <CoreStat label="Nivel" value={profile.faceitLevel ?? '—'} color={levelColor ?? undefined} />
               <CoreStat label="ELO" value={profile.faceitElo?.toLocaleString() ?? '—'} color={levelColor ?? undefined} />
-              {profile.faceitRanking && profile.faceitRanking <= 1000 ? (
-                <div className="bg-slate-800 rounded-lg px-3 py-2.5 flex flex-col items-center justify-center gap-1">
-                  <span className="text-xs text-slate-400 font-medium">Rank SA</span>
-                  <FaceitRankingBadge ranking={profile.faceitRanking} />
-                </div>
-              ) : (
-                <CoreStat label="Rank SA" value={profile.faceitRanking ? `#${profile.faceitRanking.toLocaleString()}` : '—'} />
-              )}
+              <CoreStat label="Rank SA" value={profile.faceitRanking ? `#${profile.faceitRanking.toLocaleString()}` : '—'} />
               <CoreStat label="K/D" value={profile.kd?.toFixed(2) ?? '—'} />
               <CoreStat label="Victorias" value={profile.winRate ? `${profile.winRate}%` : '—'} />
               <CoreStat label="HS%" value={profile.hsPercent ? `${profile.hsPercent}%` : '—'} />
