@@ -2098,7 +2098,7 @@ function LiveDraftRoom({
                   }`}
                 >
                   {/* Left: avatar + name + roles */}
-                  <div className="flex flex-col items-center justify-center gap-1 px-2.5 py-2.5 bg-slate-800/50 w-[90px] shrink-0 border-r border-slate-700/40">
+                  <div className="flex flex-col items-center justify-center gap-1 px-2 py-2.5 bg-slate-800/50 w-[110px] shrink-0 border-r border-slate-700/40">
                     {player.steamAvatar
                       ? <img src={player.steamAvatar} className="w-9 h-9 rounded-full ring-1 ring-slate-600" alt="" />
                       : <div className="w-9 h-9 rounded-full bg-slate-700" />
@@ -2107,14 +2107,14 @@ function LiveDraftRoom({
                       {player.faceitNickname || player.steamUsername}
                     </p>
                     {(player.primaryRole || player.secondaryRole) && (
-                      <div className="flex gap-1 flex-wrap justify-center mt-0.5">
+                      <div className="flex gap-1 flex-nowrap justify-center mt-0.5">
                         {player.primaryRole && (
-                          <span className={`text-[9px] px-1.5 py-0 rounded-full border font-medium leading-tight ${ROLE_COLORS[player.primaryRole as PlayerRole]}`}>
+                          <span className={`text-[9px] px-1.5 py-0 rounded-full border font-medium leading-tight whitespace-nowrap ${ROLE_COLORS[player.primaryRole as PlayerRole]}`}>
                             {ROLE_LABELS[player.primaryRole as PlayerRole]}
                           </span>
                         )}
                         {player.secondaryRole && (
-                          <span className={`text-[9px] px-1.5 py-0 rounded-full border font-medium leading-tight opacity-60 ${ROLE_COLORS[player.secondaryRole as PlayerRole]}`}>
+                          <span className={`text-[9px] px-1.5 py-0 rounded-full border font-medium leading-tight whitespace-nowrap opacity-60 ${ROLE_COLORS[player.secondaryRole as PlayerRole]}`}>
                             {ROLE_LABELS[player.secondaryRole as PlayerRole]}
                           </span>
                         )}
