@@ -20,13 +20,13 @@ const GAUGE_D = 'M 8.5 27.5 A 13.5 13.5 0 1 1 27.5 27.5'
 interface FaceitLevelBadgeProps {
   level: number
   elo?: number | null
-  size?: 'sm' | 'md' | 'lg'
+  size?: 'xs' | 'sm' | 'md' | 'lg'
   ranking?: boolean
 }
 
 export function FaceitLevelBadge({ level, elo, size = 'md', ranking = false }: FaceitLevelBadgeProps) {
   const color = FACEIT_LEVEL_COLORS[level] ?? '#CCCCCC'
-  const dims = { sm: 28, md: 36, lg: 48 }[size]
+  const dims = { xs: 22, sm: 28, md: 36, lg: 48 }[size]
   // font size in SVG units (viewBox is 36×36, scales with dims)
   const fontSize = level === 10 ? 12 : 14
 

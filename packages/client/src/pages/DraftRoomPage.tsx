@@ -2090,7 +2090,7 @@ function LiveDraftRoom({
                       : 'border-slate-700/50 cursor-default opacity-60'
                   }`}
                 >
-                  {/* Left: avatar + name + level + elo */}
+                  {/* Left: avatar + name + level + elo + roles */}
                   <div className="flex flex-col items-center justify-center gap-1 px-2.5 py-2.5 bg-slate-800/50 w-[100px] shrink-0 border-r border-slate-700/40">
                     {player.steamAvatar
                       ? <img src={player.steamAvatar} className="w-9 h-9 rounded-full ring-1 ring-slate-600" alt="" />
@@ -2103,28 +2103,14 @@ function LiveDraftRoom({
                       {player.faceitLevel && (
                         isTopRanked
                           ? <span className="text-[10px] font-bold text-brand-400">#{player.faceitRanking}</span>
-                          : <FaceitLevelBadge level={player.faceitLevel} size="sm" />
+                          : <FaceitLevelBadge level={player.faceitLevel} size="xs" />
                       )}
                       {player.faceitElo && (
                         <span className="text-[10px] font-mono font-bold text-brand-300">{player.faceitElo}</span>
                       )}
                     </div>
-                  </div>
-
-                  {/* Right: stats grid + role pills */}
-                  <div className="flex-1 flex flex-col justify-center gap-1.5 px-3 py-2.5">
-                    <div className="grid grid-cols-3 gap-x-2 gap-y-2">
-                      {statCells.map(({ label, value }) => (
-                        <div key={label}>
-                          <p className="text-[13px] font-bold text-slate-100 leading-none">{value}</p>
-                          <p className="text-[8px] text-slate-500 mt-0.5 leading-none uppercase tracking-wide">{label}</p>
-                        </div>
-                      ))}
-                    </div>
                     {(player.primaryRole || player.secondaryRole) && (
-                      <>
-                      <p className="text-[8px] text-slate-500 mt-0.5 leading-none uppercase tracking-wide mt-4">Roles</p>
-                      <div className="flex gap-1 flex-wrap">
+                      <div className="flex gap-1 flex-wrap justify-center mt-0.5">
                         {player.primaryRole && (
                           <span className={`text-[9px] px-1.5 py-0 rounded-full border font-medium leading-tight ${ROLE_COLORS[player.primaryRole as PlayerRole]}`}>
                             {ROLE_LABELS[player.primaryRole as PlayerRole]}
@@ -2136,8 +2122,19 @@ function LiveDraftRoom({
                           </span>
                         )}
                       </div>
-                      </>
                     )}
+                  </div>
+
+                  {/* Right: stats grid — label on top, value below, centered */}
+                  <div className="flex-1 flex flex-col justify-center px-3 py-2.5">
+                    <div className="grid grid-cols-3 gap-x-2 gap-y-2">
+                      {statCells.map(({ label, value }) => (
+                        <div key={label} className="flex flex-col items-center text-center">
+                          <p className="text-[8px] text-slate-500 leading-none uppercase tracking-wide">{label}</p>
+                          <p className="text-[13px] font-bold text-slate-100 leading-none mt-0.5">{value}</p>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </button>
               )
