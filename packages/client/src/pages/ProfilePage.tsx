@@ -421,55 +421,27 @@ export function ProfilePage() {
           </p>
         ) : (
           <>
-            {/* Level + Ranking highlight row */}
-            {/* <div className="flex items-center gap-6 py-2">
-              {profile.faceitRanking && (
-                <FaceitRankingBadge
-                  ranking={profile.faceitRanking}
-                  elo={profile.faceitElo}
-                />
-              )}
-              {profile.faceitLevel && (
-                <FaceitLevelBadge
-                  level={profile.faceitLevel}
-                  elo={profile.faceitElo}
-                  size="lg"
-                  ranking={profile.faceitRanking}
-                />
-              )}
-            </div> */}
-
-            {/* Core stats highlight */}
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">General</h3>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 grid-auto-rows-[6rem]">
-              <StatCard
-                label="Nivel"
-                value={profile.faceitLevel ?? '—'}
-                color={levelColor ?? undefined}
-              />
-              <StatCard label="ELO" value={profile.faceitElo?.toLocaleString() ?? '—'} color={levelColor ?? undefined} />
-
-              {/* RANK (SA) — badge variant for top 1000, plain text otherwise */}
+            {/* Core stats — compact horizontal strip */}
+            <div className="grid grid-cols-4 sm:grid-cols-7 gap-2">
+              <CoreStat label="Nivel" value={profile.faceitLevel ?? '—'} color={levelColor ?? undefined} />
+              <CoreStat label="ELO" value={profile.faceitElo?.toLocaleString() ?? '—'} color={levelColor ?? undefined} />
               {profile.faceitRanking && profile.faceitRanking <= 1000 ? (
-                <div className="bg-slate-800 rounded-lg p-3 flex flex-col items-center justify-center gap-1 h-full min-h-[6rem] min-w-[5.5rem]">
+                <div className="bg-slate-800 rounded-lg px-3 py-2.5 flex flex-col items-center justify-center gap-1">
+                  <span className="text-xs text-slate-400 font-medium">Rank SA</span>
                   <FaceitRankingBadge ranking={profile.faceitRanking} />
                 </div>
               ) : (
-                <StatCard
-                  label="RANK (SA)"
-                  value={profile.faceitRanking ? `#${profile.faceitRanking.toLocaleString()}` : '—'}
-                />
+                <CoreStat label="Rank SA" value={profile.faceitRanking ? `#${profile.faceitRanking.toLocaleString()}` : '—'} />
               )}
-
-              <StatCard label="K/D" value={profile.kd?.toFixed(2) ?? '—'} />
-              <StatCard label="% Victorias" value={profile.winRate ? `${profile.winRate}%` : '—'} />
-              <StatCard label="HS%" value={profile.hsPercent ? `${profile.hsPercent}%` : '—'} />
-              <StatCard label="ADR" value={profile.adr?.toFixed(1) ?? '—'} />
+              <CoreStat label="K/D" value={profile.kd?.toFixed(2) ?? '—'} />
+              <CoreStat label="Victorias" value={profile.winRate ? `${profile.winRate}%` : '—'} />
+              <CoreStat label="HS%" value={profile.hsPercent ? `${profile.hsPercent}%` : '—'} />
+              <CoreStat label="ADR" value={profile.adr?.toFixed(1) ?? '—'} />
             </div>
 
-            {/* Categorized lifetime stats */}
+            {/* Categorized lifetime stats — list layout */}
             {profile.faceitStats && (
-              <div className="space-y-4 pt-2 border-t border-slate-700">
+              <div className="space-y-5 pt-3 border-t border-slate-700/60">
                 {STAT_CATEGORIES.map(category => {
                   const available = category.stats.filter(
                     def => profile.faceitStats![def.key] != null
@@ -480,14 +452,21 @@ export function ProfilePage() {
                       <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
                         {category.title}
                       </h3>
-                      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 grid-auto-rows-[6rem]">
-                        {available.map(def => (
-                          <StatCard
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8">
+                        {available.map((def, i) => (
+                          <div
                             key={def.key}
-                            label={def.label}
-                            value={formatStatValue(profile.faceitStats![def.key], def)}
-                            small
-                          />
+                            className={`flex justify-between items-center py-2 ${
+                              i < available.length - 1 || available.length % 2 === 0
+                                ? 'border-b border-slate-700/50'
+                                : ''
+                            }`}
+                          >
+                            <span className="text-sm text-slate-300">{def.label}</span>
+                            <span className="text-sm font-bold tabular-nums text-white">
+                              {formatStatValue(profile.faceitStats![def.key], def)}
+                            </span>
+                          </div>
                         ))}
                       </div>
                     </div>
@@ -523,28 +502,25 @@ export function ProfilePage() {
   )
 }
 
-function StatCard({
+// Compact stat tile used in the core stats row
+function CoreStat({
   label,
   value,
   color,
-  small = false,
 }: {
   label: string
   value: string | number
   color?: string
-  small?: boolean
 }) {
   return (
-    <div className="bg-slate-800 rounded-lg p-3 text-center h-full min-h-[6rem] min-w-[5.5rem] flex flex-col items-center">
-      <div className="h-8 flex items-end justify-center">
-        <div
-          className={`font-bold tabular-nums ${small ? 'text-base' : 'text-xl'}`}
-          style={{ color: color ?? '#f1f5f9' }}
-        >
-          {value}
-        </div>
-      </div>
-      <div className="text-xs text-slate-500 mt-0.5 leading-tight">{label}</div>
+    <div className="bg-slate-800 rounded-lg px-3 py-2.5 flex flex-col items-center justify-center text-center">
+      <span className="text-xs font-medium text-slate-400 mb-1 leading-tight">{label}</span>
+      <span
+        className="text-lg font-bold tabular-nums leading-none"
+        style={{ color: color ?? '#f1f5f9' }}
+      >
+        {value}
+      </span>
     </div>
   )
 }
