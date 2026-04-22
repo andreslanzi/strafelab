@@ -10,30 +10,31 @@ import { SteamLoginButton } from '../components/SteamLoginButton'
 
 // ── Stat categories sourced from FACEIT lifetime stats keys ──────────────────
 
-type StatDef = { key: string; label: string; suffix?: string; decimals?: number }
+// scale: 100 → multiply raw decimal (0–1) by 100 before displaying as %
+type StatDef = { key: string; label: string; suffix?: string; decimals?: number; scale?: number }
 
 const STAT_CATEGORIES: { title: string; stats: StatDef[] }[] = [
   {
     title: 'Entrada y Clutch',
     stats: [
-      { key: 'Entry Success Rate', label: 'Entry Success Rate', suffix: '%', decimals: 1 },
-      { key: '1v1 Win Rate', label: '1v1 Win Rate', suffix: '%', decimals: 1 },
-      { key: '1v2 Win Rate', label: '1v2 Win Rate', suffix: '%', decimals: 1 },
+      { key: 'Entry Success Rate', label: 'Entry Success Rate', suffix: '%', decimals: 1, scale: 100 },
+      { key: '1v1 Win Rate', label: '1v1 Win Rate', suffix: '%', decimals: 1, scale: 100 },
+      { key: '1v2 Win Rate', label: '1v2 Win Rate', suffix: '%', decimals: 1, scale: 100 },
     ],
   },
   {
     title: 'Utilidad',
     stats: [
       { key: 'Utility Dmg per Round', label: 'Utility Dmg per Round', decimals: 1 },
-      { key: 'Utility Success Rate', label: 'Utility Success Rate', suffix: '%', decimals: 1 },
-      { key: 'Utility Dmg Success Rate', label: 'Utility Dmg Success Rate', suffix: '%', decimals: 1 },
+      { key: 'Utility Success Rate', label: 'Utility Success Rate', suffix: '%', decimals: 1, scale: 100 },
+      { key: 'Utility Dmg Success Rate', label: 'Utility Dmg Success Rate', suffix: '%', decimals: 1, scale: 100 },
       { key: 'Utility Usage per Round', label: 'Utility Usage per Round', decimals: 2 },
     ],
   },
   {
     title: 'Flash',
     stats: [
-      { key: 'Flash Success Rate', label: 'Flash Success Rate', suffix: '%', decimals: 1 },
+      { key: 'Flash Success Rate', label: 'Flash Success Rate', suffix: '%', decimals: 1, scale: 100 },
       { key: 'Flashes per Round', label: 'Flashes per Round', decimals: 2 },
       { key: 'Enemies Flashed per Round', label: 'Enemies Flashed per Round', decimals: 2 },
     ],
@@ -41,7 +42,7 @@ const STAT_CATEGORIES: { title: string; stats: StatDef[] }[] = [
   {
     title: 'Sniper',
     stats: [
-      { key: 'Sniper Kill Rate', label: 'Sniper Kill Rate', suffix: '%', decimals: 1 },
+      { key: 'Sniper Kill Rate', label: 'Sniper Kill Rate', suffix: '%', decimals: 1, scale: 100 },
       { key: 'Sniper Kill Rate per Round', label: 'Sniper Kill Rate per Round', decimals: 2 },
     ],
   },
@@ -50,7 +51,8 @@ const STAT_CATEGORIES: { title: string; stats: StatDef[] }[] = [
 function formatStatValue(raw: string | number, def: StatDef): string {
   const num = typeof raw === 'number' ? raw : parseFloat(String(raw))
   if (isNaN(num)) return String(raw)
-  const formatted = def.decimals != null ? num.toFixed(def.decimals) : String(raw)
+  const scaled = def.scale ? num * def.scale : num
+  const formatted = def.decimals != null ? scaled.toFixed(def.decimals) : String(scaled)
   return def.suffix ? `${formatted}${def.suffix}` : formatted
 }
 
