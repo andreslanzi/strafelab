@@ -1111,10 +1111,6 @@ function DraftPlayerSlot({
 
   return (
     <div className={`flex items-center gap-2 p-1.5 rounded-md ${isCaptain ? 'bg-brand-900/30' : 'bg-slate-800/50'}`}>
-      {player.steamAvatar
-        ? <img src={player.steamAvatar} className="w-6 h-6 rounded-full shrink-0" alt="" />
-        : <div className="w-6 h-6 rounded-full bg-slate-700 shrink-0" />
-      }
       <div className="min-w-0 flex-1">
         <p className="text-[11px] font-medium text-slate-200 truncate leading-tight">{player.steamUsername}</p>
         {player.primaryRole && (
@@ -2090,8 +2086,8 @@ function LiveDraftRoom({
                       : 'border-slate-700/50 cursor-default opacity-60'
                   }`}
                 >
-                  {/* Left: avatar + name + level + elo + roles */}
-                  <div className="flex flex-col items-center justify-center gap-1 px-2.5 py-2.5 bg-slate-800/50 w-[100px] shrink-0 border-r border-slate-700/40">
+                  {/* Left: avatar + name + roles */}
+                  <div className="flex flex-col items-center justify-center gap-1 px-2.5 py-2.5 bg-slate-800/50 w-[90px] shrink-0 border-r border-slate-700/40">
                     {player.steamAvatar
                       ? <img src={player.steamAvatar} className="w-9 h-9 rounded-full ring-1 ring-slate-600" alt="" />
                       : <div className="w-9 h-9 rounded-full bg-slate-700" />
@@ -2099,16 +2095,6 @@ function LiveDraftRoom({
                     <p className="text-[10px] font-semibold text-slate-200 text-center w-full truncate leading-none px-1 mt-0.5">
                       {player.faceitNickname || player.steamUsername}
                     </p>
-                    <div className="flex items-center gap-1 justify-center flex-wrap">
-                      {player.faceitLevel && (
-                        isTopRanked
-                          ? <span className="text-[10px] font-bold text-brand-400">#{player.faceitRanking}</span>
-                          : <FaceitLevelBadge level={player.faceitLevel} size="xs" />
-                      )}
-                      {player.faceitElo && (
-                        <span className="text-[10px] font-mono font-bold text-brand-300">{player.faceitElo}</span>
-                      )}
-                    </div>
                     {(player.primaryRole || player.secondaryRole) && (
                       <div className="flex gap-1 flex-wrap justify-center mt-0.5">
                         {player.primaryRole && (
@@ -2125,9 +2111,23 @@ function LiveDraftRoom({
                     )}
                   </div>
 
-                  {/* Right: stats grid — label on top, value below, centered */}
-                  <div className="flex-1 flex flex-col justify-center px-3 py-2.5">
-                    <div className="grid grid-cols-3 gap-x-2 gap-y-2">
+                  {/* Right: level + elo row, then stats grid */}
+                  <div className="flex-1 flex flex-col justify-center gap-2 px-3 py-2.5">
+                    {/* Level + ELO */}
+                    {(player.faceitLevel || player.faceitElo) && (
+                      <div className="flex items-center justify-center gap-1.5">
+                        {player.faceitLevel && (
+                          isTopRanked
+                            ? <span className="text-[10px] font-bold text-brand-400">#{player.faceitRanking}</span>
+                            : <FaceitLevelBadge level={player.faceitLevel} size="xs" />
+                        )}
+                        {player.faceitElo && (
+                          <span className="text-[10px] font-mono font-bold text-brand-300">{player.faceitElo}</span>
+                        )}
+                      </div>
+                    )}
+                    {/* Stats */}
+                    <div className="grid grid-cols-3 gap-x-3 gap-y-3">
                       {statCells.map(({ label, value }) => (
                         <div key={label} className="flex flex-col items-center text-center">
                           <p className="text-[8px] text-slate-500 leading-none uppercase tracking-wide">{label}</p>
