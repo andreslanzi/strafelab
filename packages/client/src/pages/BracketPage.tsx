@@ -69,6 +69,10 @@ export function BracketPage() {
           </div>
         </div>
 
+        {tournament?.status === 'COMPLETED' && (tournament as any).winners?.length > 0 && (
+          <TrophyBanner tournament={tournament as any} />
+        )}
+
         {activeTab === 'stats'
           ? <PlayerStatsTable stats={playerStats} />
           : <>
@@ -125,6 +129,10 @@ export function BracketPage() {
           ))}
         </div>
       </div>
+
+      {tournament?.status === 'COMPLETED' && (tournament as any).winners?.length > 0 && (
+        <TrophyBanner tournament={tournament as any} />
+      )}
 
       {activeTab === 'stats' && (
         <PlayerStatsTable stats={playerStats} />
@@ -217,6 +225,46 @@ export function BracketPage() {
         </section>
       )}
       </>}
+    </div>
+  )
+}
+
+function TrophyBanner({ tournament }: { tournament: any }) {
+  return (
+    <div className="rounded-xl border border-yellow-600/30 bg-gradient-to-br from-yellow-900/20 to-transparent overflow-hidden p-5 flex items-center gap-6">
+      {tournament.trophyImageUrl && (
+        <img
+          src={tournament.trophyImageUrl}
+          alt="Trofeo"
+          className="w-24 h-24 object-contain shrink-0 drop-shadow-xl"
+        />
+      )}
+      <div className="flex-1 min-w-0">
+        <p className="text-xs font-semibold uppercase tracking-widest text-yellow-500/80 mb-2">🏆 Campeón</p>
+        <div className="flex flex-wrap gap-2 mb-3">
+          {tournament.winners.map((w: any) => (
+            <div key={w.steamUsername} className="flex items-center gap-2">
+              {w.steamAvatar && (
+                <img src={w.steamAvatar} className="w-7 h-7 rounded-full ring-2 ring-yellow-500/40" alt="" />
+              )}
+              <span className="font-semibold text-yellow-300">{w.steamUsername}</span>
+            </div>
+          ))}
+        </div>
+        {tournament.runnerUp?.length > 0 && (
+          <div className="flex items-center flex-wrap gap-2">
+            <span className="text-[10px] text-slate-500 uppercase tracking-wider">Subcampeón</span>
+            {tournament.runnerUp.map((u: any) => (
+              <div key={u.steamUsername} className="flex items-center gap-1.5">
+                {u.steamAvatar && (
+                  <img src={u.steamAvatar} className="w-5 h-5 rounded-full opacity-60" alt="" />
+                )}
+                <span className="text-sm text-slate-400">{u.steamUsername}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   )
 }

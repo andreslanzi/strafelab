@@ -83,7 +83,19 @@ tournamentsRouter.get('/:id', optionalAuth, async (req: AuthRequest, res: Respon
     orderBy: [{ status: 'asc' }, { registeredAt: 'asc' }],
   })
 
-  res.json({ ...tournament, confirmedCount, waitlistedCount, myRegistration, registrations })
+  // Include winner/runner-up data for completed tournaments
+  let winners: { steamUsername: string; steamAvatar: string | null }[] = []
+  let runnerUp: { steamUsername: string; steamAvatar: string | null }[] = []
+  if (tournament.status === 'COMPLETED') {
+    const medals = await prisma.medal.findMany({
+      where: { tournamentId: tournament.id },
+      include: { user: { select: { steamUsername: true, steamAvatar: true } } },
+    })
+    winners = medals.filter(m => m.placement === 1).map(m => m.user)
+    runnerUp = medals.filter(m => m.placement === 2).map(m => m.user)
+  }
+
+  res.json({ ...tournament, confirmedCount, waitlistedCount, myRegistration, registrations, winners, runnerUp })
 })
 
 // POST /api/tournaments — create [ADMIN]

@@ -69,11 +69,20 @@ export function TournamentDetailPage() {
   return (
     <div className="space-y-6 max-w-3xl">
       <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold">{tournament.name}</h1>
-          <p className="text-slate-400 mt-1">
-            {formatLabel} — {bracketLabel}
-          </p>
+        <div className="flex items-center gap-4">
+          {tournament.trophyImageUrl && (
+            <img
+              src={tournament.trophyImageUrl}
+              alt="Trofeo"
+              className="w-16 h-16 object-contain shrink-0 drop-shadow-lg"
+            />
+          )}
+          <div>
+            <h1 className="text-3xl font-bold">{tournament.name}</h1>
+            <p className="text-slate-400 mt-1">
+              {formatLabel} — {bracketLabel}
+            </p>
+          </div>
         </div>
         <div className="shrink-0 flex gap-2">
           {tournament.status === 'DRAFT' && (
@@ -108,6 +117,47 @@ export function TournamentDetailPage() {
           </div>
         ))}
       </div>
+
+      {/* Champion banner — only when completed */}
+      {tournament.status === 'COMPLETED' && tournament.winners?.length > 0 && (
+        <div className="card overflow-hidden border-yellow-600/30 bg-gradient-to-br from-yellow-900/20 to-transparent">
+          <div className="flex items-center gap-5">
+            {tournament.trophyImageUrl && (
+              <img
+                src={tournament.trophyImageUrl}
+                alt="Trofeo"
+                className="w-24 h-24 object-contain shrink-0 drop-shadow-xl"
+              />
+            )}
+            <div className="flex-1 min-w-0">
+              <p className="text-xs font-semibold uppercase tracking-widest text-yellow-500/80 mb-1">Campeón</p>
+              <div className="flex flex-wrap gap-2">
+                {tournament.winners.map((w: any) => (
+                  <div key={w.steamUsername} className="flex items-center gap-1.5">
+                    {w.steamAvatar && (
+                      <img src={w.steamAvatar} className="w-6 h-6 rounded-full ring-1 ring-yellow-600/40" alt="" />
+                    )}
+                    <span className="text-sm font-semibold text-yellow-300">{w.steamUsername}</span>
+                  </div>
+                ))}
+              </div>
+              {tournament.runnerUp?.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <span className="text-[10px] text-slate-500 uppercase tracking-wider self-center">Subcampeón</span>
+                  {tournament.runnerUp.map((u: any) => (
+                    <div key={u.steamUsername} className="flex items-center gap-1">
+                      {u.steamAvatar && (
+                        <img src={u.steamAvatar} className="w-4 h-4 rounded-full opacity-70" alt="" />
+                      )}
+                      <span className="text-xs text-slate-400">{u.steamUsername}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Lista de inscriptos */}
       {tournament.registrations && tournament.registrations.length > 0 && (
