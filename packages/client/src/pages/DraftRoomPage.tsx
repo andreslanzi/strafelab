@@ -1125,7 +1125,6 @@ function DraftPlayerSlot({
             ? <span className="text-xs font-bold" style={{ color: '#AA1111' }}>#{player.faceitRanking}</span>
             : <FaceitLevelBadge level={player.faceitLevel} size="sm" />
         )}
-        {isCaptain && <span className="text-[9px] text-brand-400 font-bold uppercase">CAP</span>}
       </div>
     </div>
   )
