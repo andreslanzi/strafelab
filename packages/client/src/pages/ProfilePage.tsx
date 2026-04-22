@@ -90,10 +90,13 @@ export function ProfilePage() {
     },
   })
 
+  const MP_FEE_RATE = 0.0799 // ~8%: MercadoPago 5.99% + IVA 21% sobre la comisión
   const [rechargeOpen, setRechargeOpen] = useState(false)
   const [rechargeRaw, setRechargeRaw] = useState('1000') // string so user can type freely
   const rechargeAmount = Number(rechargeRaw) || 0
   const rechargeValid = rechargeAmount >= 100 && rechargeAmount <= 50000
+  const grossAmount = rechargeValid ? Math.ceil(rechargeAmount / (1 - MP_FEE_RATE)) : 0
+  const feeAmount = grossAmount - rechargeAmount
   const [tradeUrlInput, setTradeUrlInput] = useState<string | null>(null)
 
   const rechargeMutation = useMutation({
@@ -212,6 +215,27 @@ export function ProfilePage() {
               </div>
             </div>
 
+            {/* Fee breakdown */}
+            {rechargeValid && (
+              <div className="rounded-xl border border-slate-700 bg-slate-800/60 text-sm divide-y divide-slate-700">
+                <div className="flex justify-between items-center px-4 py-2.5">
+                  <span className="text-slate-300">🪙 {rechargeAmount.toLocaleString()} coins</span>
+                  <span className="text-slate-300">${rechargeAmount.toLocaleString()}</span>
+                </div>
+                <div className="flex justify-between items-center px-4 py-2.5 text-xs">
+                  <span className="text-slate-500">
+                    Cargo MercadoPago (~8%)
+                    <span className="block text-slate-600">Comisión de la plataforma de pagos</span>
+                  </span>
+                  <span className="text-slate-500">+${feeAmount.toLocaleString()}</span>
+                </div>
+                <div className="flex justify-between items-center px-4 py-2.5 font-semibold">
+                  <span className="text-slate-100">Total a pagar</span>
+                  <span className="text-white">${grossAmount.toLocaleString()} ARS</span>
+                </div>
+              </div>
+            )}
+
             {rechargeMutation.isError && (
               <p className="text-xs text-red-400">{(rechargeMutation.error as any)?.response?.data?.error ?? 'Error'}</p>
             )}
@@ -221,7 +245,7 @@ export function ProfilePage() {
                 disabled={rechargeMutation.isPending || !rechargeValid}
                 className="flex-1 btn-primary text-sm disabled:opacity-50"
               >
-                {rechargeMutation.isPending ? 'Redirigiendo...' : 'Pagar con MercadoPago'}
+                {rechargeMutation.isPending ? 'Redirigiendo...' : `Pagar $${grossAmount.toLocaleString()} con MercadoPago`}
               </button>
               <button
                 onClick={() => setRechargeOpen(false)}

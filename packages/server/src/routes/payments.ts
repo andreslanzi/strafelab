@@ -8,6 +8,9 @@ export const paymentsRouter = Router()
 
 const MIN_AMOUNT = 100
 const MAX_AMOUNT = 50000
+// MercadoPago commission: 5.99% base + 21% IVA over the commission ≈ 7.25%
+// We use 7.99% to have a small buffer and avoid rounding losses
+const MP_FEE_RATE = 0.0799
 
 function getMpClient() {
   return new MercadoPagoConfig({
@@ -24,6 +27,9 @@ paymentsRouter.post('/create-preference', requireAuth, async (req: AuthRequest, 
   }
 
   const amount = Math.floor(amountARS)
+  // Gross up the charge so that after MP's commission we receive exactly `amount`
+  const grossAmount = Math.ceil(amount / (1 - MP_FEE_RATE))
+
   const user = await prisma.user.findUnique({ where: { id: req.userId! }, select: { steamUsername: true } })
   if (!user) return res.status(404).json({ error: 'Usuario no encontrado' })
 
@@ -39,7 +45,7 @@ paymentsRouter.post('/create-preference', requireAuth, async (req: AuthRequest, 
           id: 'coins',
           title: `Recarga de monedas — ${amount.toLocaleString()} coins`,
           quantity: 1,
-          unit_price: amount,
+          unit_price: grossAmount,   // user pays grossed-up amount
           currency_id: 'ARS',
         },
       ],
