@@ -2066,13 +2066,25 @@ function LiveDraftRoom({
                 kda = `${avgK}/${avgD}`
               }
 
-              const statCells = [
-                { label: 'Win Rate %', value: player.winRate   != null ? `${Number(player.winRate).toFixed(0)}%`   : '—' },
-                { label: 'K/D',   value: player.kd        != null ? Number(player.kd).toFixed(2)              : '—' },
-                { label: 'K/R',   value: kr ?? '—' },
-                { label: 'HS%',   value: player.hsPercent != null ? `${Number(player.hsPercent).toFixed(0)}%` : '—' },
-                { label: 'ADR',   value: player.adr       != null ? Number(player.adr).toFixed(1)             : '—' },
-                { label: 'K/D/A', value: kda ?? '—' },
+              const statCells: { label: string; value?: string; node?: React.ReactNode }[] = [
+                {
+                  label: 'Nivel',
+                  node: player.faceitLevel
+                    ? (isTopRanked
+                        ? <span className="text-[11px] font-bold" style={{ color: '#AA1111' }}>#{player.faceitRanking}</span>
+                        : <FaceitLevelBadge level={player.faceitLevel} size="xs" />)
+                    : <span className="text-[13px] font-bold text-slate-100">—</span>,
+                },
+                {
+                  label: 'ELO',
+                  value: player.faceitElo ? String(player.faceitElo) : '—',
+                },
+                { label: 'Win Rate', value: player.winRate   != null ? `${Number(player.winRate).toFixed(0)}%`   : '—' },
+                { label: 'K/D',      value: player.kd        != null ? Number(player.kd).toFixed(2)              : '—' },
+                { label: 'K/R',      value: kr ?? '—' },
+                { label: 'HS%',      value: player.hsPercent != null ? `${Number(player.hsPercent).toFixed(0)}%` : '—' },
+                { label: 'ADR',      value: player.adr       != null ? Number(player.adr).toFixed(1)             : '—' },
+                { label: 'K/D/A',    value: kda ?? '—' },
               ]
 
               return (
@@ -2130,27 +2142,15 @@ function LiveDraftRoom({
                     )}
                   </div>
 
-                  {/* Right: level + elo row, then stats grid */}
-                  <div className="flex-1 flex flex-col justify-center gap-2 px-3 py-2.5">
-                    {/* Level + ELO */}
-                    {(player.faceitLevel || player.faceitElo) && (
-                      <div className="flex items-center justify-center gap-1.5">
-                        {player.faceitLevel && (
-                          isTopRanked
-                            ? <span className="text-[10px] font-bold" style={{ color: '#AA1111' }}>#{player.faceitRanking}</span>
-                            : <FaceitLevelBadge level={player.faceitLevel} size="xs" />
-                        )}
-                        {player.faceitElo && (
-                          <span className="text-[10px] font-mono font-bold text-brand-300">{player.faceitElo}</span>
-                        )}
-                      </div>
-                    )}
-                    {/* Stats */}
-                    <div className="grid grid-cols-3 gap-x-3 gap-y-3">
-                      {statCells.map(({ label, value }) => (
+                  {/* Right: stats grid — Nivel + ELO first, then combat stats */}
+                  <div className="flex-1 flex flex-col justify-center px-3 py-2.5">
+                    <div className="grid grid-cols-3 gap-x-3 gap-y-2.5">
+                      {statCells.map(({ label, value, node }) => (
                         <div key={label} className="flex flex-col items-center text-center">
                           <p className="text-[8px] text-slate-500 leading-none uppercase tracking-wide">{label}</p>
-                          <p className="text-[13px] font-bold text-slate-100 leading-none mt-0.5">{value}</p>
+                          <div className="mt-0.5 flex items-center justify-center">
+                            {node ?? <p className="text-[13px] font-bold text-slate-100 leading-none">{value}</p>}
+                          </div>
                         </div>
                       ))}
                     </div>
