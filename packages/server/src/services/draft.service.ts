@@ -52,6 +52,10 @@ const PLAYER_SELECT = {
   hsPercent: true,
   adr: true,
   faceitStats: true,
+  medals: {
+    select: { id: true, tournamentName: true, placement: true, trophyImageUrl: true },
+    orderBy: { awardedAt: 'desc' as const },
+  },
 }
 
 export async function getDraftState(tournamentId: string): Promise<DraftState | null> {

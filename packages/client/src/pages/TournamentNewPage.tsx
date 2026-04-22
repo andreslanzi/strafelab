@@ -13,6 +13,7 @@ export function TournamentNewPage() {
 
   const [form, setForm] = useState({
     name: '',
+    trophyImageUrl: '',
     format: 'DRAFT' as TournamentFormat,
     type: 'GROUP_STAGE' as TournamentType,
     minPlayers: 10,
@@ -73,6 +74,27 @@ export function TournamentNewPage() {
       >
         <Field label="Nombre del torneo">
           <input className="input" value={form.name} onChange={e => set('name', e.target.value)} required />
+        </Field>
+
+        <Field label="Imagen del trofeo (URL)">
+          <input
+            type="url"
+            className="input"
+            placeholder="https://... (.png, .jpg, .webp)"
+            value={form.trophyImageUrl}
+            onChange={e => set('trophyImageUrl', e.target.value)}
+          />
+          {form.trophyImageUrl && (
+            <div className="mt-2 flex items-center gap-3">
+              <img
+                src={form.trophyImageUrl}
+                alt="Preview trofeo"
+                className="w-16 h-16 object-contain rounded-lg border border-slate-700 bg-slate-800 p-1"
+                onError={e => { (e.target as HTMLImageElement).style.display = 'none' }}
+              />
+              <span className="text-xs text-slate-500">Preview del trofeo</span>
+            </div>
+          )}
         </Field>
 
         {/* 1. Formato del torneo (DRAFT / PREMADE) — siempre visible */}

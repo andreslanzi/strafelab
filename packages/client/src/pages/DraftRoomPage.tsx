@@ -2108,6 +2108,26 @@ function LiveDraftRoom({
                         )}
                       </div>
                     )}
+                    {/* Trophies */}
+                    {player.medals && player.medals.length > 0 && (
+                      <div className="flex gap-0.5 flex-wrap justify-center mt-0.5">
+                        {player.medals.slice(0, 4).map(medal => (
+                          <div
+                            key={medal.id}
+                            title={`${medal.placement === 1 ? '🥇' : '🥈'} ${medal.tournamentName}`}
+                            className={`w-5 h-5 rounded flex items-center justify-center border ${
+                              medal.placement === 1 ? 'border-yellow-600/50 bg-yellow-900/30' : 'border-slate-500/40 bg-slate-700/30'
+                            }`}
+                          >
+                            {medal.trophyImageUrl ? (
+                              <img src={medal.trophyImageUrl} alt="" className="w-3.5 h-3.5 object-contain" />
+                            ) : (
+                              <span className="text-[9px]">{medal.placement === 1 ? '🏆' : '🥈'}</span>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
 
                   {/* Right: level + elo row, then stats grid */}

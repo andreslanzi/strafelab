@@ -5,7 +5,9 @@ export type DraftPlayer = Pick<UserProfile,
   'id' | 'steamId' | 'steamUsername' | 'steamAvatar' |
   'faceitLevel' | 'faceitElo' | 'faceitNickname' | 'faceitRanking' |
   'primaryRole' | 'secondaryRole' | 'kd' | 'winRate' | 'hsPercent' | 'adr' | 'faceitStats'
->
+> & {
+  medals?: { id: string; tournamentName: string; placement: 1 | 2; trophyImageUrl: string | null }[]
+}
 
 export interface DraftTeam {
   id: string

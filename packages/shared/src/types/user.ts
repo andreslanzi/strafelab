@@ -46,6 +46,7 @@ export interface Medal {
   id: string
   tournamentId: string
   tournamentName: string
+  trophyImageUrl: string | null
   placement: 1 | 2
   awardedAt: string
 }

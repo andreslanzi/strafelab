@@ -92,7 +92,7 @@ tournamentsRouter.post('/', requireAuth, requireAdmin, async (req: AuthRequest, 
     name, format, type, minPlayers, maxPlayers, coinsWinner, coinsRunnerUp,
     formatGroupStage, formatElimination, formatSemiFinal, formatFinal,
     registrationDeadline, swissWinsToAdvance, swissLossesToEliminate,
-    swissFormatRegular, swissFormatDeciding,
+    swissFormatRegular, swissFormatDeciding, trophyImageUrl,
   } = req.body
 
   const isSwiss = type === 'SWISS'
@@ -107,6 +107,7 @@ tournamentsRouter.post('/', requireAuth, requireAdmin, async (req: AuthRequest, 
   const tournament = await prisma.tournament.create({
     data: {
       name,
+      trophyImageUrl: trophyImageUrl?.trim() || null,
       format: format || 'DRAFT',
       type,
       minPlayers,
@@ -363,6 +364,7 @@ tournamentsRouter.post('/:id/close', requireAuth, requireAdmin, async (req: Auth
         userId,
         tournamentId: tournament.id,
         tournamentName: tournament.name,
+        trophyImageUrl: tournament.trophyImageUrl ?? null,
         placement: 1,
       })),
     }),
@@ -372,6 +374,7 @@ tournamentsRouter.post('/:id/close', requireAuth, requireAdmin, async (req: Auth
         userId,
         tournamentId: tournament.id,
         tournamentName: tournament.name,
+        trophyImageUrl: tournament.trophyImageUrl ?? null,
         placement: 2,
       })),
     }),

@@ -471,21 +471,39 @@ export function ProfilePage() {
         )}
       </div>
 
-      {/* Medals */}
+      {/* Trophy cabinet */}
       {profile.medals?.length > 0 && (
-        <div className="card space-y-3">
-          <h2 className="font-semibold text-slate-200">Medallas</h2>
-          <div className="flex flex-wrap gap-2">
+        <div className="card space-y-4">
+          <h2 className="font-semibold text-slate-200">Vitrina de Trofeos</h2>
+          <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-3">
             {profile.medals.map((medal: any) => (
-              <div
-                key={medal.id}
-                className={`px-3 py-1.5 rounded-full text-xs font-medium ${
+              <div key={medal.id} className="flex flex-col items-center gap-1.5 group">
+                <div className={`relative w-16 h-16 rounded-xl flex items-center justify-center border-2 transition-transform group-hover:scale-105 ${
                   medal.placement === 1
-                    ? 'bg-yellow-900 text-yellow-300 border border-yellow-700'
-                    : 'bg-slate-700 text-slate-300 border border-slate-600'
-                }`}
-              >
-                {medal.placement === 1 ? '🥇' : '🥈'} {medal.tournamentName}
+                    ? 'border-yellow-500/60 bg-yellow-900/20'
+                    : 'border-slate-500/40 bg-slate-700/30'
+                }`}>
+                  {medal.trophyImageUrl ? (
+                    <img
+                      src={medal.trophyImageUrl}
+                      alt={medal.tournamentName}
+                      className="w-12 h-12 object-contain"
+                    />
+                  ) : (
+                    <span className="text-3xl">{medal.placement === 1 ? '🏆' : '🥈'}</span>
+                  )}
+                  {/* Placement badge */}
+                  <span className={`absolute -top-1.5 -right-1.5 text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center ${
+                    medal.placement === 1
+                      ? 'bg-yellow-500 text-yellow-900'
+                      : 'bg-slate-500 text-white'
+                  }`}>
+                    {medal.placement === 1 ? '1' : '2'}
+                  </span>
+                </div>
+                <p className="text-[10px] text-slate-400 text-center leading-tight line-clamp-2 w-full px-0.5">
+                  {medal.tournamentName}
+                </p>
               </div>
             ))}
           </div>
