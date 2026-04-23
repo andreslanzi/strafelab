@@ -1392,10 +1392,12 @@ function CompletedMyTeamPanel({
                     href={`https://www.faceit.com/en/players/${p.faceitNickname}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="shrink-0 text-[10px] px-2.5 py-1 rounded bg-orange-600/20 text-orange-400 hover:bg-orange-600 hover:text-white transition-colors font-semibold"
+                    className="shrink-0 flex items-center justify-center w-[26px] h-[26px] rounded bg-slate-700 text-slate-400 hover:bg-orange-600/20 hover:text-orange-400 transition-colors"
                     title="Abrir perfil FACEIT"
                   >
-                    ↗
+                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+                    </svg>
                   </a>
                 </div>
               ) : (
