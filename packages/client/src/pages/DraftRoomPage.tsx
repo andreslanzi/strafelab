@@ -9,6 +9,19 @@ import type { Match, ZoneStanding, ZoneStandingsRow, DraftState } from '@drxft/s
 import { ROLE_LABELS, ROLE_COLORS, type PlayerRole } from '@drxft/shared'
 import { FaceitLevelBadge } from '../components/FaceitBadge'
 
+// ─── Tournament context banner ────────────────────────────────────────────────
+function TournamentBanner({ name, trophyImageUrl }: { name?: string; trophyImageUrl?: string | null }) {
+  if (!name) return null
+  return (
+    <div className="flex items-center gap-3 pb-1 border-b border-slate-700/50">
+      {trophyImageUrl && (
+        <img src={trophyImageUrl} alt="Trofeo" className="w-10 h-10 object-contain shrink-0 drop-shadow" />
+      )}
+      <span className="text-sm font-semibold text-slate-300 truncate">{name}</span>
+    </div>
+  )
+}
+
 // ─── Types ───────────────────────────────────────────────────────────────────
 
 type ZoneConfig = { teams: number; advancing: number }
@@ -2523,6 +2536,7 @@ export function DraftRoomPage() {
 
     return (
       <div className="space-y-4">
+        <TournamentBanner name={tournament?.name} trophyImageUrl={tournament?.trophyImageUrl} />
         <div className="flex items-center justify-between gap-3">
           <h1 className="text-2xl font-bold">{pageTitle}</h1>
           <div className="flex items-center gap-3">
@@ -2759,6 +2773,7 @@ export function DraftRoomPage() {
   if (isDraft) {
     return (
       <div className="space-y-4">
+        <TournamentBanner name={tournament?.name} trophyImageUrl={tournament?.trophyImageUrl} />
         <div className="flex items-center justify-between flex-wrap gap-2">
           <h1 className="text-2xl font-bold">🎙 Draft en Vivo</h1>
           <span className="text-sm px-3 py-1 rounded-full bg-yellow-900/40 text-yellow-300 border border-yellow-700/40">
@@ -2790,6 +2805,7 @@ export function DraftRoomPage() {
   if (!user?.isAdmin) {
     return (
       <div className="space-y-4">
+        <TournamentBanner name={tournament?.name} trophyImageUrl={tournament?.trophyImageUrl} />
         <h1 className="text-2xl font-bold">{pageTitle}</h1>
         <div className="card text-center py-16 text-slate-500">
           <p className="text-lg">Esperando al administrador...</p>
@@ -2804,6 +2820,7 @@ export function DraftRoomPage() {
 
   return (
     <div className="space-y-5">
+      <TournamentBanner name={tournament?.name} trophyImageUrl={tournament?.trophyImageUrl} />
       {/* Header */}
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">{pageTitle}</h1>
