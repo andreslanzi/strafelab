@@ -333,22 +333,38 @@ matchmakingRouter.post('/admin/poll', requireAuth, async (req: AuthRequest, res:
 
 // POST /api/matchmaking/admin/force-match — skip queue, instantly create a match between given users
 // Useful for testing the full flow without needing real queued players.
-// body: { mode, userIds: string[], autoAccept?: boolean }
+// body: { mode, userIds: string[], autoAccept?: boolean, vsBot?: boolean }
 //   mode       — SOLO_1V1 (2 users) | SOLO_5V5 | PREMADE_5V5 (10 users each)
 //   userIds    — list of real user IDs to include (must match mode count)
 //   autoAccept — if true, skip the accept phase and jump straight to IN_PROGRESS (coins deducted immediately)
+//   vsBot      — SOLO_1V1 only: provide just 1 userId and auto-fill opponent from any other user in DB
 matchmakingRouter.post('/admin/force-match', requireAuth, async (req: AuthRequest, res: Response) => {
   if (!req.isAdmin) return res.status(403).json({ error: 'Forbidden' })
 
-  const { mode, userIds, autoAccept = false } = req.body as {
+  const { mode, userIds: rawUserIds, autoAccept = false, vsBot = false } = req.body as {
     mode: QueueMode
     userIds: string[]
     autoAccept?: boolean
+    vsBot?: boolean
   }
 
   const VALID_MODES: QueueMode[] = ['SOLO_1V1', 'SOLO_5V5', 'PREMADE_5V5']
   if (!VALID_MODES.includes(mode))
     return res.status(400).json({ error: 'Modo inválido' })
+
+  // vsBot: auto-fill second slot with any other user in DB
+  let userIds = rawUserIds
+  if (vsBot && mode === 'SOLO_1V1') {
+    if (!rawUserIds || rawUserIds.length !== 1)
+      return res.status(400).json({ error: 'vsBot requiere exactamente 1 userId' })
+    const bot = await prisma.user.findFirst({
+      where: { id: { not: rawUserIds[0] } },
+      select: { id: true },
+      orderBy: { createdAt: 'asc' },
+    })
+    if (!bot) return res.status(400).json({ error: 'No hay otro usuario en la DB para usar como oponente' })
+    userIds = [rawUserIds[0], bot.id]
+  }
 
   const expectedCount = mode === 'SOLO_1V1' ? 2 : 10
   if (!Array.isArray(userIds) || userIds.length !== expectedCount)
