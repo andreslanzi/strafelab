@@ -59,8 +59,8 @@ passport.use(new SteamStrategy(
         })
       }
 
-      // Sync FACEIT data async (non-blocking)
-      faceitService.syncPlayer(steamId, user.id).catch(console.error)
+      // Sync FACEIT data on every login (force=true bypasses the 1h throttle)
+      faceitService.forceSyncPlayer(steamId, user.id).catch(console.error)
 
       done(null, user)
     } catch (err) {
