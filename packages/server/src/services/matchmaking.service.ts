@@ -511,8 +511,10 @@ export async function resolveFromFaceitWebhook(payload: any): Promise<boolean> {
     return false
   }
 
-  // Find an IN_PROGRESS match where participants overlap with found users
-  // For 1v1: need to match 2 participants; for 5v5: all 10 must match
+  // Find an IN_PROGRESS match where participants overlap with found users.
+  // Strategy: all identified users must be in the match. If the opponent is not
+  // registered on our platform (no faceitId in DB), we still resolve via partial
+  // match — as long as every DB-identified user belongs to the same match.
   const pendingMatches = await prisma.matchmakingMatch.findMany({
     where: { status: 'IN_PROGRESS' },
     include: { participants: { select: { userId: true, team: true } } },
@@ -522,13 +524,11 @@ export async function resolveFromFaceitWebhook(payload: any): Promise<boolean> {
   console.log('[FACEIT Webhook] Pending IN_PROGRESS matches:', pendingMatches.length)
 
   const targetMatch = pendingMatches.find(m => {
-    const participantIds = m.participants.map(p => p.userId).sort()
-    const incomingIds = [...userIds].sort()
-    // All webhook-matched users must be in the match AND all match participants must be in webhook
-    const allIncomingInMatch = incomingIds.every(id => participantIds.includes(id))
-    const allMatchInIncoming = participantIds.every(id => incomingIds.includes(id))
-    console.log(`[FACEIT Webhook] Match ${m.id}: participants=${participantIds.length}, matched=${incomingIds.length}, allInMatch=${allIncomingInMatch}, allMatchIn=${allMatchInIncoming}`)
-    return allIncomingInMatch && allMatchInIncoming
+    const participantIds = m.participants.map(p => p.userId)
+    // All DB-identified users must be participants in this match
+    const allIncomingInMatch = userIds.every(id => participantIds.includes(id))
+    console.log(`[FACEIT Webhook] Match ${m.id}: participants=${participantIds.length}, dbMatched=${userIds.length}, allInMatch=${allIncomingInMatch}`)
+    return allIncomingInMatch
   })
 
   console.log('[FACEIT Webhook] Target match found:', targetMatch?.id ?? 'none')
@@ -551,7 +551,23 @@ export async function resolveFromFaceitWebhook(payload: any): Promise<boolean> {
   }
 
   console.log('[FACEIT Webhook] Winner faction:', winnerFactionId, '| faction1Id:', faction1Id, '| faction2Id:', faction2Id)
-  const winnerTeam: 1 | 2 = winnerFactionId === faction1Id ? 1 : 2
+
+  // Map winner faction → our DB team number using the registered user's faceitId
+  // faction1Id won → find which DB team contains a player from faction1's roster
+  const winnerFaceitIds = winnerFactionId === faction1Id ? team1FaceitIds : team2FaceitIds
+  const winnerUser = users.find(u => winnerFaceitIds.includes(u.faceitId!))
+  let winnerTeam: 1 | 2
+  if (winnerUser) {
+    const winnerParticipant = targetMatch.participants.find(p => p.userId === winnerUser.id)
+    winnerTeam = (winnerParticipant?.team ?? 1) as 1 | 2
+    console.log(`[FACEIT Webhook] Winner mapped via faceitId ${winnerUser.faceitId} → DB team ${winnerTeam}`)
+  } else {
+    // Fallback: winner faction not found in DB users → the unregistered player won
+    // So the registered user's team LOST → winner is the other team
+    const registeredParticipant = targetMatch.participants.find(p => userIds.includes(p.userId))
+    winnerTeam = registeredParticipant?.team === 1 ? 2 : 1
+    console.log(`[FACEIT Webhook] Winner is unregistered player → DB team ${winnerTeam} wins`)
+  }
 
   const winners = targetMatch.participants.filter(p => p.team === winnerTeam)
   const perWinner = Math.floor(targetMatch.prizePool / winners.length)
