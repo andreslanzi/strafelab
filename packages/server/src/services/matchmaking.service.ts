@@ -2,6 +2,24 @@ import { prisma } from '../lib/prisma'
 import { getSocketServer } from '../socket'
 import type { QueueMode, MatchmakingTier } from '@drxft/shared'
 import { ACCEPT_TIMEOUT_MS } from '@drxft/shared'
+import axios from 'axios'
+
+const FACEIT_API = 'https://open.faceit.com/data/v4'
+function faceitHeaders() {
+  return { Authorization: `Bearer ${process.env.FACEIT_API_KEY}` }
+}
+async function fetchFaceitMatchDetails(faceitMatchId: string): Promise<any | null> {
+  try {
+    const { data } = await axios.get(`${FACEIT_API}/matches/${faceitMatchId}`, {
+      headers: faceitHeaders(),
+      timeout: 10000,
+    })
+    return data
+  } catch (err: any) {
+    console.error('[FACEIT Webhook] Failed to fetch match details:', err?.response?.status, err?.message)
+    return null
+  }
+}
 
 const ENTRY_FEE = 1000
 const COMMISSION = 0
@@ -524,23 +542,47 @@ export async function resolveFromFaceitWebhook(payload: any): Promise<boolean> {
   if (!targetMatch) return false
 
   // Determine winner team from FACEIT result
-  const winnerFactionId: string = payload.payload?.results?.winner
+  // The match_status_finished webhook often does NOT include results.winner —
+  // fetch full match details from the API as fallback.
+  let winnerFactionId: string = payload.payload?.results?.winner
+  if (!winnerFactionId) {
+    console.log('[FACEIT Webhook] results.winner missing in webhook payload — fetching from FACEIT API...')
+    const details = await fetchFaceitMatchDetails(faceitMatchId)
+    winnerFactionId = details?.results?.winner ?? ''
+    console.log('[FACEIT Webhook] API results.winner:', winnerFactionId, '| full results:', JSON.stringify(details?.results))
+  }
+
+  if (!winnerFactionId) {
+    console.log('[FACEIT Webhook] Could not determine winner — aborting')
+    return false
+  }
+
   console.log('[FACEIT Webhook] Winner faction:', winnerFactionId, '| faction1Id:', faction1Id, '| faction2Id:', faction2Id)
   const winnerTeam: 1 | 2 = winnerFactionId === faction1Id ? 1 : 2
 
-  const perWinner = Math.floor(targetMatch.prizePool / (targetMatch.participants.length / 2))
+  const winners = targetMatch.participants.filter(p => p.team === winnerTeam)
+  const perWinner = Math.floor(targetMatch.prizePool / winners.length)
+  const modeLabel = getModeLabel(targetMatch.mode as QueueMode)
 
   await prisma.$transaction(async (tx) => {
     await tx.matchmakingMatch.update({
       where: { id: targetMatch.id },
       data: { status: 'COMPLETED', winnerTeam, faceitMatchId, completedAt: new Date() },
     })
-    // Award prize pool to winners
-    const winners = targetMatch.participants.filter(p => p.team === winnerTeam)
     for (const w of winners) {
-      await tx.user.update({
+      const updated = await tx.user.update({
         where: { id: w.userId },
         data: { coins: { increment: perWinner } },
+      })
+      await tx.coinTransaction.create({
+        data: {
+          userId: w.userId,
+          type: 'MATCH_WIN',
+          amount: perWinner,
+          balance: updated.coins,
+          description: `Victoria partida ${modeLabel}`,
+          matchId: targetMatch.id,
+        },
       })
     }
   })
