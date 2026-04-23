@@ -970,7 +970,6 @@ export function MatchmakingPage() {
             })}
             disabled={
               joinMutation.isPending ||
-              !tier ||
               (user.coins ?? 0) < 1000 ||
               (selectedMode === 'PREMADE_5V5' && !faceitTeamId)
             }

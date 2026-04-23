@@ -54,11 +54,7 @@ export async function validateEntry(
   if (user.coins < ENTRY_FEE)
     return { ok: false, reason: `Necesitás al menos ${ENTRY_FEE} monedas para entrar` }
 
-  if (!user.faceitLevel || !user.faceitElo)
-    return { ok: false, reason: 'Necesitás tener cuenta FACEIT vinculada' }
-
-  const tier = getTier(user.faceitLevel)
-  if (!tier) return { ok: false, reason: 'Nivel FACEIT inválido para matchmaking' }
+  const tier = getTier(user.faceitLevel ?? 5) ?? 'MID'
 
   if (!user.steamCreatedAt) {
     return { ok: false, reason: 'No se pudo verificar la antigüedad de tu cuenta Steam' }
