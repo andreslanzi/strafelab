@@ -110,13 +110,18 @@ matchmakingRouter.get('/matches/history', requireAuth, async (req: AuthRequest, 
   res.json(matches)
 })
 
-// In-memory tracking of finish requests per match: matchId → Set<userId>
-const finishRequests = new Map<string, Set<string>>()
+// In-memory tracking of result reports per match: matchId → Map<teamNumber, 'WIN' | 'LOSS'>
+const resultReports = new Map<string, Map<1 | 2, 'WIN' | 'LOSS'>>()
 
-// POST /api/matchmaking/matches/:id/request-finish — player signals match is done
+// POST /api/matchmaking/matches/:id/request-finish — player reports their result (WIN or LOSS)
+// body: { result: 'WIN' | 'LOSS' }
 matchmakingRouter.post('/matches/:id/request-finish', requireAuth, async (req: AuthRequest, res: Response) => {
   const matchId = req.params.id
   const userId = req.userId!
+  const { result } = req.body as { result?: 'WIN' | 'LOSS' }
+
+  if (result !== 'WIN' && result !== 'LOSS')
+    return res.status(400).json({ error: 'result debe ser WIN o LOSS' })
 
   const match = await prisma.matchmakingMatch.findUnique({
     where: { id: matchId },
@@ -124,36 +129,92 @@ matchmakingRouter.post('/matches/:id/request-finish', requireAuth, async (req: A
   })
   if (!match || match.status !== 'IN_PROGRESS') return res.status(404).json({ error: 'Partida no encontrada' })
 
-  const isParticipant = match.participants.some(p => p.userId === userId)
-  if (!isParticipant) return res.status(403).json({ error: 'No sos participante' })
+  const participant = match.participants.find(p => p.userId === userId)
+  if (!participant) return res.status(403).json({ error: 'No sos participante' })
 
-  if (!finishRequests.has(matchId)) finishRequests.set(matchId, new Set())
-  finishRequests.get(matchId)!.add(userId)
+  const myTeam = participant.team as 1 | 2
 
-  const requestCount = finishRequests.get(matchId)!.size
-  const totalPlayers = match.participants.length
+  if (!resultReports.has(matchId)) resultReports.set(matchId, new Map())
+  resultReports.get(matchId)!.set(myTeam, result)
 
-  console.log(`[Finish Request] Match ${matchId}: ${requestCount}/${totalPlayers} players requested`)
+  const reports = resultReports.get(matchId)!
+  const reportCount = reports.size
+  // Total teams (2 for all modes)
+  const totalTeams = 2
+
+  console.log(`[Result Report] Match ${matchId}: team ${myTeam} reports ${result} (${reportCount}/${totalTeams} teams reported)`)
 
   const io = getSocketServer() as any
-  // Notify all participants about the count
   for (const p of match.participants) {
-    io.to(`matchmaking:${p.userId}`).emit('matchmaking:finish_requested', {
+    io.to(`matchmaking:${p.userId}`).emit('matchmaking:result_reported', {
       matchId,
-      requestCount,
-      totalPlayers,
+      reportCount,
+      totalTeams,
     })
   }
 
-  // If all players requested, trigger the poll immediately
-  if (requestCount >= totalPlayers) {
-    finishRequests.delete(matchId)
-    console.log(`[Finish Request] All players confirmed — triggering immediate poll for match ${matchId}`)
-    pollMatchmakingResults().catch(console.error)
-    return res.json({ ok: true, triggered: true })
+  // Both teams have reported — check consistency
+  if (reports.size >= totalTeams) {
+    const team1Report = reports.get(1)
+    const team2Report = reports.get(2)
+
+    let winnerTeam: 1 | 2 | null = null
+    if (team1Report === 'WIN' && team2Report === 'LOSS') winnerTeam = 1
+    else if (team1Report === 'LOSS' && team2Report === 'WIN') winnerTeam = 2
+
+    resultReports.delete(matchId)
+
+    if (winnerTeam) {
+      // Consistent reports → resolve immediately
+      console.log(`[Result Report] Consistent! Team ${winnerTeam} wins — resolving match ${matchId}`)
+
+      const winners = match.participants.filter(p => p.team === winnerTeam)
+      const perWinner = Math.floor(match.prizePool / winners.length)
+      const modeLabel = getModeLabel(match.mode as QueueMode)
+
+      await prisma.$transaction(async (tx) => {
+        await tx.matchmakingMatch.update({
+          where: { id: matchId },
+          data: { status: 'COMPLETED', winnerTeam, completedAt: new Date() },
+        })
+        for (const w of winners) {
+          const updated = await tx.user.update({
+            where: { id: w.userId },
+            data: { coins: { increment: perWinner } },
+          })
+          await tx.coinTransaction.create({
+            data: {
+              userId: w.userId,
+              type: 'MATCH_WIN',
+              amount: perWinner,
+              balance: updated.coins,
+              description: `Victoria partida ${modeLabel}`,
+              matchId,
+            },
+          })
+        }
+      })
+
+      for (const p of match.participants) {
+        io.to(`matchmaking:${p.userId}`).emit('matchmaking:match_completed', {
+          matchId,
+          winnerTeam,
+          coinsWon: p.team === winnerTeam ? perWinner : 0,
+        })
+      }
+
+      return res.json({ ok: true, resolved: true, winnerTeam })
+    } else {
+      // Dispute: both say WIN or both say LOSS → notify admin
+      console.log(`[Result Report] DISPUTE in match ${matchId} — team1=${team1Report} team2=${team2Report}`)
+      for (const p of match.participants) {
+        io.to(`matchmaking:${p.userId}`).emit('matchmaking:dispute', { matchId })
+      }
+      return res.json({ ok: true, resolved: false, dispute: true })
+    }
   }
 
-  res.json({ ok: true, triggered: false, requestCount, totalPlayers })
+  res.json({ ok: true, resolved: false, reportCount, totalTeams })
 })
 
 // POST /api/matchmaking/webhook/faceit — FACEIT Hub webhook

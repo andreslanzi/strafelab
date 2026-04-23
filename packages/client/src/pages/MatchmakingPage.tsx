@@ -179,9 +179,10 @@ const FACEIT_QUEUE_URLS: Record<string, string> = {
 
 function ActiveMatchView({ match, userId, onAbandon, isAbandoning }: { match: any; userId: string; onAbandon: () => void; isAbandoning: boolean }) {
   const [confirmAbandon, setConfirmAbandon] = useState(false)
-  const [finishRequestCount, setFinishRequestCount] = useState(0)
-  const [iRequested, setIRequested] = useState(false)
-  const [isRequestingFinish, setIsRequestingFinish] = useState(false)
+  const [reportCount, setReportCount] = useState(0)
+  const [iReported, setIReported] = useState(false)
+  const [isReporting, setIsReporting] = useState(false)
+  const [dispute, setDispute] = useState(false)
 
   const team1 = match.participants.filter((p: any) => p.team === 1)
   const team2 = match.participants.filter((p: any) => p.team === 2)
@@ -193,23 +194,27 @@ function ActiveMatchView({ match, userId, onAbandon, isAbandoning }: { match: an
   const faceitUrl = FACEIT_QUEUE_URLS[match.mode]
 
   useEffect(() => {
-    socket.on('matchmaking:finish_requested', ({ matchId, requestCount }: { matchId: string; requestCount: number; totalPlayers: number }) => {
-      if (matchId === match.id) setFinishRequestCount(requestCount)
+    socket.on('matchmaking:result_reported', ({ matchId, reportCount: rc }: { matchId: string; reportCount: number; totalTeams: number }) => {
+      if (matchId === match.id) setReportCount(rc)
+    })
+    socket.on('matchmaking:dispute', ({ matchId }: { matchId: string }) => {
+      if (matchId === match.id) setDispute(true)
     })
     return () => {
-      socket.off('matchmaking:finish_requested')
+      socket.off('matchmaking:result_reported')
+      socket.off('matchmaking:dispute')
     }
   }, [match.id])
 
-  const handleRequestFinish = async () => {
-    setIsRequestingFinish(true)
+  const handleReportResult = async (result: 'WIN' | 'LOSS') => {
+    setIsReporting(true)
     try {
-      await api.post(`/matchmaking/matches/${match.id}/request-finish`)
-      setIRequested(true)
+      await api.post(`/matchmaking/matches/${match.id}/request-finish`, { result })
+      setIReported(true)
     } catch {
       // ignore
     } finally {
-      setIsRequestingFinish(false)
+      setIsReporting(false)
     }
   }
 
@@ -256,19 +261,36 @@ function ActiveMatchView({ match, userId, onAbandon, isAbandoning }: { match: an
 
       {match.status === 'IN_PROGRESS' && (
         <div className="border-t border-slate-700 pt-3 space-y-2">
-          {/* Finish button */}
-          {!iRequested ? (
-            <button
-              onClick={handleRequestFinish}
-              disabled={isRequestingFinish}
-              className="btn-secondary text-sm w-full border-green-700 text-green-400 hover:bg-green-900/20 disabled:opacity-50"
-            >
-              {isRequestingFinish ? 'Enviando...' : 'Finalizar partida'}
-            </button>
+          {/* Result report buttons */}
+          {dispute ? (
+            <div className="rounded-lg border border-yellow-700 bg-yellow-900/10 px-3 py-2 text-xs text-center space-y-1">
+              <p className="text-yellow-400 font-semibold">⚠️ Resultados en disputa</p>
+              <p className="text-slate-400">Ambos equipos reportaron victorias. Un admin revisará la partida.</p>
+            </div>
+          ) : !iReported ? (
+            <div className="space-y-1.5">
+              <p className="text-xs text-center text-slate-400">¿Cómo terminó la partida?</p>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  onClick={() => handleReportResult('WIN')}
+                  disabled={isReporting}
+                  className="btn-secondary text-sm border-green-700 text-green-400 hover:bg-green-900/20 disabled:opacity-50"
+                >
+                  🏆 Ganamos
+                </button>
+                <button
+                  onClick={() => handleReportResult('LOSS')}
+                  disabled={isReporting}
+                  className="btn-secondary text-sm border-red-800 text-red-400 hover:bg-red-900/20 disabled:opacity-50"
+                >
+                  😔 Perdimos
+                </button>
+              </div>
+            </div>
           ) : (
             <div className="rounded-lg border border-green-800 bg-green-900/10 px-3 py-2 text-xs text-center">
-              <p className="text-green-400 font-medium">Esperando confirmación del rival...</p>
-              <p className="text-slate-500 mt-0.5">{finishRequestCount}/{totalPlayers} confirmaron</p>
+              <p className="text-green-400 font-medium">Resultado reportado — esperando al rival...</p>
+              <p className="text-slate-500 mt-0.5">{reportCount}/2 equipos reportaron</p>
             </div>
           )}
 
@@ -734,6 +756,8 @@ export function MatchmakingPage() {
       socket.off('matchmaking:match_start')
       socket.off('matchmaking:match_cancelled')
       socket.off('matchmaking:match_completed')
+      socket.off('matchmaking:result_reported')
+      socket.off('matchmaking:dispute')
     }
   }, [queryClient, refetchStatus])
 
