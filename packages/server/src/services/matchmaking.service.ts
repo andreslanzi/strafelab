@@ -56,13 +56,14 @@ export async function validateEntry(
 
   const tier = getTier(user.faceitLevel ?? 5) ?? 'MID'
 
-  if (!user.steamCreatedAt) {
-    return { ok: false, reason: 'No se pudo verificar la antigüedad de tu cuenta Steam' }
-  }
-  const accountAgeMs = Date.now() - new Date(user.steamCreatedAt).getTime()
-  const THREE_YEARS_MS = 3 * 365.25 * 24 * 60 * 60 * 1000
-  if (accountAgeMs < THREE_YEARS_MS)
-    return { ok: false, reason: 'Tu cuenta de Steam debe tener al menos 3 años' }
+  // Steam account age check temporarily disabled
+  // if (!user.steamCreatedAt) {
+  //   return { ok: false, reason: 'No se pudo verificar la antigüedad de tu cuenta Steam' }
+  // }
+  // const accountAgeMs = Date.now() - new Date(user.steamCreatedAt).getTime()
+  // const THREE_YEARS_MS = 3 * 365.25 * 24 * 60 * 60 * 1000
+  // if (accountAgeMs < THREE_YEARS_MS)
+  //   return { ok: false, reason: 'Tu cuenta de Steam debe tener al menos 3 años' }
 
   if (user.queueEntry) return { ok: false, reason: 'Ya estás en cola' }
   if (user.matchParticipations.length > 0) return { ok: false, reason: 'Ya tenés un partido activo' }
