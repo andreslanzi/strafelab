@@ -98,6 +98,13 @@ tournamentsRouter.get('/:id', optionalAuth, async (req: AuthRequest, res: Respon
   res.json({ ...tournament, confirmedCount, waitlistedCount, myRegistration, registrations, winners, runnerUp })
 })
 
+// Helper: compute checkInOpenAt from scheduledStartAt + checkInMinutesBefore
+function computeCheckInOpenAt(scheduledStartAt: string | null | undefined, checkInMinutesBefore: number | null | undefined): Date | null {
+  if (!scheduledStartAt || !checkInMinutesBefore) return null
+  const start = new Date(scheduledStartAt)
+  return new Date(start.getTime() - checkInMinutesBefore * 60 * 1000)
+}
+
 // POST /api/tournaments — create [ADMIN]
 tournamentsRouter.post('/', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
   const {
@@ -105,6 +112,7 @@ tournamentsRouter.post('/', requireAuth, requireAdmin, async (req: AuthRequest, 
     formatGroupStage, formatElimination, formatSemiFinal, formatFinal,
     registrationDeadline, swissWinsToAdvance, swissLossesToEliminate,
     swissFormatRegular, swissFormatDeciding, trophyImageUrl,
+    scheduledStartAt, checkInMinutesBefore,
   } = req.body
 
   const isSwiss = type === 'SWISS'
@@ -115,6 +123,8 @@ tournamentsRouter.post('/', requireAuth, requireAdmin, async (req: AuthRequest, 
   if (!isSwiss && (!formatSemiFinal || !formatFinal)) {
     return res.status(400).json({ error: 'Missing required fields' })
   }
+
+  const checkInOpenAt = computeCheckInOpenAt(scheduledStartAt, checkInMinutesBefore)
 
   const tournament = await prisma.tournament.create({
     data: {
@@ -135,6 +145,9 @@ tournamentsRouter.post('/', requireAuth, requireAdmin, async (req: AuthRequest, 
       swissFormatRegular: swissFormatRegular || 'BO1',
       swissFormatDeciding: swissFormatDeciding || 'BO3',
       registrationDeadline: registrationDeadline ? new Date(registrationDeadline) : null,
+      scheduledStartAt: scheduledStartAt ? new Date(scheduledStartAt) : null,
+      checkInMinutesBefore: checkInMinutesBefore ? Number(checkInMinutesBefore) : null,
+      checkInOpenAt,
       status: 'UPCOMING',
     },
   })
@@ -147,9 +160,21 @@ tournamentsRouter.put('/:id', requireAuth, requireAdmin, async (req: AuthRequest
   const tournament = await prisma.tournament.findUnique({ where: { id: req.params.id } })
   if (!tournament) return res.status(404).json({ error: 'Tournament not found' })
 
+  const { scheduledStartAt, checkInMinutesBefore, ...rest } = req.body
+
+  // Recompute checkInOpenAt if either anchor field changes
+  const newScheduledStartAt = scheduledStartAt !== undefined ? scheduledStartAt : tournament.scheduledStartAt?.toISOString()
+  const newCheckInMinutes = checkInMinutesBefore !== undefined ? checkInMinutesBefore : tournament.checkInMinutesBefore
+  const checkInOpenAt = computeCheckInOpenAt(newScheduledStartAt, newCheckInMinutes)
+
   const updated = await prisma.tournament.update({
     where: { id: req.params.id },
-    data: req.body,
+    data: {
+      ...rest,
+      ...(scheduledStartAt !== undefined && { scheduledStartAt: scheduledStartAt ? new Date(scheduledStartAt) : null }),
+      ...(checkInMinutesBefore !== undefined && { checkInMinutesBefore: checkInMinutesBefore ? Number(checkInMinutesBefore) : null }),
+      checkInOpenAt,
+    },
   })
 
   res.json(updated)
@@ -655,5 +680,65 @@ tournamentsRouter.post('/:id/teams/:teamId/verify-faceit', requireAuth, async (r
     ok: true,
     faceitTeamName: faceitTeam.name,
     confirmedTeams,
+  })
+})
+
+// ── Check-in ──────────────────────────────────────────────────────────────────
+
+// POST /api/tournaments/:id/checkin — player confirms attendance
+tournamentsRouter.post('/:id/checkin', requireAuth, async (req: AuthRequest, res: Response) => {
+  const tournament = await prisma.tournament.findUnique({ where: { id: req.params.id } })
+  if (!tournament) return res.status(404).json({ error: 'Torneo no encontrado' })
+
+  if (!tournament.checkInOpenAt || !tournament.scheduledStartAt) {
+    return res.status(400).json({ error: 'Este torneo no tiene fase de check-in' })
+  }
+
+  const now = new Date()
+  if (now < tournament.checkInOpenAt) {
+    return res.status(400).json({ error: 'El check-in aún no está abierto' })
+  }
+  if (now >= tournament.scheduledStartAt) {
+    return res.status(400).json({ error: 'El check-in ya cerró' })
+  }
+
+  const registration = await prisma.tournamentRegistration.findUnique({
+    where: { userId_tournamentId: { userId: req.userId!, tournamentId: req.params.id } },
+  })
+  if (!registration) return res.status(404).json({ error: 'No estás inscripto en este torneo' })
+  if (registration.status !== 'CONFIRMED') return res.status(400).json({ error: 'Solo los jugadores confirmados pueden hacer check-in' })
+  if (registration.checkedIn) return res.status(200).json({ ok: true, alreadyCheckedIn: true })
+
+  await prisma.tournamentRegistration.update({
+    where: { id: registration.id },
+    data: { checkedIn: true, checkedInAt: now },
+  })
+
+  res.json({ ok: true })
+})
+
+// GET /api/tournaments/:id/checkin-status — admin: see who checked in
+tournamentsRouter.get('/:id/checkin-status', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
+  const tournament = await prisma.tournament.findUnique({ where: { id: req.params.id } })
+  if (!tournament) return res.status(404).json({ error: 'Torneo no encontrado' })
+
+  const registrations = await prisma.tournamentRegistration.findMany({
+    where: { tournamentId: req.params.id, status: 'CONFIRMED' },
+    include: { user: { select: { id: true, steamUsername: true, steamAvatar: true, faceitNickname: true } } },
+    orderBy: [{ checkedIn: 'desc' }, { registeredAt: 'asc' }],
+  })
+
+  const checkedIn = registrations.filter(r => r.checkedIn)
+  const pending = registrations.filter(r => !r.checkedIn)
+
+  res.json({
+    tournamentId: tournament.id,
+    checkInOpenAt: tournament.checkInOpenAt,
+    scheduledStartAt: tournament.scheduledStartAt,
+    total: registrations.length,
+    checkedInCount: checkedIn.length,
+    pendingCount: pending.length,
+    checkedIn,
+    pending,
   })
 })

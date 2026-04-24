@@ -141,6 +141,9 @@ model Tournament {
   numZones              Int?
   teamsAdvancingPerZone Int?
   registrationDeadline  DateTime?
+  scheduledStartAt      DateTime?        // when the tournament is scheduled to begin
+  checkInMinutesBefore  Int?             // null = no check-in phase; e.g. 60 = open 60 min before start
+  checkInOpenAt         DateTime?        // computed: scheduledStartAt - checkInMinutesBefore
   formatGroupStage           MatchFormat?
   formatElimination          MatchFormat?
   formatSemiFinal            MatchFormat
@@ -171,6 +174,8 @@ model TournamentRegistration {
   faceitTeamId   String?
   faceitTeamName String?
   faceitTeamAvgElo Int?
+  checkedIn      Boolean            @default(false)
+  checkedInAt    DateTime?
 
   user       User       @relation(fields: [userId], references: [id])
   tournament Tournament @relation(fields: [tournamentId], references: [id])

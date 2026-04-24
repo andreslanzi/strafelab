@@ -55,6 +55,10 @@ export interface ServerToClientEvents {
   'matchmaking:match_cancelled': (data: { reason: string }) => void
   'matchmaking:match_completed': (data: { matchId: string; winnerTeam: number; coinsWon: number }) => void
   'matchmaking:finish_requested': (data: { matchId: string; requestCount: number; totalPlayers: number }) => void
+  'matchmaking:result_reported': (data: { matchId: string; reportCount: number; totalTeams: number }) => void
+  'matchmaking:dispute': (data: { matchId: string }) => void
+  // Tournament check-in
+  'tournament:checkin_removed': (data: { tournamentId: string; tournamentName: string; reason: string }) => void
 }
 
 export interface ClientToServerEvents {

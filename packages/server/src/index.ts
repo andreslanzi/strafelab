@@ -19,6 +19,7 @@ import { prisma } from './lib/prisma'
 import { startFaceitSyncJob } from './jobs/faceitSync'
 import { startMatchmakingPollJob } from './jobs/matchmakingPoll'
 import { startMatchmakingQueueJob } from './jobs/matchmakingQueue'
+import { startCheckInPurgeJob } from './jobs/checkInPurge'
 
 // Prevent the process from dying on unhandled async errors — log and keep running
 process.on('unhandledRejection', (reason, promise) => {
@@ -101,6 +102,7 @@ initSocket(httpServer)
 startFaceitSyncJob()
 startMatchmakingPollJob()
 startMatchmakingQueueJob()
+startCheckInPurgeJob()
 
 const PORT = process.env.PORT || 3001
 httpServer.listen(PORT, async () => {

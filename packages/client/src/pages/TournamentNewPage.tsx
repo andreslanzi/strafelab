@@ -21,6 +21,8 @@ export function TournamentNewPage() {
     coinsWinner: 1000,
     coinsRunnerUp: 500,
     registrationDeadline: '',
+    scheduledStartAt: '',
+    checkInMinutesBefore: 0,
     formatGroupStage: 'BO1' as MatchFormat,
     formatElimination: 'BO1' as MatchFormat,
     formatSemiFinal: 'BO3' as MatchFormat,
@@ -153,6 +155,38 @@ export function TournamentNewPage() {
             value={form.registrationDeadline}
             onChange={e => set('registrationDeadline', e.target.value)}
           />
+        </Field>
+
+        <Field label="Fecha y hora de inicio (opcional)">
+          <input
+            type="datetime-local"
+            className="input"
+            value={form.scheduledStartAt}
+            onChange={e => set('scheduledStartAt', e.target.value)}
+          />
+          <p className="text-xs text-slate-500 mt-1">Necesario para habilitar el check-in automático.</p>
+        </Field>
+
+        <Field label="Check-in">
+          <select
+            className="input"
+            value={form.checkInMinutesBefore}
+            onChange={e => set('checkInMinutesBefore', +e.target.value)}
+          >
+            <option value={0}>Sin check-in</option>
+            <option value={30}>30 minutos antes</option>
+            <option value={60}>60 minutos antes</option>
+            <option value={90}>90 minutos antes</option>
+            <option value={120}>120 minutos antes</option>
+          </select>
+          {form.checkInMinutesBefore > 0 && form.scheduledStartAt && (
+            <p className="text-xs text-yellow-400 mt-1">
+              ⏰ Check-in abre el {new Date(new Date(form.scheduledStartAt).getTime() - form.checkInMinutesBefore * 60000).toLocaleString('es-AR')}
+            </p>
+          )}
+          {form.checkInMinutesBefore > 0 && !form.scheduledStartAt && (
+            <p className="text-xs text-red-400 mt-1">⚠ Definí una fecha de inicio para activar el check-in.</p>
+          )}
         </Field>
 
         {/* Swiss-specific settings */}

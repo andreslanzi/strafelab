@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
 import { useAuth } from '../hooks/useAuth'
 import { FaceitLevelBadge } from '../components/FaceitBadge'
 import { SteamLoginButton } from '../components/SteamLoginButton'
+import { socket } from '../lib/socket'
 
 const FORMAT_LABELS: Record<string, string> = { BO1: 'BO1', BO3: 'BO3', BO5: 'BO5' }
 
@@ -54,14 +55,47 @@ export function TournamentDetailPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', id] }),
   })
 
+  const checkInMutation = useMutation({
+    mutationFn: () => api.post(`/tournaments/${id}/checkin`),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', id] }),
+  })
+
+  // Admin check-in status
+  const { data: checkInStatus, refetch: refetchCheckIn } = useQuery({
+    queryKey: ['checkin-status', id],
+    queryFn: () => api.get(`/tournaments/${id}/checkin-status`).then(r => r.data),
+    enabled: !!user?.isAdmin && !!tournament?.checkInOpenAt,
+    refetchInterval: 30000,
+  })
+
+  // Listen for socket notification when removed due to missed check-in
+  useEffect(() => {
+    const handleRemoved = (data: { tournamentId: string; tournamentName: string; reason: string }) => {
+      if (data.tournamentId !== id) return
+      queryClient.invalidateQueries({ queryKey: ['tournament', id] })
+      alert(data.reason)
+    }
+    socket.on('tournament:checkin_removed', handleRemoved)
+    return () => { socket.off('tournament:checkin_removed', handleRemoved) }
+  }, [id, queryClient])
+
   if (isLoading) return <div className="animate-pulse card h-64" />
   if (!tournament) return <div className="text-slate-400">Torneo no encontrado.</div>
 
   const isPremade = tournament.format === 'PREMADE'
   const isRegistered = !!tournament.myRegistration
   const isWaitlisted = tournament.myRegistration?.status === 'WAITLISTED'
+  const isConfirmed = tournament.myRegistration?.status === 'CONFIRMED'
   const isFull = tournament.confirmedCount >= tournament.maxPlayers
   const canRegister = tournament.status === 'UPCOMING' || tournament.status === 'REGISTRATION_OPEN'
+
+  // Check-in state
+  const now = new Date()
+  const checkInOpenAt = tournament.checkInOpenAt ? new Date(tournament.checkInOpenAt) : null
+  const scheduledStartAt = tournament.scheduledStartAt ? new Date(tournament.scheduledStartAt) : null
+  const isCheckInWindowOpen = !!(checkInOpenAt && scheduledStartAt && now >= checkInOpenAt && now < scheduledStartAt)
+  const isCheckInUpcoming = !!(checkInOpenAt && now < checkInOpenAt)
+  const alreadyCheckedIn = !!tournament.myRegistration?.checkedIn
 
   const formatLabel = TOURNAMENT_FORMAT_LABELS[tournament.format] ?? tournament.format
   const bracketLabel = BRACKET_LABELS[tournament.type] ?? tournament.type
@@ -117,6 +151,81 @@ export function TournamentDetailPage() {
           </div>
         ))}
       </div>
+
+      {/* Check-in banner */}
+      {tournament.checkInOpenAt && tournament.scheduledStartAt && (
+        <div className={`card space-y-3 border ${
+          isCheckInWindowOpen ? 'border-yellow-600/50 bg-yellow-900/10' : 'border-slate-700/50'
+        }`}>
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <div>
+              <h2 className="font-semibold text-slate-200 flex items-center gap-2">
+                ✅ Check-in
+                {isCheckInWindowOpen && <span className="text-xs px-2 py-0.5 rounded-full bg-yellow-500/20 text-yellow-400 border border-yellow-600/30 animate-pulse">Abierto</span>}
+                {isCheckInUpcoming && <span className="text-xs px-2 py-0.5 rounded-full bg-slate-700 text-slate-400">Próximamente</span>}
+                {!isCheckInWindowOpen && !isCheckInUpcoming && <span className="text-xs px-2 py-0.5 rounded-full bg-slate-700 text-slate-500">Cerrado</span>}
+              </h2>
+              <div className="text-xs text-slate-400 mt-1 space-y-0.5">
+                <p>Abre: <span className="text-slate-300">{new Date(tournament.checkInOpenAt).toLocaleString('es-AR', { dateStyle: 'medium', timeStyle: 'short' })}</span></p>
+                <p>Cierra: <span className="text-slate-300">{new Date(tournament.scheduledStartAt).toLocaleString('es-AR', { dateStyle: 'medium', timeStyle: 'short' })}</span></p>
+              </div>
+            </div>
+
+            {/* Player check-in button */}
+            {isConfirmed && isCheckInWindowOpen && (
+              alreadyCheckedIn ? (
+                <div className="flex items-center gap-2 text-green-400 text-sm font-semibold">
+                  <span className="text-lg">✓</span> Check-in realizado
+                </div>
+              ) : (
+                <button
+                  onClick={() => checkInMutation.mutate()}
+                  disabled={checkInMutation.isPending}
+                  className="btn-primary text-sm disabled:opacity-50"
+                >
+                  {checkInMutation.isPending ? 'Confirmando...' : '✅ Confirmar asistencia'}
+                </button>
+              )
+            )}
+            {isConfirmed && isCheckInUpcoming && !alreadyCheckedIn && (
+              <p className="text-xs text-slate-500">El check-in abre en {Math.ceil((checkInOpenAt!.getTime() - now.getTime()) / 60000)} min.</p>
+            )}
+          </div>
+
+          {/* Warning for players who haven't checked in and window is open */}
+          {isConfirmed && isCheckInWindowOpen && !alreadyCheckedIn && (
+            <p className="text-xs text-yellow-400 border-t border-yellow-700/30 pt-2">
+              ⚠️ Si no confirmás tu asistencia antes de las{' '}
+              <strong>{new Date(tournament.scheduledStartAt).toLocaleTimeString('es-AR', { timeStyle: 'short' })}</strong>,
+              serás removido automáticamente del torneo.
+            </p>
+          )}
+
+          {/* Admin: check-in status panel */}
+          {user?.isAdmin && checkInStatus && (
+            <div className="border-t border-slate-700/50 pt-3 space-y-2">
+              <div className="flex items-center gap-3 text-xs">
+                <span className="text-green-400 font-semibold">✓ {checkInStatus.checkedInCount} confirmados</span>
+                <span className="text-red-400 font-semibold">✗ {checkInStatus.pendingCount} sin check-in</span>
+                <button onClick={() => refetchCheckIn()} className="ml-auto text-slate-500 hover:text-slate-300 text-[10px] underline">Actualizar</button>
+              </div>
+              {checkInStatus.pending.length > 0 && (
+                <div className="space-y-1">
+                  <p className="text-[10px] text-slate-500 uppercase tracking-wider">Sin check-in:</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {checkInStatus.pending.map((r: any) => (
+                      <div key={r.id} className="flex items-center gap-1 text-xs bg-red-900/20 border border-red-800/30 rounded px-2 py-0.5">
+                        {r.user.steamAvatar && <img src={r.user.steamAvatar} className="w-4 h-4 rounded-full" alt="" />}
+                        <span className="text-red-300">{r.user.steamUsername}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Champion banner — only when completed */}
       {tournament.status === 'COMPLETED' && tournament.winners?.length > 0 && (
@@ -198,6 +307,16 @@ export function TournamentDetailPage() {
               <span>Cierre de inscripción</span>
               <span className="text-slate-200">
                 {new Date(tournament.registrationDeadline).toLocaleString('es-AR', {
+                  dateStyle: 'medium', timeStyle: 'short',
+                })}
+              </span>
+            </div>
+          )}
+          {tournament.scheduledStartAt && (
+            <div className="flex justify-between pt-1 border-t border-slate-700">
+              <span>Inicio programado</span>
+              <span className="text-slate-200">
+                {new Date(tournament.scheduledStartAt).toLocaleString('es-AR', {
                   dateStyle: 'medium', timeStyle: 'short',
                 })}
               </span>
