@@ -573,13 +573,19 @@ export async function resolveFromFaceitWebhook(payload: any): Promise<boolean> {
   const perWinner = Math.floor(targetMatch.prizePool / winners.length)
   const modeLabel = getModeLabel(targetMatch.mode as QueueMode)
 
+  let didResolve = false
   await prisma.$transaction(async (tx) => {
-    await tx.matchmakingMatch.update({
-      where: { id: targetMatch.id },
+    // Idempotency guard: only update if still IN_PROGRESS.
+    // Prevents double-payout when webhook and polling fire concurrently.
+    const updated = await tx.matchmakingMatch.updateMany({
+      where: { id: targetMatch.id, status: 'IN_PROGRESS' },
       data: { status: 'COMPLETED', winnerTeam, faceitMatchId, completedAt: new Date() },
     })
+    if (updated.count === 0) return // already resolved by a concurrent process
+
+    didResolve = true
     for (const w of winners) {
-      const updated = await tx.user.update({
+      const updatedUser = await tx.user.update({
         where: { id: w.userId },
         data: { coins: { increment: perWinner } },
       })
@@ -588,13 +594,18 @@ export async function resolveFromFaceitWebhook(payload: any): Promise<boolean> {
           userId: w.userId,
           type: 'MATCH_WIN',
           amount: perWinner,
-          balance: updated.coins,
+          balance: updatedUser.coins,
           description: `Victoria partida ${modeLabel}`,
           matchId: targetMatch.id,
         },
       })
     }
   })
+
+  if (!didResolve) {
+    console.log('[FACEIT Webhook] Match already resolved — idempotency guard triggered, skipping')
+    return false
+  }
 
   const io = getSocketServer()
   for (const p of targetMatch.participants) {

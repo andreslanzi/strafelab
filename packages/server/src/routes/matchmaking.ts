@@ -172,13 +172,18 @@ matchmakingRouter.post('/matches/:id/request-finish', requireAuth, async (req: A
       const perWinner = Math.floor(match.prizePool / winners.length)
       const modeLabel = getModeLabel(match.mode as QueueMode)
 
+      let didResolve = false
       await prisma.$transaction(async (tx) => {
-        await tx.matchmakingMatch.update({
-          where: { id: matchId },
+        // Idempotency guard: only update if still IN_PROGRESS.
+        const updated = await tx.matchmakingMatch.updateMany({
+          where: { id: matchId, status: 'IN_PROGRESS' },
           data: { status: 'COMPLETED', winnerTeam, completedAt: new Date() },
         })
+        if (updated.count === 0) return // already resolved concurrently
+
+        didResolve = true
         for (const w of winners) {
-          const updated = await tx.user.update({
+          const updatedUser = await tx.user.update({
             where: { id: w.userId },
             data: { coins: { increment: perWinner } },
           })
@@ -187,13 +192,17 @@ matchmakingRouter.post('/matches/:id/request-finish', requireAuth, async (req: A
               userId: w.userId,
               type: 'MATCH_WIN',
               amount: perWinner,
-              balance: updated.coins,
+              balance: updatedUser.coins,
               description: `Victoria partida ${modeLabel}`,
               matchId,
             },
           })
         }
       })
+
+      if (!didResolve) {
+        return res.json({ ok: true, resolved: false, alreadyResolved: true })
+      }
 
       for (const p of match.participants) {
         io.to(`matchmaking:${p.userId}`).emit('matchmaking:match_completed', {

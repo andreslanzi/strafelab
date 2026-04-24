@@ -64,9 +64,12 @@ export async function pollMatchmakingResults(): Promise<void> {
     const participants = match.participants.filter(p => p.user.faceitId)
     const expectedCount = match.participants.length
 
-    if (participants.length < expectedCount) {
-      console.log(`[MM Poll] Match ${match.id} only ${participants.length}/${expectedCount} participants have faceitId — skipping`)
+    if (participants.length === 0) {
+      console.log(`[MM Poll] Match ${match.id} — no participants have faceitId — skipping`)
       continue
+    }
+    if (participants.length < expectedCount) {
+      console.log(`[MM Poll] Match ${match.id} — only ${participants.length}/${expectedCount} have faceitId — attempting partial resolution`)
     }
 
     // Fetch more history for 5v5 since players play more frequently
@@ -162,13 +165,19 @@ export async function pollMatchmakingResults(): Promise<void> {
       console.log(`[MM Poll] Resolving match ${match.id} — team ${winnerTeam} wins, +${perWinner} coins each`)
 
       const modeLabel = getModeLabel(match.mode as QueueMode)
+      let didResolve = false
       await prisma.$transaction(async (tx) => {
-        await tx.matchmakingMatch.update({
-          where: { id: match.id },
+        // Idempotency guard: only update if still IN_PROGRESS.
+        // Prevents double-payout when webhook fires at the same time as a poll cycle.
+        const updated = await tx.matchmakingMatch.updateMany({
+          where: { id: match.id, status: 'IN_PROGRESS' },
           data: { status: 'COMPLETED', winnerTeam, faceitMatchId, completedAt: new Date() },
         })
+        if (updated.count === 0) return // already resolved by a concurrent process
+
+        didResolve = true
         for (const w of winners) {
-          const updated = await tx.user.update({
+          const updatedUser = await tx.user.update({
             where: { id: w.userId },
             data: { coins: { increment: perWinner } },
           })
@@ -177,13 +186,18 @@ export async function pollMatchmakingResults(): Promise<void> {
               userId: w.userId,
               type: 'MATCH_WIN',
               amount: perWinner,
-              balance: updated.coins,
+              balance: updatedUser.coins,
               description: `Victoria partida ${modeLabel}`,
               matchId: match.id,
             },
           })
         }
       })
+
+      if (!didResolve) {
+        console.log(`[MM Poll] Match ${match.id} already resolved — idempotency guard triggered, skipping`)
+        break
+      }
 
       const io = getSocketServer()
       for (const p of match.participants) {
