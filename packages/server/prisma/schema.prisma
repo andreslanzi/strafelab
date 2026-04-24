@@ -171,8 +171,9 @@ model TournamentRegistration {
   tournamentId   String
   status         RegistrationStatus @default(CONFIRMED)
   registeredAt   DateTime           @default(now())
-  faceitTeamId   String?
-  faceitTeamName String?
+  faceitTeamId     String?
+  faceitTeamName   String?
+  faceitTeamAvatar String?
   faceitTeamAvgElo Int?
   checkedIn      Boolean            @default(false)
   checkedInAt    DateTime?

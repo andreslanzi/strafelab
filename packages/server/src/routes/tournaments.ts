@@ -195,7 +195,7 @@ tournamentsRouter.post('/:id/register', requireAuth, async (req: AuthRequest, re
   if (existing) return res.status(409).json({ error: 'Already registered' })
 
   // Para torneos premade, requerir selección de equipo FACEIT
-  const { faceitTeamId, faceitTeamName } = req.body
+  const { faceitTeamId, faceitTeamName, faceitTeamAvatar } = req.body
   if (tournament.format === 'PREMADE' && (!faceitTeamId || !faceitTeamName)) {
     return res.status(400).json({ error: 'Debes seleccionar un equipo de FACEIT para inscribirte' })
   }
@@ -226,6 +226,7 @@ tournamentsRouter.post('/:id/register', requireAuth, async (req: AuthRequest, re
       status,
       faceitTeamId: faceitTeamId ?? null,
       faceitTeamName: faceitTeamName ?? null,
+      faceitTeamAvatar: faceitTeamAvatar ?? null,
       faceitTeamAvgElo,
     },
     include: { user: { select: PLAYER_SELECT } },

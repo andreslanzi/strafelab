@@ -26,6 +26,7 @@ export function TournamentDetailPage() {
 
   const [selectedTeamId, setSelectedTeamId] = useState('')
   const [selectedTeamName, setSelectedTeamName] = useState('')
+  const [selectedTeamAvatar, setSelectedTeamAvatar] = useState<string | null>(null)
 
   const { data: tournament, isLoading } = useQuery({
     queryKey: ['tournament', id],
@@ -43,7 +44,7 @@ export function TournamentDetailPage() {
   const registerMutation = useMutation({
     mutationFn: () => {
       const body = tournament?.format === 'PREMADE'
-        ? { faceitTeamId: selectedTeamId, faceitTeamName: selectedTeamName }
+        ? { faceitTeamId: selectedTeamId, faceitTeamName: selectedTeamName, faceitTeamAvatar: selectedTeamAvatar }
         : {}
       return api.post(`/tournaments/${id}/register`, body)
     },
@@ -358,7 +359,7 @@ export function TournamentDetailPage() {
               faceitTeams={faceitTeams}
               loadingTeams={loadingTeams}
               selectedTeamId={selectedTeamId}
-              onSelectTeam={(id, name) => { setSelectedTeamId(id); setSelectedTeamName(name) }}
+              onSelectTeam={(id, name, avatar) => { setSelectedTeamId(id); setSelectedTeamName(name); setSelectedTeamAvatar(avatar) }}
               onRegister={() => registerMutation.mutate()}
               isPending={registerMutation.isPending}
               error={registerMutation.isError ? (registerMutation.error as any)?.response?.data?.error : null}
@@ -412,7 +413,7 @@ function PremadeRegistration({
   faceitTeams: { teamId: string; name: string; avatar: string | null }[]
   loadingTeams: boolean
   selectedTeamId: string
-  onSelectTeam: (id: string, name: string) => void
+  onSelectTeam: (id: string, name: string, avatar: string | null) => void
   onRegister: () => void
   isPending: boolean
   error: string | null
@@ -437,7 +438,7 @@ function PremadeRegistration({
           value={selectedTeamId}
           onChange={e => {
             const team = faceitTeams.find(t => t.teamId === e.target.value)
-            if (team) onSelectTeam(team.teamId, team.name)
+            if (team) onSelectTeam(team.teamId, team.name, team.avatar ?? null)
           }}
         >
           <option value="">— Elegir equipo —</option>
@@ -468,7 +469,9 @@ type RegistrationWithUser = {
   id: string
   status: string
   faceitTeamName: string | null
+  faceitTeamAvatar: string | null
   faceitTeamAvgElo: number | null
+  checkedIn: boolean
   user: { steamUsername: string; faceitLevel: number | null; faceitRanking: number | null; steamAvatar: string | null }
 }
 
@@ -547,12 +550,13 @@ function RemoveButton({ tournamentId, registrationId, name }: { tournamentId: st
 }
 
 function PremadeTeamCard({ reg, tournamentId, isAdmin }: { reg: RegistrationWithUser; tournamentId: string; isAdmin: boolean }) {
+  const avatar = reg.faceitTeamAvatar || reg.user.steamAvatar
   return (
     <div className="flex items-center gap-3 p-3 rounded-lg bg-slate-800 border border-slate-700">
-      {reg.user.steamAvatar ? (
-        <img src={reg.user.steamAvatar} alt={reg.faceitTeamName ?? reg.user.steamUsername} className="w-10 h-10 rounded-full shrink-0" />
+      {avatar ? (
+        <img src={avatar} alt={reg.faceitTeamName ?? reg.user.steamUsername} className="w-10 h-10 rounded-lg shrink-0 object-cover" />
       ) : (
-        <div className="w-10 h-10 rounded-full bg-slate-700 shrink-0 flex items-center justify-center text-slate-500 text-lg">🛡</div>
+        <div className="w-10 h-10 rounded-lg bg-slate-700 shrink-0 flex items-center justify-center text-slate-500 text-lg">🛡</div>
       )}
       <div className="flex-1 min-w-0">
         <p className="font-semibold text-slate-100 truncate leading-tight">{reg.faceitTeamName ?? '—'}</p>
