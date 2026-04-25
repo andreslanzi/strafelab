@@ -755,7 +755,8 @@ export function MatchmakingPage() {
       setMatchFound(null)
       refetchStatus()
       queryClient.invalidateQueries({ queryKey: ['matchmaking-status'] })
-      queryClient.invalidateQueries({ queryKey: ['me'] })
+      // Force immediate refetch so the deducted entry fee is reflected right away
+      queryClient.refetchQueries({ queryKey: ['me'] })
     })
     socket.on('matchmaking:match_cancelled', () => {
       setMatchFound(null)

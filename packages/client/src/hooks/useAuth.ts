@@ -9,7 +9,7 @@ export function useAuth() {
   const { data, isLoading: queryLoading } = useQuery({
     queryKey: ['me'],
     queryFn: () => axios.get('/auth/me', { withCredentials: true }).then(r => r.data).catch(() => null),
-    staleTime: 5 * 60 * 1000,
+    staleTime: 0, // always refetch on focus/mount so coins balance is never stale
     retry: false,
   })
 

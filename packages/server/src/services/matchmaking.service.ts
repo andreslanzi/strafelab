@@ -315,11 +315,17 @@ export async function acceptMatch(userId: string, matchId: string): Promise<{ ok
 
   // All accepted → start match
   if (acceptedCount === totalNeeded) {
+    let matchStarted = false
     await prisma.$transaction(async (tx) => {
-      await tx.matchmakingMatch.update({
-        where: { id: matchId },
+      // Idempotency guard: only transition if still WAITING_ACCEPT.
+      // Prevents double coin deduction if two accept calls race to this point.
+      const transitioned = await tx.matchmakingMatch.updateMany({
+        where: { id: matchId, status: 'WAITING_ACCEPT' },
         data: { status: 'IN_PROGRESS' },
       })
+      if (transitioned.count === 0) return // already started by a concurrent accept
+
+      matchStarted = true
       // Deduct coins from all participants
       for (const p of match.participants) {
         const updated = await tx.user.update({
@@ -343,8 +349,10 @@ export async function acceptMatch(userId: string, matchId: string): Promise<{ ok
       }
     })
 
-    for (const p of match.participants) {
-      io.to(`matchmaking:${p.userId}`).emit('matchmaking:match_start', { matchId })
+    if (matchStarted) {
+      for (const p of match.participants) {
+        io.to(`matchmaking:${p.userId}`).emit('matchmaking:match_start', { matchId })
+      }
     }
   }
 
