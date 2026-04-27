@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
+import { useAuth } from '../hooks/useAuth'
 import { PLAYER_ROLES, ROLE_LABELS, type PlayerRole } from '@drxft/shared'
 import { AiOutlineAim } from 'react-icons/ai'
 import { PiStrategyBold } from 'react-icons/pi'
@@ -45,9 +46,10 @@ const ROLE_META: Record<PlayerRole, {
 // ── Component ─────────────────────────────────────────────────────────────────
 
 export function RoleOnboardingModal({ onClose }: { onClose?: () => void } = {}) {
+  const { user } = useAuth()
   const queryClient = useQueryClient()
-  const [primary, setPrimary]     = useState<PlayerRole | null>(null)
-  const [secondary, setSecondary] = useState<PlayerRole | null>(null)
+  const [primary, setPrimary]     = useState<PlayerRole | null>((user?.primaryRole as PlayerRole) ?? null)
+  const [secondary, setSecondary] = useState<PlayerRole | null>((user?.secondaryRole as PlayerRole) ?? null)
 
   const saveMutation = useMutation({
     mutationFn: () => api.put('/users/me', { primaryRole: primary, secondaryRole: secondary }),
