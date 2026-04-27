@@ -1,7 +1,7 @@
 import { prisma } from '../lib/prisma'
 import { getSocketServer } from '../socket'
 import { ACCEPT_TIMEOUT_MS } from '@drxft/shared'
-import type { QueueMode } from '@drxft/shared'
+import type { QueueMode, MatchFormat } from '@drxft/shared'
 import { getTier } from './matchmaking.service'
 import { handleAcceptTimeout } from './matchmaking.service'
 
@@ -19,6 +19,20 @@ const USER_SELECT = {
   faceitNickname: true,
   primaryRole: true,
 } as const
+
+// ── Title generator ───────────────────────────────────────────────────────────
+
+export function generateLobbyTitle(params: {
+  mode: QueueMode
+  creatorUsername: string
+  faceitTeamName?: string | null
+  entryFee: number
+}): string {
+  if (params.mode === 'SOLO_1V1') return `1v1 vs ${params.creatorUsername}`
+  if (params.mode === 'PREMADE_5V5') return `PCW vs ${params.faceitTeamName ?? params.creatorUsername}`
+  // SOLO_5V5
+  return `MIX 10 por ${params.entryFee} coins`
+}
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -47,6 +61,7 @@ export function formatLobby(lobby: NonNullable<Awaited<ReturnType<typeof getLobb
     status: lobby.status,
     creatorId: lobby.creatorId,
     faceitTeamId: lobby.faceitTeamId,
+    format: lobby.format as MatchFormat | null,
     expiresAt: lobby.expiresAt?.toISOString() ?? null,
     createdAt: lobby.createdAt.toISOString(),
     members: lobby.members.map(m => ({
@@ -92,18 +107,24 @@ export async function getOpenLobbies() {
 
 export async function createLobby(params: {
   creatorId: string
-  title: string
   mode: QueueMode
-  isQuickPlay?: boolean
   entryFee?: number
   minLevel?: number | null
   maxLevel?: number | null
   faceitTeamId?: string | null
+  faceitTeamName?: string | null
+  format?: MatchFormat | null
 }): Promise<{ ok: boolean; error?: string; lobby?: ReturnType<typeof formatLobby> }> {
-  const { creatorId, title, mode, isQuickPlay = false, entryFee = 1000, minLevel, maxLevel, faceitTeamId } = params
+  const {
+    creatorId, mode, entryFee = 1000, minLevel, maxLevel,
+    faceitTeamId, faceitTeamName, format,
+  } = params
 
   // Validate user
-  const user = await prisma.user.findUnique({ where: { id: creatorId }, select: { coins: true } })
+  const user = await prisma.user.findUnique({
+    where: { id: creatorId },
+    select: { coins: true, steamUsername: true },
+  })
   if (!user) return { ok: false, error: 'Usuario no encontrado' }
   if (user.coins < entryFee) return { ok: false, error: `Necesitás ${entryFee} coins para crear este lobby` }
 
@@ -120,23 +141,28 @@ export async function createLobby(params: {
   if (activeMatch) return { ok: false, error: 'Tenés un partido activo' }
 
   const maxPlayers = mode === 'SOLO_1V1' ? 2 : 10
-  const expiresAt = new Date(Date.now() + (isQuickPlay ? QUICK_PLAY_EXPIRY_HOURS : LOBBY_EXPIRY_HOURS) * 60 * 60 * 1000)
+  const expiresAt = new Date(Date.now() + LOBBY_EXPIRY_HOURS * 60 * 60 * 1000)
+  const title = generateLobbyTitle({
+    mode,
+    creatorUsername: user.steamUsername,
+    faceitTeamName: faceitTeamName ?? null,
+    entryFee,
+  })
 
   const lobby = await prisma.lobby.create({
     data: {
-      title: title.trim(),
+      title,
       mode,
-      isQuickPlay,
+      isQuickPlay: false,
       entryFee,
       minLevel: minLevel ?? null,
       maxLevel: maxLevel ?? null,
       maxPlayers,
       creatorId,
       faceitTeamId: faceitTeamId ?? null,
+      format: format ?? null,
       expiresAt,
-      members: {
-        create: { userId: creatorId },
-      },
+      members: { create: { userId: creatorId } },
     },
     include: {
       members: {
@@ -149,32 +175,36 @@ export async function createLobby(params: {
   return { ok: true, lobby: formatLobby(lobby) }
 }
 
-// ── Create quick play (server-managed, no creator member) ─────────────────────
+// ── Create quick play lobby ───────────────────────────────────────────────────
 
-export async function createQuickPlayLobby() {
+export async function createQuickPlayLobby(mode: QueueMode) {
   const expiresAt = new Date(Date.now() + QUICK_PLAY_EXPIRY_HOURS * 60 * 60 * 1000)
+  const maxPlayers = mode === 'SOLO_1V1' ? 2 : 10
+  const title = mode === 'SOLO_1V1' ? '⚡ Quick Play 1v1' : '⚡ Quick Play 5v5'
   return prisma.lobby.create({
-    data: {
-      title: '⚡ Quick Play 5v5',
-      mode: 'SOLO_5V5',
-      isQuickPlay: true,
-      entryFee: 1000,
-      maxPlayers: 10,
-      creatorId: null,
-      expiresAt,
-    },
+    data: { title, mode, isQuickPlay: true, entryFee: 1000, maxPlayers, creatorId: null, expiresAt },
   })
 }
 
-// ── Ensure quick play lobby exists ────────────────────────────────────────────
+// ── Ensure quick play lobbies exist (both 1v1 and 5v5) ───────────────────────
 
 export async function ensureQuickPlayLobby() {
-  const existing = await prisma.lobby.findFirst({
+  const existing = await prisma.lobby.findMany({
     where: { isQuickPlay: true, status: 'OPEN' },
+    select: { mode: true },
   })
-  if (existing) return existing
-  console.log('[Lobby] Creating new quick play lobby...')
-  return createQuickPlayLobby()
+  const existingModes = new Set(existing.map(l => l.mode))
+
+  const promises: Promise<any>[] = []
+  if (!existingModes.has('SOLO_1V1')) {
+    console.log('[Lobby] Creating quick play 1v1 lobby...')
+    promises.push(createQuickPlayLobby('SOLO_1V1'))
+  }
+  if (!existingModes.has('SOLO_5V5')) {
+    console.log('[Lobby] Creating quick play 5v5 lobby...')
+    promises.push(createQuickPlayLobby('SOLO_5V5'))
+  }
+  await Promise.all(promises)
 }
 
 // ── Join ──────────────────────────────────────────────────────────────────────
@@ -185,28 +215,25 @@ export async function joinLobby(userId: string, lobbyId: string): Promise<{ ok: 
   if (lobby.status !== 'OPEN') return { ok: false, error: 'Este lobby ya no está disponible' }
   if (lobby.members.length >= lobby.maxPlayers) return { ok: false, error: 'El lobby está lleno' }
 
-  // Already a member
   if (lobby.members.some(m => m.userId === userId)) return { ok: true }
 
-  // Not already in another open lobby
   const existingMembership = await prisma.lobbyMember.findFirst({
     where: { userId, lobby: { status: 'OPEN' } },
   })
   if (existingMembership) return { ok: false, error: 'Ya estás en otro lobby activo' }
 
-  // Not in an active match
   const activeMatch = await prisma.matchmakingParticipant.findFirst({
     where: { userId, match: { status: { in: ['WAITING_ACCEPT', 'IN_PROGRESS'] } } },
   })
   if (activeMatch) return { ok: false, error: 'Tenés un partido activo' }
 
-  // Level and coins check
   const user = await prisma.user.findUnique({
     where: { id: userId },
     select: { faceitLevel: true, coins: true },
   })
   if (!user) return { ok: false, error: 'Usuario no encontrado' }
-  if (user.coins < lobby.entryFee) return { ok: false, error: `Necesitás al menos ${lobby.entryFee} coins para unirte` }
+  if (user.coins < lobby.entryFee)
+    return { ok: false, error: `Necesitás al menos ${lobby.entryFee} coins para unirte` }
   if (lobby.minLevel && (user.faceitLevel ?? 0) < lobby.minLevel)
     return { ok: false, error: `Nivel mínimo requerido: FACEIT ${lobby.minLevel}` }
   if (lobby.maxLevel && (user.faceitLevel ?? 0) > lobby.maxLevel)
@@ -217,10 +244,8 @@ export async function joinLobby(userId: string, lobbyId: string): Promise<{ ok: 
   const updatedLobby = await getLobby(lobbyId)
   if (!updatedLobby) return { ok: false, error: 'Error interno' }
 
-  // Broadcast update to all members
   emitLobbyUpdate(updatedLobby)
 
-  // If full → start match
   if (updatedLobby.members.length >= updatedLobby.maxPlayers) {
     await startMatchFromLobby(lobbyId)
   }
@@ -241,34 +266,33 @@ export async function leaveLobby(userId: string, lobbyId: string): Promise<{ ok:
   await prisma.lobbyMember.deleteMany({ where: { lobbyId, userId } })
 
   const remainingMembers = lobby.members.filter(m => m.userId !== userId)
-
-  // Cancel if: creator left non-quick-play lobby, or no members remain
   const creatorLeft = lobby.creatorId === userId && !lobby.isQuickPlay
+
   if (creatorLeft || remainingMembers.length === 0) {
     await prisma.lobby.update({ where: { id: lobbyId }, data: { status: 'CANCELLED' } })
     const io = getSocketServer()
     for (const m of remainingMembers) {
       io.to(`matchmaking:${m.userId}`).emit('lobby:cancelled', { lobbyId, reason: 'creator_left' })
     }
+    // Always ensure quick play is available after any cancellation
+    await ensureQuickPlayLobby()
   } else {
     const updatedLobby = await getLobby(lobbyId)
     if (updatedLobby) emitLobbyUpdate(updatedLobby)
   }
 
-  // Notify the user who left
   const io = getSocketServer()
   io.to(`matchmaking:${userId}`).emit('lobby:cancelled', { lobbyId, reason: 'you_left' })
 
   return { ok: true }
 }
 
-// ── Cancel (creator or admin) ─────────────────────────────────────────────────
+// ── Cancel ────────────────────────────────────────────────────────────────────
 
 export async function cancelLobby(userId: string, lobbyId: string, isAdmin = false): Promise<{ ok: boolean; error?: string }> {
   const lobby = await getLobby(lobbyId)
   if (!lobby) return { ok: false, error: 'Lobby no encontrado' }
   if (lobby.status !== 'OPEN') return { ok: false, error: 'El lobby ya no está activo' }
-
   if (!isAdmin && lobby.creatorId !== userId) return { ok: false, error: 'Solo el creador puede cancelar el lobby' }
 
   await prisma.lobby.update({ where: { id: lobbyId }, data: { status: 'CANCELLED' } })
@@ -276,6 +300,11 @@ export async function cancelLobby(userId: string, lobbyId: string, isAdmin = fal
   const io = getSocketServer()
   for (const m of lobby.members) {
     io.to(`matchmaking:${m.userId}`).emit('lobby:cancelled', { lobbyId, reason: 'cancelled_by_host' })
+  }
+
+  // If a quick play lobby was cancelled, spin up a replacement
+  if (lobby.isQuickPlay) {
+    await ensureQuickPlayLobby()
   }
 
   return { ok: true }
@@ -288,14 +317,12 @@ async function startMatchFromLobby(lobbyId: string) {
   if (!lobby) return
   if (lobby.members.length < lobby.maxPlayers) return
 
-  // Mark lobby as in progress atomically
   const updated = await prisma.lobby.updateMany({
     where: { id: lobbyId, status: 'OPEN' },
     data: { status: 'IN_PROGRESS' },
   })
-  if (updated.count === 0) return // already started
+  if (updated.count === 0) return
 
-  // Balance teams by ELO (snake draft style)
   const members = lobby.members
   const sorted = [...members].sort((a, b) => (b.user.faceitElo ?? 0) - (a.user.faceitElo ?? 0))
   const team1: typeof members = []
@@ -325,28 +352,20 @@ async function startMatchFromLobby(lobbyId: string) {
       },
     },
     include: {
-      participants: {
-        include: { user: { select: USER_SELECT } },
-      },
+      participants: { include: { user: { select: USER_SELECT } } },
     },
   })
 
-  // Emit match_found to all participants
   const io = getSocketServer()
   const t1 = match.participants.filter(p => p.team === 1)
   const t2 = match.participants.filter(p => p.team === 2)
 
   const mapParticipant = (p: typeof match.participants[number]) => ({
-    userId: p.userId,
-    team: p.team as 1 | 2,
-    accepted: p.accepted,
+    userId: p.userId, team: p.team as 1 | 2, accepted: p.accepted,
     user: {
-      steamUsername: p.user.steamUsername,
-      steamAvatar: p.user.steamAvatar,
-      faceitLevel: p.user.faceitLevel,
-      faceitElo: p.user.faceitElo,
-      faceitNickname: p.user.faceitNickname,
-      primaryRole: p.user.primaryRole,
+      steamUsername: p.user.steamUsername, steamAvatar: p.user.steamAvatar,
+      faceitLevel: p.user.faceitLevel, faceitElo: p.user.faceitElo,
+      faceitNickname: p.user.faceitNickname, primaryRole: p.user.primaryRole,
     },
   })
 
@@ -363,12 +382,10 @@ async function startMatchFromLobby(lobbyId: string) {
     io.to(`matchmaking:${p.userId}`).emit('matchmaking:match_found', eventPayload)
   }
 
-  // Accept timeout
   setTimeout(() => handleAcceptTimeout(match.id), ACCEPT_TIMEOUT_MS + 2000)
-
   console.log(`[Lobby] Started match ${match.id} from lobby ${lobbyId}`)
 
-  // If quick play, spin up a replacement
+  // Immediately spin up replacement quick play lobby
   if (lobby.isQuickPlay) {
     await ensureQuickPlayLobby()
   }
@@ -394,13 +411,9 @@ export async function getUserActiveLobby(userId: string) {
   return formatLobby(membership.lobby)
 }
 
-// ── Add PREMADE team members to lobby ─────────────────────────────────────────
+// ── Add PREMADE team members ──────────────────────────────────────────────────
 
-export async function addPremadeTeamMembers(
-  lobbyId: string,
-  faceitPlayerIds: string[],
-): Promise<number> {
-  // Find platform users matching these FACEIT IDs
+export async function addPremadeTeamMembers(lobbyId: string, faceitPlayerIds: string[]): Promise<number> {
   const users = await prisma.user.findMany({
     where: { faceitId: { in: faceitPlayerIds } },
     select: { id: true },
@@ -412,16 +425,12 @@ export async function addPremadeTeamMembers(
     if (!lobby || lobby.status !== 'OPEN') break
     if (lobby.members.some(m => m.userId === user.id)) continue
     if (lobby.members.length >= lobby.maxPlayers) break
-
-    await prisma.lobbyMember.create({
-      data: { lobbyId, userId: user.id },
-    }).catch(() => {}) // ignore duplicate key
+    await prisma.lobbyMember.create({ data: { lobbyId, userId: user.id } }).catch(() => {})
     added++
   }
 
   const updatedLobby = await getLobby(lobbyId)
   if (updatedLobby) emitLobbyUpdate(updatedLobby)
-
   return added
 }
 
@@ -429,13 +438,8 @@ export async function addPremadeTeamMembers(
 
 export async function expireStaleLobbies() {
   const expired = await prisma.lobby.findMany({
-    where: {
-      status: 'OPEN',
-      expiresAt: { lt: new Date() },
-    },
-    include: {
-      members: { include: { user: { select: USER_SELECT } } },
-    },
+    where: { status: 'OPEN', expiresAt: { lt: new Date() } },
+    include: { members: { include: { user: { select: USER_SELECT } } } },
   })
 
   for (const lobby of expired) {
@@ -447,8 +451,57 @@ export async function expireStaleLobbies() {
     console.log(`[Lobby] Expired lobby ${lobby.id}`)
   }
 
-  // Always ensure a quick play lobby exists after cleanup
-  if (expired.some(l => l.isQuickPlay)) {
-    await ensureQuickPlayLobby()
+  // Always ensure quick play after cleanup
+  await ensureQuickPlayLobby()
+}
+
+// ── Seed fake lobbies (admin/dev only) ────────────────────────────────────────
+
+export async function seedFakeLobbies(count = 5): Promise<number> {
+  // Fetch real users to use as fake members
+  const users = await prisma.user.findMany({ select: { id: true, steamUsername: true }, take: 20 })
+  if (users.length === 0) return 0
+
+  const modes: QueueMode[] = ['SOLO_5V5', 'SOLO_5V5', 'PREMADE_5V5', 'SOLO_1V1', 'SOLO_5V5']
+  const fees = [500, 1000, 1000, 2000, 5000]
+  const teamNames = ['Los Cracks', 'Team Nexus', 'Alpha Squad', 'Dark Matter', 'Five Kings']
+  const playerCounts = [3, 5, 7, 1, 8] // how many fake players to add per lobby
+
+  let created = 0
+  for (let i = 0; i < Math.min(count, modes.length); i++) {
+    const mode = modes[i]
+    const fee = fees[i]
+    const maxPlayers = mode === 'SOLO_1V1' ? 2 : 10
+    const teamName = teamNames[i]
+    const title =
+      mode === 'SOLO_1V1' ? `1v1 vs FakePlayer${i + 1}` :
+      mode === 'PREMADE_5V5' ? `PCW vs ${teamName}` :
+      `MIX 10 por ${fee} coins`
+
+    const lobby = await prisma.lobby.create({
+      data: {
+        title,
+        mode,
+        isQuickPlay: false,
+        entryFee: fee,
+        maxPlayers,
+        creatorId: null,
+        expiresAt: new Date(Date.now() + 2 * 60 * 60 * 1000),
+      },
+    })
+
+    // Add random users as members (without duplicating)
+    const shuffled = [...users].sort(() => Math.random() - 0.5)
+    const memberCount = Math.min(playerCounts[i], shuffled.length, maxPlayers)
+    for (let j = 0; j < memberCount; j++) {
+      await prisma.lobbyMember.create({
+        data: { lobbyId: lobby.id, userId: shuffled[j].id },
+      }).catch(() => {})
+    }
+
+    created++
+    console.log(`[Lobby] Seeded fake lobby: "${title}" (${memberCount}/${maxPlayers})`)
   }
+
+  return created
 }

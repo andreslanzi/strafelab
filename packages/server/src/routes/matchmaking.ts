@@ -23,7 +23,7 @@ import {
   cancelLobby,
   getUserActiveLobby,
   addPremadeTeamMembers,
-  formatLobby,
+  seedFakeLobbies,
 } from '../services/lobby.service'
 import { pollMatchmakingResults } from '../jobs/matchmakingPoll'
 import { ACCEPT_TIMEOUT_MS } from '@drxft/shared'
@@ -96,29 +96,30 @@ matchmakingRouter.get('/lobbies/me', requireAuth, async (req: AuthRequest, res: 
 
 // POST /api/matchmaking/lobbies — create a new lobby
 matchmakingRouter.post('/lobbies', requireAuth, async (req: AuthRequest, res: Response) => {
-  const { title, mode, entryFee, minLevel, maxLevel, faceitTeamId } = req.body as {
-    title?: string
+  const { mode, entryFee, minLevel, maxLevel, faceitTeamId, faceitTeamName, format } = req.body as {
     mode?: QueueMode
     entryFee?: number
     minLevel?: number | null
     maxLevel?: number | null
     faceitTeamId?: string | null
+    faceitTeamName?: string | null
+    format?: 'BO1' | 'BO3' | 'BO5' | null
   }
 
-  if (!title?.trim()) return res.status(400).json({ error: 'El lobby necesita un título' })
-  if (!mode || !['SOLO_5V5', 'PREMADE_5V5'].includes(mode))
-    return res.status(400).json({ error: 'Modo inválido. Usá SOLO_5V5 o PREMADE_5V5' })
+  if (!mode || !['SOLO_1V1', 'SOLO_5V5', 'PREMADE_5V5'].includes(mode))
+    return res.status(400).json({ error: 'Modo inválido' })
   if (mode === 'PREMADE_5V5' && !faceitTeamId?.trim())
     return res.status(400).json({ error: 'Debés seleccionar un equipo de FACEIT para el modo Premade' })
 
   const result = await createLobby({
     creatorId: req.userId!,
-    title: title.trim(),
     mode,
     entryFee: entryFee ?? 1000,
     minLevel: minLevel ?? null,
     maxLevel: maxLevel ?? null,
     faceitTeamId: faceitTeamId ?? null,
+    faceitTeamName: faceitTeamName ?? null,
+    format: format ?? null,
   })
 
   if (!result.ok) return res.status(400).json({ error: result.error })
@@ -342,6 +343,25 @@ matchmakingRouter.post('/webhook/faceit', async (req, res: Response) => {
     console.error('FACEIT webhook error:', err)
     res.status(500).json({ error: 'Internal error' })
   }
+})
+
+// POST /api/matchmaking/admin/seed-lobbies — create fake lobbies for visual testing
+// body: { count?: number }  (default 5)
+matchmakingRouter.post('/admin/seed-lobbies', requireAuth, async (req: AuthRequest, res: Response) => {
+  if (!req.isAdmin) return res.status(403).json({ error: 'Forbidden' })
+  const count = Number(req.body?.count) || 5
+  const created = await seedFakeLobbies(count)
+  res.json({ ok: true, created })
+})
+
+// DELETE /api/matchmaking/admin/clear-lobbies — remove all non-quick-play OPEN lobbies (testing)
+matchmakingRouter.delete('/admin/clear-lobbies', requireAuth, async (req: AuthRequest, res: Response) => {
+  if (!req.isAdmin) return res.status(403).json({ error: 'Forbidden' })
+  const deleted = await prisma.lobby.updateMany({
+    where: { status: 'OPEN', isQuickPlay: false },
+    data: { status: 'CANCELLED' },
+  })
+  res.json({ ok: true, cancelled: deleted.count })
 })
 
 // POST /api/matchmaking/admin/resolve — manually resolve a stuck match

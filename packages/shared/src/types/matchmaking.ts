@@ -77,6 +77,7 @@ export interface LobbyPublic {
   status: LobbyStatus
   creatorId: string | null
   faceitTeamId: string | null
+  format: 'BO1' | 'BO3' | 'BO5' | null
   expiresAt: string | null
   createdAt: string
   members: LobbyMemberPublic[]

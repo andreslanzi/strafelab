@@ -359,10 +359,11 @@ model Lobby {
   maxLevel    Int?
   maxPlayers  Int
   status      LobbyStatus @default(OPEN)
-  creatorId   String?     // null for server-managed quick play lobbies
+  creatorId    String?     // null for server-managed quick play lobbies
   faceitTeamId String?    // for PREMADE lobbies
-  expiresAt   DateTime?
-  createdAt   DateTime    @default(now())
+  format       MatchFormat? // BO1/BO3/BO5 — PREMADE only
+  expiresAt    DateTime?
+  createdAt    DateTime    @default(now())
 
   creator User?        @relation("LobbyCreator", fields: [creatorId], references: [id])
   members LobbyMember[]
