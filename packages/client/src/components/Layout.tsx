@@ -116,9 +116,21 @@ export function Layout() {
                 title="Tu balance de coins"
               >
                 {(user.coins ?? 0).toLocaleString()}
-                <svg className="w-3.5 h-3.5 shrink-0 opacity-80" viewBox="0 0 24 24" fill="currentColor">
-                  <circle cx="12" cy="12" r="10"/>
-                  <circle cx="12" cy="12" r="6.5" fill="none" stroke="white" strokeWidth="1.2" opacity="0.35"/>
+                <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  {/* top coin face */}
+                  <ellipse cx="12" cy="5.5" rx="8" ry="2.5"/>
+                  {/* top coin body */}
+                  <path d="M4 5.5v3M20 5.5v3"/>
+                  {/* mid coin rim */}
+                  <ellipse cx="12" cy="8.5" rx="8" ry="2.5"/>
+                  {/* mid coin body */}
+                  <path d="M4 8.5v3M20 8.5v3"/>
+                  {/* bottom coin rim */}
+                  <ellipse cx="12" cy="11.5" rx="8" ry="2.5"/>
+                  {/* bottom coin body */}
+                  <path d="M4 11.5v3M20 11.5v3"/>
+                  {/* base */}
+                  <ellipse cx="12" cy="14.5" rx="8" ry="2.5"/>
                 </svg>
               </Link>
             )}
