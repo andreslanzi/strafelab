@@ -116,7 +116,10 @@ export function Layout() {
                 title="Tu balance de coins"
               >
                 {(user.coins ?? 0).toLocaleString()}
-                <span className="text-xs font-normal text-yellow-500 dark:text-yellow-500/80">coins</span>
+                <svg className="w-3.5 h-3.5 shrink-0 opacity-80" viewBox="0 0 24 24" fill="currentColor">
+                  <circle cx="12" cy="12" r="10"/>
+                  <circle cx="12" cy="12" r="6.5" fill="none" stroke="white" strokeWidth="1.2" opacity="0.35"/>
+                </svg>
               </Link>
             )}
 

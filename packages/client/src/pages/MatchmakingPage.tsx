@@ -731,7 +731,7 @@ export function MatchmakingPage() {
     mutationFn: ({ mode, teamId }: { mode: QueueMode; teamId?: string }) =>
       api.post('/matchmaking/queue/join', { mode, faceitTeamId: teamId || undefined }),
     onSuccess: () => { setQueueError(null); refetchStatus() },
-    onError: (e: any) => setQueueError(e.response?.data?.error ?? 'Error al entrar en cola'),
+    onError: (e: any) => setQueueError(e.response?.data?.error ?? 'Error al entrar en queue'),
   })
 
   const leaveMutation = useMutation({
@@ -859,7 +859,7 @@ export function MatchmakingPage() {
         <div className="card space-y-3">
           <div className="flex items-center justify-between">
             <div>
-              <p className="font-semibold text-slate-200">En cola — {MODE_LABELS[status.mode]}</p>
+              <p className="font-semibold text-slate-200">En queue — {MODE_LABELS[status.mode]}</p>
               <p className="text-sm text-slate-400">
                 Posición <span className="text-slate-200 font-bold">#{status.position}</span> de {status.total} jugadores
               </p>
@@ -875,14 +875,14 @@ export function MatchmakingPage() {
             rel="noopener noreferrer"
             className="btn-primary text-sm w-full text-center"
           >
-            Ir a la cola en FACEIT ↗
+            Ir a la queue en FACEIT ↗
           </a>
           <button
             onClick={() => leaveMutation.mutate()}
             disabled={leaveMutation.isPending}
             className="btn-secondary text-sm w-full border-red-800 text-red-400 hover:bg-red-900/20"
           >
-            Salir de la cola
+            Salir de la queue
           </button>
         </div>
       )}
@@ -927,7 +927,7 @@ export function MatchmakingPage() {
                     onClick={e => e.stopPropagation()}
                     className="mt-2 flex items-center gap-1 text-xs text-orange-400 hover:text-orange-300"
                   >
-                    <span>Ir a la cola en FACEIT</span>
+                    <span>Ir a la queue en FACEIT</span>
                     <span>↗</span>
                   </a>
                 </button>
