@@ -27,9 +27,10 @@ export function generateLobbyTitle(params: {
   creatorUsername: string
   faceitTeamName?: string | null
   entryFee: number
+  format?: MatchFormat | null
 }): string {
   if (params.mode === 'SOLO_1V1') return `1v1 vs ${params.creatorUsername}`
-  if (params.mode === 'PREMADE_5V5') return `PCW vs ${params.faceitTeamName ?? params.creatorUsername}`
+  if (params.mode === 'PREMADE_5V5') return `${params.format ?? 'BO1'} vs ${params.faceitTeamName ?? params.creatorUsername}`
   // SOLO_5V5
   return `MIX 10 por ${params.entryFee} coins`
 }
@@ -140,13 +141,14 @@ export async function createLobby(params: {
   })
   if (activeMatch) return { ok: false, error: 'Tenés un partido activo' }
 
-  const maxPlayers = mode === 'SOLO_1V1' ? 2 : 10
+  const maxPlayers = mode === 'SOLO_1V1' ? 2 : mode === 'PREMADE_5V5' ? 2 : 10
   const expiresAt = new Date(Date.now() + LOBBY_EXPIRY_HOURS * 60 * 60 * 1000)
   const title = generateLobbyTitle({
     mode,
     creatorUsername: user.steamUsername,
     faceitTeamName: faceitTeamName ?? null,
     entryFee,
+    format: format ?? null,
   })
 
   const lobby = await prisma.lobby.create({
@@ -475,7 +477,7 @@ export async function seedFakeLobbies(count = 5): Promise<number> {
     const teamName = teamNames[i]
     const title =
       mode === 'SOLO_1V1' ? `1v1 vs FakePlayer${i + 1}` :
-      mode === 'PREMADE_5V5' ? `PCW vs ${teamName}` :
+      mode === 'PREMADE_5V5' ? `BO1 vs ${teamName}` :
       `MIX 10 por ${fee} coins`
 
     const lobby = await prisma.lobby.create({
