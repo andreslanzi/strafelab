@@ -101,3 +101,58 @@ html:not(.dark) .text-brand-400  { color: #4f46e5; /* brand-600  */ }
     @apply text-sm font-medium text-gray-700 dark:text-slate-300;
   }
 }
+
+/* ── Role card hover animations ───────────────────────────────────────────────
+   Used in RoleOnboardingModal role cards.
+────────────────────────────────────────────────────────────────────────────── */
+
+@keyframes role-shimmer {
+  0%   { transform: translateX(-120%) skewX(-15deg); }
+  100% { transform: translateX(220%) skewX(-15deg); }
+}
+
+@keyframes role-icon-float {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50%       { transform: translateY(-5px) scale(1.15); }
+}
+
+@keyframes role-glow-pulse {
+  0%, 100% { opacity: 0.6; }
+  50%       { opacity: 1; }
+}
+
+.role-card {
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.2s ease, box-shadow 0.3s ease;
+}
+
+.role-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 30%,
+    rgba(255, 255, 255, 0.18) 50%,
+    transparent 70%
+  );
+  transform: translateX(-120%) skewX(-15deg);
+  pointer-events: none;
+}
+
+.role-card:hover {
+  transform: translateY(-4px) scale(1.04);
+}
+
+.role-card:hover::after {
+  animation: role-shimmer 0.55s ease-out forwards;
+}
+
+.role-card:hover .role-icon {
+  animation: role-icon-float 0.9s ease-in-out infinite;
+}
+
+.role-card:hover .role-glow {
+  animation: role-glow-pulse 1.4s ease-in-out infinite;
+}
