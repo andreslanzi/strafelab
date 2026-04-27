@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { RoleOnboardingModal } from '../components/RoleOnboardingModal'
 import { useParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
@@ -166,6 +167,7 @@ export function ProfilePage() {
   const grossAmount = rechargeValid ? Math.ceil(rechargeAmount / (1 - MP_FEE_RATE)) : 0
   const feeAmount = grossAmount - rechargeAmount
   const [tradeUrlInput, setTradeUrlInput] = useState<string | null>(null)
+  const [showRoleModal, setShowRoleModal] = useState(false)
 
   const rechargeMutation = useMutation({
     mutationFn: (amountARS: number) =>
@@ -326,10 +328,21 @@ export function ProfilePage() {
         </div>
       )}
 
+      {/* Role onboarding modal (re-openable from profile) */}
+      {showRoleModal && <RoleOnboardingModal onClose={() => setShowRoleModal(false)} />}
+
       {/* Roles (own profile — editable) */}
       {isOwnProfile && (
         <div className="card space-y-4">
-          <h2 className="font-semibold text-slate-200 text-sm uppercase tracking-wider">Roles</h2>
+          <div className="flex items-center justify-between">
+            <h2 className="font-semibold text-slate-200 text-sm uppercase tracking-wider">Roles</h2>
+            <button
+              onClick={() => setShowRoleModal(true)}
+              className="text-xs text-brand-400 hover:text-brand-300 underline underline-offset-2"
+            >
+              Modificar roles
+            </button>
+          </div>
           <RolePicker
             label="Rol primario"
             value={(profile.primaryRole as PlayerRole) ?? null}

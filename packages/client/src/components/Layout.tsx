@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { FaCoins } from 'react-icons/fa6'
 import { Outlet, Link, useNavigate } from 'react-router-dom'
+import { RoleOnboardingModal } from './RoleOnboardingModal'
 import { useAuth } from '../hooks/useAuth'
 import { useT } from '../hooks/useT'
 import { useThemeStore } from '../stores/theme.store'
@@ -84,6 +85,9 @@ export function Layout() {
 
   return (
     <div className="min-h-screen flex flex-col">
+      {/* Role onboarding — shown once until user sets their primary role */}
+      {user && !user.primaryRole && <RoleOnboardingModal />}
+
       <header className="border-b border-gray-200 dark:border-slate-800 bg-white/80 dark:bg-slate-950/80 backdrop-blur sticky top-0 z-50">
         <div className="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between">
           <Link to="/" className="hover:opacity-80 transition-opacity">
