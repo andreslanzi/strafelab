@@ -826,34 +826,6 @@ export function MatchmakingPage() {
         <p className="text-slate-400 text-sm mt-1">Jugá partidas pagadas contra jugadores de tu nivel.</p>
       </div>
 
-      {/* Tier info */}
-      <div className="card flex items-center gap-4">
-        <div className="flex-1">
-          <p className="text-xs text-slate-500 uppercase tracking-wider mb-1">Tu nivel</p>
-          {selectedMode === 'SOLO_1V1' ? (
-            <span className="text-slate-400 text-sm">Abierto a todos los niveles</span>
-          ) : tier ? (
-            <span className={`text-sm font-bold px-3 py-1 rounded-full border ${TIER_COLORS[tier]}`}>
-              {TIER_LABELS[tier]}
-            </span>
-          ) : (
-            <span className="text-slate-500 text-sm">Sin datos FACEIT</span>
-          )}
-        </div>
-        <div className="text-right">
-          <div className="text-xs text-slate-500">Balance</div>
-          <div className="text-yellow-400 font-bold text-lg">{user.coins?.toLocaleString() ?? 0} coins</div>
-        </div>
-      </div>
-
-      {/* Requirements notice */}
-      <div className="card border-slate-700 bg-slate-800/40 text-xs text-slate-400 space-y-1 py-3">
-        <p className="font-semibold text-slate-300">Requisitos para jugar:</p>
-        <p>• Cuenta FACEIT con <span className="text-slate-200">250+ partidas</span></p>
-        <p>• Cuenta Steam con <span className="text-slate-200">más de 3 años</span> de antigüedad</p>
-        <p>• Mínimo <span className="text-yellow-400 font-bold">1.000 coins</span> para entrar</p>
-      </div>
-
       {/* Active match */}
       {activeMatch && (
         <ActiveMatchView
@@ -982,6 +954,28 @@ export function MatchmakingPage() {
           </button>
         </div>
       )}
+
+      {/* Secondary info strip: tier + requirements */}
+      <div className="flex flex-col sm:flex-row gap-3">
+        <div className="flex items-center gap-3 px-4 py-3 rounded-xl border border-slate-700 bg-slate-800/30 flex-1">
+          <span className="text-xs text-slate-500 uppercase tracking-wider shrink-0">Tu nivel</span>
+          {selectedMode === 'SOLO_1V1' ? (
+            <span className="text-slate-400 text-xs">Abierto a todos</span>
+          ) : tier ? (
+            <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${TIER_COLORS[tier]}`}>
+              {TIER_LABELS[tier]}
+            </span>
+          ) : (
+            <span className="text-slate-500 text-xs">Sin datos FACEIT</span>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 rounded-xl border border-slate-700 bg-slate-800/30 flex-[2] text-xs text-slate-500">
+          <span className="font-semibold text-slate-400 shrink-0">Requisitos:</span>
+          <span>FACEIT <span className="text-slate-300">250+ partidas</span></span>
+          <span>Steam <span className="text-slate-300">+3 años</span></span>
+          <span>Mínimo <span className="text-yellow-600 dark:text-yellow-400 font-bold">1.000 coins</span></span>
+        </div>
+      </div>
 
       {/* History */}
       {user && <MatchHistory userId={user.id} />}

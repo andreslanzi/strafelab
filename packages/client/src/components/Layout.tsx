@@ -109,6 +109,17 @@ export function Layout() {
               Marketplace
             </Link>
 
+            {user && (
+              <Link
+                to="/matchmaking"
+                className="hidden sm:flex items-center gap-1.5 text-sm font-bold text-yellow-600 dark:text-yellow-400 bg-yellow-50 dark:bg-yellow-500/10 border border-yellow-200 dark:border-yellow-500/20 px-2.5 py-1 rounded-full hover:bg-yellow-100 dark:hover:bg-yellow-500/20 transition-colors tabular-nums"
+                title="Tu balance de coins"
+              >
+                {(user.coins ?? 0).toLocaleString()}
+                <span className="text-xs font-normal text-yellow-500 dark:text-yellow-500/80">coins</span>
+              </Link>
+            )}
+
             {user ? (
               /* ── User menu ── */
               <div ref={menuRef} className="relative">
