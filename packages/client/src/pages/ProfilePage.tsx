@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import React, { useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
@@ -7,6 +7,10 @@ import { useAuth } from '../hooks/useAuth'
 import { FaceitLevelBadge, FACEIT_LEVEL_COLORS } from '../components/FaceitBadge'
 import { PLAYER_ROLES, ROLE_LABELS, ROLE_COLORS, type PlayerRole } from '@drxft/shared'
 import { SteamLoginButton } from '../components/SteamLoginButton'
+import { AiOutlineAim } from 'react-icons/ai'
+import { PiStrategyBold } from 'react-icons/pi'
+import { FaRunning, FaHandsHelping } from 'react-icons/fa'
+import { BiSolidHide } from 'react-icons/bi'
 
 // ── Stat categories sourced from FACEIT lifetime stats keys ──────────────────
 
@@ -55,6 +59,68 @@ function formatStatValue(raw: string | number, def: StatDef): string {
   const formatted = def.decimals != null ? scaled.toFixed(def.decimals) : String(scaled)
   return def.suffix ? `${formatted}${def.suffix}` : formatted
 }
+
+// ── Role icons ────────────────────────────────────────────────────────────────
+
+const ROLE_ICONS: Record<PlayerRole, React.ReactNode> = {
+  AWPER:   <AiOutlineAim />,
+  IGL:     <PiStrategyBold />,
+  ENTRY:   <FaRunning />,
+  LURKER:  <BiSolidHide />,
+  SUPPORT: <FaHandsHelping />,
+}
+
+// ── Role card picker ──────────────────────────────────────────────────────────
+
+function RolePicker({
+  label,
+  value,
+  disabledRole,
+  onChange,
+}: {
+  label: string
+  value: PlayerRole | null
+  disabledRole: PlayerRole | null
+  onChange: (role: PlayerRole | null) => void
+}) {
+  return (
+    <div className="space-y-2">
+      <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">{label}</p>
+      <div className="grid grid-cols-5 gap-2">
+        {PLAYER_ROLES.map(role => {
+          const isSelected = value === role
+          const isDisabled = disabledRole === role
+
+          return (
+            <button
+              key={role}
+              type="button"
+              disabled={isDisabled}
+              onClick={() => onChange(isSelected ? null : role)}
+              className={`flex flex-col items-center gap-1.5 px-2 py-3 rounded-xl border transition-all duration-150 text-center
+                ${isDisabled
+                  ? 'opacity-30 cursor-not-allowed border-slate-200 dark:border-slate-700'
+                  : isSelected
+                    ? 'border-brand-500 bg-brand-50 dark:bg-brand-950/50 ring-2 ring-brand-500/30 text-brand-600 dark:text-brand-400'
+                    : 'border-gray-200 dark:border-slate-700 hover:border-brand-400/60 dark:hover:border-slate-500 text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 bg-white dark:bg-transparent'
+                }`}
+            >
+              <span className={`text-xl leading-none ${isSelected ? 'text-brand-500 dark:text-brand-400' : ''}`}>
+                {ROLE_ICONS[role]}
+              </span>
+              <span className="text-[10px] font-semibold leading-tight">{ROLE_LABELS[role]}</span>
+              {isSelected && (
+                <span className="text-[9px] font-bold leading-none opacity-70">✓</span>
+              )}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+// ── Profile page ──────────────────────────────────────────────────────────────
 
 export function ProfilePage() {
   const { steamId } = useParams<{ steamId?: string }>()
@@ -262,55 +328,23 @@ export function ProfilePage() {
 
       {/* Roles (own profile — editable) */}
       {isOwnProfile && (
-        <div className="card space-y-3">
+        <div className="card space-y-4">
           <h2 className="font-semibold text-slate-200 text-sm uppercase tracking-wider">Roles</h2>
-          <div className="flex flex-wrap gap-4 items-end">
-            <div className="space-y-1">
-              <label className="text-xs text-slate-400">Rol primario</label>
-              <select
-                className="input text-sm py-1.5"
-                value={profile.primaryRole ?? ''}
-                onChange={e => {
-                  const val = (e.target.value || null) as PlayerRole | null
-                  roleMutation.mutate({ primaryRole: val, secondaryRole: profile.secondaryRole ?? null })
-                }}
-              >
-                <option value="">Sin rol</option>
-                {PLAYER_ROLES.map(r => (
-                  <option key={r} value={r}>{ROLE_LABELS[r]}</option>
-                ))}
-              </select>
-            </div>
-            <div className="space-y-1">
-              <label className="text-xs text-slate-400">Rol secundario</label>
-              <select
-                className="input text-sm py-1.5"
-                value={profile.secondaryRole ?? ''}
-                onChange={e => {
-                  const val = (e.target.value || null) as PlayerRole | null
-                  roleMutation.mutate({ primaryRole: profile.primaryRole ?? null, secondaryRole: val })
-                }}
-              >
-                <option value="">Sin rol</option>
-                {PLAYER_ROLES.filter(r => r !== profile.primaryRole).map(r => (
-                  <option key={r} value={r}>{ROLE_LABELS[r]}</option>
-                ))}
-              </select>
-            </div>
-            {/* Preview badges */}
-            <div className="flex gap-2 pb-1">
-              {profile.primaryRole && (
-                <span className={`text-xs px-2 py-0.5 rounded-full border font-medium ${ROLE_COLORS[profile.primaryRole as PlayerRole]}`}>
-                  {ROLE_LABELS[profile.primaryRole as PlayerRole]}
-                </span>
-              )}
-              {profile.secondaryRole && (
-                <span className={`text-xs px-2 py-0.5 rounded-full border opacity-70 ${ROLE_COLORS[profile.secondaryRole as PlayerRole]}`}>
-                  {ROLE_LABELS[profile.secondaryRole as PlayerRole]}
-                </span>
-              )}
-            </div>
-          </div>
+          <RolePicker
+            label="Rol primario"
+            value={(profile.primaryRole as PlayerRole) ?? null}
+            disabledRole={(profile.secondaryRole as PlayerRole) ?? null}
+            onChange={val => roleMutation.mutate({ primaryRole: val, secondaryRole: profile.secondaryRole ?? null })}
+          />
+          <RolePicker
+            label="Rol secundario"
+            value={(profile.secondaryRole as PlayerRole) ?? null}
+            disabledRole={(profile.primaryRole as PlayerRole) ?? null}
+            onChange={val => roleMutation.mutate({ primaryRole: profile.primaryRole ?? null, secondaryRole: val })}
+          />
+          {roleMutation.isPending && (
+            <p className="text-xs text-slate-500">Guardando...</p>
+          )}
           {roleMutation.isError && (
             <p className="text-xs text-red-400">{(roleMutation.error as any)?.response?.data?.error ?? 'Error al guardar'}</p>
           )}
