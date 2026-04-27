@@ -361,21 +361,24 @@ matchmakingRouter.post('/admin/force-match', requireAuth, async (req: AuthReques
   if (!VALID_MODES.includes(mode))
     return res.status(400).json({ error: 'Modo inválido' })
 
-  // vsBot: auto-fill second slot with any other user in DB
+  // vsBot: provide 1 real userId, auto-fill the remaining slots with other users from DB
+  const expectedCount = mode === 'SOLO_1V1' ? 2 : 10
   let userIds = rawUserIds
-  if (vsBot && mode === 'SOLO_1V1') {
+  if (vsBot) {
     if (!rawUserIds || rawUserIds.length !== 1)
-      return res.status(400).json({ error: 'vsBot requiere exactamente 1 userId' })
-    const bot = await prisma.user.findFirst({
+      return res.status(400).json({ error: 'vsBot requiere exactamente 1 userId (el tuyo)' })
+    const botsNeeded = expectedCount - 1
+    const bots = await prisma.user.findMany({
       where: { id: { not: rawUserIds[0] } },
       select: { id: true },
       orderBy: { createdAt: 'asc' },
+      take: botsNeeded,
     })
-    if (!bot) return res.status(400).json({ error: 'No hay otro usuario en la DB para usar como oponente' })
-    userIds = [rawUserIds[0], bot.id]
+    if (bots.length < botsNeeded)
+      return res.status(400).json({ error: `No hay suficientes usuarios en la DB para completar el partido (se necesitan ${botsNeeded} bots, hay ${bots.length})` })
+    userIds = [rawUserIds[0], ...bots.map(b => b.id)]
   }
 
-  const expectedCount = mode === 'SOLO_1V1' ? 2 : 10
   if (!Array.isArray(userIds) || userIds.length !== expectedCount)
     return res.status(400).json({ error: `${mode} requiere exactamente ${expectedCount} jugadores` })
 

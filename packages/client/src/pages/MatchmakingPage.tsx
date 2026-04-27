@@ -455,7 +455,8 @@ function AdminTestPanel() {
   const [vsBot, setVsBot] = useState(false)
   const [result, setResult] = useState<string | null>(null)
 
-  const needed = vsBot && mode === 'SOLO_1V1' ? 1 : (mode === 'SOLO_1V1' ? 2 : 10)
+  const expectedCount = mode === 'SOLO_1V1' ? 2 : 10
+  const needed = vsBot ? 1 : expectedCount
 
   // Load all users with faceit IDs from the debug endpoint
   const { data: debugData, isLoading } = useQuery<{
@@ -472,7 +473,7 @@ function AdminTestPanel() {
   const activeMatches = debugData?.activeMatches ?? []
 
   const forceMatchMutation = useMutation({
-    mutationFn: () => api.post('/matchmaking/admin/force-match', { mode, userIds: selected, autoAccept, vsBot: vsBot && mode === 'SOLO_1V1' }),
+    mutationFn: () => api.post('/matchmaking/admin/force-match', { mode, userIds: selected, autoAccept, vsBot }),
     onSuccess: (res) => {
       const d = res.data
       setResult(`✅ Partida creada: ${d.matchId.slice(-6)} | ${d.team1.join(', ')} vs ${d.team2.join(', ')}`)
@@ -522,7 +523,7 @@ function AdminTestPanel() {
               {(['SOLO_1V1', 'SOLO_5V5', 'PREMADE_5V5'] as QueueMode[]).map(m => (
                 <button
                   key={m}
-                  onClick={() => { setMode(m); setSelected([]); if (m !== 'SOLO_1V1') setVsBot(false) }}
+                  onClick={() => { setMode(m); setSelected([]) }}
                   className={`px-3 py-1 rounded text-xs font-semibold border transition-colors ${
                     mode === m
                       ? 'border-yellow-500 bg-yellow-900/30 text-yellow-300'
@@ -543,24 +544,24 @@ function AdminTestPanel() {
                 />
                 <span className="text-xs text-slate-400">Auto-aceptar (IN_PROGRESS)</span>
               </label>
-              {mode === 'SOLO_1V1' && (
-                <label className="flex items-center gap-1.5 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={vsBot}
-                    onChange={e => { setVsBot(e.target.checked); setSelected([]) }}
-                    className="accent-yellow-400"
-                  />
-                  <span className="text-xs text-slate-400">🤖 vs Bot (solo selecciono yo)</span>
-                </label>
-              )}
+              <label className="flex items-center gap-1.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={vsBot}
+                  onChange={e => { setVsBot(e.target.checked); setSelected([]) }}
+                  className="accent-yellow-400"
+                />
+                <span className="text-xs text-slate-400">
+                  🤖 vs Bot {mode !== 'SOLO_1V1' ? `(selecciono 1, se rellena con ${expectedCount - 1} bots)` : '(solo selecciono yo)'}
+                </span>
+              </label>
             </div>
 
             {/* User picker */}
             <div className="space-y-1 text-xs">
               <p className="text-slate-500">
-                {vsBot && mode === 'SOLO_1V1'
-                  ? `Seleccioná vos mismo (1/1) — el oponente se asigna automático:`
+                {vsBot
+                  ? `Seleccioná vos mismo (1/1) — los ${expectedCount - 1} slots restantes se asignan automático:`
                   : `Seleccioná ${needed} jugadores (${selected.length}/${needed}):`}
               </p>
               {isLoading && <p className="text-slate-600 py-2 text-center">Cargando usuarios...</p>}
