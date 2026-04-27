@@ -11,6 +11,7 @@ import {
 import { FaceitLevelBadge } from '../components/FaceitBadge'
 import { getTierFromLevel } from '../lib/matchmaking'
 import { SteamLoginButton } from '../components/SteamLoginButton'
+import { FaceitTeamPicker } from '../components/FaceitTeamPicker'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -909,7 +910,7 @@ export function MatchmakingPage() {
                   onClick={() => { setSelectedMode(mode); setFaceitTeamId('') }}
                   className={`card text-left transition-all duration-150 cursor-pointer relative ${
                     isSelected
-                      ? 'border-brand-500 bg-brand-950/60 ring-2 ring-brand-500/40 shadow-lg shadow-brand-950/40'
+                      ? 'border-brand-500 bg-brand-50 dark:bg-brand-950/60 ring-2 ring-brand-500/30 dark:shadow-lg dark:shadow-brand-950/40'
                       : 'border-slate-700 hover:border-slate-500 hover:bg-slate-800/40'
                   }`}
                 >
@@ -946,28 +947,16 @@ export function MatchmakingPage() {
 
           {/* PREMADE: team selector */}
           {selectedMode === 'PREMADE_5V5' && (
-            <div className="card border-slate-600 bg-slate-800/60 space-y-2">
-              <label className="text-xs font-semibold text-slate-300 uppercase tracking-wider">
+            <div className="card border-slate-600 bg-slate-800/40 space-y-3">
+              <p className="text-xs font-semibold text-slate-300 uppercase tracking-wider">
                 Equipo de FACEIT
-              </label>
-              {loadingTeams ? (
-                <p className="text-slate-500 text-sm">Cargando equipos...</p>
-              ) : faceitTeams.length === 0 ? (
-                <p className="text-slate-500 text-sm">
-                  No tenés equipos de CS2 en FACEIT, o tu cuenta FACEIT no está vinculada.
-                </p>
-              ) : (
-                <select
-                  className="input w-full"
-                  value={faceitTeamId}
-                  onChange={e => setFaceitTeamId(e.target.value)}
-                >
-                  <option value="">— Elegir equipo —</option>
-                  {faceitTeams.map(t => (
-                    <option key={t.teamId} value={t.teamId}>{t.name}</option>
-                  ))}
-                </select>
-              )}
+              </p>
+              <FaceitTeamPicker
+                teams={faceitTeams}
+                loading={loadingTeams}
+                selectedTeamId={faceitTeamId}
+                onSelect={(id) => setFaceitTeamId(id)}
+              />
             </div>
           )}
 

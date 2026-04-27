@@ -5,6 +5,7 @@ import { api } from '../lib/api'
 import { useAuth } from '../hooks/useAuth'
 import { FaceitLevelBadge } from '../components/FaceitBadge'
 import { SteamLoginButton } from '../components/SteamLoginButton'
+import { FaceitTeamPicker } from '../components/FaceitTeamPicker'
 import { socket } from '../lib/socket'
 
 const FORMAT_LABELS: Record<string, string> = { BO1: 'BO1', BO3: 'BO3', BO5: 'BO5' }
@@ -426,27 +427,12 @@ function PremadeRegistration({
           : 'Seleccioná tu equipo de FACEIT para inscribirte'}
       </p>
 
-      {loadingTeams ? (
-        <p className="text-slate-500 text-sm">Cargando equipos...</p>
-      ) : faceitTeams.length === 0 ? (
-        <p className="text-slate-500 text-sm">
-          No tenés equipos de CS2 en FACEIT, o tu cuenta FACEIT no está vinculada.
-        </p>
-      ) : (
-        <select
-          className="input"
-          value={selectedTeamId}
-          onChange={e => {
-            const team = faceitTeams.find(t => t.teamId === e.target.value)
-            if (team) onSelectTeam(team.teamId, team.name, team.avatar ?? null)
-          }}
-        >
-          <option value="">— Elegir equipo —</option>
-          {faceitTeams.map(t => (
-            <option key={t.teamId} value={t.teamId}>{t.name}</option>
-          ))}
-        </select>
-      )}
+      <FaceitTeamPicker
+        teams={faceitTeams}
+        loading={loadingTeams}
+        selectedTeamId={selectedTeamId}
+        onSelect={(id, name, avatar) => onSelectTeam(id, name, avatar)}
+      />
 
       <p className="text-yellow-600 text-xs">
         Solo los miembros del equipo con cuenta en drxft recibirán premios en caso de ganar.
