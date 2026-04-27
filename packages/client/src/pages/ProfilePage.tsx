@@ -279,7 +279,7 @@ export function ProfilePage() {
           <div>
             <h2 className="font-semibold text-slate-200 text-sm uppercase tracking-wider mb-0.5">Tu rol</h2>
             <p className="text-xs text-gray-500 dark:text-slate-500">
-              Elegí tu rol principal y secundario. Se muestran en partidas y torneos.
+              Elegí tu rol principal y secundario. Se muestran en partidas y torneos para armar equipos balanceados.
             </p>
           </div>
           <RoleSelector />

@@ -165,7 +165,7 @@ export function RoleOnboardingModal({ onClose }: { onClose?: () => void } = {}) 
             <div>
               <h2 className="text-xl font-bold text-gray-900 dark:text-slate-100">¿Cuál es tu rol?</h2>
               <p className="text-sm text-gray-500 dark:text-slate-400 mt-1">
-                Elegí tu rol principal para armar equipos balanceados. Podés cambiarlo cuando quieras desde tu perfil.
+                Elegí tu rol principal y secundario para armar equipos balanceados. Podés cambiarlo cuando quieras desde tu perfil.
               </p>
             </div>
             {onClose && (
