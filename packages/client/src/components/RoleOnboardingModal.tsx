@@ -45,7 +45,7 @@ const ROLE_META: Record<PlayerRole, {
 // Reusable role-card grid + save button. Used inline in ProfilePage and inside
 // the first-time onboarding modal.
 
-export function RoleSelector({ onSaved }: { onSaved?: () => void }) {
+export function RoleSelector({ onSaved, forceShowSave }: { onSaved?: () => void; forceShowSave?: boolean }) {
   const { user } = useAuth()
   const queryClient = useQueryClient()
   const [primary, setPrimary]     = useState<PlayerRole | null>((user?.primaryRole as PlayerRole) ?? null)
@@ -141,13 +141,15 @@ export function RoleSelector({ onSaved }: { onSaved?: () => void }) {
         <p className="text-xs text-green-500">✓ Roles guardados</p>
       )}
 
-      <button
-        onClick={() => saveMutation.mutate()}
-        disabled={!primary || saveMutation.isPending || (!hasChanges && !saveMutation.isIdle)}
-        className="btn-primary w-full py-3 text-base disabled:opacity-50"
-      >
-        {saveMutation.isPending ? 'Guardando...' : 'Confirmar roles'}
-      </button>
+      {(hasChanges || forceShowSave) && (
+        <button
+          onClick={() => saveMutation.mutate()}
+          disabled={!primary || saveMutation.isPending}
+          className="btn-primary w-full py-3 text-base disabled:opacity-50"
+        >
+          {saveMutation.isPending ? 'Guardando...' : 'Confirmar roles'}
+        </button>
+      )}
     </div>
   )
 }
@@ -170,7 +172,7 @@ export function RoleOnboardingModal({ onClose }: { onClose?: () => void } = {}) 
               <button onClick={onClose} className="text-gray-400 hover:text-gray-600 dark:hover:text-slate-200 text-2xl leading-none shrink-0 transition-colors">×</button>
             )}
           </div>
-          <RoleSelector onSaved={onClose} />
+          <RoleSelector onSaved={onClose} forceShowSave />
         </div>
       </div>
     </div>
