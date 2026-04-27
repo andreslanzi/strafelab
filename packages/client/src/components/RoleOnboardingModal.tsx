@@ -152,32 +152,6 @@ export function RoleOnboardingModal({ onClose }: { onClose?: () => void } = {}) 
             })}
           </div>
 
-          {/* Selection summary */}
-          <div className="flex flex-col sm:flex-row gap-3 text-sm text-gray-500 dark:text-slate-400 bg-gray-50 dark:bg-slate-800/40 rounded-xl px-4 py-3">
-            <div className="flex items-center gap-2 flex-1">
-              <span className="font-semibold text-gray-700 dark:text-slate-300 shrink-0">Primario:</span>
-              {primary
-                ? <span className="flex items-center gap-1.5 font-bold text-gray-900 dark:text-slate-100">
-                    <span>{ROLE_ICONS[primary]}</span>{ROLE_LABELS[primary]}
-                  </span>
-                : <span className="italic opacity-50">sin seleccionar — obligatorio</span>
-              }
-            </div>
-            <div className="flex items-center gap-2 flex-1">
-              <span className="font-semibold text-gray-700 dark:text-slate-300 shrink-0">Secundario:</span>
-              {secondary
-                ? <span className="flex items-center gap-1.5 font-bold text-gray-900 dark:text-slate-100">
-                    <span>{ROLE_ICONS[secondary]}</span>{ROLE_LABELS[secondary]}
-                  </span>
-                : <span className="italic opacity-40">sin seleccionar — opcional</span>
-              }
-            </div>
-          </div>
-
-          <p className="text-xs text-gray-400 dark:text-slate-500">
-            1° click → primario · 2° click en otro → secundario · mismo click → deseleccionar.
-          </p>
-
           {saveMutation.isError && (
             <p className="text-xs text-red-500">{(saveMutation.error as any)?.response?.data?.error ?? 'Error al guardar'}</p>
           )}
