@@ -6,7 +6,7 @@ import { api } from '../lib/api'
 import axios from 'axios'
 import { useAuth } from '../hooks/useAuth'
 import { FaceitLevelBadge, FACEIT_LEVEL_COLORS } from '../components/FaceitBadge'
-import { PLAYER_ROLES, ROLE_LABELS, ROLE_COLORS, type PlayerRole } from '@drxft/shared'
+import { ROLE_LABELS, ROLE_COLORS, type PlayerRole } from '@drxft/shared'
 import { SteamLoginButton } from '../components/SteamLoginButton'
 import { AiOutlineAim } from 'react-icons/ai'
 import { PiStrategyBold } from 'react-icons/pi'
@@ -71,56 +71,6 @@ const ROLE_ICONS: Record<PlayerRole, React.ReactNode> = {
   SUPPORT: <FaHandsHelping />,
 }
 
-// ── Role card picker ──────────────────────────────────────────────────────────
-
-function RolePicker({
-  label,
-  value,
-  disabledRole,
-  onChange,
-}: {
-  label: string
-  value: PlayerRole | null
-  disabledRole: PlayerRole | null
-  onChange: (role: PlayerRole | null) => void
-}) {
-  return (
-    <div className="space-y-2">
-      <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">{label}</p>
-      <div className="grid grid-cols-5 gap-2">
-        {PLAYER_ROLES.map(role => {
-          const isSelected = value === role
-          const isDisabled = disabledRole === role
-
-          return (
-            <button
-              key={role}
-              type="button"
-              disabled={isDisabled}
-              onClick={() => onChange(isSelected ? null : role)}
-              className={`flex flex-col items-center gap-1.5 px-2 py-3 rounded-xl border transition-all duration-150 text-center
-                ${isDisabled
-                  ? 'opacity-30 cursor-not-allowed border-slate-200 dark:border-slate-700'
-                  : isSelected
-                    ? 'border-brand-500 bg-brand-50 dark:bg-brand-950/50 ring-2 ring-brand-500/30 text-brand-600 dark:text-brand-400'
-                    : 'border-gray-200 dark:border-slate-700 hover:border-brand-400/60 dark:hover:border-slate-500 text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 bg-white dark:bg-transparent'
-                }`}
-            >
-              <span className={`text-xl leading-none ${isSelected ? 'text-brand-500 dark:text-brand-400' : ''}`}>
-                {ROLE_ICONS[role]}
-              </span>
-              <span className="text-[10px] font-semibold leading-tight">{ROLE_LABELS[role]}</span>
-              {isSelected && (
-                <span className="text-[9px] font-bold leading-none opacity-70">✓</span>
-              )}
-            </button>
-          )
-        })}
-      </div>
-    </div>
-  )
-}
-
 // ── Profile page ──────────────────────────────────────────────────────────────
 
 export function ProfilePage() {
@@ -141,12 +91,6 @@ export function ProfilePage() {
 
   const syncMutation = useMutation({
     mutationFn: () => api.post('/users/me/sync-faceit'),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['profile'] }),
-  })
-
-  const roleMutation = useMutation({
-    mutationFn: (data: { primaryRole: PlayerRole | null; secondaryRole: PlayerRole | null }) =>
-      api.put('/users/me', data),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['profile'] }),
   })
 
@@ -331,36 +275,35 @@ export function ProfilePage() {
       {/* Role onboarding modal (re-openable from profile) */}
       {showRoleModal && <RoleOnboardingModal onClose={() => setShowRoleModal(false)} />}
 
-      {/* Roles (own profile — editable) */}
+      {/* Roles (own profile) */}
       {isOwnProfile && (
-        <div className="card space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="font-semibold text-slate-200 text-sm uppercase tracking-wider">Roles</h2>
+        <div className="card">
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-2 flex-wrap">
+              {profile.primaryRole ? (
+                <span className={`flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full border ${ROLE_COLORS[profile.primaryRole as PlayerRole]}`}>
+                  {ROLE_ICONS[profile.primaryRole as PlayerRole]}
+                  {ROLE_LABELS[profile.primaryRole as PlayerRole]}
+                  <span className="opacity-50 text-[9px] font-bold ml-0.5">PRIMARIO</span>
+                </span>
+              ) : (
+                <span className="text-xs text-slate-500 italic">Sin rol principal</span>
+              )}
+              {profile.secondaryRole && (
+                <span className={`flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full border opacity-80 ${ROLE_COLORS[profile.secondaryRole as PlayerRole]}`}>
+                  {ROLE_ICONS[profile.secondaryRole as PlayerRole]}
+                  {ROLE_LABELS[profile.secondaryRole as PlayerRole]}
+                  <span className="opacity-50 text-[9px] font-bold ml-0.5">SECUNDARIO</span>
+                </span>
+              )}
+            </div>
             <button
               onClick={() => setShowRoleModal(true)}
-              className="text-xs text-brand-400 hover:text-brand-300 underline underline-offset-2"
+              className="text-xs text-brand-400 hover:text-brand-300 underline underline-offset-2 shrink-0"
             >
               Modificar roles
             </button>
           </div>
-          <RolePicker
-            label="Rol primario"
-            value={(profile.primaryRole as PlayerRole) ?? null}
-            disabledRole={(profile.secondaryRole as PlayerRole) ?? null}
-            onChange={val => roleMutation.mutate({ primaryRole: val, secondaryRole: profile.secondaryRole ?? null })}
-          />
-          <RolePicker
-            label="Rol secundario"
-            value={(profile.secondaryRole as PlayerRole) ?? null}
-            disabledRole={(profile.primaryRole as PlayerRole) ?? null}
-            onChange={val => roleMutation.mutate({ primaryRole: profile.primaryRole ?? null, secondaryRole: val })}
-          />
-          {roleMutation.isPending && (
-            <p className="text-xs text-slate-500">Guardando...</p>
-          )}
-          {roleMutation.isError && (
-            <p className="text-xs text-red-400">{(roleMutation.error as any)?.response?.data?.error ?? 'Error al guardar'}</p>
-          )}
         </div>
       )}
 
