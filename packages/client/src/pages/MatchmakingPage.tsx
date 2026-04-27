@@ -901,35 +901,47 @@ export function MatchmakingPage() {
         <div className="space-y-3">
           <h2 className="font-semibold text-slate-200">Elegí el modo</h2>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            {modes.map(({ mode, players, desc, faceitUrl }) => (
-              <button
-                key={mode}
-                onClick={() => { setSelectedMode(mode); setFaceitTeamId('') }}
-                className={`card text-left transition-colors cursor-pointer ${
-                  selectedMode === mode
-                    ? 'border-brand-500 bg-brand-900/20'
-                    : 'border-slate-700 hover:border-slate-600'
-                }`}
-              >
-                <div className="text-lg font-bold text-slate-100">{players}</div>
-                <div className="text-sm text-slate-300">{MODE_LABELS[mode]}</div>
-                <div className="text-xs text-slate-500 mt-1">{desc}</div>
-                <div className="mt-2 text-xs">
-                  <span className="text-yellow-400 font-bold">1.000 coins</span>
-                  <span className="text-slate-500"> entrada</span>
-                </div>
-                <a
-                  href={faceitUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={e => e.stopPropagation()}
-                  className="mt-2 flex items-center gap-1 text-xs text-orange-400 hover:text-orange-300"
+            {modes.map(({ mode, players, desc, faceitUrl }) => {
+              const isSelected = selectedMode === mode
+              return (
+                <button
+                  key={mode}
+                  onClick={() => { setSelectedMode(mode); setFaceitTeamId('') }}
+                  className={`card text-left transition-all duration-150 cursor-pointer relative ${
+                    isSelected
+                      ? 'border-brand-500 bg-brand-950/60 ring-2 ring-brand-500/40 shadow-lg shadow-brand-950/40'
+                      : 'border-slate-700 hover:border-slate-500 hover:bg-slate-800/40'
+                  }`}
                 >
-                  <span>Ir a la cola en FACEIT</span>
-                  <span>↗</span>
-                </a>
-              </button>
-            ))}
+                  {isSelected && (
+                    <span className="absolute top-3 right-3 flex items-center justify-center w-4 h-4 rounded-full bg-brand-500 text-white text-[9px] font-bold">
+                      ✓
+                    </span>
+                  )}
+                  <div className={`text-lg font-bold ${isSelected ? 'text-brand-400' : 'text-slate-100'}`}>
+                    {players}
+                  </div>
+                  <div className={`text-sm ${isSelected ? 'text-slate-200' : 'text-slate-300'}`}>
+                    {MODE_LABELS[mode]}
+                  </div>
+                  <div className="text-xs text-slate-500 mt-1">{desc}</div>
+                  <div className="mt-2 text-xs">
+                    <span className="text-yellow-400 font-bold">1.000 coins</span>
+                    <span className="text-slate-500"> entrada</span>
+                  </div>
+                  <a
+                    href={faceitUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={e => e.stopPropagation()}
+                    className="mt-2 flex items-center gap-1 text-xs text-orange-400 hover:text-orange-300"
+                  >
+                    <span>Ir a la cola en FACEIT</span>
+                    <span>↗</span>
+                  </a>
+                </button>
+              )
+            })}
           </div>
 
           {/* PREMADE: team selector */}
