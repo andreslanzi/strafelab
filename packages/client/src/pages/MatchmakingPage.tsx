@@ -338,44 +338,54 @@ function ActiveMatchView({ match, userId, onAbandon, isAbandoning }: { match: an
 // ── History ───────────────────────────────────────────────────────────────────
 
 function MatchHistory({ userId }: { userId: string }) {
+  const [open, setOpen] = useState(false)
   const { data: history = [] } = useQuery({
     queryKey: ['matchmaking-history'],
     queryFn: () => api.get('/matchmaking/matches/history').then(r => r.data),
+    enabled: open,
   })
-
-  if (history.length === 0) return (
-    <div className="card text-center py-8 text-slate-500 text-sm">No hay partidas registradas aún.</div>
-  )
 
   return (
     <div className="card space-y-2">
-      <h2 className="font-semibold text-slate-200 text-sm uppercase tracking-wider">Historial</h2>
-      <div className="space-y-2">
-        {history.map((m: any) => {
-          const myTeam = m.participants.find((p: any) => p.userId === userId)?.team
-          const isWinner = m.winnerTeam === myTeam
-          const prizePerWinner = myTeam ? Math.floor(m.prizePool / (m.participants.length / 2)) : 0
-          return (
-            <div key={m.id} className="flex items-center justify-between px-3 py-2 rounded-lg bg-slate-800 text-sm">
-              <div>
-                <span className="text-slate-300">{MODE_LABELS[m.mode as QueueMode]}</span>
-                <span className={`ml-2 text-xs px-1.5 py-0 rounded-full border ${TIER_COLORS[m.tier as MatchmakingTier]}`}>
-                  {m.tier}
-                </span>
-              </div>
-              <div className="text-right">
-                {m.status === 'COMPLETED' ? (
-                  <span className={isWinner ? 'text-green-400 font-bold' : 'text-red-400'}>
-                    {isWinner ? `+${prizePerWinner.toLocaleString()}` : `-${m.entryFee.toLocaleString()}`} coins
-                  </span>
-                ) : (
-                  <span className="text-slate-500">Cancelada</span>
-                )}
-              </div>
-            </div>
-          )
-        })}
-      </div>
+      <button
+        onClick={() => setOpen(o => !o)}
+        className="w-full flex items-center justify-between text-left"
+      >
+        <h2 className="font-semibold text-slate-200 text-sm uppercase tracking-wider">Historial</h2>
+        <span className="text-slate-500 text-xs">{open ? '▲' : '▼'}</span>
+      </button>
+      {open && (
+        history.length === 0 ? (
+          <p className="text-center py-4 text-slate-500 text-sm">No hay partidas registradas aún.</p>
+        ) : (
+          <div className="space-y-2">
+            {history.map((m: any) => {
+              const myTeam = m.participants.find((p: any) => p.userId === userId)?.team
+              const isWinner = m.winnerTeam === myTeam
+              const prizePerWinner = myTeam ? Math.floor(m.prizePool / (m.participants.length / 2)) : 0
+              return (
+                <div key={m.id} className="flex items-center justify-between px-3 py-2 rounded-lg bg-slate-800 text-sm">
+                  <div>
+                    <span className="text-slate-300">{MODE_LABELS[m.mode as QueueMode]}</span>
+                    <span className={`ml-2 text-xs px-1.5 py-0 rounded-full border ${TIER_COLORS[m.tier as MatchmakingTier]}`}>
+                      {m.tier}
+                    </span>
+                  </div>
+                  <div className="text-right">
+                    {m.status === 'COMPLETED' ? (
+                      <span className={isWinner ? 'text-green-400 font-bold' : 'text-red-400'}>
+                        {isWinner ? `+${prizePerWinner.toLocaleString()}` : `-${m.entryFee.toLocaleString()}`} coins
+                      </span>
+                    ) : (
+                      <span className="text-slate-500">Cancelada</span>
+                    )}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )
+      )}
     </div>
   )
 }
@@ -392,15 +402,23 @@ const TX_LABELS: Record<string, string> = {
 }
 
 function CoinHistory() {
+  const [open, setOpen] = useState(false)
   const { data: txs = [], isLoading } = useQuery({
     queryKey: ['coin-history'],
     queryFn: () => api.get('/matchmaking/coins/history').then(r => r.data),
+    enabled: open,
   })
 
   return (
     <div className="card space-y-3">
-      <h2 className="font-semibold text-slate-200 text-sm uppercase tracking-wider">Balance de monedas</h2>
-      {isLoading ? (
+      <button
+        onClick={() => setOpen(o => !o)}
+        className="w-full flex items-center justify-between text-left"
+      >
+        <h2 className="font-semibold text-slate-200 text-sm uppercase tracking-wider">Balance de monedas</h2>
+        <span className="text-slate-500 text-xs">{open ? '▲' : '▼'}</span>
+      </button>
+      {open && (isLoading ? (
         <p className="text-slate-500 text-sm text-center py-4">Cargando...</p>
       ) : txs.length === 0 ? (
         <p className="text-slate-500 text-sm text-center py-4">Sin movimientos registrados aún.</p>
@@ -440,7 +458,7 @@ function CoinHistory() {
             )
           })}
         </div>
-      )}
+      ))}
     </div>
   )
 }
