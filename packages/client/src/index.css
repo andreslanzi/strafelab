@@ -153,15 +153,17 @@ html:not(.dark) .text-brand-400  { color: #4f46e5; /* brand-600  */ }
   animation: role-glow-pulse 1.4s ease-in-out infinite;
 }
 
-/* Background image fade-in on hover */
+/* Background image — always visible, fully revealed on hover */
 .role-card .role-bg-image {
-  opacity: 0;
+  opacity: 0.35;
   transition: opacity 0.45s ease, transform 0.45s ease;
   transform: scale(1.06);
+  filter: grayscale(30%);
 }
 .role-card:hover .role-bg-image {
   opacity: 1;
   transform: scale(1);
+  filter: grayscale(0%);
 }
 
 /* Gradient overlay fade-in on hover */
