@@ -124,7 +124,7 @@ html:not(.dark) .text-brand-400  { color: #4f46e5; /* brand-600  */ }
 .role-card {
   position: relative;
   overflow: hidden;
-  transition: transform 0.2s ease, box-shadow 0.3s ease;
+  transition: transform 0.25s ease, box-shadow 0.3s ease;
 }
 
 .role-card::after {
@@ -134,7 +134,7 @@ html:not(.dark) .text-brand-400  { color: #4f46e5; /* brand-600  */ }
   background: linear-gradient(
     105deg,
     transparent 30%,
-    rgba(255, 255, 255, 0.18) 50%,
+    rgba(255, 255, 255, 0.14) 50%,
     transparent 70%
   );
   transform: translateX(-120%) skewX(-15deg);
@@ -142,17 +142,50 @@ html:not(.dark) .text-brand-400  { color: #4f46e5; /* brand-600  */ }
 }
 
 .role-card:hover {
-  transform: translateY(-4px) scale(1.04);
+  transform: translateY(-5px) scale(1.04);
 }
 
 .role-card:hover::after {
   animation: role-shimmer 0.55s ease-out forwards;
 }
 
-.role-card:hover .role-icon {
-  animation: role-icon-float 0.9s ease-in-out infinite;
-}
-
 .role-card:hover .role-glow {
   animation: role-glow-pulse 1.4s ease-in-out infinite;
+}
+
+/* Background image fade-in on hover */
+.role-card .role-bg-image {
+  opacity: 0;
+  transition: opacity 0.45s ease, transform 0.45s ease;
+  transform: scale(1.06);
+}
+.role-card:hover .role-bg-image {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* Gradient overlay fade-in on hover */
+.role-card .role-bg-overlay {
+  opacity: 0;
+  transition: opacity 0.45s ease;
+}
+.role-card:hover .role-bg-overlay {
+  opacity: 1;
+}
+
+/* Hide solid tint when image is visible */
+.role-card .role-selected-tint {
+  transition: opacity 0.3s ease;
+}
+.role-card:hover .role-selected-tint {
+  opacity: 0 !important;
+}
+
+/* Text becomes white when image is shown */
+.role-card:hover .role-label {
+  color: #fff;
+  text-shadow: 0 1px 6px rgba(0,0,0,0.6);
+}
+.role-card:hover .role-desc {
+  color: rgba(255,255,255,0.75);
 }

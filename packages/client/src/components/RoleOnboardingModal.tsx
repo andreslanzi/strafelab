@@ -89,76 +89,63 @@ export function RoleOnboardingModal({ onClose }: { onClose?: () => void } = {}) 
           {/* Role cards */}
           <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
             {PLAYER_ROLES.map(role => {
-              const isPrimary   = primary === role
-              const isSecondary = secondary === role
-              const meta        = ROLE_META[role]
+              const isSelected = primary === role || secondary === role
+              const isPrimary  = primary === role
+              const meta       = ROLE_META[role]
 
               return (
                 <button
                   key={role}
                   type="button"
                   onClick={() => handleClick(role)}
-                  className={`role-card flex flex-col items-center text-center gap-3 p-4 rounded-2xl border-2 cursor-pointer select-none
-                    ${isPrimary
+                  className={`role-card flex flex-col justify-end text-center rounded-2xl border-2 cursor-pointer select-none min-h-[200px] p-3
+                    ${isSelected
                       ? `${meta.border} ${meta.tint} ring-2 ring-offset-0`
-                      : isSecondary
-                        ? 'border-gray-300 dark:border-slate-600 bg-gray-50 dark:bg-slate-800/50 ring-1 ring-gray-300/40 dark:ring-slate-500/30'
-                        : 'border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900/60 hover:border-gray-300 dark:hover:border-slate-500'
+                      : 'border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900/60 hover:border-gray-300 dark:hover:border-slate-500'
                     }`}
-                  style={isPrimary ? { boxShadow: `0 0 18px 2px ${meta.glow}, 0 4px 24px rgba(0,0,0,0.15)` } : undefined}
+                  style={isSelected ? { boxShadow: `0 0 20px 2px ${meta.glow}, 0 4px 24px rgba(0,0,0,0.2)` } : undefined}
                 >
-                  {/* Background image (optional) */}
+                  {/* Full-bleed background image — fades in on hover */}
                   {meta.image && (
-                    <div
-                      className="absolute inset-0 rounded-2xl bg-cover bg-center opacity-10 pointer-events-none"
-                      style={{ backgroundImage: `url(${meta.image})` }}
+                    <img
+                      src={meta.image}
+                      alt=""
+                      aria-hidden
+                      className="role-bg-image absolute inset-0 w-full h-full object-cover object-top rounded-[14px] pointer-events-none"
                     />
                   )}
 
-                  {/* Glow halo (visible on hover via CSS animation) */}
+                  {/* Dark gradient overlay — fades in with image */}
                   <div
-                    className="role-glow absolute inset-0 rounded-2xl pointer-events-none opacity-0"
-                    style={{ boxShadow: `inset 0 0 24px 4px ${meta.glow}` }}
+                    className="role-bg-overlay absolute inset-0 rounded-[14px] pointer-events-none"
+                    style={{ background: 'linear-gradient(to top, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.55) 45%, rgba(0,0,0,0.1) 100%)' }}
                   />
 
-                  {/* Image or icon fallback */}
-                  {meta.image ? (
-                    <div className="role-icon relative z-10 w-full h-28 rounded-xl overflow-hidden">
-                      <img
-                        src={meta.image}
-                        alt={ROLE_LABELS[role]}
-                        className="w-full h-full object-cover object-top transition-transform duration-300 group-hover:scale-105"
-                      />
-                      {isPrimary && (
-                        <div className="absolute inset-0 rounded-xl ring-2 ring-inset" style={{ boxShadow: `inset 0 0 0 2px ${meta.glow}` }} />
-                      )}
-                    </div>
-                  ) : (
-                    <div className={`role-icon relative z-10 w-12 h-12 rounded-full flex items-center justify-center text-2xl transition-all duration-200 ${
-                      isPrimary ? meta.iconBg : 'bg-gray-100 dark:bg-slate-800 text-gray-400 dark:text-slate-500'
-                    }`}>
-                      {ROLE_ICONS[role]}
-                    </div>
+                  {/* Selected color tint (hidden when image is showing) */}
+                  {isSelected && (
+                    <div className={`role-selected-tint absolute inset-0 rounded-[14px] pointer-events-none ${meta.tint}`} style={{ opacity: 0.6 }} />
                   )}
 
-                  {/* Text */}
-                  <div className="relative z-10 space-y-1">
-                    <p className={`text-sm font-bold ${isPrimary ? '' : 'text-gray-700 dark:text-slate-300'}`}>
+                  {/* Glow halo */}
+                  <div
+                    className="role-glow absolute inset-0 rounded-[14px] pointer-events-none opacity-0"
+                    style={{ boxShadow: `inset 0 0 28px 6px ${meta.glow}` }}
+                  />
+
+                  {/* Content — pinned to bottom */}
+                  <div className="relative z-10 space-y-1 pb-1">
+                    <p className="role-label text-sm font-bold text-gray-800 dark:text-slate-200 transition-colors duration-300">
                       {ROLE_LABELS[role]}
                     </p>
-                    <p className="text-[11px] text-gray-400 dark:text-slate-500 leading-snug">
+                    <p className="role-desc text-[10px] text-gray-400 dark:text-slate-500 leading-snug transition-colors duration-300">
                       {ROLE_DESCRIPTIONS[role]}
                     </p>
+                    {isSelected && (
+                      <span className={`inline-block text-[9px] font-bold px-2 py-0.5 rounded-full tracking-wider mt-1 ${meta.badge}`}>
+                        {isPrimary ? 'PRIMARIO' : 'SECUNDARIO'}
+                      </span>
+                    )}
                   </div>
-
-                  {/* Badge */}
-                  {(isPrimary || isSecondary) && (
-                    <span className={`relative z-10 text-[9px] font-bold px-2 py-0.5 rounded-full tracking-wider ${
-                      isPrimary ? meta.badge : 'bg-gray-200 dark:bg-slate-700 text-gray-500 dark:text-slate-400'
-                    }`}>
-                      {isPrimary ? 'PRIMARIO' : 'SECUNDARIO'}
-                    </span>
-                  )}
                 </button>
               )
             })}
