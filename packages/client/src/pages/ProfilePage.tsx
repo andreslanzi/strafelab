@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { RoleOnboardingModal } from '../components/RoleOnboardingModal'
+import { RoleSelector } from '../components/RoleOnboardingModal'
 import { useParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
@@ -111,7 +111,6 @@ export function ProfilePage() {
   const grossAmount = rechargeValid ? Math.ceil(rechargeAmount / (1 - MP_FEE_RATE)) : 0
   const feeAmount = grossAmount - rechargeAmount
   const [tradeUrlInput, setTradeUrlInput] = useState<string | null>(null)
-  const [showRoleModal, setShowRoleModal] = useState(false)
 
   const rechargeMutation = useMutation({
     mutationFn: (amountARS: number) =>
@@ -273,37 +272,17 @@ export function ProfilePage() {
       )}
 
       {/* Role onboarding modal (re-openable from profile) */}
-      {showRoleModal && <RoleOnboardingModal onClose={() => setShowRoleModal(false)} />}
 
-      {/* Roles (own profile) */}
+      {/* Roles (own profile) — inline selector */}
       {isOwnProfile && (
-        <div className="card">
-          <div className="flex items-center justify-between gap-4">
-            <div className="flex items-center gap-2 flex-wrap">
-              {profile.primaryRole ? (
-                <span className={`flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full border ${ROLE_COLORS[profile.primaryRole as PlayerRole]}`}>
-                  {ROLE_ICONS[profile.primaryRole as PlayerRole]}
-                  {ROLE_LABELS[profile.primaryRole as PlayerRole]}
-                  <span className="opacity-50 text-[9px] font-bold ml-0.5">PRIMARIO</span>
-                </span>
-              ) : (
-                <span className="text-xs text-slate-500 italic">Sin rol principal</span>
-              )}
-              {profile.secondaryRole && (
-                <span className={`flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full border opacity-80 ${ROLE_COLORS[profile.secondaryRole as PlayerRole]}`}>
-                  {ROLE_ICONS[profile.secondaryRole as PlayerRole]}
-                  {ROLE_LABELS[profile.secondaryRole as PlayerRole]}
-                  <span className="opacity-50 text-[9px] font-bold ml-0.5">SECUNDARIO</span>
-                </span>
-              )}
-            </div>
-            <button
-              onClick={() => setShowRoleModal(true)}
-              className="text-xs text-brand-400 hover:text-brand-300 underline underline-offset-2 shrink-0"
-            >
-              Modificar roles
-            </button>
+        <div className="card space-y-4">
+          <div>
+            <h2 className="font-semibold text-slate-200 text-sm uppercase tracking-wider mb-0.5">Tu rol</h2>
+            <p className="text-xs text-gray-500 dark:text-slate-500">
+              Elegí tu rol principal y secundario. Se muestran en partidas y torneos.
+            </p>
           </div>
+          <RoleSelector />
         </div>
       )}
 
