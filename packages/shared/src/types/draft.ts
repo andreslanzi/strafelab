@@ -1,4 +1,5 @@
 import type { UserProfile } from './user'
+import type { LobbyPublic } from './matchmaking'
 
 // Fields returned for every player in the draft (pool, captain, team member)
 export type DraftPlayer = Pick<UserProfile,
@@ -59,6 +60,9 @@ export interface ServerToClientEvents {
   'matchmaking:dispute': (data: { matchId: string }) => void
   // Tournament check-in
   'tournament:checkin_removed': (data: { tournamentId: string; tournamentName: string; reason: string }) => void
+  // Lobby events
+  'lobby:update': (data: { lobby: LobbyPublic }) => void
+  'lobby:cancelled': (data: { lobbyId: string; reason: string }) => void
 }
 
 export interface ClientToServerEvents {

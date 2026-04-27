@@ -1,6 +1,7 @@
 export type QueueMode = 'SOLO_1V1' | 'SOLO_5V5' | 'PREMADE_5V5'
 export type MatchmakingTier = 'LOW' | 'MID' | 'HIGH'
 export type MatchmakingStatus = 'WAITING_ACCEPT' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'
+export type LobbyStatus = 'OPEN' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | 'EXPIRED'
 
 export const TIER_LABELS: Record<MatchmakingTier, string> = {
   LOW: 'Low (Nivel 1–4)',
@@ -47,6 +48,38 @@ export interface MatchmakingMatchPublic {
   createdAt: string
   completedAt: string | null
   participants: MatchmakingParticipant[]
+}
+
+// ── Lobby types ───────────────────────────────────────────────────────────────
+
+export interface LobbyMemberPublic {
+  userId: string
+  joinedAt: string
+  user: {
+    steamUsername: string
+    steamAvatar: string | null
+    faceitLevel: number | null
+    faceitElo: number | null
+    faceitNickname: string | null
+    primaryRole: string | null
+  }
+}
+
+export interface LobbyPublic {
+  id: string
+  title: string
+  mode: QueueMode
+  isQuickPlay: boolean
+  entryFee: number
+  minLevel: number | null
+  maxLevel: number | null
+  maxPlayers: number
+  status: LobbyStatus
+  creatorId: string | null
+  faceitTeamId: string | null
+  expiresAt: string | null
+  createdAt: string
+  members: LobbyMemberPublic[]
 }
 
 // Socket events emitted by server

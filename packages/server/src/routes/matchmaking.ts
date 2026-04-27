@@ -15,6 +15,16 @@ import {
   getModeLabel,
   handleAcceptTimeout,
 } from '../services/matchmaking.service'
+import {
+  getOpenLobbies,
+  createLobby,
+  joinLobby,
+  leaveLobby,
+  cancelLobby,
+  getUserActiveLobby,
+  addPremadeTeamMembers,
+  formatLobby,
+} from '../services/lobby.service'
 import { pollMatchmakingResults } from '../jobs/matchmakingPoll'
 import { ACCEPT_TIMEOUT_MS } from '@drxft/shared'
 import type { QueueMode } from '@drxft/shared'
@@ -69,6 +79,86 @@ matchmakingRouter.get('/queue/status', requireAuth, async (req: AuthRequest, res
   const status = await getQueueStatus(req.userId!)
   res.json(status)
 })
+
+// ── Lobby routes ──────────────────────────────────────────────────────────────
+
+// GET /api/matchmaking/lobbies — list all open lobbies
+matchmakingRouter.get('/lobbies', requireAuth, async (_req, res: Response) => {
+  const lobbies = await getOpenLobbies()
+  res.json(lobbies)
+})
+
+// GET /api/matchmaking/lobbies/me — get the user's current active lobby
+matchmakingRouter.get('/lobbies/me', requireAuth, async (req: AuthRequest, res: Response) => {
+  const lobby = await getUserActiveLobby(req.userId!)
+  res.json(lobby ?? null)
+})
+
+// POST /api/matchmaking/lobbies — create a new lobby
+matchmakingRouter.post('/lobbies', requireAuth, async (req: AuthRequest, res: Response) => {
+  const { title, mode, entryFee, minLevel, maxLevel, faceitTeamId } = req.body as {
+    title?: string
+    mode?: QueueMode
+    entryFee?: number
+    minLevel?: number | null
+    maxLevel?: number | null
+    faceitTeamId?: string | null
+  }
+
+  if (!title?.trim()) return res.status(400).json({ error: 'El lobby necesita un título' })
+  if (!mode || !['SOLO_5V5', 'PREMADE_5V5'].includes(mode))
+    return res.status(400).json({ error: 'Modo inválido. Usá SOLO_5V5 o PREMADE_5V5' })
+  if (mode === 'PREMADE_5V5' && !faceitTeamId?.trim())
+    return res.status(400).json({ error: 'Debés seleccionar un equipo de FACEIT para el modo Premade' })
+
+  const result = await createLobby({
+    creatorId: req.userId!,
+    title: title.trim(),
+    mode,
+    entryFee: entryFee ?? 1000,
+    minLevel: minLevel ?? null,
+    maxLevel: maxLevel ?? null,
+    faceitTeamId: faceitTeamId ?? null,
+  })
+
+  if (!result.ok) return res.status(400).json({ error: result.error })
+  res.status(201).json(result.lobby)
+})
+
+// POST /api/matchmaking/lobbies/:id/join — join a lobby
+matchmakingRouter.post('/lobbies/:id/join', requireAuth, async (req: AuthRequest, res: Response) => {
+  const result = await joinLobby(req.userId!, req.params.id)
+  if (!result.ok) return res.status(400).json({ error: result.error })
+  const lobby = await getUserActiveLobby(req.userId!)
+  res.json({ ok: true, lobby })
+})
+
+// DELETE /api/matchmaking/lobbies/:id/leave — leave a lobby
+matchmakingRouter.delete('/lobbies/:id/leave', requireAuth, async (req: AuthRequest, res: Response) => {
+  const result = await leaveLobby(req.userId!, req.params.id)
+  if (!result.ok) return res.status(400).json({ error: result.error })
+  res.json({ ok: true })
+})
+
+// DELETE /api/matchmaking/lobbies/:id — cancel a lobby (creator or admin)
+matchmakingRouter.delete('/lobbies/:id', requireAuth, async (req: AuthRequest, res: Response) => {
+  const result = await cancelLobby(req.userId!, req.params.id, req.isAdmin ?? false)
+  if (!result.ok) return res.status(400).json({ error: result.error })
+  res.json({ ok: true })
+})
+
+// POST /api/matchmaking/lobbies/:id/add-team — add PREMADE team members via FACEIT player IDs
+// body: { faceitPlayerIds: string[] }
+matchmakingRouter.post('/lobbies/:id/add-team', requireAuth, async (req: AuthRequest, res: Response) => {
+  const { faceitPlayerIds } = req.body as { faceitPlayerIds?: string[] }
+  if (!Array.isArray(faceitPlayerIds) || faceitPlayerIds.length === 0)
+    return res.status(400).json({ error: 'faceitPlayerIds es requerido' })
+
+  const added = await addPremadeTeamMembers(req.params.id, faceitPlayerIds)
+  res.json({ ok: true, added })
+})
+
+// ── Match routes ──────────────────────────────────────────────────────────────
 
 // POST /api/matchmaking/matches/:id/accept
 matchmakingRouter.post('/matches/:id/accept', requireAuth, async (req: AuthRequest, res: Response) => {

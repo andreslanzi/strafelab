@@ -82,6 +82,14 @@ enum MatchmakingStatus {
   CANCELLED
 }
 
+enum LobbyStatus {
+  OPEN
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  EXPIRED
+}
+
 // ── Payments ──────────────────────────────────────────────────────────────────
 
 enum PaymentStatus {
@@ -126,6 +134,8 @@ model User {
   payments            Payment[]
   coinTransactions    CoinTransaction[]
   marketplaceOrders   MarketplaceOrder[]
+  lobbiesCreated      Lobby[]                 @relation("LobbyCreator")
+  lobbyMemberships    LobbyMember[]
 }
 
 model Tournament {
@@ -335,6 +345,39 @@ model MatchmakingParticipant {
   user  User             @relation(fields: [userId], references: [id])
 
   @@unique([matchId, userId])
+}
+
+// ── Lobby models ─────────────────────────────────────────────────────────────
+
+model Lobby {
+  id          String      @id @default(cuid())
+  title       String
+  mode        QueueMode
+  isQuickPlay Boolean     @default(false)
+  entryFee    Int         @default(1000)
+  minLevel    Int?
+  maxLevel    Int?
+  maxPlayers  Int
+  status      LobbyStatus @default(OPEN)
+  creatorId   String?     // null for server-managed quick play lobbies
+  faceitTeamId String?    // for PREMADE lobbies
+  expiresAt   DateTime?
+  createdAt   DateTime    @default(now())
+
+  creator User?        @relation("LobbyCreator", fields: [creatorId], references: [id])
+  members LobbyMember[]
+}
+
+model LobbyMember {
+  id       String   @id @default(cuid())
+  lobbyId  String
+  userId   String
+  joinedAt DateTime @default(now())
+
+  lobby Lobby @relation(fields: [lobbyId], references: [id])
+  user  User  @relation(fields: [userId], references: [id])
+
+  @@unique([lobbyId, userId])
 }
 
 // ── Payment models ────────────────────────────────────────────────────────────

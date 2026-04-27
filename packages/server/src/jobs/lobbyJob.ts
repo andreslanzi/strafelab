@@ -1,0 +1,20 @@
+import { ensureQuickPlayLobby, expireStaleLobbies } from '../services/lobby.service'
+
+// Run every 5 minutes: expire stale lobbies + ensure quick play is available
+export function startLobbyJob() {
+  const run = async () => {
+    try {
+      await expireStaleLobbies()
+      await ensureQuickPlayLobby()
+    } catch (err) {
+      console.error('[LobbyJob] Error:', err)
+    }
+  }
+
+  // Run immediately on startup
+  run()
+
+  // Then every 5 minutes
+  setInterval(run, 5 * 60 * 1000)
+  console.log('[LobbyJob] Started')
+}
