@@ -99,6 +99,7 @@ export function RoleOnboardingModal({ onClose }: { onClose?: () => void } = {}) 
                   type="button"
                   onClick={() => handleClick(role)}
                   className={`role-card flex flex-col justify-end text-center rounded-2xl border-2 cursor-pointer select-none min-h-[200px] p-3
+                    ${isSelected ? 'role-selected' : ''}
                     ${isSelected
                       ? `${meta.border} ${meta.tint} ring-2 ring-offset-0`
                       : 'border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900/60 hover:border-gray-300 dark:hover:border-slate-500'
