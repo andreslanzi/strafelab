@@ -240,29 +240,6 @@ function ActiveMatchView({ match, userId, onAbandon, isAbandoning }: {
 
       {match.status === 'IN_PROGRESS' && (
         <div className="border-t border-gray-200 dark:border-slate-700 pt-3 space-y-2">
-          {dispute ? (
-            <div className="rounded-lg border border-yellow-700 bg-yellow-50 dark:bg-yellow-900/10 px-3 py-2 text-xs text-center space-y-1">
-              <p className="text-yellow-700 dark:text-yellow-400 font-semibold">⚠️ Resultados en disputa</p>
-              <p className="text-gray-600 dark:text-slate-400">Ambos equipos reportaron victorias. Un admin revisará la partida.</p>
-            </div>
-          ) : !iReported ? (
-            <div className="space-y-1.5">
-              <p className="text-xs text-center text-gray-500 dark:text-slate-400">¿Cómo terminó la partida?</p>
-              <div className="grid grid-cols-2 gap-2">
-                <button onClick={() => handleReportResult('WIN')} disabled={isReporting} className="btn-secondary text-sm border-green-700 text-green-600 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-900/20 disabled:opacity-50">
-                  🏆 Ganamos
-                </button>
-                <button onClick={() => handleReportResult('LOSS')} disabled={isReporting} className="btn-secondary text-sm border-red-800 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 disabled:opacity-50">
-                  😔 Perdimos
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div className="rounded-lg border border-green-800 bg-green-50 dark:bg-green-900/10 px-3 py-2 text-xs text-center">
-              <p className="text-green-700 dark:text-green-400 font-medium">Resultado reportado — esperando al rival...</p>
-              <p className="text-gray-500 dark:text-slate-500 mt-0.5">{reportCount}/2 equipos reportaron</p>
-            </div>
-          )}
           {!confirmAbandon ? (
             <button onClick={() => setConfirmAbandon(true)} className="btn-secondary text-sm w-full border-red-800 text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20">
               Abandonar partida
@@ -536,8 +513,10 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
   })
 
   const handleSubmit = () => {
-    if (isCustomFee && (!customFee || effectiveFee < 100))
-      { setError('La entrada mínima es 100 coins'); return }
+    if (isCustomFee && (!customFee || effectiveFee < 500))
+      { setError('La entrada mínima es 500 coins'); return }
+    if (isCustomFee && effectiveFee > 20000)
+      { setError('La entrada máxima es 20,000 coins'); return }
     setError(null)
     createMutation.mutate()
   }
@@ -545,7 +524,7 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
   const modes: { mode: QueueMode; label: string; sub: string; desc: string }[] = [
     { mode: 'SOLO_1V1', label: '1v1', sub: 'Duelo', desc: 'Mano a mano contra otro jugador' },
     { mode: 'SOLO_5V5', label: '5v5 Mix', sub: 'Mix', desc: 'Cualquiera puede unirse, equipos por ELO' },
-    { mode: 'PREMADE_5V5', label: '5v5 PCW', sub: 'Premade', desc: 'Tu equipo de FACEIT vs otro de 5' },
+    { mode: 'PREMADE_5V5', label: 'TEAM PCW', sub: 'Premade', desc: 'Tu equipo de FACEIT vs otro de 5' },
   ]
 
   return (
@@ -649,19 +628,25 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
               </button>
             </div>
             {isCustomFee && (
-              <div className="flex items-center gap-2">
-                <input
-                  type="number"
-                  className="input flex-1"
-                  placeholder="Ej: 750"
-                  min={100}
-                  value={customFee}
-                  onChange={e => setCustomFee(e.target.value)}
-                  autoFocus
-                />
-                <span className="text-sm text-gray-400 dark:text-slate-500 flex items-center gap-1 shrink-0">
-                  <FaCoins className="w-3 h-3 text-yellow-500" /> coins
-                </span>
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    className="input flex-1"
+                    placeholder="Ej: 2500"
+                    min={500}
+                    max={20000}
+                    value={customFee}
+                    onChange={e => setCustomFee(e.target.value)}
+                    autoFocus
+                  />
+                  <span className="text-sm text-gray-400 dark:text-slate-500 flex items-center gap-1 shrink-0">
+                    <FaCoins className="w-3 h-3 text-yellow-500" /> coins
+                  </span>
+                </div>
+                <p className="text-[10px] text-gray-400 dark:text-slate-500 leading-snug">
+                  Entre 500 y 20,000 coins · entrada <span className="font-semibold">POR EQUIPO</span> · el premio se lo lleva el creador del lobby o quien pague la entrada del equipo rival
+                </p>
               </div>
             )}
           </div>
@@ -691,7 +676,7 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
 
           <button
             onClick={handleSubmit}
-            disabled={createMutation.isPending || (mode === 'PREMADE_5V5' && !faceitTeamId) || (isCustomFee && effectiveFee < 100)}
+            disabled={createMutation.isPending || (mode === 'PREMADE_5V5' && !faceitTeamId) || (isCustomFee && (effectiveFee < 500 || effectiveFee > 20000))}
             className="btn-primary w-full py-3 text-base disabled:opacity-50"
           >
             {createMutation.isPending ? 'Creando...' : 'Crear lobby'}
@@ -1321,7 +1306,7 @@ export function MatchmakingPage() {
 
                     <div className="flex items-center justify-between">
                       <span className="text-xs text-gray-500 dark:text-slate-400 flex items-center gap-1">
-                        <FaCoins className="w-3 h-3 text-yellow-500" /> {qp.entryFee.toLocaleString()} entrada · <span className="text-green-600 dark:text-green-400 font-semibold">{(qp.entryFee * qp.maxPlayers).toLocaleString()}</span> al ganador
+                        <FaCoins className="w-3 h-3 text-yellow-500" /> {qp.entryFee.toLocaleString()} entrada · <span className="text-green-600 dark:text-green-400 font-semibold">{(qp.entryFee * qp.maxPlayers).toLocaleString()}</span> al EQUIPO ganador
                       </span>
                       <button
                         onClick={() => handleJoinLobby(qp.id)}
