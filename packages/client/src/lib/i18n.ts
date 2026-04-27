@@ -7,46 +7,52 @@ export const LOCALES: { code: Locale; flagCode: string; label: string }[] = [
 ]
 
 const t = {
+  // ────────────────────────────────────────────────────────────────────────────
+  // ESPAÑOL
+  // ────────────────────────────────────────────────────────────────────────────
   es: {
-    // ── Nav ──────────────────────────────────────────────────────────────
+    // ── Nav ──────────────────────────────────────────────────────────────────
     nav: {
       tournaments: 'Torneos',
       matchmaking: 'Matchmaking',
       login: 'Login con Steam',
       logout: 'Salir',
     },
-    // ── Hero ─────────────────────────────────────────────────────────────
+
+    // ── Hero ─────────────────────────────────────────────────────────────────
     hero: {
-      badge: 'CS2 Competitive Platform',
+      badge: 'CS2 Competitive Platform — LATAM',
       headline: 'La plataforma competitiva de CS2.',
-      sub: 'Draft en vivo, equipos balanceados y torneos con premios reales.',
-      cta_play: 'Entrar en queue →',
+      sub: 'Lobbies personalizados, partidas gratis o con fee de entrada, draft en vivo y torneos con premios reales. Para jugadores en serio.',
+      cta_play: 'Buscar lobby →',
       cta_tournaments: 'Ver torneos',
       cta_steam: 'Entrar ahora con Steam',
-      trust_1: '✓ Sin bots. Sin partidas desbalanceadas.',
-      trust_2: '✓ Solo jugadores verificados.',
-      trust_3: '✓ Resultados sincronizados con FACEIT.',
+      trust_1: '✓ Lobbies gratis o con fee a tu elección.',
+      trust_2: '✓ Solo jugadores verificados con FACEIT.',
+      trust_3: '✓ Resultados sincronizados automáticamente.',
     },
-    // ── Matchmaking ───────────────────────────────────────────────────────
+
+    // ── Matchmaking ───────────────────────────────────────────────────────────
     mm: {
       label: '⚔️ Matchmaking',
-      title: 'Matchmaking competitivo.',
-      sub: 'Jugá contra rivales de tu nivel. Nuestro sistema balancea equipos por ELO para que cada partida sea justa y competitiva.',
-      mode_1v1_title: '1v1 Rápidos',
-      mode_1v1_desc: 'Duelo directo para probar tu skill. Rápido, sin vueltas.',
-      mode_5v5_title: 'Mixes 5v5',
-      mode_5v5_desc: '10 jugadores armados automáticamente en 2 equipos balanceados por ELO.',
+      title: 'Lobbies competitivos.',
+      sub: 'Unite a un Quick Play gratis o creá tu propio lobby con el fee, nivel y formato que quieras. El sistema balancea equipos por ELO para que cada partida sea justa.',
+      mode_1v1_title: '1v1 Duelo',
+      mode_1v1_desc: 'Mano a mano. Lobby gratis disponible siempre, o creá uno con fee custom.',
+      mode_5v5_title: '5v5 Mix',
+      mode_5v5_desc: 'Entrás solo, el sistema arma 2 equipos de 5 balanceados por ELO.',
       mode_5v5_badge: 'Más popular',
-      mode_pre_title: 'Premades',
-      mode_pre_desc: 'Traé tu equipo de FACEIT y enfrentalo contra equipos reales de tu nivel.',
-      queue_hint: 'Entrás en queue en menos de 10 segundos. El sistema arma el match solo.',
-      entry_label: 'Entrada por partida',
-      entry_value: '1.000 coins',
-      prize_label: 'Premio al ganador',
-      prize_value: '2.000 coins',
-      cta: 'Entrar en queue →',
+      mode_pre_title: 'TEAM PCW',
+      mode_pre_desc: 'Traé tu equipo de FACEIT, fijá el fee y desafiá a otro equipo. BO1, BO3 o BO5.',
+      lobby_hint: 'Quick Play disponible las 24hs para 1v1 y 5v5. O creá tu lobby con fee, filtro de nivel y formato a medida.',
+      entry_label: 'Entrada',
+      entry_value: 'Desde gratis',
+      prize_label: 'Fee máximo',
+      prize_value: '20.000 coins',
+      cta: 'Ir al matchmaking →',
     },
-    // ── Draft ─────────────────────────────────────────────────────────────
+
+    // ── Draft ─────────────────────────────────────────────────────────────────
     draft: {
       label: '🧠 Draft',
       title: 'Draft en vivo.\nEstrategia real.',
@@ -59,23 +65,25 @@ const t = {
       preview_live: 'En curso',
       preview_turn: 'Turno de',
     },
-    // ── Prizes ───────────────────────────────────────────────────────────
+
+    // ── Prizes ───────────────────────────────────────────────────────────────
     prizes: {
       label: '💰 Premios',
       title: 'Jugás. Ganás. Cobrás.',
-      sub: 'Cada partida tiene un pozo. El equipo ganador se lleva todo.',
-      c1_title: 'Entrada fija',
-      c1_value: '1.000 coins',
-      c1_desc: 'Igual para todos los jugadores. Sin sorpresas.',
-      c2_title: 'Pozo automático',
-      c2_value: '10.000 coins',
-      c2_desc: 'En un 5v5. Se genera solo cuando empieza la partida.',
-      c3_title: 'Premio por ganador',
-      c3_value: '2.000 coins',
-      c3_desc: 'Cada jugador del equipo ganador. Recompensas claras.',
-      cta: 'Ver premios →',
+      sub: 'El fee lo fijás vos. El equipo que gana se lleva todo el pozo.',
+      c1_title: 'Quick Play',
+      c1_value: 'Gratis',
+      c1_desc: 'Sin fee de entrada. Lobby siempre disponible para 1v1 y 5v5. El ganador se lleva el pozo completo.',
+      c2_title: 'Lobby Custom',
+      c2_value: '500–20.000',
+      c2_desc: 'Vos elegís el fee por equipo. El ganador se lleva todo el pozo. Mínimo 500, máximo 20.000 coins.',
+      c3_title: 'TEAM PCW',
+      c3_value: 'Fee libre',
+      c3_desc: 'Tu equipo de FACEIT vs otro. BO1, BO3 o BO5. El premio lo recibe el creador del lobby o quien pague la entrada del equipo rival.',
+      cta: 'Ver todos los modos →',
     },
-    // ── Tournaments ──────────────────────────────────────────────────────
+
+    // ── Tournaments ──────────────────────────────────────────────────────────
     tournaments: {
       label: '🏆 Torneos',
       title: 'Competí en torneos organizados.',
@@ -90,47 +98,52 @@ const t = {
       f4_desc: 'Importá resultados directamente desde tu sala de FACEIT. BO1, BO3 y BO5.',
       cta: 'Ver torneos activos →',
     },
-    // ── Profile ──────────────────────────────────────────────────────────
+
+    // ── Profile ──────────────────────────────────────────────────────────────
     profile: {
       label: '📊 Perfil',
       title: 'Tu identidad competitiva.',
       sub: 'Mostrá tu nivel real con stats sincronizados de FACEIT.',
       s1_title: 'Stats de FACEIT',
-      s1_i1: 'ELO y nivel',
+      s1_i1: 'ELO, nivel y ranking regional',
       s1_i2: 'K/D, Win Rate, HS%, ADR',
-      s1_i3: 'Ranking regional',
+      s1_i3: 'Entry rate, flash rate y más',
       s2_title: 'Roles visibles',
       s2_i1: 'IGL, AWPer, Entry',
       s2_i2: 'Support, Lurker',
       s2_i3: 'Visibles en partidas y torneos',
       s3_title: 'Medallas & Coins',
       s3_i1: 'Medallas por torneos',
-      s3_i2: 'Coins recargables',
-      s3_i3: 'Historial de partidas',
+      s3_i2: 'Coins recargables con MercadoPago',
+      s3_i3: 'Historial de partidas y ganancias',
       cta: 'Ver mi perfil →',
     },
-    // ── Requirements ────────────────────────────────────────────────────
+
+    // ── Requirements ─────────────────────────────────────────────────────────
     req: {
-      title: 'Requisitos para matchmaking',
+      title: 'Requisitos para jugar',
       r1: 'Cuenta FACEIT vinculada con 300+ partidas jugadas',
       r2: 'Cuenta Steam con más de 3 años de antigüedad',
-      r3: 'Mínimo 1.000 monedas (recargables con MercadoPago)',
+      r3: 'Quick Play es gratis — lobbies con fee requieren coins (recargables con MercadoPago)',
     },
-    // ── Closer ──────────────────────────────────────────────────────────
+
+    // ── Closer ───────────────────────────────────────────────────────────────
     closer: {
       title_1: 'Dejá de jugar matches',
       title_2: 'sin sentido.',
-      sub: 'Acá cada partida importa.',
-      b1: 'Jugadores reales',
-      b2: 'Partidas balanceadas',
-      b3: 'Premios reales',
-      cta: 'Entrar en queue →',
+      sub: 'Acá cada partida importa. Gratis o con stakes reales, vos decidís.',
+      b1: 'Jugadores verificados',
+      b2: 'Fee flexible — desde gratis',
+      b3: 'Premio al ganador',
+      cta: 'Buscar lobby →',
       cta_steam: 'Entrar ahora con Steam',
       tagline: 'Jugá cuando quieras, ganá cuando puedas.',
     },
   },
 
-  // ──────────────────────────────────────────────────────────────────────
+  // ────────────────────────────────────────────────────────────────────────────
+  // PORTUGUÊS
+  // ────────────────────────────────────────────────────────────────────────────
   pt: {
     nav: {
       tournaments: 'Torneios',
@@ -138,35 +151,38 @@ const t = {
       login: 'Login com Steam',
       logout: 'Sair',
     },
+
     hero: {
-      badge: 'CS2 Plataforma Competitiva',
+      badge: 'CS2 Plataforma Competitiva — LATAM',
       headline: 'A plataforma competitiva de CS2.',
-      sub: 'Draft ao vivo, times balanceados e torneios com prêmios reais.',
-      cta_play: 'Entrar na fila →',
+      sub: 'Lobbies personalizados, partidas gratuitas ou com taxa de entrada, draft ao vivo e torneios com prêmios reais. Para jogadores sérios.',
+      cta_play: 'Buscar lobby →',
       cta_tournaments: 'Ver torneios',
       cta_steam: 'Entrar agora com Steam',
-      trust_1: '✓ Sem bots. Sem partidas desbalanceadas.',
-      trust_2: '✓ Só jogadores verificados.',
-      trust_3: '✓ Resultados sincronizados com FACEIT.',
+      trust_1: '✓ Lobbies gratuitos ou com taxa à sua escolha.',
+      trust_2: '✓ Só jogadores verificados com FACEIT.',
+      trust_3: '✓ Resultados sincronizados automaticamente.',
     },
+
     mm: {
       label: '⚔️ Matchmaking',
-      title: 'Matchmaking competitivo.',
-      sub: 'Jogue contra rivais do seu nível. Nosso sistema balanceia times por ELO para que cada partida seja justa.',
-      mode_1v1_title: '1v1 Rápidos',
-      mode_1v1_desc: 'Duelo direto para testar sua skill. Rápido e direto ao ponto.',
-      mode_5v5_title: 'Mixes 5v5',
-      mode_5v5_desc: '10 jogadores montados automaticamente em 2 times balanceados por ELO.',
+      title: 'Lobbies competitivos.',
+      sub: 'Entre em um Quick Play gratuito ou crie seu próprio lobby com a taxa, nível e formato que quiser. O sistema balanceia os times por ELO.',
+      mode_1v1_title: '1v1 Duelo',
+      mode_1v1_desc: 'Mano a mano. Lobby gratuito sempre disponível ou crie um com taxa custom.',
+      mode_5v5_title: '5v5 Mix',
+      mode_5v5_desc: 'Você entra sozinho, o sistema monta 2 times de 5 balanceados por ELO.',
       mode_5v5_badge: 'Mais popular',
-      mode_pre_title: 'Premades',
-      mode_pre_desc: 'Traga seu time do FACEIT e enfrente outros times do mesmo nível.',
-      queue_hint: 'Você entra na fila em menos de 10 segundos. O sistema monta a partida sozinho.',
-      entry_label: 'Entrada por partida',
-      entry_value: '1.000 coins',
-      prize_label: 'Prêmio ao vencedor',
-      prize_value: '2.000 coins',
-      cta: 'Entrar na fila →',
+      mode_pre_title: 'TEAM PCW',
+      mode_pre_desc: 'Traga seu time do FACEIT, defina a taxa e desafie outro time. BO1, BO3 ou BO5.',
+      lobby_hint: 'Quick Play disponível 24hs para 1v1 e 5v5. Ou crie seu lobby com taxa, filtro de nível e formato personalizados.',
+      entry_label: 'Entrada',
+      entry_value: 'A partir de gratuito',
+      prize_label: 'Taxa máxima',
+      prize_value: '20.000 coins',
+      cta: 'Ir para o matchmaking →',
     },
+
     draft: {
       label: '🧠 Draft',
       title: 'Draft ao vivo.\nEstratégia real.',
@@ -179,21 +195,23 @@ const t = {
       preview_live: 'Em andamento',
       preview_turn: 'Vez de',
     },
+
     prizes: {
       label: '💰 Prêmios',
       title: 'Você joga. Você ganha. Você recebe.',
-      sub: 'Cada partida tem um prêmio. O time vencedor leva tudo.',
-      c1_title: 'Entrada fixa',
-      c1_value: '1.000 coins',
-      c1_desc: 'Igual para todos os jogadores. Sem surpresas.',
-      c2_title: 'Prêmio automático',
-      c2_value: '10.000 coins',
-      c2_desc: 'Em um 5v5. Gerado automaticamente quando a partida começa.',
-      c3_title: 'Prêmio por vencedor',
-      c3_value: '2.000 coins',
-      c3_desc: 'Cada jogador do time vencedor. Recompensas claras.',
-      cta: 'Ver prêmios →',
+      sub: 'A taxa é definida por você. O time vencedor leva tudo.',
+      c1_title: 'Quick Play',
+      c1_value: 'Gratuito',
+      c1_desc: 'Sem taxa de entrada. Lobby sempre disponível para 1v1 e 5v5. O vencedor leva o prêmio completo.',
+      c2_title: 'Lobby Custom',
+      c2_value: '500–20.000',
+      c2_desc: 'Você define a taxa por time. O vencedor leva tudo. Mínimo 500, máximo 20.000 coins.',
+      c3_title: 'TEAM PCW',
+      c3_value: 'Taxa livre',
+      c3_desc: 'Seu time do FACEIT vs outro. BO1, BO3 ou BO5. O prêmio vai para o criador do lobby ou quem pagar a entrada do time rival.',
+      cta: 'Ver todos os modos →',
     },
+
     tournaments: {
       label: '🏆 Torneios',
       title: 'Compita em torneios organizados.',
@@ -208,14 +226,15 @@ const t = {
       f4_desc: 'Importe resultados diretamente da sua sala do FACEIT. BO1, BO3 e BO5.',
       cta: 'Ver torneios ativos →',
     },
+
     profile: {
       label: '📊 Perfil',
       title: 'Sua identidade competitiva.',
       sub: 'Mostre seu nível real com estatísticas sincronizadas do FACEIT.',
       s1_title: 'Stats do FACEIT',
-      s1_i1: 'ELO e nível',
+      s1_i1: 'ELO, nível e ranking regional',
       s1_i2: 'K/D, Win Rate, HS%, ADR',
-      s1_i3: 'Ranking regional',
+      s1_i3: 'Entry rate, flash rate e mais',
       s2_title: 'Papéis visíveis',
       s2_i1: 'IGL, AWPer, Entry',
       s2_i2: 'Support, Lurker',
@@ -223,29 +242,33 @@ const t = {
       s3_title: 'Medalhas & Coins',
       s3_i1: 'Medalhas por torneios',
       s3_i2: 'Coins recarregáveis',
-      s3_i3: 'Histórico de partidas',
+      s3_i3: 'Histórico de partidas e ganhos',
       cta: 'Ver meu perfil →',
     },
+
     req: {
-      title: 'Requisitos para matchmaking',
+      title: 'Requisitos para jogar',
       r1: 'Conta FACEIT vinculada com 300+ partidas jogadas',
       r2: 'Conta Steam com mais de 3 anos de antiguidade',
-      r3: 'Mínimo 1.000 moedas (recarregáveis)',
+      r3: 'Quick Play é gratuito — lobbies com taxa exigem coins (recarregáveis)',
     },
+
     closer: {
       title_1: 'Pare de jogar partidas',
       title_2: 'sem sentido.',
-      sub: 'Aqui cada partida importa.',
-      b1: 'Jogadores reais',
-      b2: 'Partidas balanceadas',
-      b3: 'Prêmios reais',
-      cta: 'Entrar na fila →',
+      sub: 'Aqui cada partida importa. Gratuito ou com stakes reais, você decide.',
+      b1: 'Jogadores verificados',
+      b2: 'Taxa flexível — a partir de gratuito',
+      b3: 'Prêmio para o vencedor',
+      cta: 'Buscar lobby →',
       cta_steam: 'Entrar agora com Steam',
       tagline: 'Jogue quando quiser, ganhe quando puder.',
     },
   },
 
-  // ──────────────────────────────────────────────────────────────────────
+  // ────────────────────────────────────────────────────────────────────────────
+  // ENGLISH
+  // ────────────────────────────────────────────────────────────────────────────
   en: {
     nav: {
       tournaments: 'Tournaments',
@@ -253,35 +276,38 @@ const t = {
       login: 'Login with Steam',
       logout: 'Sign out',
     },
+
     hero: {
-      badge: 'CS2 Competitive Platform',
+      badge: 'CS2 Competitive Platform — LATAM',
       headline: 'The competitive CS2 platform.',
-      sub: 'Live draft, balanced teams, and tournaments with real prizes.',
-      cta_play: 'Join queue →',
+      sub: 'Custom lobbies, free or paid matches, live draft and tournaments with real prizes. For serious players.',
+      cta_play: 'Find a lobby →',
       cta_tournaments: 'View tournaments',
       cta_steam: 'Enter now with Steam',
-      trust_1: '✓ No bots. No unbalanced matches.',
-      trust_2: '✓ Verified players only.',
-      trust_3: '✓ Results synced with FACEIT.',
+      trust_1: '✓ Free lobbies or custom entry fee — your choice.',
+      trust_2: '✓ Verified FACEIT players only.',
+      trust_3: '✓ Results synced automatically.',
     },
+
     mm: {
       label: '⚔️ Matchmaking',
-      title: 'Competitive matchmaking.',
-      sub: 'Play against rivals at your level. Our system balances teams by ELO so every match is fair.',
-      mode_1v1_title: 'Quick 1v1',
-      mode_1v1_desc: 'Head-to-head duel to test your skill. Fast and straightforward.',
-      mode_5v5_title: '5v5 Mixes',
-      mode_5v5_desc: '10 players auto-assembled into 2 ELO-balanced teams.',
+      title: 'Competitive lobbies.',
+      sub: 'Join a free Quick Play or create your own lobby with the fee, level filter and format you want. The system balances teams by ELO.',
+      mode_1v1_title: '1v1 Duel',
+      mode_1v1_desc: 'Head-to-head. Free lobby always available or create one with a custom fee.',
+      mode_5v5_title: '5v5 Mix',
+      mode_5v5_desc: 'Solo queue — the system builds 2 ELO-balanced teams of 5.',
       mode_5v5_badge: 'Most popular',
-      mode_pre_title: 'Premades',
-      mode_pre_desc: 'Bring your FACEIT team and face off against real teams at your level.',
-      queue_hint: 'You join the queue in under 10 seconds. The system builds the match automatically.',
-      entry_label: 'Entry per match',
-      entry_value: '1,000 coins',
-      prize_label: 'Prize per winner',
-      prize_value: '2,000 coins',
-      cta: 'Join queue →',
+      mode_pre_title: 'TEAM PCW',
+      mode_pre_desc: 'Bring your FACEIT team, set the fee and challenge another team. BO1, BO3 or BO5.',
+      lobby_hint: 'Quick Play available 24/7 for 1v1 and 5v5. Or create your own lobby with a custom fee, level filter and format.',
+      entry_label: 'Entry',
+      entry_value: 'From free',
+      prize_label: 'Max fee',
+      prize_value: '20,000 coins',
+      cta: 'Go to matchmaking →',
     },
+
     draft: {
       label: '🧠 Draft',
       title: 'Live draft.\nReal strategy.',
@@ -294,21 +320,23 @@ const t = {
       preview_live: 'In progress',
       preview_turn: "It's",
     },
+
     prizes: {
       label: '💰 Prizes',
       title: 'Play. Win. Collect.',
-      sub: 'Every match has a prize pool. The winning team takes it all.',
-      c1_title: 'Fixed entry',
-      c1_value: '1,000 coins',
-      c1_desc: 'Same for all players. No surprises.',
-      c2_title: 'Automatic pool',
-      c2_value: '10,000 coins',
-      c2_desc: 'In a 5v5. Auto-generated when the match starts.',
-      c3_title: 'Prize per winner',
-      c3_value: '2,000 coins',
-      c3_desc: "Each player on the winning team. Clear rewards.",
-      cta: 'View prizes →',
+      sub: 'You set the fee. The winning team takes it all.',
+      c1_title: 'Quick Play',
+      c1_value: 'Free',
+      c1_desc: 'No entry fee. Always-available lobby for 1v1 and 5v5. The winner takes the full prize pool.',
+      c2_title: 'Custom Lobby',
+      c2_value: '500–20,000',
+      c2_desc: 'You pick the entry fee per team. Winner takes all. Min 500, max 20,000 coins.',
+      c3_title: 'TEAM PCW',
+      c3_value: 'Open fee',
+      c3_desc: 'Your FACEIT team vs another. BO1, BO3 or BO5. Prize goes to the lobby creator or whoever pays the opposing team\'s entry.',
+      cta: 'See all modes →',
     },
+
     tournaments: {
       label: '🏆 Tournaments',
       title: 'Compete in organized tournaments.',
@@ -323,14 +351,15 @@ const t = {
       f4_desc: 'Import results directly from your FACEIT room. BO1, BO3 and BO5.',
       cta: 'View active tournaments →',
     },
+
     profile: {
       label: '📊 Profile',
       title: 'Your competitive identity.',
       sub: 'Show your real level with stats synced from FACEIT.',
       s1_title: 'FACEIT Stats',
-      s1_i1: 'ELO and level',
+      s1_i1: 'ELO, level and regional ranking',
       s1_i2: 'K/D, Win Rate, HS%, ADR',
-      s1_i3: 'Regional ranking',
+      s1_i3: 'Entry rate, flash rate and more',
       s2_title: 'Visible roles',
       s2_i1: 'IGL, AWPer, Entry',
       s2_i2: 'Support, Lurker',
@@ -338,23 +367,25 @@ const t = {
       s3_title: 'Medals & Coins',
       s3_i1: 'Tournament medals',
       s3_i2: 'Rechargeable coins',
-      s3_i3: 'Match history',
+      s3_i3: 'Match history and earnings',
       cta: 'View my profile →',
     },
+
     req: {
-      title: 'Matchmaking requirements',
+      title: 'Requirements to play',
       r1: 'FACEIT account linked with 300+ matches played',
       r2: 'Steam account older than 3 years',
-      r3: 'Minimum 1,000 coins (rechargeable)',
+      r3: 'Quick Play is free — paid lobbies require coins (rechargeable)',
     },
+
     closer: {
       title_1: 'Stop playing matches',
       title_2: 'that mean nothing.',
-      sub: 'Here every match matters.',
-      b1: 'Real players',
-      b2: 'Balanced matches',
-      b3: 'Real prizes',
-      cta: 'Join queue →',
+      sub: 'Here every match matters. Free or with real stakes — you decide.',
+      b1: 'Verified players',
+      b2: 'Flexible fee — from free',
+      b3: 'Winner takes all',
+      cta: 'Find a lobby →',
       cta_steam: 'Enter now with Steam',
       tagline: 'Play when you want, win when you can.',
     },

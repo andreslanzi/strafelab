@@ -59,30 +59,17 @@ export function LandingPage() {
           <h2 className="text-3xl md:text-4xl font-bold text-gray-900 dark:text-white">
             {t.mm.title}
           </h2>
-          <p className="text-gray-500 dark:text-slate-400 max-w-lg mt-2">
+          <p className="text-gray-500 dark:text-slate-400 max-w-xl mt-2">
             {t.mm.sub}
           </p>
         </div>
 
+        {/* Mode cards */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
           {[
-            {
-              icon: '⚡',
-              title: t.mm.mode_1v1_title,
-              desc: t.mm.mode_1v1_desc,
-            },
-            {
-              icon: '🎮',
-              title: t.mm.mode_5v5_title,
-              desc: t.mm.mode_5v5_desc,
-              badge: t.mm.mode_5v5_badge,
-              highlight: true,
-            },
-            {
-              icon: '🛡️',
-              title: t.mm.mode_pre_title,
-              desc: t.mm.mode_pre_desc,
-            },
+            { icon: '⚡', title: t.mm.mode_1v1_title, desc: t.mm.mode_1v1_desc },
+            { icon: '🎮', title: t.mm.mode_5v5_title, desc: t.mm.mode_5v5_desc, badge: t.mm.mode_5v5_badge, highlight: true },
+            { icon: '🛡️', title: t.mm.mode_pre_title, desc: t.mm.mode_pre_desc },
           ].map(({ icon, title, desc, badge, highlight }) => (
             <div
               key={title}
@@ -104,18 +91,19 @@ export function LandingPage() {
           ))}
         </div>
 
+        {/* Lobby hint strip */}
         <div className="card dark:border-slate-700 dark:bg-slate-800/40 flex flex-wrap items-center justify-between gap-4 mb-8">
-          <p className="text-sm text-gray-500 dark:text-slate-400">
-            {t.mm.queue_hint}
+          <p className="text-sm text-gray-500 dark:text-slate-400 flex-1">
+            {t.mm.lobby_hint}
           </p>
           <div className="flex gap-6 text-center shrink-0">
             <div>
               <div className="text-xs text-gray-400 dark:text-slate-500">{t.mm.entry_label}</div>
-              <div className="text-yellow-600 dark:text-yellow-400 font-bold text-lg">{t.mm.entry_value}</div>
+              <div className="text-green-600 dark:text-green-400 font-bold text-lg">{t.mm.entry_value}</div>
             </div>
             <div>
               <div className="text-xs text-gray-400 dark:text-slate-500">{t.mm.prize_label}</div>
-              <div className="text-green-600 dark:text-green-400 font-bold text-lg">{t.mm.prize_value}</div>
+              <div className="text-yellow-600 dark:text-yellow-400 font-bold text-lg">{t.mm.prize_value}</div>
             </div>
           </div>
         </div>
