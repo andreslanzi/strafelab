@@ -94,7 +94,7 @@ function MatchFoundModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-      <div className="bg-slate-900 border border-brand-700 rounded-2xl shadow-2xl w-full max-w-2xl space-y-4 p-6">
+      <div className="bg-slate-900 border border-brand-700 rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto space-y-4 p-4 sm:p-6">
         <div className="flex items-center justify-between">
           <h2 className="text-xl font-bold text-brand-400">¡Partida encontrada!</h2>
           <div className="text-center">
@@ -120,7 +120,7 @@ function MatchFoundModal({
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="space-y-1.5">
             <div className="flex items-center justify-between text-xs text-slate-400 px-1">
               <span className="font-semibold uppercase tracking-wider">Equipo 1</span>
@@ -215,7 +215,7 @@ function ActiveMatchView({ match, userId, onAbandon, isAbandoning }: {
           {match.status === 'WAITING_ACCEPT' ? 'Esperando aceptación' : 'En juego'}
         </span>
       </div>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div className="space-y-1.5">
           <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider px-1">Equipo 1</p>
           {team1.map((p: any, i: number) => <ParticipantRow key={p.userId} p={p} isCaptain={i === 0} />)}
@@ -1304,14 +1304,14 @@ export function MatchmakingPage() {
                       ))}
                     </div>
 
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs text-gray-500 dark:text-slate-400 flex items-center gap-1">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                      <span className="text-xs text-gray-500 dark:text-slate-400 flex items-center gap-1 flex-wrap">
                         <FaCoins className="w-3 h-3 text-yellow-500" /> {qp.entryFee.toLocaleString()} entrada · <span className="text-green-600 dark:text-green-400 font-semibold">{(qp.entryFee * qp.maxPlayers).toLocaleString()}</span> al EQUIPO ganador
                       </span>
                       <button
                         onClick={() => handleJoinLobby(qp.id)}
                         disabled={cantJoin || joiningLobbyId === qp.id || (user.coins ?? 0) < qp.entryFee}
-                        className="btn-primary text-sm px-6 disabled:opacity-50"
+                        className="btn-primary text-sm px-6 disabled:opacity-50 w-full sm:w-auto"
                       >
                         {joiningLobbyId === qp.id ? 'Uniéndote...' : 'Entrar →'}
                       </button>

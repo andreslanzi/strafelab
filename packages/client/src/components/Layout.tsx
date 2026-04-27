@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { FaCoins } from 'react-icons/fa6'
-import { Outlet, Link, useNavigate } from 'react-router-dom'
+import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom'
 import { RoleOnboardingModal } from './RoleOnboardingModal'
 import { useAuth } from '../hooks/useAuth'
 import { useT } from '../hooks/useT'
@@ -52,18 +52,39 @@ function ChevronIcon({ open }: { open: boolean }) {
   )
 }
 
+function HamburgerIcon({ open }: { open: boolean }) {
+  return (
+    <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      {open ? (
+        <>
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </>
+      ) : (
+        <>
+          <line x1="3" y1="6" x2="21" y2="6" />
+          <line x1="3" y1="12" x2="21" y2="12" />
+          <line x1="3" y1="18" x2="21" y2="18" />
+        </>
+      )}
+    </svg>
+  )
+}
+
 export function Layout() {
   const { user } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
   const queryClient = useQueryClient()
   const t = useT()
   const { theme, toggle } = useThemeStore()
   const { locale, setLocale } = useLocaleStore()
 
   const [menuOpen, setMenuOpen] = useState(false)
+  const [mobileOpen, setMobileOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
 
-  // Close dropdown when clicking outside
+  // Close desktop dropdown when clicking outside
   useEffect(() => {
     function handleClick(e: MouseEvent) {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
@@ -74,50 +95,64 @@ export function Layout() {
     return () => document.removeEventListener('mousedown', handleClick)
   }, [])
 
+  // Close mobile menu on route change
+  useEffect(() => {
+    setMobileOpen(false)
+  }, [location.pathname])
+
+  // Prevent body scroll when mobile menu is open
+  useEffect(() => {
+    if (mobileOpen) {
+      document.body.style.overflow = 'hidden'
+    } else {
+      document.body.style.overflow = ''
+    }
+    return () => { document.body.style.overflow = '' }
+  }, [mobileOpen])
+
   async function handleLogout() {
     setMenuOpen(false)
+    setMobileOpen(false)
     await axios.post('/auth/logout', {}, { withCredentials: true })
     queryClient.setQueryData(['me'], null)
     navigate('/')
   }
 
   const currentLocale = LOCALES.find(l => l.code === locale) ?? LOCALES[0]
+  const navLinks = [
+    { to: '/tournaments', label: t.nav.tournaments },
+    { to: '/matchmaking', label: t.nav.matchmaking },
+    { to: '/marketplace', label: 'Marketplace' },
+  ]
 
   return (
     <div className="min-h-screen flex flex-col">
-      {/* Role onboarding — shown once until user sets their primary role */}
       {user && !user.primaryRole && <RoleOnboardingModal />}
 
       <header className="border-b border-gray-200 dark:border-slate-800 bg-white/80 dark:bg-slate-950/80 backdrop-blur sticky top-0 z-50">
         <div className="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between">
-          <Link to="/" className="hover:opacity-80 transition-opacity">
+
+          {/* Logo */}
+          <Link to="/" className="hover:opacity-80 transition-opacity shrink-0">
             <StrafeLabLogo />
           </Link>
 
-          <nav className="flex items-center gap-3 sm:gap-4">
-            <Link
-              to="/tournaments"
-              className="text-sm text-gray-600 dark:text-slate-400 hover:text-gray-900 dark:hover:text-slate-100 transition-colors"
-            >
-              {t.nav.tournaments}
-            </Link>
-            <Link
-              to="/matchmaking"
-              className="text-sm text-gray-600 dark:text-slate-400 hover:text-gray-900 dark:hover:text-slate-100 transition-colors"
-            >
-              {t.nav.matchmaking}
-            </Link>
-            <Link
-              to="/marketplace"
-              className="text-sm text-gray-600 dark:text-slate-400 hover:text-gray-900 dark:hover:text-slate-100 transition-colors"
-            >
-              Marketplace
-            </Link>
+          {/* ── Desktop nav ── */}
+          <nav className="hidden md:flex items-center gap-3 lg:gap-4">
+            {navLinks.map(l => (
+              <Link
+                key={l.to}
+                to={l.to}
+                className="text-sm text-gray-600 dark:text-slate-400 hover:text-gray-900 dark:hover:text-slate-100 transition-colors"
+              >
+                {l.label}
+              </Link>
+            ))}
 
             {user && (
               <Link
                 to="/matchmaking"
-                className="hidden sm:flex items-center gap-1.5 text-sm font-bold text-yellow-600 dark:text-yellow-400 bg-yellow-50 dark:bg-yellow-500/10 border border-yellow-200 dark:border-yellow-500/20 px-2.5 py-1 rounded-full hover:bg-yellow-100 dark:hover:bg-yellow-500/20 transition-colors tabular-nums"
+                className="flex items-center gap-1.5 text-sm font-bold text-yellow-600 dark:text-yellow-400 bg-yellow-50 dark:bg-yellow-500/10 border border-yellow-200 dark:border-yellow-500/20 px-2.5 py-1 rounded-full hover:bg-yellow-100 dark:hover:bg-yellow-500/20 transition-colors tabular-nums"
                 title="Tu balance de coins"
               >
                 {(user.coins ?? 0).toLocaleString()}
@@ -126,7 +161,6 @@ export function Layout() {
             )}
 
             {user ? (
-              /* ── User menu ── */
               <div ref={menuRef} className="relative">
                 <button
                   onClick={() => setMenuOpen(v => !v)}
@@ -135,7 +169,7 @@ export function Layout() {
                   {user.steamAvatar && (
                     <img src={user.steamAvatar} alt={user.steamUsername} className="w-7 h-7 rounded-full" />
                   )}
-                  <span className="text-sm text-gray-700 dark:text-slate-300 hidden sm:inline max-w-[120px] truncate">
+                  <span className="text-sm text-gray-700 dark:text-slate-300 max-w-[120px] truncate">
                     {user.steamUsername}
                   </span>
                   <ChevronIcon open={menuOpen} />
@@ -143,8 +177,6 @@ export function Layout() {
 
                 {menuOpen && (
                   <div className="absolute right-0 mt-2 w-52 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg shadow-black/10 dark:shadow-black/40 py-1 z-50">
-
-                    {/* Profile link */}
                     <Link
                       to="/profile"
                       onClick={() => setMenuOpen(false)}
@@ -158,7 +190,6 @@ export function Layout() {
 
                     <div className="h-px bg-gray-100 dark:bg-slate-800 my-1" />
 
-                    {/* Theme toggle */}
                     <button
                       onClick={toggle}
                       className="w-full flex items-center justify-between px-4 py-2.5 text-sm text-gray-700 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-800 transition-colors"
@@ -174,7 +205,6 @@ export function Layout() {
                       </span>
                     </button>
 
-                    {/* Language selector */}
                     <div className="px-4 py-2.5">
                       <p className="text-xs text-gray-400 dark:text-slate-500 mb-2 uppercase tracking-wide font-medium">Idioma</p>
                       <div className="flex items-center gap-2">
@@ -189,13 +219,7 @@ export function Layout() {
                                 : 'text-gray-500 dark:text-slate-400 hover:bg-gray-100 dark:hover:bg-slate-800'
                             }`}
                           >
-                            <img
-                              src={`https://flagcdn.com/20x15/${loc.flagCode}.png`}
-                              width="16"
-                              height="12"
-                              alt={loc.label}
-                              className="rounded-[2px] block"
-                            />
+                            <img src={`https://flagcdn.com/20x15/${loc.flagCode}.png`} width="16" height="12" alt={loc.label} className="rounded-[2px] block" />
                             {loc.code.toUpperCase()}
                           </button>
                         ))}
@@ -204,7 +228,6 @@ export function Layout() {
 
                     <div className="h-px bg-gray-100 dark:bg-slate-800 my-1" />
 
-                    {/* Logout */}
                     <button
                       onClick={handleLogout}
                       className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors"
@@ -221,10 +244,133 @@ export function Layout() {
               <SteamLoginButton className="btn-primary" />
             )}
           </nav>
+
+          {/* ── Mobile right side ── */}
+          <div className="flex md:hidden items-center gap-2">
+            {user && (
+              <Link
+                to="/matchmaking"
+                className="flex items-center gap-1 text-xs font-bold text-yellow-600 dark:text-yellow-400 bg-yellow-50 dark:bg-yellow-500/10 border border-yellow-200 dark:border-yellow-500/20 px-2 py-1 rounded-full tabular-nums"
+              >
+                {(user.coins ?? 0).toLocaleString()}
+                <FaCoins className="w-3 h-3 shrink-0" />
+              </Link>
+            )}
+            <button
+              onClick={() => setMobileOpen(v => !v)}
+              className="p-2 rounded-lg text-gray-600 dark:text-slate-400 hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors"
+              aria-label="Menú"
+            >
+              <HamburgerIcon open={mobileOpen} />
+            </button>
+          </div>
         </div>
+
+        {/* ── Mobile drawer ── */}
+        {mobileOpen && (
+          <div className="md:hidden border-t border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-950 animate-in slide-in-from-top-2 duration-150">
+            {/* Nav links */}
+            <div className="px-4 pt-3 pb-2 space-y-1">
+              {navLinks.map(l => (
+                <Link
+                  key={l.to}
+                  to={l.to}
+                  className="flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-medium text-gray-700 dark:text-slate-300 hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors"
+                >
+                  {l.label}
+                </Link>
+              ))}
+            </div>
+
+            {user ? (
+              <>
+                <div className="h-px bg-gray-100 dark:bg-slate-800 mx-4" />
+
+                {/* User info */}
+                <div className="px-4 py-3 flex items-center gap-3">
+                  {user.steamAvatar && (
+                    <img src={user.steamAvatar} alt={user.steamUsername} className="w-9 h-9 rounded-full shrink-0" />
+                  )}
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-gray-800 dark:text-slate-200 truncate">{user.steamUsername}</p>
+                    <p className="text-xs text-gray-400 dark:text-slate-500">Ver perfil</p>
+                  </div>
+                  <Link
+                    to="/profile"
+                    className="ml-auto text-xs px-3 py-1.5 rounded-lg bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-slate-400 hover:bg-gray-200 dark:hover:bg-slate-700 transition-colors shrink-0"
+                  >
+                    Perfil
+                  </Link>
+                </div>
+
+                <div className="h-px bg-gray-100 dark:bg-slate-800 mx-4" />
+
+                {/* Settings row */}
+                <div className="px-4 py-3 flex items-center justify-between">
+                  {/* Theme toggle */}
+                  <button
+                    onClick={toggle}
+                    className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-gray-600 dark:text-slate-400 hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors"
+                  >
+                    {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
+                    <span>{theme === 'dark' ? 'Modo claro' : 'Modo oscuro'}</span>
+                  </button>
+
+                  {/* Language */}
+                  <div className="flex items-center gap-1.5">
+                    {LOCALES.map(loc => (
+                      <button
+                        key={loc.code}
+                        onClick={() => setLocale(loc.code)}
+                        className={`flex items-center gap-1 px-2 py-1 rounded-md text-xs font-semibold transition-colors ${
+                          locale === loc.code
+                            ? 'bg-brand-500/10 text-brand-700 dark:text-brand-300 ring-1 ring-brand-500/40'
+                            : 'text-gray-500 dark:text-slate-400 hover:bg-gray-100 dark:hover:bg-slate-800'
+                        }`}
+                      >
+                        <img src={`https://flagcdn.com/20x15/${loc.flagCode}.png`} width="16" height="12" alt={loc.label} className="rounded-[2px] block" />
+                        {loc.code.toUpperCase()}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="h-px bg-gray-100 dark:bg-slate-800 mx-4" />
+
+                {/* Logout */}
+                <div className="px-4 py-3">
+                  <button
+                    onClick={handleLogout}
+                    className="w-full flex items-center gap-2.5 px-3 py-3 rounded-xl text-sm text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors"
+                  >
+                    <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" />
+                    </svg>
+                    {t.nav.logout}
+                  </button>
+                </div>
+              </>
+            ) : (
+              <div className="px-4 py-3">
+                <SteamLoginButton className="btn-primary w-full justify-center" />
+              </div>
+            )}
+
+            {/* Safe area spacing */}
+            <div className="h-2" />
+          </div>
+        )}
       </header>
 
-      <main className="flex-1 max-w-6xl mx-auto w-full px-4 py-8">
+      {/* Backdrop for mobile menu */}
+      {mobileOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-black/20 md:hidden"
+          onClick={() => setMobileOpen(false)}
+        />
+      )}
+
+      <main className="flex-1 max-w-6xl mx-auto w-full px-3 sm:px-4 py-6 sm:py-8">
         <Outlet />
       </main>
 

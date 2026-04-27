@@ -56,11 +56,11 @@ export function TournamentsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">Torneos</h1>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2">
           {user?.isAdmin && (
-            <Link to="/tournaments/new" className="btn-primary text-sm">
+            <Link to="/tournaments/new" className="btn-primary text-sm px-3 py-1.5">
               + Torneo
             </Link>
           )}
@@ -69,7 +69,7 @@ export function TournamentsPage() {
             <button
               key={t}
               onClick={() => setTab(t)}
-              className={`px-4 py-2 text-sm transition-colors ${
+              className={`px-3 py-2 text-sm transition-colors ${
                 tab === t ? 'bg-brand-600 text-white' : 'text-slate-400 hover:text-slate-100'
               }`}
             >

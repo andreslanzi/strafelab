@@ -17,7 +17,7 @@ export function LandingPage() {
         </div>
 
         <div className="space-y-5 max-w-3xl">
-          <h1 className="text-5xl md:text-7xl font-extrabold tracking-widest text-gray-900 dark:text-white leading-none">
+          <h1 className="text-4xl sm:text-5xl md:text-7xl font-extrabold tracking-widest text-gray-900 dark:text-white leading-none">
             Strafe<span className="text-brand-600 dark:text-brand-400">Lab</span>
           </h1>
           <p className="text-xl md:text-2xl font-semibold text-gray-800 dark:text-slate-200 leading-snug">
@@ -368,7 +368,7 @@ export function LandingPage() {
       {/* ── CLOSER ── */}
       <section className="py-20 border-t border-gray-200 dark:border-slate-800 flex flex-col items-center text-center gap-8">
         <div className="space-y-4 max-w-2xl">
-          <h2 className="text-4xl md:text-5xl font-extrabold text-gray-900 dark:text-white leading-tight">
+          <h2 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-gray-900 dark:text-white leading-tight">
             {t.closer.title_1}<br />
             <span className="text-brand-600 dark:text-brand-400">{t.closer.title_2}</span>
           </h2>
