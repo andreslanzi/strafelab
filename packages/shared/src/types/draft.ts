@@ -52,7 +52,7 @@ export interface ServerToClientEvents {
   'matchmaking:match_found': (data: { matchId: string; team1: any[]; team2: any[]; acceptDeadlineMs: number; prizePool: number; entryFee: number }) => void
   'matchmaking:accept_update': (data: { accepted: number; total: number }) => void
   'matchmaking:match_start': (data: { matchId: string }) => void
-  'matchmaking:match_cancelled': (data: { reason: string }) => void
+  'matchmaking:match_cancelled': (data: { reason: string; requeued?: boolean }) => void
   'matchmaking:match_completed': (data: { matchId: string; winnerTeam: number; coinsWon: number }) => void
   'matchmaking:finish_requested': (data: { matchId: string; requestCount: number; totalPlayers: number }) => void
   'matchmaking:result_reported': (data: { matchId: string; reportCount: number; totalTeams: number }) => void

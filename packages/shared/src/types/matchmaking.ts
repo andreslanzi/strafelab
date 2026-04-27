@@ -62,6 +62,6 @@ export interface MatchmakingSocketEvents {
   }
   'matchmaking:accept_update': { accepted: number; total: number }
   'matchmaking:match_start': { matchId: string }
-  'matchmaking:match_cancelled': { reason: 'player_declined' | 'timeout' | 'player_abandoned' }
+  'matchmaking:match_cancelled': { reason: 'player_declined' | 'timeout' | 'player_abandoned'; requeued?: boolean }
   'matchmaking:match_completed': { matchId: string; winnerTeam: 1 | 2; coinsWon: number }
 }

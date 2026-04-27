@@ -710,6 +710,7 @@ export function MatchmakingPage() {
   const [acceptedCount, setAcceptedCount] = useState(0)
   const [accepted, setAccepted] = useState(false)
   const [queueError, setQueueError] = useState<string | null>(null)
+  const [cancelledMsg, setCancelledMsg] = useState<{ text: string; type: 'info' | 'warn' } | null>(null)
 
   const { data: faceitTeams = [], isLoading: loadingTeams } = useQuery<{ teamId: string; name: string; avatar: string | null }[]>({
     queryKey: ['faceit-teams'],
@@ -730,7 +731,7 @@ export function MatchmakingPage() {
   const joinMutation = useMutation({
     mutationFn: ({ mode, teamId }: { mode: QueueMode; teamId?: string }) =>
       api.post('/matchmaking/queue/join', { mode, faceitTeamId: teamId || undefined }),
-    onSuccess: () => { setQueueError(null); refetchStatus() },
+    onSuccess: () => { setQueueError(null); setCancelledMsg(null); refetchStatus() },
     onError: (e: any) => setQueueError(e.response?.data?.error ?? 'Error al entrar en queue'),
   })
 
@@ -778,10 +779,23 @@ export function MatchmakingPage() {
       // Force immediate refetch so the deducted entry fee is reflected right away
       queryClient.refetchQueries({ queryKey: ['me'] })
     })
-    socket.on('matchmaking:match_cancelled', () => {
+    socket.on('matchmaking:match_cancelled', ({ reason, requeued }: { reason: string; requeued?: boolean }) => {
       setMatchFound(null)
       setAccepted(false)
       refetchStatus()
+      if (reason === 'timeout') {
+        if (requeued) {
+          setCancelledMsg({ text: 'Tiempo agotado — volviste a la queue automáticamente.', type: 'info' })
+        } else {
+          setCancelledMsg({ text: 'No aceptaste a tiempo. Volvé a buscar partida cuando quieras.', type: 'warn' })
+        }
+      } else if (reason === 'player_declined') {
+        if (requeued) {
+          setCancelledMsg({ text: 'Un jugador rechazó la partida — volviste a la queue automáticamente.', type: 'info' })
+        } else {
+          setCancelledMsg({ text: 'La partida fue rechazada por otro jugador.', type: 'warn' })
+        }
+      }
     })
     socket.on('matchmaking:match_completed', () => {
       queryClient.invalidateQueries({ queryKey: ['matchmaking-status'] })
@@ -843,6 +857,18 @@ export function MatchmakingPage() {
         <h1 className="text-2xl font-bold">Matchmaking</h1>
         <p className="text-slate-400 text-sm mt-1">Jugá partidas pagadas contra jugadores de tu nivel.</p>
       </div>
+
+      {/* Cancelled match notice */}
+      {cancelledMsg && (
+        <div className={`flex items-start justify-between gap-3 px-4 py-3 rounded-xl border text-sm ${
+          cancelledMsg.type === 'info'
+            ? 'border-brand-500/40 bg-brand-50 dark:bg-brand-950/30 text-brand-700 dark:text-brand-300'
+            : 'border-yellow-400/40 bg-yellow-50 dark:bg-yellow-900/20 text-yellow-700 dark:text-yellow-400'
+        }`}>
+          <span>{cancelledMsg.text}</span>
+          <button onClick={() => setCancelledMsg(null)} className="shrink-0 opacity-60 hover:opacity-100 text-lg leading-none">×</button>
+        </div>
+      )}
 
       {/* Active match */}
       {activeMatch && (

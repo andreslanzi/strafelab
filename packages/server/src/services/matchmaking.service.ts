@@ -366,7 +366,7 @@ export async function declineMatch(userId: string, matchId: string) {
   })
   if (!match || match.status !== 'WAITING_ACCEPT') return
 
-  await cancelMatch(matchId, 'player_declined')
+  await cancelMatch(matchId, 'player_declined', true)
 }
 
 export async function abandonMatch(userId: string, matchId: string): Promise<{ ok: boolean; error?: string }> {
@@ -419,10 +419,10 @@ export async function abandonMatch(userId: string, matchId: string): Promise<{ o
 export async function handleAcceptTimeout(matchId: string) {
   const match = await prisma.matchmakingMatch.findUnique({ where: { id: matchId } })
   if (!match || match.status !== 'WAITING_ACCEPT') return
-  await cancelMatch(matchId, 'timeout')
+  await cancelMatch(matchId, 'timeout', true)
 }
 
-async function cancelMatch(matchId: string, reason: 'player_declined' | 'timeout') {
+async function cancelMatch(matchId: string, reason: 'player_declined' | 'timeout', requeueAccepted = false) {
   const match = await prisma.matchmakingMatch.findUnique({
     where: { id: matchId },
     include: { participants: true },
@@ -453,8 +453,26 @@ async function cancelMatch(matchId: string, reason: 'player_declined' | 'timeout
   }
 
   const io = getSocketServer()
+
   for (const p of match.participants) {
-    io.to(`matchmaking:${p.userId}`).emit('matchmaking:match_cancelled', { reason })
+    let requeued = false
+
+    // Players who accepted get automatically re-queued
+    if (requeueAccepted && p.accepted) {
+      try {
+        await prisma.queueEntry.upsert({
+          where: { userId: p.userId },
+          create: { userId: p.userId, mode: match.mode, tier: match.tier },
+          update: {},
+        })
+        requeued = true
+        console.log(`[MM] Re-queued ${p.userId} after ${reason}`)
+      } catch (err) {
+        console.error(`[MM] Failed to re-queue ${p.userId}:`, err)
+      }
+    }
+
+    io.to(`matchmaking:${p.userId}`).emit('matchmaking:match_cancelled', { reason, requeued })
   }
 }
 
