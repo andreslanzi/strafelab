@@ -31,11 +31,11 @@ function MoonIcon() {
 function StrafeLabLogo() {
   return (
     <span
-      className="text-xl font-black tracking-tight select-none"
-      style={{ fontFamily: 'Sora, system-ui, sans-serif' }}
+      className="text-2xl font-bold tracking-widest uppercase select-none"
+      style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif' }}
     >
-      <span className="text-white">Strafe</span>
-      <span className="text-brand-400">Lab</span>
+      <span className="text-gray-900 dark:text-white">Strafe</span>
+      <span className="text-brand-500">Lab</span>
     </span>
   )
 }
@@ -129,7 +129,7 @@ export function Layout() {
     <div className="min-h-screen flex flex-col">
       {user && !user.primaryRole && <RoleOnboardingModal />}
 
-      <header className="border-b border-gray-200 dark:border-slate-800 bg-white/80 dark:bg-slate-950/80 backdrop-blur sticky top-0 z-50">
+      <header className="border-b border-gray-200 dark:border-slate-800/80 bg-white dark:bg-slate-950 sticky top-0 z-50">
         <div className="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between">
 
           {/* Logo */}
@@ -138,16 +138,23 @@ export function Layout() {
           </Link>
 
           {/* ── Desktop nav ── */}
-          <nav className="hidden md:flex items-center gap-3 lg:gap-4">
-            {navLinks.map(l => (
-              <Link
-                key={l.to}
-                to={l.to}
-                className="text-sm text-gray-600 dark:text-slate-400 hover:text-gray-900 dark:hover:text-slate-100 transition-colors"
-              >
-                {l.label}
-              </Link>
-            ))}
+          <nav className="hidden md:flex items-center gap-4 lg:gap-5">
+            {navLinks.map(l => {
+              const active = location.pathname === l.to || location.pathname.startsWith(l.to + '/')
+              return (
+                <Link
+                  key={l.to}
+                  to={l.to}
+                  className={`text-xs font-semibold uppercase tracking-widest transition-colors ${
+                    active
+                      ? 'text-brand-500 dark:text-brand-400'
+                      : 'text-gray-500 dark:text-slate-400 hover:text-gray-900 dark:hover:text-white'
+                  }`}
+                >
+                  {l.label}
+                </Link>
+              )
+            })}
 
             {user && (
               <Link
@@ -176,7 +183,7 @@ export function Layout() {
                 </button>
 
                 {menuOpen && (
-                  <div className="absolute right-0 mt-2 w-52 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg shadow-black/10 dark:shadow-black/40 py-1 z-50">
+                  <div className="absolute right-0 mt-2 w-52 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg shadow-black/10 dark:shadow-black/40 py-1 z-50 border-t-2 border-t-brand-500">
                     <Link
                       to="/profile"
                       onClick={() => setMenuOpen(false)}
@@ -282,15 +289,22 @@ export function Layout() {
           <div className="md:hidden border-t border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-950 animate-in slide-in-from-top-2 duration-150">
             {/* Nav links */}
             <div className="px-4 pt-3 pb-2 space-y-1">
-              {navLinks.map(l => (
-                <Link
-                  key={l.to}
-                  to={l.to}
-                  className="flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-medium text-gray-700 dark:text-slate-300 hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors"
-                >
-                  {l.label}
-                </Link>
-              ))}
+              {navLinks.map(l => {
+                const active = location.pathname === l.to || location.pathname.startsWith(l.to + '/')
+                return (
+                  <Link
+                    key={l.to}
+                    to={l.to}
+                    className={`flex items-center gap-3 px-3 py-3 rounded-xl text-xs font-semibold uppercase tracking-widest transition-colors ${
+                      active
+                        ? 'text-brand-500 dark:text-brand-400 bg-brand-500/5 dark:bg-brand-500/10'
+                        : 'text-gray-600 dark:text-slate-300 hover:bg-gray-100 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    {l.label}
+                  </Link>
+                )
+              })}
             </div>
 
             {user ? (

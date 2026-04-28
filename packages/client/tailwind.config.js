@@ -6,17 +6,17 @@ export default {
     extend: {
       colors: {
         brand: {
-          50:  '#f0f4ff',
-          100: '#e0e8ff',
-          200: '#c7d4fe',
-          300: '#a5b4fc',
-          400: '#818cf8',
-          500: '#6366f1',
-          600: '#4f46e5',
-          700: '#4338ca',
-          800: '#3730a3',
-          900: '#312e81',
-          950: '#1e1b4b',
+          50:  '#e6f8ff',
+          100: '#b3ecff',
+          200: '#66d9ff',
+          300: '#33ccff',
+          400: '#00bfff',
+          500: '#00b4ff',
+          600: '#0099e6',
+          700: '#007ab8',
+          800: '#005c8a',
+          900: '#003d5c',
+          950: '#001a2b',
         },
         // Slate is overridden with CSS variables so it auto-adapts between
         // light and dark modes. Components can use `text-slate-300` etc.
@@ -38,7 +38,7 @@ export default {
       },
       fontFamily: {
         sans:    ['Inter', 'system-ui', 'sans-serif'],
-        display: ['Sora', 'system-ui', 'sans-serif'],
+        display: ['"Barlow Condensed"', 'system-ui', 'sans-serif'],
       },
     },
   },
