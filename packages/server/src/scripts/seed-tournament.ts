@@ -162,6 +162,8 @@ async function main() {
     await prisma.matchmakingParticipant.deleteMany({ where: { userId: { in: ids } } })
     await prisma.queueEntry.deleteMany({ where: { userId: { in: ids } } })
     await prisma.medal.deleteMany({ where: { userId: { in: ids } } })
+    await prisma.lobbyMember.deleteMany({ where: { userId: { in: ids } } })
+    await prisma.marketplaceOrder.deleteMany({ where: { userId: { in: ids } } })
     // Match children first
     if (matchIds.length > 0) {
       await prisma.playerMatchStat.deleteMany({ where: { matchId: { in: matchIds } } })
