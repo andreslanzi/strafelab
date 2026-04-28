@@ -6,8 +6,13 @@ import { getModeLabel } from '../services/matchmaking.service'
 import type { QueueMode } from '@drxft/shared'
 
 const FACEIT_API = 'https://open.faceit.com/data/v4'
-// Our FACEIT hub/club ID — used to filter out matches from other competitions
-const HUB_ORGANIZER_ID = 'b13db4cd-aeae-44d4-a2ec-5a873066a3cd'
+// All FACEIT IDs that belong to our platform (hub + individual queues).
+// The history endpoint may return organizer_id as hub ID *or* as queue ID depending on match type.
+const OUR_FACEIT_IDS = new Set([
+  'b13db4cd-aeae-44d4-a2ec-5a873066a3cd', // hub / club
+  '301e2793-a607-41c4-8d5f-1f7a94497e88', // 1v1 queue
+  '71b5a63d-5897-49e9-a08e-d800ac97fcb3', // 5v5 queue
+])
 
 function faceitHeaders() {
   return { Authorization: `Bearer ${process.env.FACEIT_API_KEY}` }
@@ -97,9 +102,10 @@ export async function pollMatchmakingResults(): Promise<void> {
         continue
       }
 
-      // Only process matches from our hub — ignore matches from other competitions
+      // Only process matches from our platform — ignore matches from other competitions.
+      // organizer_id can be the hub ID or a queue ID depending on match type, so check all known IDs.
       const organizerId: string = recentMatch.organizer_id ?? recentMatch.competition_id ?? ''
-      if (organizerId && organizerId !== HUB_ORGANIZER_ID) {
+      if (organizerId && !OUR_FACEIT_IDS.has(organizerId)) {
         console.log(`[MM Poll] Skipping ${recentMatch.match_id} — different organizer: ${organizerId}`)
         continue
       }
@@ -214,8 +220,128 @@ export async function pollMatchmakingResults(): Promise<void> {
   }
 }
 
+// Fast poll: only SOLO_1V1 matches, every 30 seconds
+async function pollSolo1v1Results(): Promise<void> {
+  const activeMatches = await prisma.matchmakingMatch.findMany({
+    where: { status: 'IN_PROGRESS', mode: 'SOLO_1V1' },
+    include: {
+      participants: {
+        include: { user: { select: { id: true, faceitId: true, faceitNickname: true } } },
+      },
+    },
+  })
+
+  if (activeMatches.length === 0) return
+  console.log(`[MM Poll 1v1] Checking ${activeMatches.length} active 1v1 match(es)...`)
+
+  for (const match of activeMatches) {
+    const participants = match.participants.filter(p => p.user.faceitId)
+    if (participants.length === 0) continue
+
+    const p1 = participants[0]
+    const allParticipantFaceitIds = participants.map(p => p.user.faceitId!)
+
+    const recentMatches = await getPlayerRecentMatches(p1.user.faceitId!, 10)
+
+    for (const recentMatch of recentMatches) {
+      const status = (recentMatch.status ?? '').toUpperCase()
+      if (status !== 'FINISHED') continue
+
+      const faceitStartedAt = recentMatch.started_at ? recentMatch.started_at * 1000 : 0
+      if (faceitStartedAt < match.createdAt.getTime()) continue
+
+      const organizerId: string = recentMatch.organizer_id ?? recentMatch.competition_id ?? ''
+      if (organizerId && !OUR_FACEIT_IDS.has(organizerId)) continue
+
+      const teamsRaw = recentMatch.teams ?? {}
+      const factionKeys = Object.keys(teamsRaw)
+      if (factionKeys.length < 2) continue
+
+      const faction1Key = factionKeys[0]
+      const faction2Key = factionKeys[1]
+      const roster1 = extractPlayerIds(teamsRaw[faction1Key])
+      const roster2 = extractPlayerIds(teamsRaw[faction2Key])
+      const allFaceitPlayers = [...roster1, ...roster2]
+
+      const allParticipantsFound = allParticipantFaceitIds.every(id => allFaceitPlayers.includes(id))
+      if (!allParticipantsFound) continue
+
+      const faceitMatchId: string = recentMatch.match_id
+      if (match.faceitMatchId === faceitMatchId) break
+
+      console.log(`[MM Poll 1v1] Found FACEIT match ${faceitMatchId} for match ${match.id}`)
+
+      const details = await getMatchDetails(faceitMatchId)
+      if (!details) continue
+
+      const winnerFaction: string = details.results?.winner
+      if (!winnerFaction) continue
+
+      const detailTeams = details.teams ?? {}
+      const detailRoster1 = extractPlayerIds(detailTeams[faction1Key])
+
+      const team1Participant = match.participants.find(p => p.team === 1)
+      const team1FaceitId = team1Participant?.user.faceitId ?? ''
+      const team1IsInFaction1 = detailRoster1.includes(team1FaceitId)
+
+      let winnerTeam: 1 | 2
+      if (winnerFaction === faction1Key) {
+        winnerTeam = team1IsInFaction1 ? 1 : 2
+      } else {
+        winnerTeam = team1IsInFaction1 ? 2 : 1
+      }
+
+      const winners = match.participants.filter(p => p.team === winnerTeam)
+      const perWinner = Math.floor(match.prizePool / winners.length)
+
+      console.log(`[MM Poll 1v1] Resolving match ${match.id} — team ${winnerTeam} wins, +${perWinner} coins`)
+
+      let didResolve = false
+      await prisma.$transaction(async (tx) => {
+        const updated = await tx.matchmakingMatch.updateMany({
+          where: { id: match.id, status: 'IN_PROGRESS' },
+          data: { status: 'COMPLETED', winnerTeam, faceitMatchId, completedAt: new Date() },
+        })
+        if (updated.count === 0) return
+
+        didResolve = true
+        const modeLabel = getModeLabel(match.mode as QueueMode)
+        for (const w of winners) {
+          const updatedUser = await tx.user.update({
+            where: { id: w.userId },
+            data: { coins: { increment: perWinner } },
+          })
+          await tx.coinTransaction.create({
+            data: {
+              userId: w.userId,
+              type: 'MATCH_WIN',
+              amount: perWinner,
+              balance: updatedUser.coins,
+              description: `Victoria partida ${modeLabel}`,
+              matchId: match.id,
+            },
+          })
+        }
+      })
+
+      if (didResolve) {
+        const io = getSocketServer()
+        for (const p of match.participants) {
+          io.to(`matchmaking:${p.userId}`).emit('matchmaking:match_completed', {
+            matchId: match.id,
+            winnerTeam,
+            coinsWon: p.team === winnerTeam ? perWinner : 0,
+          })
+        }
+        console.log(`[MM Poll 1v1] Match ${match.id} resolved ✓`)
+      }
+      break
+    }
+  }
+}
+
 export function startMatchmakingPollJob() {
-  // Poll every 2 minutes
+  // General poll every 2 minutes (5v5, PREMADE)
   cron.schedule('*/2 * * * *', async () => {
     try {
       await pollMatchmakingResults()
@@ -224,5 +350,14 @@ export function startMatchmakingPollJob() {
     }
   })
 
-  console.log('[MM Poll] Scheduled — checking FACEIT player history every 2 minutes')
+  // Fast poll every 30 seconds for 1v1 matches
+  cron.schedule('*/30 * * * * *', async () => {
+    try {
+      await pollSolo1v1Results()
+    } catch (err) {
+      console.error('[MM Poll 1v1] Unhandled error:', err)
+    }
+  })
+
+  console.log('[MM Poll] Scheduled — general every 2 min, 1v1 every 30 sec')
 }
