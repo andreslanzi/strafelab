@@ -1126,10 +1126,19 @@ function DraftPlayerSlot({
     <div className={`flex items-center gap-2 p-1.5 rounded-md ${isCaptain ? 'bg-brand-900/30' : 'bg-slate-800/50'}`}>
       <div className="min-w-0 flex-1">
         <p className="text-[11px] font-medium text-slate-200 truncate leading-tight">{player.steamUsername}</p>
-        {player.primaryRole && (
-          <span className={`text-[9px] px-1 py-0 rounded-full border font-medium leading-tight ${ROLE_COLORS[player.primaryRole as PlayerRole]}`}>
-            {ROLE_LABELS[player.primaryRole as PlayerRole]}
-          </span>
+        {(player.primaryRole || player.secondaryRole) && (
+          <div className="flex items-center gap-1 flex-wrap mt-0.5">
+            {player.primaryRole && (
+              <span className={`text-[9px] px-1 py-0 rounded-full border font-medium leading-tight ${ROLE_COLORS[player.primaryRole as PlayerRole]}`}>
+                {ROLE_LABELS[player.primaryRole as PlayerRole]}
+              </span>
+            )}
+            {player.secondaryRole && (
+              <span className={`text-[9px] px-1 py-0 rounded-full border font-medium leading-tight opacity-50 ${ROLE_COLORS[player.secondaryRole as PlayerRole]}`}>
+                {ROLE_LABELS[player.secondaryRole as PlayerRole]}
+              </span>
+            )}
+          </div>
         )}
       </div>
       <div className="shrink-0 flex items-center gap-1">
