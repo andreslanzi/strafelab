@@ -55,6 +55,9 @@ export interface MatchmakingMatchPublic {
 export interface LobbyMemberPublic {
   userId: string
   joinedAt: string
+  faceitTeamId: string | null
+  faceitTeamName: string | null
+  faceitTeamAvatar: string | null
   user: {
     steamUsername: string
     steamAvatar: string | null
@@ -77,6 +80,8 @@ export interface LobbyPublic {
   status: LobbyStatus
   creatorId: string | null
   faceitTeamId: string | null
+  faceitTeamName: string | null
+  faceitTeamAvatar: string | null
   format: 'BO1' | 'BO3' | 'BO5' | null
   expiresAt: string | null
   createdAt: string

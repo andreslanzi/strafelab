@@ -62,12 +62,17 @@ export function formatLobby(lobby: NonNullable<Awaited<ReturnType<typeof getLobb
     status: lobby.status,
     creatorId: lobby.creatorId,
     faceitTeamId: lobby.faceitTeamId,
+    faceitTeamName: lobby.faceitTeamName ?? null,
+    faceitTeamAvatar: lobby.faceitTeamAvatar ?? null,
     format: lobby.format as MatchFormat | null,
     expiresAt: lobby.expiresAt?.toISOString() ?? null,
     createdAt: lobby.createdAt.toISOString(),
     members: lobby.members.map(m => ({
       userId: m.userId,
       joinedAt: m.joinedAt.toISOString(),
+      faceitTeamId: m.faceitTeamId ?? null,
+      faceitTeamName: m.faceitTeamName ?? null,
+      faceitTeamAvatar: m.faceitTeamAvatar ?? null,
       user: {
         steamUsername: m.user.steamUsername,
         steamAvatar: m.user.steamAvatar,
@@ -114,11 +119,12 @@ export async function createLobby(params: {
   maxLevel?: number | null
   faceitTeamId?: string | null
   faceitTeamName?: string | null
+  faceitTeamAvatar?: string | null
   format?: MatchFormat | null
 }): Promise<{ ok: boolean; error?: string; lobby?: ReturnType<typeof formatLobby> }> {
   const {
     creatorId, mode, entryFee = 1000, minLevel, maxLevel,
-    faceitTeamId, faceitTeamName, format,
+    faceitTeamId, faceitTeamName, faceitTeamAvatar, format,
   } = params
 
   // Validate user
@@ -162,6 +168,8 @@ export async function createLobby(params: {
       maxPlayers,
       creatorId,
       faceitTeamId: faceitTeamId ?? null,
+      faceitTeamName: faceitTeamName ?? null,
+      faceitTeamAvatar: faceitTeamAvatar ?? null,
       format: format ?? null,
       expiresAt,
       members: { create: { userId: creatorId } },
@@ -211,7 +219,11 @@ export async function ensureQuickPlayLobby() {
 
 // ── Join ──────────────────────────────────────────────────────────────────────
 
-export async function joinLobby(userId: string, lobbyId: string): Promise<{ ok: boolean; error?: string }> {
+export async function joinLobby(
+  userId: string,
+  lobbyId: string,
+  teamParams?: { faceitTeamId?: string | null; faceitTeamName?: string | null; faceitTeamAvatar?: string | null },
+): Promise<{ ok: boolean; error?: string }> {
   const lobby = await getLobby(lobbyId)
   if (!lobby) return { ok: false, error: 'Lobby no encontrado' }
   if (lobby.status !== 'OPEN') return { ok: false, error: 'Este lobby ya no está disponible' }
@@ -241,7 +253,15 @@ export async function joinLobby(userId: string, lobbyId: string): Promise<{ ok: 
   if (lobby.maxLevel && (user.faceitLevel ?? 0) > lobby.maxLevel)
     return { ok: false, error: `Nivel máximo permitido: FACEIT ${lobby.maxLevel}` }
 
-  await prisma.lobbyMember.create({ data: { lobbyId, userId } })
+  await prisma.lobbyMember.create({
+    data: {
+      lobbyId,
+      userId,
+      faceitTeamId:     teamParams?.faceitTeamId     ?? null,
+      faceitTeamName:   teamParams?.faceitTeamName   ?? null,
+      faceitTeamAvatar: teamParams?.faceitTeamAvatar ?? null,
+    },
+  })
 
   const updatedLobby = await getLobby(lobbyId)
   if (!updatedLobby) return { ok: false, error: 'Error interno' }

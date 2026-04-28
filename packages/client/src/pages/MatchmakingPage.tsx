@@ -327,25 +327,33 @@ function InLobbyView({ lobby, userId, onLeave, isLeaving }: {
       {/* Players grid — team vs team for PREMADE, full grid otherwise */}
       {lobby.mode === 'PREMADE_5V5' ? (
         <div className="flex items-stretch gap-3">
-          {/* Team 1 — creator */}
+          {/* Team 1 — creator's team */}
           <div className="flex-1 space-y-1.5">
             <p className="text-[10px] font-bold text-brand-500 dark:text-brand-400 uppercase tracking-widest text-center">Tu equipo</p>
-            {lobby.members[0] ? (
-              <div className={`flex flex-col items-center gap-1.5 px-3 py-3 rounded-xl ${lobby.members[0].userId === userId ? 'bg-brand-50 dark:bg-brand-900/30 border border-brand-200 dark:border-brand-700/40' : 'bg-gray-50 dark:bg-slate-800/60'}`}>
-                {lobby.members[0].user.steamAvatar
-                  ? <img src={lobby.members[0].user.steamAvatar} className="w-10 h-10 rounded-full" alt="" />
-                  : <div className="w-10 h-10 rounded-full bg-gray-200 dark:bg-slate-700" />}
-                <p className="text-sm font-semibold text-gray-900 dark:text-slate-100 truncate text-center">
-                  <span className="text-brand-500 mr-1">👑</span>{lobby.members[0].user.steamUsername}
-                </p>
-                {lobby.members[0].user.faceitNickname && (
-                  <p className="text-xs text-gray-400 dark:text-slate-500 truncate">{lobby.members[0].user.faceitNickname}</p>
-                )}
-                {lobby.members[0].user.faceitLevel && (
-                  <FaceitLevelBadge level={lobby.members[0].user.faceitLevel} elo={lobby.members[0].user.faceitElo} size="sm" />
-                )}
+            <div className={`flex flex-col items-center gap-1.5 px-3 py-3 rounded-xl ${lobby.members[0]?.userId === userId ? 'bg-brand-50 dark:bg-brand-900/30 border border-brand-200 dark:border-brand-700/40' : 'bg-gray-50 dark:bg-slate-800/60'}`}>
+              {/* Team avatar */}
+              <div className="w-12 h-12 rounded-full overflow-hidden bg-gray-200 dark:bg-slate-700 border-2 border-brand-400/40 shrink-0">
+                {lobby.faceitTeamAvatar
+                  ? <img src={lobby.faceitTeamAvatar} className="w-full h-full object-cover" alt="" />
+                  : <div className="w-full h-full flex items-center justify-center text-lg font-black text-gray-400 dark:text-slate-500">
+                      {(lobby.faceitTeamName ?? '?').charAt(0).toUpperCase()}
+                    </div>
+                }
               </div>
-            ) : null}
+              {/* Team name */}
+              <p className="text-sm font-bold text-gray-900 dark:text-slate-100 truncate text-center max-w-full">
+                {lobby.faceitTeamName ?? 'Equipo 1'}
+              </p>
+              {/* Captain (who paid) */}
+              {lobby.members[0] && (
+                <p className="text-[11px] text-gray-400 dark:text-slate-500 truncate">
+                  Cap: {lobby.members[0].user.faceitNickname ?? lobby.members[0].user.steamUsername}
+                </p>
+              )}
+              {lobby.members[0]?.user.faceitLevel && (
+                <FaceitLevelBadge level={lobby.members[0].user.faceitLevel} elo={lobby.members[0].user.faceitElo} size="sm" />
+              )}
+            </div>
           </div>
 
           {/* VS */}
@@ -353,26 +361,36 @@ function InLobbyView({ lobby, userId, onLeave, isLeaving }: {
             <span className="text-lg font-black text-gray-300 dark:text-slate-600">VS</span>
           </div>
 
-          {/* Team 2 — rival */}
+          {/* Team 2 — rival team */}
           <div className="flex-1 space-y-1.5">
             <p className="text-[10px] font-bold text-red-400 uppercase tracking-widest text-center">Rival</p>
             {lobby.members[1] ? (
               <div className="flex flex-col items-center gap-1.5 px-3 py-3 rounded-xl bg-gray-50 dark:bg-slate-800/60">
-                {lobby.members[1].user.steamAvatar
-                  ? <img src={lobby.members[1].user.steamAvatar} className="w-10 h-10 rounded-full" alt="" />
-                  : <div className="w-10 h-10 rounded-full bg-gray-200 dark:bg-slate-700" />}
-                <p className="text-sm font-semibold text-gray-900 dark:text-slate-100 truncate text-center">{lobby.members[1].user.steamUsername}</p>
-                {lobby.members[1].user.faceitNickname && (
-                  <p className="text-xs text-gray-400 dark:text-slate-500 truncate">{lobby.members[1].user.faceitNickname}</p>
-                )}
+                {/* Rival team avatar */}
+                <div className="w-12 h-12 rounded-full overflow-hidden bg-gray-200 dark:bg-slate-700 border-2 border-red-400/30 shrink-0">
+                  {lobby.members[1].faceitTeamAvatar
+                    ? <img src={lobby.members[1].faceitTeamAvatar} className="w-full h-full object-cover" alt="" />
+                    : <div className="w-full h-full flex items-center justify-center text-lg font-black text-gray-400 dark:text-slate-500">
+                        {(lobby.members[1].faceitTeamName ?? lobby.members[1].user.steamUsername).charAt(0).toUpperCase()}
+                      </div>
+                  }
+                </div>
+                {/* Rival team name */}
+                <p className="text-sm font-bold text-gray-900 dark:text-slate-100 truncate text-center max-w-full">
+                  {lobby.members[1].faceitTeamName ?? lobby.members[1].user.steamUsername}
+                </p>
+                {/* Rival captain */}
+                <p className="text-[11px] text-gray-400 dark:text-slate-500 truncate">
+                  Cap: {lobby.members[1].user.faceitNickname ?? lobby.members[1].user.steamUsername}
+                </p>
                 {lobby.members[1].user.faceitLevel && (
                   <FaceitLevelBadge level={lobby.members[1].user.faceitLevel} elo={lobby.members[1].user.faceitElo} size="sm" />
                 )}
               </div>
             ) : (
-              <div className="flex flex-col items-center gap-2 px-3 py-3 rounded-xl border-2 border-dashed border-gray-200 dark:border-slate-700 min-h-[100px] justify-center">
+              <div className="flex flex-col items-center gap-2 px-3 py-3 rounded-xl border-2 border-dashed border-gray-200 dark:border-slate-700 min-h-[112px] justify-center">
                 <FaUserGroup className="w-6 h-6 text-gray-300 dark:text-slate-600" />
-                <p className="text-xs text-gray-400 dark:text-slate-500 text-center">Esperando equipo rival...</p>
+                <p className="text-xs text-gray-400 dark:text-slate-500 text-center leading-snug">Esperando<br/>equipo rival...</p>
               </div>
             )}
           </div>
@@ -497,22 +515,45 @@ function LobbyCard({ lobby, onJoin, isJoining, disabled }: {
         />
       </div>
 
-      {/* Player avatars — for PREMADE show team captain vs rival slot */}
+      {/* Player avatars — for PREMADE show FACEIT team avatar vs rival slot */}
       {lobby.mode === 'PREMADE_5V5' ? (
         <div className="flex items-center gap-2">
-          {lobby.members[0] ? (
-            lobby.members[0].user.steamAvatar
-              ? <img src={lobby.members[0].user.steamAvatar} className="w-7 h-7 rounded-full border border-gray-200 dark:border-slate-700" alt={lobby.members[0].user.steamUsername} title={lobby.members[0].user.steamUsername} />
-              : <div className="w-7 h-7 rounded-full bg-gray-200 dark:bg-slate-700 border border-gray-200 dark:border-slate-700" />
-          ) : null}
-          <span className="text-xs font-bold text-gray-300 dark:text-slate-600">VS</span>
+          {/* Creator's team */}
+          <div className="flex items-center gap-1.5 min-w-0">
+            <div className="w-8 h-8 rounded-full overflow-hidden bg-gray-200 dark:bg-slate-700 border border-brand-400/40 shrink-0">
+              {lobby.faceitTeamAvatar
+                ? <img src={lobby.faceitTeamAvatar} className="w-full h-full object-cover" alt="" />
+                : <div className="w-full h-full flex items-center justify-center text-xs font-black text-gray-400 dark:text-slate-500">
+                    {(lobby.faceitTeamName ?? '?').charAt(0).toUpperCase()}
+                  </div>
+              }
+            </div>
+            <span className="text-xs font-semibold text-gray-700 dark:text-slate-300 truncate max-w-[80px]" title={lobby.faceitTeamName ?? undefined}>
+              {lobby.faceitTeamName ?? 'Team 1'}
+            </span>
+          </div>
+          <span className="text-xs font-black text-gray-300 dark:text-slate-600 shrink-0">VS</span>
+          {/* Rival team */}
           {lobby.members[1] ? (
-            lobby.members[1].user.steamAvatar
-              ? <img src={lobby.members[1].user.steamAvatar} className="w-7 h-7 rounded-full border border-gray-200 dark:border-slate-700" alt={lobby.members[1].user.steamUsername} title={lobby.members[1].user.steamUsername} />
-              : <div className="w-7 h-7 rounded-full bg-gray-200 dark:bg-slate-700 border border-gray-200 dark:border-slate-700" />
+            <div className="flex items-center gap-1.5 min-w-0">
+              <div className="w-8 h-8 rounded-full overflow-hidden bg-gray-200 dark:bg-slate-700 border border-red-400/30 shrink-0">
+                {lobby.members[1].faceitTeamAvatar
+                  ? <img src={lobby.members[1].faceitTeamAvatar} className="w-full h-full object-cover" alt="" />
+                  : <div className="w-full h-full flex items-center justify-center text-xs font-black text-gray-400 dark:text-slate-500">
+                      {(lobby.members[1].faceitTeamName ?? lobby.members[1].user.steamUsername).charAt(0).toUpperCase()}
+                    </div>
+                }
+              </div>
+              <span className="text-xs font-semibold text-gray-700 dark:text-slate-300 truncate max-w-[80px]">
+                {lobby.members[1].faceitTeamName ?? lobby.members[1].user.steamUsername}
+              </span>
+            </div>
           ) : (
-            <div className="w-7 h-7 rounded-full border-2 border-dashed border-gray-300 dark:border-slate-600 flex items-center justify-center">
-              <FaUserGroup className="w-3 h-3 text-gray-300 dark:text-slate-600" />
+            <div className="flex items-center gap-1.5">
+              <div className="w-8 h-8 rounded-full border-2 border-dashed border-gray-300 dark:border-slate-600 flex items-center justify-center shrink-0">
+                <FaUserGroup className="w-3 h-3 text-gray-300 dark:text-slate-600" />
+              </div>
+              <span className="text-xs text-gray-400 dark:text-slate-500 truncate">Esperando...</span>
             </div>
           )}
         </div>
@@ -558,6 +599,78 @@ function LobbyCard({ lobby, onJoin, isJoining, disabled }: {
   )
 }
 
+// ── Join Premade Modal ────────────────────────────────────────────────────────
+
+function JoinPremadeModal({ lobby, onClose, onJoin, isJoining }: {
+  lobby: LobbyPublic
+  onClose: () => void
+  onJoin: (teamId: string, teamName: string, teamAvatar: string | null) => void
+  isJoining: boolean
+}) {
+  const { user } = useAuth()
+  const [selectedTeamId, setSelectedTeamId] = useState('')
+  const [selectedTeamName, setSelectedTeamName] = useState('')
+  const [selectedTeamAvatar, setSelectedTeamAvatar] = useState<string | null>(null)
+
+  const { data: faceitTeams = [], isLoading } = useQuery<{ teamId: string; name: string; avatar: string | null }[]>({
+    queryKey: ['faceit-teams'],
+    queryFn: () => api.get('/faceit/my-teams').then(r => r.data),
+    enabled: !!user,
+    retry: false,
+  })
+
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+      <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-2xl shadow-2xl w-full max-w-md">
+        <div className="p-6 space-y-5">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-bold text-gray-900 dark:text-slate-100">Unirse al lobby</h2>
+            <button onClick={onClose} className="text-gray-400 hover:text-gray-600 dark:hover:text-slate-200 text-2xl leading-none">
+              <IoClose />
+            </button>
+          </div>
+
+          {/* Lobby info */}
+          <div className="flex items-center gap-3 rounded-xl bg-gray-50 dark:bg-slate-800 px-4 py-3 border border-gray-200 dark:border-slate-700">
+            <div className="w-10 h-10 rounded-full overflow-hidden bg-gray-200 dark:bg-slate-700 border border-brand-400/40 shrink-0">
+              {lobby.faceitTeamAvatar
+                ? <img src={lobby.faceitTeamAvatar} className="w-full h-full object-cover" alt="" />
+                : <div className="w-full h-full flex items-center justify-center text-sm font-black text-gray-400 dark:text-slate-500">
+                    {(lobby.faceitTeamName ?? '?').charAt(0).toUpperCase()}
+                  </div>
+              }
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-gray-800 dark:text-slate-100 truncate">{lobby.title}</p>
+              <p className="text-xs text-gray-400 dark:text-slate-500">
+                {lobby.faceitTeamName} · {lobby.entryFee.toLocaleString()} coins entrada
+              </p>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <p className="label">Seleccioná tu equipo de FACEIT</p>
+            <FaceitTeamPicker
+              teams={faceitTeams}
+              loading={isLoading}
+              selectedTeamId={selectedTeamId}
+              onSelect={(id, name, avatar) => { setSelectedTeamId(id); setSelectedTeamName(name); setSelectedTeamAvatar(avatar ?? null) }}
+            />
+          </div>
+
+          <button
+            onClick={() => onJoin(selectedTeamId, selectedTeamName, selectedTeamAvatar)}
+            disabled={!selectedTeamId || isJoining}
+            className="btn-primary w-full py-3 text-base disabled:opacity-50"
+          >
+            {isJoining ? 'Uniéndote...' : selectedTeamName ? `Entrar con ${selectedTeamName}` : 'Seleccioná un equipo'}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 // ── Create Lobby Modal ────────────────────────────────────────────────────────
 
 const PRESET_FEES = [500, 1000, 2000, 5000]
@@ -572,6 +685,7 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
   const [maxLevel, setMaxLevel] = useState<number | null>(null)
   const [faceitTeamId, setFaceitTeamId] = useState('')
   const [faceitTeamName, setFaceitTeamName] = useState('')
+  const [faceitTeamAvatar, setFaceitTeamAvatar] = useState<string | null>(null)
   const [format, setFormat] = useState<'BO1' | 'BO3' | 'BO5'>('BO1')
   const [error, setError] = useState<string | null>(null)
 
@@ -597,8 +711,9 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
       entryFee: effectiveFee,
       minLevel: minLevel || null,
       maxLevel: maxLevel || null,
-      faceitTeamId: mode === 'PREMADE_5V5' ? faceitTeamId : null,
-      faceitTeamName: mode === 'PREMADE_5V5' ? faceitTeamName : null,
+      faceitTeamId:     mode === 'PREMADE_5V5' ? faceitTeamId     : null,
+      faceitTeamName:   mode === 'PREMADE_5V5' ? faceitTeamName   : null,
+      faceitTeamAvatar: mode === 'PREMADE_5V5' ? faceitTeamAvatar : null,
       format: mode === 'PREMADE_5V5' ? format : null,
     }),
     onSuccess: (res) => onCreated(res.data),
@@ -639,7 +754,7 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
               {modes.map(m => (
                 <button
                   key={m.mode}
-                  onClick={() => { setMode(m.mode); setFaceitTeamId(''); setFaceitTeamName('') }}
+                  onClick={() => { setMode(m.mode); setFaceitTeamId(''); setFaceitTeamName(''); setFaceitTeamAvatar(null) }}
                   className={`p-3 rounded-xl border-2 text-left transition-all ${
                     mode === m.mode
                       ? 'border-brand-500 bg-brand-50 dark:bg-brand-950/50'
@@ -662,7 +777,7 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
                   teams={faceitTeams}
                   loading={loadingTeams}
                   selectedTeamId={faceitTeamId}
-                  onSelect={(id, name) => { setFaceitTeamId(id); setFaceitTeamName(name) }}
+                  onSelect={(id, name, avatar) => { setFaceitTeamId(id); setFaceitTeamName(name); setFaceitTeamAvatar(avatar ?? null) }}
                 />
               </div>
               <div className="space-y-2">
@@ -1093,6 +1208,7 @@ export function MatchmakingPage() {
   const [cancelledMsg, setCancelledMsg] = useState<{ text: string; type: 'info' | 'warn' } | null>(null)
   const [joiningLobbyId, setJoiningLobbyId] = useState<string | null>(null)
   const [joinError, setJoinError] = useState<string | null>(null)
+  const [joinPremadeTarget, setJoinPremadeTarget] = useState<LobbyPublic | null>(null)
 
   // Active lobbies list
   const { data: lobbies = [], refetch: refetchLobbies } = useQuery<LobbyPublic[]>({
@@ -1144,11 +1260,15 @@ export function MatchmakingPage() {
     },
   })
 
-  const handleJoinLobby = async (lobbyId: string) => {
+  const handleJoinLobby = async (
+    lobbyId: string,
+    teamParams?: { faceitTeamId: string; faceitTeamName: string; faceitTeamAvatar: string | null },
+  ) => {
     setJoiningLobbyId(lobbyId)
     setJoinError(null)
     try {
-      await api.post(`/matchmaking/lobbies/${lobbyId}/join`)
+      await api.post(`/matchmaking/lobbies/${lobbyId}/join`, teamParams ?? {})
+      setJoinPremadeTarget(null)
       await refetchMyLobby()
       await refetchLobbies()
     } catch (e: any) {
@@ -1257,6 +1377,18 @@ export function MatchmakingPage() {
           onAccept={() => acceptMutation.mutate(matchFound.matchId)}
           onDecline={() => declineMutation.mutate(matchFound.matchId)}
           isPending={acceptMutation.isPending || declineMutation.isPending}
+        />
+      )}
+
+      {/* Join PREMADE modal */}
+      {joinPremadeTarget && (
+        <JoinPremadeModal
+          lobby={joinPremadeTarget}
+          onClose={() => setJoinPremadeTarget(null)}
+          onJoin={(teamId, teamName, teamAvatar) =>
+            handleJoinLobby(joinPremadeTarget.id, { faceitTeamId: teamId, faceitTeamName: teamName, faceitTeamAvatar: teamAvatar })
+          }
+          isJoining={joiningLobbyId === joinPremadeTarget.id}
         />
       )}
 
@@ -1441,7 +1573,10 @@ export function MatchmakingPage() {
                   <LobbyCard
                     key={lobby.id}
                     lobby={lobby}
-                    onJoin={() => handleJoinLobby(lobby.id)}
+                    onJoin={() => {
+                      if (lobby.mode === 'PREMADE_5V5') { setJoinPremadeTarget(lobby) }
+                      else { handleJoinLobby(lobby.id) }
+                    }}
                     isJoining={joiningLobbyId === lobby.id}
                     disabled={cantJoin || (user.coins ?? 0) < lobby.entryFee}
                   />

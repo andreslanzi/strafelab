@@ -365,15 +365,21 @@ model Lobby {
   expiresAt    DateTime?
   createdAt    DateTime    @default(now())
 
+  faceitTeamName   String?    // creator's FACEIT team name (PREMADE lobbies)
+  faceitTeamAvatar String?    // creator's FACEIT team avatar URL (PREMADE lobbies)
+
   creator User?        @relation("LobbyCreator", fields: [creatorId], references: [id])
   members LobbyMember[]
 }
 
 model LobbyMember {
-  id       String   @id @default(cuid())
-  lobbyId  String
-  userId   String
-  joinedAt DateTime @default(now())
+  id               String   @id @default(cuid())
+  lobbyId          String
+  userId           String
+  joinedAt         DateTime @default(now())
+  faceitTeamId     String?  // rival team ID when joining a PREMADE lobby
+  faceitTeamName   String?  // rival team name
+  faceitTeamAvatar String?  // rival team avatar URL
 
   lobby Lobby @relation(fields: [lobbyId], references: [id])
   user  User  @relation(fields: [userId], references: [id])

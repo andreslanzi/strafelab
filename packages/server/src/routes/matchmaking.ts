@@ -96,13 +96,14 @@ matchmakingRouter.get('/lobbies/me', requireAuth, async (req: AuthRequest, res: 
 
 // POST /api/matchmaking/lobbies — create a new lobby
 matchmakingRouter.post('/lobbies', requireAuth, async (req: AuthRequest, res: Response) => {
-  const { mode, entryFee, minLevel, maxLevel, faceitTeamId, faceitTeamName, format } = req.body as {
+  const { mode, entryFee, minLevel, maxLevel, faceitTeamId, faceitTeamName, faceitTeamAvatar, format } = req.body as {
     mode?: QueueMode
     entryFee?: number
     minLevel?: number | null
     maxLevel?: number | null
     faceitTeamId?: string | null
     faceitTeamName?: string | null
+    faceitTeamAvatar?: string | null
     format?: 'BO1' | 'BO3' | 'BO5' | null
   }
 
@@ -119,6 +120,7 @@ matchmakingRouter.post('/lobbies', requireAuth, async (req: AuthRequest, res: Re
     maxLevel: maxLevel ?? null,
     faceitTeamId: faceitTeamId ?? null,
     faceitTeamName: faceitTeamName ?? null,
+    faceitTeamAvatar: faceitTeamAvatar ?? null,
     format: format ?? null,
   })
 
@@ -127,8 +129,14 @@ matchmakingRouter.post('/lobbies', requireAuth, async (req: AuthRequest, res: Re
 })
 
 // POST /api/matchmaking/lobbies/:id/join — join a lobby
+// body (optional, for PREMADE): { faceitTeamId, faceitTeamName, faceitTeamAvatar }
 matchmakingRouter.post('/lobbies/:id/join', requireAuth, async (req: AuthRequest, res: Response) => {
-  const result = await joinLobby(req.userId!, req.params.id)
+  const { faceitTeamId, faceitTeamName, faceitTeamAvatar } = req.body as {
+    faceitTeamId?: string | null
+    faceitTeamName?: string | null
+    faceitTeamAvatar?: string | null
+  }
+  const result = await joinLobby(req.userId!, req.params.id, { faceitTeamId, faceitTeamName, faceitTeamAvatar })
   if (!result.ok) return res.status(400).json({ error: result.error })
   const lobby = await getUserActiveLobby(req.userId!)
   res.json({ ok: true, lobby })
