@@ -137,7 +137,7 @@ export function LandingPage() {
           <h2 className="text-3xl md:text-4xl font-bold text-gray-900 dark:text-white">
             {t.mm.title}
           </h2>
-          <p className="text-gray-500 dark:text-slate-400 max-w-xl mt-2">
+          <p className="text-base text-gray-500 dark:text-slate-400 max-w-xl mt-2">
             {t.mm.sub}
           </p>
         </div>
@@ -145,21 +145,20 @@ export function LandingPage() {
         {/* Mode cards */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
           {[
-            { icon: '⚡', title: t.mm.mode_1v1_title, desc: t.mm.mode_1v1_desc },
-            { icon: '🎮', title: t.mm.mode_5v5_title, desc: t.mm.mode_5v5_desc, badge: t.mm.mode_5v5_badge, highlight: true },
-            { icon: '🛡️', title: t.mm.mode_pre_title, desc: t.mm.mode_pre_desc },
-          ].map(({ icon, title, desc, badge, highlight }) => (
+            { title: t.mm.mode_1v1_title, desc: t.mm.mode_1v1_desc },
+            { title: t.mm.mode_5v5_title, desc: t.mm.mode_5v5_desc, badge: t.mm.mode_5v5_badge, highlight: true },
+            { title: t.mm.mode_pre_title, desc: t.mm.mode_pre_desc },
+          ].map(({ title, desc, badge, highlight }) => (
             <div
               key={title}
-              className={`card space-y-3 text-center ${
+              className={`card space-y-2.5 text-center py-6 ${
                 highlight
                   ? 'border-brand-500/40 bg-brand-50 dark:bg-brand-950/40 shadow-[0_0_20px_rgba(0,180,255,0.08)]'
                   : 'hover:border-brand-500/25 dark:hover:border-brand-500/25 hover:bg-brand-500/5 dark:hover:bg-brand-500/5'
               } transition-colors`}
             >
-              <div className="text-3xl">{icon}</div>
-              <h3 className="font-bold text-gray-800 dark:text-slate-100">{title}</h3>
-              <p className="text-xs text-gray-500 dark:text-slate-400 leading-relaxed">{desc}</p>
+              <h3 className="text-base font-bold text-gray-800 dark:text-slate-100">{title}</h3>
+              <p className="text-sm text-gray-500 dark:text-slate-400 leading-relaxed">{desc}</p>
               {highlight && badge && (
                 <span className="inline-block text-[10px] px-2 py-0.5 rounded-full bg-brand-500/20 text-brand-700 dark:text-brand-300 border border-brand-500/30 font-semibold uppercase tracking-wide">
                   {badge}
@@ -201,13 +200,9 @@ export function LandingPage() {
               {t.draft.sub}
             </p>
             <ul className="space-y-3">
-              {[
-                { icon: '🔄', text: t.draft.b1 },
-                { icon: '🎯', text: t.draft.b2 },
-                { icon: '⚖️', text: t.draft.b3 },
-              ].map(({ icon, text }) => (
+              {[t.draft.b1, t.draft.b2, t.draft.b3].map(text => (
                 <li key={text} className="flex items-start gap-3 text-sm text-gray-600 dark:text-slate-300">
-                  <span className="text-base mt-0.5 shrink-0">{icon}</span>
+                  <span className="mt-1.5 w-1 h-1 rounded-full bg-brand-500 shrink-0 inline-block" />
                   <span>{text}</span>
                 </li>
               ))}
@@ -266,7 +261,7 @@ export function LandingPage() {
           <h2 className="text-3xl md:text-4xl font-bold text-gray-900 dark:text-white">
             {t.prizes.title}
           </h2>
-          <p className="text-gray-500 dark:text-slate-400 max-w-lg mt-2">
+          <p className="text-base text-gray-500 dark:text-slate-400 max-w-lg mt-2">
             {t.prizes.sub}
           </p>
         </div>
@@ -274,14 +269,12 @@ export function LandingPage() {
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
           {[
             {
-              icon: '🪙',
               title: t.prizes.c1_title,
               value: t.prizes.c1_value,
               desc: t.prizes.c1_desc,
               color: 'text-yellow-600 dark:text-yellow-400',
             },
             {
-              icon: '🏆',
               title: t.prizes.c2_title,
               value: t.prizes.c2_value,
               desc: t.prizes.c2_desc,
@@ -289,23 +282,24 @@ export function LandingPage() {
               highlight: true,
             },
             {
-              icon: '💸',
               title: t.prizes.c3_title,
               value: t.prizes.c3_value,
               desc: t.prizes.c3_desc,
               color: 'text-green-600 dark:text-green-400',
             },
-          ].map(({ icon, title, value, desc, color, highlight }) => (
+          ].map(({ title, value, desc, color, highlight }) => (
             <div
               key={title}
-              className={`card text-center space-y-3 ${highlight ? 'border-brand-500/40 bg-brand-50 dark:bg-brand-900/15' : ''}`}
+              className={`card text-center space-y-3 py-6 ${highlight ? 'border-brand-500/40 bg-brand-50 dark:bg-brand-900/15' : ''}`}
             >
-              <div className="text-3xl">{icon}</div>
               <div>
-                <div className="text-xs text-gray-400 dark:text-slate-500 uppercase tracking-wide mb-1">{title}</div>
-                <div className={`text-2xl font-extrabold ${color}`}>{value}</div>
+                <div className="text-xs text-gray-400 dark:text-slate-500 uppercase tracking-widest mb-1">{title}</div>
+                <div className={`text-3xl font-extrabold ${color}`}
+                  style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif' }}>
+                  {value}
+                </div>
               </div>
-              <p className="text-xs text-gray-500 dark:text-slate-400 leading-relaxed">{desc}</p>
+              <p className="text-sm text-gray-500 dark:text-slate-400 leading-relaxed">{desc}</p>
             </div>
           ))}
         </div>
@@ -333,16 +327,21 @@ export function LandingPage() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
           {[
-            { icon: '🗓️', title: t.tournaments.f1_title, desc: t.tournaments.f1_desc },
-            { icon: '📊', title: t.tournaments.f2_title, desc: t.tournaments.f2_desc },
-            { icon: '🌳', title: t.tournaments.f3_title, desc: t.tournaments.f3_desc },
-            { icon: '🔗', title: t.tournaments.f4_title, desc: t.tournaments.f4_desc },
-          ].map(({ icon, title, desc }) => (
+            { n: '01', title: t.tournaments.f1_title, desc: t.tournaments.f1_desc },
+            { n: '02', title: t.tournaments.f2_title, desc: t.tournaments.f2_desc },
+            { n: '03', title: t.tournaments.f3_title, desc: t.tournaments.f3_desc },
+            { n: '04', title: t.tournaments.f4_title, desc: t.tournaments.f4_desc },
+          ].map(({ n, title, desc }) => (
             <div key={title} className="card flex gap-4 items-start hover:border-brand-500/25 dark:hover:border-brand-500/25 hover:bg-brand-500/5 dark:hover:bg-brand-500/5 transition-colors">
-              <div className="text-2xl shrink-0">{icon}</div>
+              <span
+                className="text-2xl font-bold text-brand-500/40 dark:text-brand-500/30 shrink-0 leading-none mt-0.5 select-none"
+                style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif' }}
+              >
+                {n}
+              </span>
               <div>
                 <h3 className="font-semibold text-gray-800 dark:text-slate-100 mb-1">{title}</h3>
-                <p className="text-xs text-gray-500 dark:text-slate-400 leading-relaxed">{desc}</p>
+                <p className="text-sm text-gray-500 dark:text-slate-400 leading-relaxed">{desc}</p>
               </div>
             </div>
           ))}
@@ -372,28 +371,24 @@ export function LandingPage() {
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
           {[
             {
-              icon: '📈',
               title: t.profile.s1_title,
               items: [t.profile.s1_i1, t.profile.s1_i2, t.profile.s1_i3],
             },
             {
-              icon: '🎭',
               title: t.profile.s2_title,
               items: [t.profile.s2_i1, t.profile.s2_i2, t.profile.s2_i3],
             },
             {
-              icon: '🥇',
               title: t.profile.s3_title,
               items: [t.profile.s3_i1, t.profile.s3_i2, t.profile.s3_i3],
             },
-          ].map(({ icon, title, items }) => (
+          ].map(({ title, items }) => (
             <div key={title} className="card space-y-3">
-              <div className="text-2xl">{icon}</div>
-              <h3 className="font-semibold text-gray-800 dark:text-slate-100">{title}</h3>
-              <ul className="space-y-1.5">
+              <h3 className="font-bold text-base text-gray-800 dark:text-slate-100 pb-2 border-b border-gray-100 dark:border-slate-700/50">{title}</h3>
+              <ul className="space-y-2">
                 {items.map(item => (
-                  <li key={item} className="flex items-center gap-2 text-xs text-gray-500 dark:text-slate-400">
-                    <span className="text-brand-600 dark:text-brand-400 font-bold">·</span>
+                  <li key={item} className="flex items-start gap-2 text-sm text-gray-500 dark:text-slate-400">
+                    <span className="mt-1.5 w-1 h-1 rounded-full bg-brand-500/60 shrink-0 inline-block" />
                     {item}
                   </li>
                 ))}
