@@ -12,6 +12,17 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Sora:wght@600;700;800&display=swap" rel="stylesheet" />
   </head>
   <body>
+    <!-- Kill-switch: unregister any legacy Service Worker and clear its caches -->
+    <script>
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.getRegistrations().then(function(registrations) {
+          for (var r of registrations) r.unregister()
+        })
+        caches.keys().then(function(keys) {
+          for (var k of keys) caches.delete(k)
+        })
+      }
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
