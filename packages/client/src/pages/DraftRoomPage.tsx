@@ -2303,7 +2303,7 @@ export function DraftRoomPage() {
       // Use cache so we never mis-detect PREMADE (stale closure would send teams: [] and fail)
       const t = queryClient.getQueryData<typeof tournament>(['tournament', tournamentId])
       const _isGroupStage = t?.type === 'GROUP_STAGE'
-      const _isPremade = t?.format === 'PREMADE'
+      const _isPremade = t?.format === 'PREMADE' || t?.format === 'SOLO'
       if (_isPremade) {
         return api.post(`/tournaments/${tournamentId}/draft/setup-and-generate`, {
           zones: _isGroupStage ? zoneConfigs : undefined,
@@ -2321,7 +2321,7 @@ export function DraftRoomPage() {
       queryClient.invalidateQueries({ queryKey: ['standings', tournamentId] })
       // PREMADE tournaments always go to /bracket after setup — /draft is only for live snake draft
       const t = queryClient.getQueryData<any>(['tournament', tournamentId])
-      if (t?.format === 'PREMADE') {
+      if (t?.format === 'PREMADE' || t?.format === 'SOLO') {
         navigate(`/tournaments/${tournamentId}/bracket`, { replace: true })
       }
     },
@@ -2425,9 +2425,9 @@ export function DraftRoomPage() {
   const isOngoing = tournament?.status === 'ONGOING' || tournament?.status === 'COMPLETED'
   const isDraft = tournament?.status === 'DRAFT'
   const isGroupStage = tournament?.type === 'GROUP_STAGE'
-  const isPremade = tournament?.format === 'PREMADE'
+  const isPremade = tournament?.format === 'PREMADE' || tournament?.format === 'SOLO'
 
-  // PREMADE tournaments have no ongoing view on /draft — redirect to /bracket
+  // PREMADE/SOLO tournaments have no ongoing view on /draft — redirect to /bracket
   // DRAFT+SWISS also has no ongoing play view here — redirect too
   if (isOngoing && (isPremade || tournament?.type === 'SWISS')) {
     navigate(`/tournaments/${tournamentId}/bracket`, { replace: true })
@@ -2526,7 +2526,7 @@ export function DraftRoomPage() {
 
   const activeDraggingPlayer = allPlayers.find(p => p.id === activePlayerId)
 
-  const pageTitle = tournament?.format === 'PREMADE' ? 'Configuración de zonas' : 'Sala de Draft'
+  const pageTitle = isPremade ? 'Configuración de zonas' : 'Sala de Draft'
 
   // ── ONGOING: Play view ────────────────────────────────────────────────────
   if (isOngoing) {
