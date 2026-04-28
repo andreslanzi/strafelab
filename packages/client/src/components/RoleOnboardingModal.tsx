@@ -18,7 +18,7 @@ const ROLE_ICONS: Record<PlayerRole, React.ReactNode> = {
   SUPPORT: <FaHandsHelping />,
 }
 
-const ROLE_DESCRIPTIONS: Record<PlayerRole, string> = {
+export const ROLE_DESCRIPTIONS: Record<PlayerRole, string> = {
   IGL:     'Líder táctico. Da las órdenes y toma decisiones en tiempo real.',
   AWPER:   'Especialista en sniper. Domina posiciones clave y rompe economías.',
   ENTRY:   'Abre sitios. El primero en entrar — agresivo y arriesgado.',

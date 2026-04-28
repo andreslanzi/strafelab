@@ -1,12 +1,12 @@
 import React, { useState } from 'react'
-import { RoleSelector, ROLE_META } from '../components/RoleOnboardingModal'
+import { RoleSelector, ROLE_META, ROLE_DESCRIPTIONS } from '../components/RoleOnboardingModal'
 import { useParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
 import axios from 'axios'
 import { useAuth } from '../hooks/useAuth'
 import { FaceitLevelBadge, FACEIT_LEVEL_COLORS } from '../components/FaceitBadge'
-import { ROLE_LABELS, ROLE_COLORS, type PlayerRole } from '@drxft/shared'
+import { PLAYER_ROLES, ROLE_LABELS, ROLE_COLORS, type PlayerRole } from '@drxft/shared'
 import { SteamLoginButton } from '../components/SteamLoginButton'
 import { AiOutlineAim } from 'react-icons/ai'
 import { PiStrategyBold } from 'react-icons/pi'
@@ -287,37 +287,42 @@ export function ProfilePage() {
             </button>
           </div>
 
-          {/* Banner display — shown when roles are set and NOT editing */}
+          {/* Role grid display — all 5 roles, selected ones highlighted */}
           {!editingRoles && profile.primaryRole && (
-            <div className="flex gap-3">
-              {[
-                { role: profile.primaryRole as PlayerRole, label: 'PRIMARIO' },
-                ...(profile.secondaryRole ? [{ role: profile.secondaryRole as PlayerRole, label: 'SECUNDARIO' }] : []),
-              ].map(({ role, label }) => {
-                const meta = ROLE_META[role]
+            <div className="grid grid-cols-5 gap-2">
+              {PLAYER_ROLES.map(role => {
+                const isPrimary   = profile.primaryRole === role
+                const isSecondary = profile.secondaryRole === role
+                const isSelected  = isPrimary || isSecondary
+                const meta        = ROLE_META[role]
                 return (
                   <div
                     key={role}
-                    className={`relative overflow-hidden rounded-2xl border-2 ${meta.border} flex-1 min-h-[160px] flex flex-col justify-end p-3`}
-                    style={{ boxShadow: `0 0 18px 2px ${meta.glow}` }}
+                    className={`role-card relative overflow-hidden rounded-2xl border-2 flex flex-col justify-end text-center min-h-[160px] p-3 transition-all duration-200
+                      ${isSelected
+                        ? `${meta.border} ${meta.tint} ring-2 ring-offset-0`
+                        : 'border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900/60 opacity-30'
+                      }`}
+                    style={isSelected ? { boxShadow: `0 0 20px 2px ${meta.glow}, 0 4px 24px rgba(0,0,0,0.2)` } : undefined}
                   >
                     {meta.image && (
-                      <img
-                        src={meta.image}
-                        alt=""
-                        aria-hidden
-                        className="absolute inset-0 w-full h-full object-cover object-top pointer-events-none"
-                      />
+                      <img src={meta.image} alt="" aria-hidden className="absolute inset-0 w-full h-full object-cover object-top rounded-[14px] pointer-events-none" />
                     )}
                     <div
-                      className="absolute inset-0 pointer-events-none"
-                      style={{ background: 'linear-gradient(to top, rgba(0,0,0,0.88) 0%, rgba(0,0,0,0.45) 50%, rgba(0,0,0,0.05) 100%)' }}
+                      className="absolute inset-0 rounded-[14px] pointer-events-none"
+                      style={{ background: 'linear-gradient(to top, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.55) 45%, rgba(0,0,0,0.1) 100%)' }}
                     />
-                    <div className="relative z-10 space-y-1">
-                      <p className="text-sm font-bold text-white">{ROLE_LABELS[role]}</p>
-                      <span className={`inline-block text-[9px] font-bold px-2 py-0.5 rounded-full tracking-wider ${meta.badge}`}>
-                        {label}
-                      </span>
+                    {isSelected && (
+                      <div className={`absolute inset-0 rounded-[14px] pointer-events-none ${meta.tint}`} style={{ opacity: 0.55 }} />
+                    )}
+                    <div className="relative z-10 space-y-1 pb-1">
+                      <p className="text-sm font-bold text-slate-200">{ROLE_LABELS[role]}</p>
+                      <p className="text-[10px] text-slate-400 leading-snug">{ROLE_DESCRIPTIONS[role]}</p>
+                      {isSelected && (
+                        <span className={`inline-block text-[9px] font-bold px-2 py-0.5 rounded-full tracking-wider mt-1 ${meta.badge}`}>
+                          {isPrimary ? 'PRIMARIO' : 'SECUNDARIO'}
+                        </span>
+                      )}
                     </div>
                   </div>
                 )
