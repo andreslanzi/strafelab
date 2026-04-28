@@ -219,25 +219,65 @@ export function BracketPage() {
       {!isDoubleElim && playoffMatches.length > 0 && (
         <section className="space-y-3">
           <h2 className="text-lg font-semibold text-slate-300">Playoffs</h2>
-          {(['ELIMINATION', 'SEMI_FINAL', 'FINAL'] as const).map(phase => {
-            const phaseMatches = playoffMatches.filter(m => m.phase === phase)
-            if (phaseMatches.length === 0) return null
+          {(() => {
+            // Filter out synthetic bye matches (team plays itself)
+            const visibleMatches = playoffMatches.filter(m => m.team1Id !== m.team2Id)
+            if (!visibleMatches.length) return null
+
+            // Group ELIMINATION matches by bracketRound
+            const elimMatches = visibleMatches.filter(m => m.phase === 'ELIMINATION')
+            const otherMatches = visibleMatches.filter(m => m.phase !== 'ELIMINATION')
+
+            const elimByRound = new Map<number, typeof elimMatches>()
+            for (const m of elimMatches) {
+              const r = (m as any).bracketRound ?? 1
+              if (!elimByRound.has(r)) elimByRound.set(r, [])
+              elimByRound.get(r)!.push(m)
+            }
+            const sortedRounds = [...elimByRound.entries()].sort((a, b) => a[0] - b[0])
+            const multipleElimRounds = sortedRounds.length > 1
+
             return (
-              <div key={phase} className="space-y-2">
-                <h3 className="text-sm text-slate-400 font-medium">{PHASE_LABELS[phase]}</h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  {phaseMatches.map(match => (
-                    <MatchCard key={match.id} match={match} isAdmin={user?.isAdmin ?? false}
-                      onResultSaved={() => {
-                        queryClient.invalidateQueries({ queryKey: ['matches', tournamentId] })
-                        queryClient.invalidateQueries({ queryKey: ['player-stats', tournamentId] })
-                      }}
-                    />
-                  ))}
-                </div>
-              </div>
+              <>
+                {sortedRounds.map(([round, roundMatches]) => (
+                  <div key={`elim-${round}`} className="space-y-2">
+                    <h3 className="text-sm text-slate-400 font-medium">
+                      {multipleElimRounds ? `Ronda ${round}` : PHASE_LABELS['ELIMINATION']}
+                    </h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      {roundMatches.map(match => (
+                        <MatchCard key={match.id} match={match} isAdmin={user?.isAdmin ?? false}
+                          onResultSaved={() => {
+                            queryClient.invalidateQueries({ queryKey: ['matches', tournamentId] })
+                            queryClient.invalidateQueries({ queryKey: ['player-stats', tournamentId] })
+                          }}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                ))}
+                {(['SEMI_FINAL', 'FINAL'] as const).map(phase => {
+                  const phaseMatches = otherMatches.filter(m => m.phase === phase)
+                  if (!phaseMatches.length) return null
+                  return (
+                    <div key={phase} className="space-y-2">
+                      <h3 className="text-sm text-slate-400 font-medium">{PHASE_LABELS[phase]}</h3>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        {phaseMatches.map(match => (
+                          <MatchCard key={match.id} match={match} isAdmin={user?.isAdmin ?? false}
+                            onResultSaved={() => {
+                              queryClient.invalidateQueries({ queryKey: ['matches', tournamentId] })
+                              queryClient.invalidateQueries({ queryKey: ['player-stats', tournamentId] })
+                            }}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  )
+                })}
+              </>
             )
-          })}
+          })()}
         </section>
       )}
       </>}
@@ -288,7 +328,7 @@ function DoubleEliminationView({
             <div key={round} className="space-y-2">
               <h3 className="text-sm text-slate-400 font-medium">Ronda {round}</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {roundMatches.map(match => (
+                {roundMatches.filter(m => m.team1Id !== m.team2Id).map(match => (
                   <MatchCard key={match.id} match={match} isAdmin={isAdmin} onResultSaved={onResultSaved} />
                 ))}
               </div>
@@ -308,7 +348,7 @@ function DoubleEliminationView({
             <div key={round} className="space-y-2">
               <h3 className="text-sm text-slate-400 font-medium">Ronda {round}</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {roundMatches.map(match => (
+                {roundMatches.filter(m => m.team1Id !== m.team2Id).map(match => (
                   <MatchCard key={match.id} match={match} isAdmin={isAdmin} onResultSaved={onResultSaved} />
                 ))}
               </div>

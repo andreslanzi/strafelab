@@ -2830,6 +2830,14 @@ export function DraftRoomPage() {
 
   // ── SOLO: single-step wizard ──────────────────────────────────────────────
   if (isSolo) {
+    // Bye calculation: next power of 2 bracket size
+    const soloRegs = (tournament?.registrations ?? []).filter((r: any) => r.status === 'CONFIRMED')
+    const n = soloRegs.length
+    function nextPow2(x: number) { let s = 1; while (s < x) s *= 2; return s }
+    const bracketSize = n < 2 ? 2 : nextPow2(n)
+    const r1Byes = bracketSize - n  // players who skip Round 1
+    const r1Matches = n - bracketSize / 2  // real matches in Round 1
+
     return (
       <div className="space-y-5 max-w-lg">
         <TournamentBanner name={tournament?.name} trophyImageUrl={tournament?.trophyImageUrl} />
@@ -2838,26 +2846,54 @@ export function DraftRoomPage() {
           <Link to={`/tournaments/${tournamentId}`} className="btn-secondary text-sm">← Volver</Link>
         </div>
 
+        {/* Bracket info */}
+        {n >= 2 && (
+          <div className={`rounded-lg px-4 py-3 text-sm space-y-1 border ${
+            r1Byes > 0
+              ? 'bg-brand-500/5 border-brand-500/30'
+              : 'bg-green-900/10 border-green-700/30'
+          }`}>
+            <div className="flex items-center gap-2 font-semibold">
+              <span className="text-green-400">✓</span>
+              <span className="text-slate-200">
+                {r1Byes > 0
+                  ? `Bracket de ${bracketSize} — ${r1Byes} ${r1Byes === 1 ? 'bye' : 'byes'} automático${r1Byes === 1 ? '' : 's'}`
+                  : `Bracket perfecto de ${bracketSize}`}
+              </span>
+            </div>
+            {r1Byes > 0 && (
+              <p className="text-xs text-slate-400">
+                {r1Byes} {r1Byes === 1 ? 'jugador pasa' : 'jugadores pasan'} directo a Ronda 2 ·{' '}
+                {r1Matches} {r1Matches === 1 ? 'partido' : 'partidos'} en Ronda 1 · no hay que eliminar a nadie
+              </p>
+            )}
+          </div>
+        )}
+
+        {/* Player list */}
         <div className="card space-y-3">
           <p className="text-sm font-semibold text-slate-200">
             Participantes confirmados
-            <span className="ml-2 text-brand-400 font-bold">{allPlayers.length}</span>
+            <span className="ml-2 text-brand-400 font-bold">{n}</span>
           </p>
-          <div className="divide-y divide-slate-800 max-h-72 overflow-y-auto">
-            {allPlayers.map((p, i) => (
-              <div key={p.id} className="flex items-center gap-3 py-2">
-                <span className="text-xs text-slate-500 w-5">{i + 1}</span>
-                {p.steamAvatar && (
-                  <img src={p.steamAvatar} alt="" className="w-7 h-7 rounded-full" />
-                )}
-                <span className="text-sm text-slate-200">{p.steamUsername}</span>
-                {p.faceitLevel && (
-                  <span className="ml-auto text-xs text-slate-500">Lvl {p.faceitLevel}</span>
-                )}
-              </div>
-            ))}
+
+          <div className="space-y-1">
+            {soloRegs.map((reg: any, i: number) => {
+              const p = reg.user
+              return (
+                <SoloParticipantRow
+                  key={reg.id}
+                  index={i + 1}
+                  player={p}
+                  registrationId={reg.id}
+                  tournamentId={tournamentId!}
+                  onRemoved={() => queryClient.invalidateQueries({ queryKey: ['tournament', tournamentId] })}
+                />
+              )
+            })}
           </div>
-          {allPlayers.length < 2 && (
+
+          {n < 2 && (
             <p className="text-xs text-red-400">Se necesitan al menos 2 participantes confirmados.</p>
           )}
         </div>
@@ -2870,10 +2906,10 @@ export function DraftRoomPage() {
 
         <button
           onClick={() => setupMutation.mutate()}
-          disabled={setupMutation.isPending || allPlayers.length < 2}
+          disabled={setupMutation.isPending || n < 2}
           className="btn-primary w-full py-3 text-base font-semibold disabled:opacity-50"
         >
-          {setupMutation.isPending ? 'Generando...' : `🎯 Generar bracket (${allPlayers.length} participantes)`}
+          {setupMutation.isPending ? 'Generando...' : `🎯 Generar bracket (${n} participantes)`}
         </button>
       </div>
     )
@@ -3325,6 +3361,62 @@ export function DraftRoomPage() {
                 : '🔀 Mezclar y generar bracket'}
           </button>
         </div>
+      )}
+    </div>
+  )
+}
+
+// ── SoloParticipantRow ────────────────────────────────────────────────────────
+function SoloParticipantRow({
+  index, player, registrationId, tournamentId, onRemoved,
+}: {
+  index: number
+  player: any
+  registrationId: string
+  tournamentId: string
+  onRemoved: () => void
+}) {
+  const [confirming, setConfirming] = useState(false)
+  const removeMutation = useMutation({
+    mutationFn: () => api.delete(`/tournaments/${tournamentId}/registrations/${registrationId}`),
+    onSuccess: () => { setConfirming(false); onRemoved() },
+  })
+
+  return (
+    <div className="flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-slate-800/50 group">
+      <span className="text-xs text-slate-600 w-5 text-right shrink-0">{index}</span>
+      {player.steamAvatar
+        ? <img src={player.steamAvatar} alt="" className="w-7 h-7 rounded-full shrink-0" />
+        : <div className="w-7 h-7 rounded-full bg-slate-700 shrink-0" />
+      }
+      <span className="text-sm text-slate-200 flex-1 truncate">{player.steamUsername}</span>
+      {player.faceitLevel && (
+        <span className="text-xs text-slate-500 shrink-0">Lvl {player.faceitLevel}</span>
+      )}
+      {confirming ? (
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            onClick={() => removeMutation.mutate()}
+            disabled={removeMutation.isPending}
+            className="text-[10px] px-1.5 py-0.5 rounded bg-red-700 text-white font-semibold hover:bg-red-600 disabled:opacity-50"
+          >
+            {removeMutation.isPending ? '...' : 'Sí'}
+          </button>
+          <button
+            onClick={() => setConfirming(false)}
+            className="text-[10px] px-1.5 py-0.5 rounded bg-slate-700 text-slate-300 hover:bg-slate-600"
+          >
+            No
+          </button>
+        </div>
+      ) : (
+        <button
+          onClick={() => setConfirming(true)}
+          className="shrink-0 w-5 h-5 flex items-center justify-center rounded text-slate-700 hover:text-red-400 hover:bg-red-900/20 transition-colors opacity-0 group-hover:opacity-100"
+          title={`Eliminar a ${player.steamUsername}`}
+        >
+          ✕
+        </button>
       )}
     </div>
   )

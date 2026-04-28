@@ -87,50 +87,48 @@ async function generateGroupStageBracket(tournament: Tournament, teams: any[], z
 
 async function generateDirectEliminationBracket(tournament: Tournament, teams: any[]) {
   const shuffled = shuffle(teams)
+  const n = shuffled.length
+  const seedOrder = bracketSeedOrder(n) // 1-indexed, length = nextPow2(n)
+
   const format = tournament.formatElimination ?? tournament.formatSemiFinal
-
   let matchOrder = 0
-  let currentRoundTeams = shuffled
-  let phase: 'ELIMINATION' | 'SEMI_FINAL' | 'FINAL' = 'ELIMINATION'
 
-  // If we're at 4 teams, skip directly to semis; if 2 teams, directly to final
-  while (currentRoundTeams.length > 1) {
-    const nextRoundTeams: any[] = []
+  for (let i = 0; i < seedOrder.length; i += 2) {
+    const t1 = seedOrder[i] <= n ? shuffled[seedOrder[i] - 1] : null
+    const t2 = seedOrder[i + 1] <= n ? shuffled[seedOrder[i + 1] - 1] : null
 
-    // Determine phase label for this round
-    if (currentRoundTeams.length === 4) phase = 'SEMI_FINAL'
-    else if (currentRoundTeams.length === 2) phase = 'FINAL'
-    else phase = 'ELIMINATION'
+    if (!t1 && !t2) continue
 
-    const roundFormat: MatchFormat =
-      phase === 'FINAL'
-        ? tournament.formatFinal
-        : phase === 'SEMI_FINAL'
-          ? tournament.formatSemiFinal
-          : format
-
-    // Handle bye for odd number of teams
-    if (currentRoundTeams.length % 2 !== 0) {
-      nextRoundTeams.push(currentRoundTeams.pop()) // last team gets a bye
-    }
-
-    for (let i = 0; i < currentRoundTeams.length; i += 2) {
+    if (!t1 || !t2) {
+      // Synthetic bye match — auto-completed, winner advances to next round
+      const advancing = (t1 ?? t2)!
       await prisma.match.create({
         data: {
           tournamentId: tournament.id,
-          phase,
-          team1Id: currentRoundTeams[i].id,
-          team2Id: currentRoundTeams[i + 1].id,
-          format: roundFormat,
+          phase: 'ELIMINATION',
+          bracketRound: 1,
+          team1Id: advancing.id,
+          team2Id: advancing.id,
+          format,
+          status: 'COMPLETED',
+          winnerId: advancing.id,
+          completedAt: new Date(),
           matchOrder: matchOrder++,
         },
       })
-      // Placeholder for winner to be filled after match completes
-      nextRoundTeams.push(null)
+    } else {
+      await prisma.match.create({
+        data: {
+          tournamentId: tournament.id,
+          phase: 'ELIMINATION',
+          bracketRound: 1,
+          team1Id: t1.id,
+          team2Id: t2.id,
+          format,
+          matchOrder: matchOrder++,
+        },
+      })
     }
-
-    currentRoundTeams = nextRoundTeams.filter(Boolean)
-    if (currentRoundTeams.length === 0) break
   }
 }
 
@@ -598,8 +596,21 @@ export async function generateDoubleEliminationFirstRound(
     const t2 = teamBySeed(seedOrder[i + 1])
     if (!t1) continue
     if (!t2) {
-      // Bye: t1 advances automatically — handled when result triggers, skip for now
-      // (for simplicity, require power-of-2 teams for double elim)
+      // Bye: t1 advances automatically to R2 of upper bracket
+      await prisma.match.create({
+        data: {
+          tournamentId: tournament.id,
+          phase: 'UPPER',
+          bracketRound: 1,
+          team1Id: t1.id,
+          team2Id: t1.id,
+          format,
+          status: 'COMPLETED',
+          winnerId: t1.id,
+          completedAt: new Date(),
+          matchOrder: matchOrder++,
+        },
+      })
       continue
     }
     await prisma.match.create({
@@ -744,6 +755,84 @@ export async function tryAdvanceDoubleElimination(tournamentId: string): Promise
         },
       })
     }
+  }
+}
+
+/**
+ * Called after any ELIMINATION / SEMI_FINAL / FINAL match result is saved.
+ * Collects all winners from the current round and creates the next round lazily.
+ * Handles odd winner counts by giving a synthetic bye to the last winner.
+ * Uses bracketRound to identify rounds; only operates on matches that have bracketRound set.
+ */
+export async function tryAdvanceSingleElimination(tournamentId: string): Promise<void> {
+  const tournament = await prisma.tournament.findUnique({ where: { id: tournamentId } })
+  if (!tournament) return
+
+  const allMatches = await prisma.match.findMany({
+    where: { tournamentId, phase: { in: ['ELIMINATION', 'SEMI_FINAL', 'FINAL'] }, bracketRound: { not: null } },
+    orderBy: [{ bracketRound: 'asc' }, { matchOrder: 'asc' }],
+  })
+  if (!allMatches.length) return
+
+  const maxRound = Math.max(...allMatches.map(m => m.bracketRound!))
+  const currentRound = allMatches.filter(m => m.bracketRound === maxRound)
+
+  // Wait for all current-round matches to complete
+  if (currentRound.some(m => m.status !== 'COMPLETED' || !m.winnerId)) return
+
+  // Guard: next round already created
+  if (allMatches.some(m => m.bracketRound! > maxRound)) return
+
+  // Collect unique winners (bye matches have team1=team2=winner — deduplicate)
+  const winners = [...new Set(currentRound.map(m => m.winnerId!))]
+
+  if (winners.length <= 1) return // tournament over
+
+  const nextRound = maxRound + 1
+  let phase: 'ELIMINATION' | 'SEMI_FINAL' | 'FINAL'
+  if (winners.length === 2)      phase = 'FINAL'
+  else if (winners.length <= 4)  phase = 'SEMI_FINAL'
+  else                           phase = 'ELIMINATION'
+
+  const format: MatchFormat =
+    phase === 'FINAL'       ? tournament.formatFinal
+    : phase === 'SEMI_FINAL' ? tournament.formatSemiFinal
+    : (tournament.formatElimination ?? tournament.formatSemiFinal)
+
+  let matchOrder = nextRound * 1000
+  const toProcess = [...winners]
+
+  // Handle odd winner count with a synthetic bye
+  if (toProcess.length % 2 !== 0) {
+    const byeWinner = toProcess.pop()!
+    await prisma.match.create({
+      data: {
+        tournamentId,
+        phase,
+        bracketRound: nextRound,
+        team1Id: byeWinner,
+        team2Id: byeWinner,
+        format,
+        status: 'COMPLETED',
+        winnerId: byeWinner,
+        completedAt: new Date(),
+        matchOrder: matchOrder++,
+      },
+    })
+  }
+
+  for (let i = 0; i + 1 < toProcess.length; i += 2) {
+    await prisma.match.create({
+      data: {
+        tournamentId,
+        phase,
+        bracketRound: nextRound,
+        team1Id: toProcess[i],
+        team2Id: toProcess[i + 1],
+        format,
+        matchOrder: matchOrder++,
+      },
+    })
   }
 }
 
