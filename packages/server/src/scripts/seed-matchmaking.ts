@@ -51,6 +51,12 @@ function fakeSteamId(n: number) {
   return `${FAKE_MM_PREFIX}${String(n).padStart(4, '0')}`
 }
 
+function fakeAvatar(index: number): string {
+  const n = ((index - 1) % 50) + 1
+  const gender = index % 2 === 0 ? 'women' : 'men'
+  return `https://randomuser.me/api/portraits/${gender}/${n}.jpg`
+}
+
 const ROLES = ['IGL', 'LURKER', 'ENTRY', 'SUPPORT', 'AWPER'] as const
 type Role = typeof ROLES[number]
 
@@ -82,7 +88,7 @@ function fakeUser(index: number, tier: Tier) {
   return {
     steamId: fakeSteamId(index),
     steamUsername: name,
-    steamAvatar: 'https://avatars.steamstatic.com/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg',
+    steamAvatar: fakeAvatar(index),
     faceitId: `fake-mm-faceit-${String(index).padStart(4, '0')}`,
     faceitNickname: name,
     faceitLevel: level,

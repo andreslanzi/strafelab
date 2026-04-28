@@ -21,6 +21,14 @@ const prisma = new PrismaClient()
 const FAKE_STEAM_PREFIX = '765611980000' // prefijo para identificar jugadores seed
 const DEFAULT_N = null // si no se pasa --n, se usará minPlayers del torneo
 
+// Avatares variados — randomuser.me tiene 100 fotos reales por género
+// Se asignan por índice: pares → hombres, impares → mujeres (0-based)
+function fakeAvatar(index: number): string {
+  const n = ((index - 1) % 50) + 1 // 1..50
+  const gender = index % 2 === 0 ? 'women' : 'men'
+  return `https://randomuser.me/api/portraits/${gender}/${n}.jpg`
+}
+
 // Nombres estilo CS2
 const NAMES = [
   'xX_headshotr_Xx', 'devGOD', 'clutchmaster', 'awpOrNothing', 'rushB_cyka',
@@ -86,7 +94,7 @@ function fakePlayer(index: number) {
   return {
     steamId: fakeSteamId(index),
     steamUsername: nickname,
-    steamAvatar: `https://avatars.steamstatic.com/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg`,
+    steamAvatar: fakeAvatar(index),
     faceitId: `fake-faceit-${String(index).padStart(4, '0')}`,
     faceitNickname: nickname,
     faceitLevel: level,
