@@ -73,12 +73,20 @@ matchesRouter.put('/:id/result', requireAuth, requireAdmin, async (req: AuthRequ
     }),
   ])
 
-  // Phase progression triggers
+  // Phase progression / winner change propagation
   if (winnerId) {
-    if (match.phase === 'GROUP')       await tryGeneratePlayoffs(match.tournamentId)
-    if (match.phase === 'SWISS')       await tryGenerateNextSwissRound(match.tournamentId)
-    if (match.phase === 'ELIMINATION') await tryCreateSemifinals(match.tournamentId)
-    if (match.phase === 'SEMI_FINAL')  await tryCreateFinal(match.tournamentId)
+    const prevWinnerId = match.winnerId
+    if (prevWinnerId && prevWinnerId !== winnerId) {
+      // Winner changed — update the existing downstream bracket slot
+      await propagateWinnerChange(match.tournamentId, prevWinnerId, winnerId)
+    } else if (!prevWinnerId) {
+      // First time setting a winner — create downstream matches
+      if (match.phase === 'GROUP')       await tryGeneratePlayoffs(match.tournamentId)
+      if (match.phase === 'SWISS')       await tryGenerateNextSwissRound(match.tournamentId)
+      if (match.phase === 'ELIMINATION') await tryCreateSemifinals(match.tournamentId)
+      if (match.phase === 'SEMI_FINAL')  await tryCreateFinal(match.tournamentId)
+    }
+    // prevWinnerId === winnerId → same winner, nothing to do
   }
 
   const updated = await prisma.match.findUnique({
@@ -316,12 +324,20 @@ matchesRouter.post('/:id/faceit-result', requireAuth, requireAdmin, async (req: 
     }),
   ])
 
-  // Downstream triggers
+  // Downstream triggers / winner change propagation
   if (winnerId) {
-    if (match.phase === 'GROUP')       await tryGeneratePlayoffs(match.tournamentId)
-    if (match.phase === 'SWISS')       await tryGenerateNextSwissRound(match.tournamentId)
-    if (match.phase === 'ELIMINATION') await tryCreateSemifinals(match.tournamentId)
-    if (match.phase === 'SEMI_FINAL')  await tryCreateFinal(match.tournamentId)
+    const prevWinnerId = match.winnerId
+    if (prevWinnerId && prevWinnerId !== winnerId) {
+      // Winner changed — update the existing downstream bracket slot
+      await propagateWinnerChange(match.tournamentId, prevWinnerId, winnerId)
+    } else if (!prevWinnerId) {
+      // First time setting a winner — create downstream matches
+      if (match.phase === 'GROUP')       await tryGeneratePlayoffs(match.tournamentId)
+      if (match.phase === 'SWISS')       await tryGenerateNextSwissRound(match.tournamentId)
+      if (match.phase === 'ELIMINATION') await tryCreateSemifinals(match.tournamentId)
+      if (match.phase === 'SEMI_FINAL')  await tryCreateFinal(match.tournamentId)
+    }
+    // prevWinnerId === winnerId → same winner, nothing to do
   }
 
   const io = getSocketServer()
@@ -369,6 +385,74 @@ matchesRouter.post('/generate-playoffs', requireAuth, requireAdmin, async (req: 
   })
   res.json(matches)
 })
+
+/**
+ * When a match result is edited and the winner changes (oldWinnerId → newWinnerId),
+ * find the downstream bracket match where `oldWinnerId` is slotted as team1 or team2
+ * and replace it with `newWinnerId`.
+ *
+ * If that downstream match had already been completed with `oldWinnerId` as winner,
+ * it means the cascade propagated too far — reset it to PENDING and recurse so
+ * the same swap is applied further down the bracket.
+ */
+async function propagateWinnerChange(
+  tournamentId: string,
+  oldWinnerId: string,
+  newWinnerId: string,
+  visited = new Set<string>()
+) {
+  // Guard against infinite loops in corrupted data
+  if (visited.has(oldWinnerId)) return
+  visited.add(oldWinnerId)
+
+  // Find the downstream match that has oldWinnerId as a participant
+  const downstream = await prisma.match.findFirst({
+    where: {
+      tournamentId,
+      OR: [{ team1Id: oldWinnerId }, { team2Id: oldWinnerId }],
+    },
+    include: { mapResults: true },
+  })
+
+  if (!downstream) return
+
+  const isTeam1 = downstream.team1Id === oldWinnerId
+  const cascadeWinner = downstream.winnerId === oldWinnerId
+
+  // Replace the old team slot with the new winner
+  await prisma.match.update({
+    where: { id: downstream.id },
+    data: {
+      ...(isTeam1 ? { team1Id: newWinnerId } : { team2Id: newWinnerId }),
+      // If old winner had already "won" this match, roll it back to PENDING
+      ...(cascadeWinner
+        ? {
+            winnerId: null,
+            status: 'PENDING',
+            completedAt: null,
+          }
+        : {}),
+    },
+  })
+
+  // Also clear map results if we're resetting the match
+  if (cascadeWinner && downstream.mapResults.length > 0) {
+    await prisma.mapResult.deleteMany({ where: { matchId: downstream.id } })
+    await prisma.playerMatchStat.deleteMany({ where: { matchId: downstream.id } })
+  }
+
+  // Emit socket update for this downstream match too
+  const io = getSocketServer()
+  io.to(`tournament:${tournamentId}`).emit('match:result_updated', {
+    matchId: downstream.id,
+    winnerId: cascadeWinner ? '' : downstream.winnerId ?? '',
+  })
+
+  // If the cascade propagated further (old winner had won this match too), keep going
+  if (cascadeWinner) {
+    await propagateWinnerChange(tournamentId, oldWinnerId, newWinnerId, visited)
+  }
+}
 
 async function tryCreateFinal(tournamentId: string) {
   const semis = await prisma.match.findMany({
