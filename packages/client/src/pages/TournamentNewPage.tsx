@@ -130,8 +130,8 @@ export function TournamentNewPage() {
           </div>
         )}
 
-        {/* 3. Estilo de eliminación — solo para DIRECT_ELIMINATION (no SOLO) */}
-        {isDirectElim && !isSolo && (
+        {/* 3. Estilo de eliminación — para DIRECT_ELIMINATION y SOLO */}
+        {(isDirectElim || isSolo) && (
           <Field label="Estilo de eliminación">
             <select className="input" value={form.elimStyle} onChange={e => set('elimStyle', e.target.value)}>
               <option value="SINGLE">Simple (single elimination)</option>
