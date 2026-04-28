@@ -4,21 +4,21 @@ import { api } from '../lib/api'
 import type { Match } from '@drxft/shared'
 
 // ── Layout constants ──────────────────────────────────────────────────────────
-const MATCH_W   = 188   // card width
-const MATCH_H   = 70    // used for vertical centering in slot
-const COL_GAP   = 52    // horizontal gap between columns (connector space)
+const MATCH_W   = 188
+const MATCH_H   = 70
+const COL_GAP   = 52
 const COL_W     = MATCH_W + COL_GAP
-const BASE_SLOT = 96    // slot height for first-round matches
-const PAD_V     = 20    // top/bottom canvas padding
-const PAD_H     = 16    // left/right canvas padding
+const BASE_SLOT = 96
+const PAD_V     = 20
+const PAD_H     = 16
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
-function getRoundLabel(round: number, total: number): string {
-  const d = total - round
-  if (d === 0) return 'Final'
-  if (d === 1) return 'Semifinal'
-  if (d === 2) return 'Cuartos'
-  return `Ronda ${round}`
+function getRoundLabel(ri: number, total: number): string {
+  const fromEnd = total - 1 - ri   // 0 = final, 1 = semi, 2 = cuartos, …
+  if (fromEnd === 0) return 'Final'
+  if (fromEnd === 1) return 'Semifinal'
+  if (fromEnd === 2) return 'Cuartos'
+  return `Ronda ${ri + 1}`
 }
 
 function getScores(m: Match) {
@@ -32,6 +32,35 @@ function getScores(m: Match) {
       ? String(m.mapResults[0]?.rounds2 ?? '')
       : String(m.mapResults.filter(r => r.rounds2 > r.rounds1).length),
   }
+}
+
+// ── Placeholder card (future match, teams not yet decided) ────────────────────
+function PlaceholderCard({ label }: { label: string }) {
+  return (
+    <div
+      className="flex flex-col rounded overflow-hidden text-[11px]"
+      style={{
+        width: MATCH_W,
+        background: '#080e1a',
+        border: '1px dashed #1e2d40',
+        opacity: 0.45,
+      }}
+    >
+      <div className="px-2 py-[3px] text-[9px] text-slate-700 uppercase tracking-widest border-b border-[#1e2d40]/60">
+        {label}
+      </div>
+      {[0, 1].map(i => (
+        <div
+          key={i}
+          className={`flex items-center gap-1.5 px-2 py-[6px] ${
+            i === 0 ? 'border-b border-[#1e2d40]/40' : ''
+          }`}
+        >
+          <span className="text-slate-700 text-[10px] italic">Por definir</span>
+        </div>
+      ))}
+    </div>
+  )
 }
 
 // ── Match Card ────────────────────────────────────────────────────────────────
@@ -55,7 +84,7 @@ function MatchCard({
   const w1 = match.winnerId === match.team1Id
   const w2 = !isBye && match.winnerId === match.team2Id
 
-  // ── Bye: compact dashed card ──────────────────────────────────────────────
+  // Bye: compact dashed card
   if (isBye) {
     return (
       <div
@@ -74,7 +103,6 @@ function MatchCard({
     )
   }
 
-  // ── Regular match ─────────────────────────────────────────────────────────
   return (
     <div
       className="flex flex-col rounded overflow-hidden text-[11px] select-none"
@@ -107,7 +135,7 @@ function MatchCard({
           {score != null && score !== '' && (
             <span
               className={`tabular-nums font-bold shrink-0 ${
-                winner ? 'text-green-400' : done ? 'text-slate-500' : 'text-slate-500'
+                winner ? 'text-green-400' : 'text-slate-500'
               }`}
             >
               {score}
@@ -158,53 +186,69 @@ export function BracketTree({ matches, isAdmin, onResultSaved }: BracketTreeProp
     if (!byRound.has(r)) byRound.set(r, [])
     byRound.get(r)!.push(m)
   }
-  const rounds = [...byRound.entries()]
+  const realRounds = [...byRound.entries()]
     .sort(([a], [b]) => a - b)
     .map(([rn, ms]) => ({
       rn,
       matches: [...ms].sort((a, b) => a.matchOrder - b.matchOrder),
     }))
 
-  const totalRounds = rounds.length
-  const r1Count = rounds[0]?.matches.length ?? 1
+  // ── Build full round list (including future placeholder rounds) ───────────
+  const r1Count = realRounds[0]?.matches.length ?? 1
+  // total expected rounds: r1Count=1→1, r1Count=2→2, r1Count=4→3, r1Count=8→4
+  const totalRounds = r1Count <= 1 ? 1 : Math.round(Math.log2(r1Count)) + 1
+
+  interface RoundSlot {
+    ri: number
+    label: string
+    matches: Array<Match | null>   // null = placeholder (future match)
+  }
+
+  const allRounds: RoundSlot[] = Array.from({ length: totalRounds }, (_, ri) => {
+    const expected = Math.max(1, Math.round(r1Count / Math.pow(2, ri)))
+    const label    = getRoundLabel(ri, totalRounds)
+    const real     = realRounds[ri]
+
+    if (real) {
+      return { ri, label, matches: real.matches as Array<Match | null> }
+    }
+    // Future round — fill with null placeholders
+    return {
+      ri,
+      label,
+      matches: Array.from({ length: expected }, () => null),
+    }
+  })
 
   // ── Canvas size ───────────────────────────────────────────────────────────
   const canvasH = r1Count * BASE_SLOT + PAD_V * 2
   const canvasW = PAD_H + (totalRounds - 1) * COL_W + MATCH_W + PAD_H
 
-  // ── Connector data ────────────────────────────────────────────────────────
-  // For each adjacent pair of rounds, draw connecting lines from
-  // two feeder matches to their parent match.
+  // ── Connectors ────────────────────────────────────────────────────────────
   interface ConnGroup {
     key: string
-    x0: number    // right edge of current column
-    midX: number  // vertical bar X
-    nextX: number // left edge of next column
-    cy0: number   // center Y of top feeder
-    cy1: number   // center Y of bottom feeder (may equal cy0 if only 1 feeder)
-    cyP: number   // center Y of parent match
+    x0: number; midX: number; nextX: number
+    cy0: number; cy1: number; cyP: number
     hasPair: boolean
   }
 
   const connectors: ConnGroup[] = []
-
   for (let ri = 0; ri < totalRounds - 1; ri++) {
     const slotH     = BASE_SLOT * Math.pow(2, ri)
     const nextSlotH = slotH * 2
-    const colLeft   = PAD_H + ri * COL_W
-    const x0        = colLeft + MATCH_W
+    const x0        = PAD_H + ri * COL_W + MATCH_W
     const midX      = x0 + COL_GAP / 2
     const nextX     = PAD_H + (ri + 1) * COL_W
-    const curCount  = rounds[ri].matches.length
-    const nextCount = rounds[ri + 1].matches.length
+    const curCount  = allRounds[ri].matches.length
+    const nextCount = allRounds[ri + 1].matches.length
 
     for (let pi = 0; pi < nextCount; pi++) {
       const i0 = pi * 2
       const i1 = pi * 2 + 1
 
-      const cy0  = PAD_V + i0 * slotH + slotH / 2
-      const cy1  = i1 < curCount ? PAD_V + i1 * slotH + slotH / 2 : cy0
-      const cyP  = PAD_V + pi * nextSlotH + nextSlotH / 2
+      const cy0 = PAD_V + i0 * slotH + slotH / 2
+      const cy1 = i1 < curCount ? PAD_V + i1 * slotH + slotH / 2 : cy0
+      const cyP = PAD_V + pi * nextSlotH + nextSlotH / 2
 
       connectors.push({
         key: `${ri}-${pi}`,
@@ -215,16 +259,17 @@ export function BracketTree({ matches, isAdmin, onResultSaved }: BracketTreeProp
     }
   }
 
-  // ── Match absolute positions ──────────────────────────────────────────────
-  const cards = rounds.flatMap((round, ri) => {
+  // ── Card positions ────────────────────────────────────────────────────────
+  const cards = allRounds.flatMap(({ ri, label, matches }) => {
     const slotH = BASE_SLOT * Math.pow(2, ri)
-    const label = getRoundLabel(round.rn, totalRounds)
     const left  = PAD_H + ri * COL_W
-
-    return round.matches.map((match, mi) => {
-      const top = PAD_V + mi * slotH + (slotH - MATCH_H) / 2
-      return { match, top, left, label }
-    })
+    return matches.map((match, mi) => ({
+      key:   match ? String(match.id) : `ph-${ri}-${mi}`,
+      match,
+      top:   PAD_V + mi * slotH + (slotH - MATCH_H) / 2,
+      left,
+      label,
+    }))
   })
 
   return (
@@ -232,7 +277,7 @@ export function BracketTree({ matches, isAdmin, onResultSaved }: BracketTreeProp
       <div className="w-full overflow-x-auto rounded-xl border border-slate-800 bg-[#060e1a]">
         <div style={{ position: 'relative', width: canvasW, height: canvasH }}>
 
-          {/* ── SVG connector lines ── */}
+          {/* SVG connector lines */}
           <svg
             style={{
               position: 'absolute', inset: 0,
@@ -242,30 +287,27 @@ export function BracketTree({ matches, isAdmin, onResultSaved }: BracketTreeProp
           >
             {connectors.map(c => (
               <g key={c.key} stroke="#1e3a5f" strokeWidth={1.5} fill="none">
-                {/* Horizontal from top feeder to midX */}
-                <line x1={c.x0} y1={c.cy0} x2={c.midX} y2={c.cy0} />
-                {/* Horizontal from bottom feeder to midX */}
-                {c.hasPair && <line x1={c.x0} y1={c.cy1} x2={c.midX} y2={c.cy1} />}
-                {/* Vertical bar joining the two feeders */}
-                {c.hasPair && <line x1={c.midX} y1={c.cy0} x2={c.midX} y2={c.cy1} />}
-                {/* Horizontal from midX to parent */}
+                <line x1={c.x0}   y1={c.cy0} x2={c.midX} y2={c.cy0} />
+                {c.hasPair && <line x1={c.x0}   y1={c.cy1} x2={c.midX} y2={c.cy1} />}
+                {c.hasPair && <line x1={c.midX}  y1={c.cy0} x2={c.midX} y2={c.cy1} />}
                 <line x1={c.midX} y1={c.cyP} x2={c.nextX} y2={c.cyP} />
               </g>
             ))}
           </svg>
 
-          {/* ── Match cards ── */}
-          {cards.map(({ match, top, left, label }) => (
-            <div
-              key={match.id}
-              style={{ position: 'absolute', top, left }}
-            >
-              <MatchCard
-                match={match}
-                label={label}
-                isAdmin={isAdmin}
-                onEdit={() => setSelected(match)}
-              />
+          {/* Cards */}
+          {cards.map(({ key, match, top, left, label }) => (
+            <div key={key} style={{ position: 'absolute', top, left }}>
+              {match === null ? (
+                <PlaceholderCard label={label} />
+              ) : (
+                <MatchCard
+                  match={match}
+                  label={label}
+                  isAdmin={isAdmin}
+                  onEdit={() => setSelected(match)}
+                />
+              )}
             </div>
           ))}
 
@@ -342,7 +384,6 @@ function ResultModal({
           </button>
         </div>
 
-        {/* Mode toggle */}
         <div className="flex rounded overflow-hidden border border-slate-700 text-xs">
           <button
             onClick={() => setInputMode('faceit')}
@@ -384,9 +425,7 @@ function ResultModal({
               >
                 {faceitMutation.isPending ? 'Importando...' : 'Importar de FACEIT'}
               </button>
-              <button onClick={onClose} className="btn-secondary text-xs">
-                Cancelar
-              </button>
+              <button onClick={onClose} className="btn-secondary text-xs">Cancelar</button>
             </div>
           </div>
         ) : (
@@ -428,9 +467,7 @@ function ResultModal({
               >
                 {manualMutation.isPending ? '...' : 'Guardar resultado'}
               </button>
-              <button onClick={onClose} className="btn-secondary text-xs">
-                Cancelar
-              </button>
+              <button onClick={onClose} className="btn-secondary text-xs">Cancelar</button>
             </div>
           </div>
         )}
