@@ -49,8 +49,9 @@ export function TournamentNewPage() {
     setForm(f => ({
       ...f,
       format: newFormat,
-      // SOLO: always direct elimination, sensible player counts
+      // SOLO: always direct single elimination, sensible player counts
       type: newFormat === 'SOLO' ? 'DIRECT_ELIMINATION' : f.type,
+      elimStyle: newFormat === 'SOLO' ? 'SINGLE' : f.elimStyle,
       minPlayers: newFormat === 'PREMADE' ? 4 : newFormat === 'SOLO' ? 4 : 10,
       maxPlayers: newFormat === 'PREMADE' ? 8 : newFormat === 'SOLO' ? 16 : 20,
     }))
@@ -130,8 +131,8 @@ export function TournamentNewPage() {
           </div>
         )}
 
-        {/* 3. Estilo de eliminación — para DIRECT_ELIMINATION y SOLO */}
-        {(isDirectElim || isSolo) && (
+        {/* 3. Estilo de eliminación — solo para DIRECT_ELIMINATION (no SOLO) */}
+        {isDirectElim && !isSolo && (
           <Field label="Estilo de eliminación">
             <select className="input" value={form.elimStyle} onChange={e => set('elimStyle', e.target.value)}>
               <option value="SINGLE">Simple (single elimination)</option>
