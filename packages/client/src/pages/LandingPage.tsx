@@ -35,13 +35,22 @@ export function LandingPage() {
 
       {/* ── HERO ── */}
       <section className="relative flex flex-col items-center text-center gap-8 pt-16 pb-24 overflow-hidden -mx-3 sm:-mx-4 px-3 sm:px-4">
-        {/* Dark gradient background — dark mode only */}
-        <div className="absolute inset-0 bg-gradient-to-br from-[#050912] via-[#0A1020] to-[#0D1525] hidden dark:block" />
+        {/* Background photo (team-photo-5: NAVI) — dark mode only */}
+        <div
+          className="absolute inset-0 hidden dark:block"
+          style={{
+            backgroundImage: 'url(/team-photo-5.jpg)',
+            backgroundSize: 'cover',
+            backgroundPosition: 'center top',
+          }}
+        />
+        {/* Heavy dark gradient overlay on top of photo — dark mode only */}
+        <div className="absolute inset-0 hidden dark:block bg-gradient-to-b from-[#050912]/88 via-[#0A1020]/82 to-[#050912]/95" />
         {/* Dot grid texture — dark mode only */}
         <div
           className="absolute inset-0 hidden dark:block"
           style={{
-            backgroundImage: 'radial-gradient(circle, rgba(0,180,255,0.10) 1px, transparent 1px)',
+            backgroundImage: 'radial-gradient(circle, rgba(0,180,255,0.08) 1px, transparent 1px)',
             backgroundSize: '28px 28px',
             opacity: 0.5,
           }}
@@ -311,6 +320,20 @@ export function LandingPage() {
         </div>
       </section>
 
+      {/* ── PHOTO STRIP ── dark mode only */}
+      <div className="hidden dark:flex overflow-hidden -mx-3 sm:-mx-4 border-y border-slate-800/40 my-0">
+        {[1, 2, 3, 4, 5].map(n => (
+          <div key={n} className="flex-1 overflow-hidden" style={{ aspectRatio: '16/9' }}>
+            <img
+              src={`/team-photo-${n}.jpg`}
+              alt=""
+              className="w-full h-full object-cover object-center grayscale opacity-25 hover:opacity-50 hover:grayscale-0 transition-all duration-700 select-none"
+              draggable={false}
+            />
+          </div>
+        ))}
+      </div>
+
       {/* ── TORNEOS ── */}
       <section className="py-16 border-t border-gray-200 dark:border-slate-800/60">
         <div className="flex flex-col items-center text-center gap-2 mb-10">
@@ -430,10 +453,21 @@ export function LandingPage() {
 
       {/* ── CLOSER ── */}
       <section className="relative py-20 border-t border-gray-200 dark:border-slate-800/60 flex flex-col items-center text-center gap-8 overflow-hidden -mx-3 sm:-mx-4 px-3 sm:px-4">
-        {/* Bottom glow — dark mode only */}
+        {/* Background photo (team-photo-4: confetti celebration) — dark mode only */}
+        <div
+          className="absolute inset-0 hidden dark:block"
+          style={{
+            backgroundImage: 'url(/team-photo-4.jpg)',
+            backgroundSize: 'cover',
+            backgroundPosition: 'center',
+          }}
+        />
+        {/* Dark overlay — dark mode only */}
+        <div className="absolute inset-0 hidden dark:block bg-gradient-to-b from-[#050912]/92 via-[#0A1020]/88 to-[#050912]/94" />
+        {/* Bottom electric glow — dark mode only */}
         <div
           className="absolute inset-0 hidden dark:block pointer-events-none"
-          style={{ background: 'radial-gradient(ellipse 80% 60% at 50% 100%, rgba(0,180,255,0.05) 0%, transparent 70%)' }}
+          style={{ background: 'radial-gradient(ellipse 80% 60% at 50% 100%, rgba(0,180,255,0.06) 0%, transparent 70%)' }}
         />
         <div className="relative z-10 flex flex-col items-center gap-8 w-full">
           <div className="space-y-4 max-w-2xl">
