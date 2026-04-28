@@ -277,7 +277,17 @@ export function ProfilePage() {
       {isOwnProfile && (
         <div className="card space-y-4">
           <div>
-            <h2 className="font-semibold text-slate-200 text-sm uppercase tracking-wider mb-0.5">Tu rol</h2>
+            <div className="flex items-center justify-between mb-0.5">
+              <h2 className="font-semibold text-slate-200 text-sm uppercase tracking-wider">Tu rol</h2>
+              {profile.primaryRole && (
+                <span className="text-xs text-green-400 flex items-center gap-1">
+                  <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                    <polyline points="20 6 9 17 4 12"/>
+                  </svg>
+                  Configurado
+                </span>
+              )}
+            </div>
             <p className="text-xs text-gray-500 dark:text-slate-500">
               Elegí tu rol principal y secundario. Se muestran en partidas y torneos para armar equipos balanceados.
             </p>

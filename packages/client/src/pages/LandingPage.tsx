@@ -10,6 +10,20 @@ export function LandingPage() {
   return (
     <div className="flex flex-col">
 
+      {/* ── DISCORD BAR ── */}
+      <a
+        href="https://discord.gg/jQeA9AuZ9"
+        target="_blank"
+        rel="noopener noreferrer"
+        className="flex items-center justify-center gap-3 px-4 py-3.5 rounded-xl border border-[#5865F2]/35 bg-[#5865F2]/8 dark:bg-[#5865F2]/10 hover:bg-[#5865F2]/14 dark:hover:bg-[#5865F2]/18 transition-colors group mb-2"
+      >
+        <DiscordIcon className="w-5 h-5 text-[#5865F2] shrink-0" />
+        <span className="text-sm font-semibold text-[#4752C4] dark:text-[#8b9cf4]">
+          Unite a la comunidad · torneos, novedades y soporte en tiempo real
+        </span>
+        <span className="text-sm font-bold text-[#5865F2] shrink-0 group-hover:translate-x-0.5 transition-transform">→</span>
+      </a>
+
       {/* ── HERO ── */}
       <section className="flex flex-col items-center text-center gap-8 pt-12 pb-20">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-brand-500/30 bg-brand-500/10 text-brand-600 dark:text-brand-400 text-xs font-semibold uppercase tracking-widest">
@@ -96,15 +110,9 @@ export function LandingPage() {
           <p className="text-sm text-gray-500 dark:text-slate-400 flex-1">
             {t.mm.lobby_hint}
           </p>
-          <div className="flex gap-6 text-center shrink-0">
-            <div>
-              <div className="text-xs text-gray-400 dark:text-slate-500">{t.mm.entry_label}</div>
-              <div className="text-green-600 dark:text-green-400 font-bold text-lg">{t.mm.entry_value}</div>
-            </div>
-            <div>
-              <div className="text-xs text-gray-400 dark:text-slate-500">{t.mm.prize_label}</div>
-              <div className="text-yellow-600 dark:text-yellow-400 font-bold text-lg">{t.mm.prize_value}</div>
-            </div>
+          <div className="text-center shrink-0">
+            <div className="text-xs text-gray-400 dark:text-slate-500">{t.mm.prize_label}</div>
+            <div className="text-yellow-600 dark:text-yellow-400 font-bold text-lg">{t.mm.prize_value}</div>
           </div>
         </div>
 
@@ -350,33 +358,6 @@ export function LandingPage() {
               </div>
             ))}
           </div>
-        </div>
-      </section>
-
-      {/* ── DISCORD ── */}
-      <section className="py-10 border-t border-gray-200 dark:border-slate-800">
-        <div className="card dark:border-slate-700 dark:bg-slate-800/40 flex flex-col sm:flex-row items-center gap-5 sm:gap-8">
-          <div className="flex items-center gap-4 shrink-0">
-            <div className="w-12 h-12 rounded-2xl bg-[#5865F2]/10 border border-[#5865F2]/30 flex items-center justify-center shrink-0">
-              <DiscordIcon className="w-6 h-6 text-[#5865F2]" />
-            </div>
-            <div>
-              <p className="font-bold text-gray-900 dark:text-slate-100 text-sm">Comunidad en Discord</p>
-              <p className="text-xs text-gray-500 dark:text-slate-400">Torneos, novedades y soporte en tiempo real</p>
-            </div>
-          </div>
-          <p className="text-sm text-gray-500 dark:text-slate-400 flex-1 text-center sm:text-left">
-            Unite al servidor para enterarte de torneos, coordinar partidas con otros jugadores y hablar directo con el equipo.
-          </p>
-          <a
-            href="https://discord.gg/jQeA9AuZ9"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn-primary shrink-0 flex items-center gap-2 px-5 py-2.5 text-sm !bg-[#5865F2] !border-[#5865F2] hover:!bg-[#4752C4]"
-          >
-            <DiscordIcon className="w-4 h-4" />
-            Unirse al Discord
-          </a>
         </div>
       </section>
 

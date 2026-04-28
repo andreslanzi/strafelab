@@ -508,7 +508,7 @@ export async function seedFakeLobbies(count = 5): Promise<number> {
         entryFee: fee,
         maxPlayers,
         creatorId: null,
-        expiresAt: new Date(Date.now() + 2 * 60 * 60 * 1000),
+        expiresAt: new Date(Date.now() + 30 * 60 * 1000), // 30 min — fake lobbies expire fast
       },
     })
 

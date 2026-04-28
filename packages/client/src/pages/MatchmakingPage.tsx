@@ -729,10 +729,10 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
     createMutation.mutate()
   }
 
-  const modes: { mode: QueueMode; label: string; sub: string; desc: string }[] = [
-    { mode: 'SOLO_1V1', label: '1v1', sub: 'Duelo', desc: 'Mano a mano contra otro jugador' },
-    { mode: 'SOLO_5V5', label: '5v5 Mix', sub: 'Mix', desc: 'Cualquiera puede unirse, equipos por ELO' },
-    { mode: 'PREMADE_5V5', label: 'TEAM PCW', sub: 'Premade', desc: 'Tu equipo de FACEIT vs otro de 5' },
+  const modes: { mode: QueueMode; label: string; desc: string }[] = [
+    { mode: 'SOLO_1V1',    label: '1v1',        desc: 'Mano a mano contra otro jugador' },
+    { mode: 'SOLO_5V5',    label: '5v5 Mix',    desc: 'Cualquiera puede unirse, equipos balanceados por ELO' },
+    { mode: 'PREMADE_5V5', label: 'Tu equipo vs otro', desc: 'Tu equipo de FACEIT contra otro equipo de 5' },
   ]
 
   return (
@@ -755,14 +755,14 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
                 <button
                   key={m.mode}
                   onClick={() => { setMode(m.mode); setFaceitTeamId(''); setFaceitTeamName(''); setFaceitTeamAvatar(null) }}
-                  className={`p-3 rounded-xl border-2 text-left transition-all ${
+                  className={`p-3 rounded-xl border-2 text-center flex flex-col items-center justify-start min-h-[80px] transition-all ${
                     mode === m.mode
                       ? 'border-brand-500 bg-brand-50 dark:bg-brand-950/50'
                       : 'border-gray-200 dark:border-slate-700 hover:border-gray-300 dark:hover:border-slate-500'
                   }`}
                 >
-                  <p className={`text-sm font-bold ${mode === m.mode ? 'text-brand-600 dark:text-brand-400' : 'text-gray-800 dark:text-slate-200'}`}>{m.label}</p>
-                  <p className="text-[10px] text-gray-400 dark:text-slate-500 mt-0.5 leading-snug">{m.desc}</p>
+                  <p className={`text-sm font-bold leading-snug ${mode === m.mode ? 'text-brand-600 dark:text-brand-400' : 'text-gray-800 dark:text-slate-200'}`}>{m.label}</p>
+                  <p className="text-[10px] text-gray-400 dark:text-slate-500 mt-1 leading-snug">{m.desc}</p>
                 </button>
               ))}
             </div>
