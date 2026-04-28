@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { RoleSelector } from '../components/RoleOnboardingModal'
+import { RoleSelector, ROLE_META } from '../components/RoleOnboardingModal'
 import { useParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
@@ -111,6 +111,7 @@ export function ProfilePage() {
   const grossAmount = rechargeValid ? Math.ceil(rechargeAmount / (1 - MP_FEE_RATE)) : 0
   const feeAmount = grossAmount - rechargeAmount
   const [tradeUrlInput, setTradeUrlInput] = useState<string | null>(null)
+  const [editingRoles, setEditingRoles] = useState(false)
 
   const rechargeMutation = useMutation({
     mutationFn: (amountARS: number) =>
@@ -273,26 +274,67 @@ export function ProfilePage() {
 
       {/* Role onboarding modal (re-openable from profile) */}
 
-      {/* Roles (own profile) — inline selector */}
+      {/* Roles (own profile) */}
       {isOwnProfile && (
         <div className="card space-y-4">
-          <div>
-            <div className="flex items-center justify-between mb-0.5">
-              <h2 className="font-semibold text-slate-200 text-sm uppercase tracking-wider">Tu rol</h2>
-              {profile.primaryRole && (
-                <span className="text-xs text-green-400 flex items-center gap-1">
-                  <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                    <polyline points="20 6 9 17 4 12"/>
-                  </svg>
-                  Configurado
-                </span>
-              )}
+          <div className="flex items-center justify-between">
+            <h2 className="font-semibold text-slate-200 text-sm uppercase tracking-wider">Tu rol</h2>
+            <button
+              onClick={() => setEditingRoles(e => !e)}
+              className="text-xs text-brand-400 hover:text-brand-300 underline underline-offset-2 transition-colors"
+            >
+              {editingRoles ? 'Cancelar' : profile.primaryRole ? 'Modificar roles' : 'Configurar roles'}
+            </button>
+          </div>
+
+          {/* Banner display — shown when roles are set and NOT editing */}
+          {!editingRoles && profile.primaryRole && (
+            <div className="flex gap-3">
+              {[
+                { role: profile.primaryRole as PlayerRole, label: 'PRIMARIO' },
+                ...(profile.secondaryRole ? [{ role: profile.secondaryRole as PlayerRole, label: 'SECUNDARIO' }] : []),
+              ].map(({ role, label }) => {
+                const meta = ROLE_META[role]
+                return (
+                  <div
+                    key={role}
+                    className={`relative overflow-hidden rounded-2xl border-2 ${meta.border} flex-1 min-h-[160px] flex flex-col justify-end p-3`}
+                    style={{ boxShadow: `0 0 18px 2px ${meta.glow}` }}
+                  >
+                    {meta.image && (
+                      <img
+                        src={meta.image}
+                        alt=""
+                        aria-hidden
+                        className="absolute inset-0 w-full h-full object-cover object-top pointer-events-none"
+                      />
+                    )}
+                    <div
+                      className="absolute inset-0 pointer-events-none"
+                      style={{ background: 'linear-gradient(to top, rgba(0,0,0,0.88) 0%, rgba(0,0,0,0.45) 50%, rgba(0,0,0,0.05) 100%)' }}
+                    />
+                    <div className="relative z-10 space-y-1">
+                      <p className="text-sm font-bold text-white">{ROLE_LABELS[role]}</p>
+                      <span className={`inline-block text-[9px] font-bold px-2 py-0.5 rounded-full tracking-wider ${meta.badge}`}>
+                        {label}
+                      </span>
+                    </div>
+                  </div>
+                )
+              })}
             </div>
+          )}
+
+          {/* Selector — shown when editing or no roles set yet */}
+          {(editingRoles || !profile.primaryRole) && (
+            <RoleSelector onSaved={() => setEditingRoles(false)} forceShowSave={editingRoles} />
+          )}
+
+          {!profile.primaryRole && (
             <p className="text-xs text-gray-500 dark:text-slate-500">
               Elegí tu rol principal y secundario. Se muestran en partidas y torneos para armar equipos balanceados.
             </p>
-          </div>
-          <RoleSelector />
+          )}
         </div>
       )}
 

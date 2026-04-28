@@ -26,7 +26,7 @@ const ROLE_DESCRIPTIONS: Record<PlayerRole, string> = {
   SUPPORT: 'Asistente del equipo. Flashes, smokes y apoyo constante.',
 }
 
-const ROLE_META: Record<PlayerRole, {
+export const ROLE_META: Record<PlayerRole, {
   glow: string
   border: string
   tint: string
