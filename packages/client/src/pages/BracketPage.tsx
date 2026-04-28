@@ -272,11 +272,12 @@ function DoubleEliminationView({
   isAdmin: boolean
   onResultSaved: () => void
 }) {
+  const [activeDE, setActiveDE] = useState<'upper' | 'lower' | 'final'>('upper')
+
   const upperMatches = matches.filter(m => m.phase === 'UPPER')
   const lowerMatches = matches.filter(m => m.phase === 'LOWER')
   const grandFinal = matches.find(m => m.phase === 'GRAND_FINAL')
 
-  // Group by bracketRound, sort rounds ascending
   function groupByRound(ms: Match[]) {
     const map = new Map<number, Match[]>()
     for (const m of ms) {
@@ -293,15 +294,39 @@ function DoubleEliminationView({
   const hasAny = upperMatches.length > 0 || lowerMatches.length > 0 || !!grandFinal
   if (!hasAny) return null
 
+  const tabs = [
+    { key: 'upper' as const, label: '🏅 Upper', count: upperMatches.filter(m => m.team1Id !== m.team2Id).length },
+    { key: 'lower' as const, label: '⬇️ Lower', count: lowerMatches.filter(m => m.team1Id !== m.team2Id).length },
+    { key: 'final' as const, label: '🏆 Gran Final', count: grandFinal ? 1 : 0 },
+  ].filter(t => t.count > 0)
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
+      {/* Tab bar */}
+      <div className="flex gap-1 bg-slate-900 rounded-lg p-1 w-fit border border-slate-800">
+        {tabs.map(tab => (
+          <button
+            key={tab.key}
+            onClick={() => setActiveDE(tab.key)}
+            className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${
+              activeDE === tab.key
+                ? 'bg-slate-700 text-slate-100'
+                : 'text-slate-500 hover:text-slate-300'
+            }`}
+          >
+            {tab.label}
+            <span className={`ml-1.5 text-xs px-1.5 py-0.5 rounded-full ${
+              activeDE === tab.key ? 'bg-slate-600 text-slate-300' : 'bg-slate-800 text-slate-600'
+            }`}>
+              {tab.count}
+            </span>
+          </button>
+        ))}
+      </div>
+
       {/* Upper Bracket */}
-      {upperRounds.length > 0 && (
-        <section className="space-y-3">
-          <div className="flex items-center gap-3 border-t border-slate-700/50 pt-4">
-            <h2 className="text-lg font-bold text-slate-200">🏅 Bracket Superior</h2>
-            <span className="text-xs text-slate-500 bg-slate-800 px-2 py-0.5 rounded-full">Upper Bracket</span>
-          </div>
+      {activeDE === 'upper' && upperRounds.length > 0 && (
+        <div className="space-y-3">
           {upperRounds.map(([round, roundMatches]) => (
             <div key={round} className="space-y-2">
               <h3 className="text-sm text-slate-400 font-medium">Ronda {round}</h3>
@@ -312,16 +337,12 @@ function DoubleEliminationView({
               </div>
             </div>
           ))}
-        </section>
+        </div>
       )}
 
       {/* Lower Bracket */}
-      {lowerRounds.length > 0 && (
-        <section className="space-y-3">
-          <div className="flex items-center gap-3 border-t border-slate-700/50 pt-4">
-            <h2 className="text-lg font-bold text-slate-200">⬇️ Bracket Inferior</h2>
-            <span className="text-xs text-slate-500 bg-slate-800 px-2 py-0.5 rounded-full">Lower Bracket</span>
-          </div>
+      {activeDE === 'lower' && lowerRounds.length > 0 && (
+        <div className="space-y-3">
           {lowerRounds.map(([round, roundMatches]) => (
             <div key={round} className="space-y-2">
               <h3 className="text-sm text-slate-400 font-medium">Ronda {round}</h3>
@@ -332,20 +353,21 @@ function DoubleEliminationView({
               </div>
             </div>
           ))}
-        </section>
+        </div>
       )}
 
       {/* Grand Final */}
-      {grandFinal && (
-        <section className="space-y-3">
-          <div className="flex items-center gap-3 border-t border-yellow-700/40 pt-4">
-            <h2 className="text-lg font-bold text-yellow-300">🏆 Gran Final</h2>
-            <span className="text-xs text-yellow-600/80 bg-yellow-900/30 px-2 py-0.5 rounded-full">Grand Final</span>
+      {activeDE === 'final' && grandFinal && (
+        <div className="space-y-3">
+          <div className="flex items-center gap-3">
+            <span className="text-xs text-yellow-600/80 bg-yellow-900/30 px-2 py-0.5 rounded-full border border-yellow-800/30">
+              Upper winner vs Lower winner
+            </span>
           </div>
           <div className="max-w-sm">
             <MatchCard match={grandFinal} isAdmin={isAdmin} onResultSaved={onResultSaved} />
           </div>
-        </section>
+        </div>
       )}
     </div>
   )
