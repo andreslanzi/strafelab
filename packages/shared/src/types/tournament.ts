@@ -1,4 +1,4 @@
-export type TournamentFormat = 'DRAFT' | 'PREMADE' | 'SOLO'
+export type TournamentFormat = 'DRAFT' | 'PREMADE'
 export type TournamentType = 'GROUP_STAGE' | 'DIRECT_ELIMINATION' | 'SWISS'
 export type TournamentStatus = 'UPCOMING' | 'REGISTRATION_OPEN' | 'DRAFT' | 'ONGOING' | 'COMPLETED'
 export type RegistrationStatus = 'CONFIRMED' | 'WAITLISTED'
@@ -30,7 +30,7 @@ export interface Tournament {
   swissCurrentRound: number
   swissFormatRegular: MatchFormat
   swissFormatDeciding: MatchFormat
-  elimStyle: string              // "SINGLE" | "DOUBLE"
+  elimStyle: string              // always "SINGLE"
   status: TournamentStatus
   draftStartedAt: string | null
   startedAt: string | null
@@ -76,5 +76,5 @@ export interface CreateTournamentInput {
   formatFinal: MatchFormat
   swissFormatRegular?: MatchFormat
   swissFormatDeciding?: MatchFormat
-  elimStyle?: 'SINGLE' | 'DOUBLE'
+  elimStyle?: 'SINGLE'
 }

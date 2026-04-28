@@ -167,7 +167,7 @@ model Tournament {
   swissCurrentRound          Int              @default(0)
   swissFormatRegular         MatchFormat      @default(BO1)
   swissFormatDeciding        MatchFormat      @default(BO3)
-  elimStyle                  String           @default("SINGLE") // "SINGLE" | "DOUBLE"
+  elimStyle                  String           @default("SINGLE") // always "SINGLE"
   status                     TournamentStatus @default(UPCOMING)
   draftStartedAt        DateTime?
   startedAt             DateTime?

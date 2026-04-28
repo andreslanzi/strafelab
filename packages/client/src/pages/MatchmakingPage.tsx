@@ -273,189 +273,163 @@ function InLobbyView({ lobby, userId, onLeave, isLeaving }: {
   onLeave: () => void
   isLeaving: boolean
 }) {
+  const [expanded, setExpanded] = useState(false)
   const filledSlots = lobby.members.length
   const totalSlots = lobby.maxPlayers
   const isCreator = lobby.creatorId === userId
+  const isFull = filledSlots >= totalSlots
 
   return (
-    <div className="card space-y-4">
-      {/* Header */}
-      <div className="flex items-start justify-between gap-3">
-        <div>
+    <div className="rounded-xl border border-brand-400/40 bg-gradient-to-r from-brand-50 to-white dark:from-brand-950/30 dark:to-slate-900 overflow-hidden">
+      {/* Compact header row — always visible */}
+      <div className="flex items-center gap-3 px-4 py-3">
+        {/* Status dot */}
+        <span className={`w-2 h-2 rounded-full shrink-0 ${isFull ? 'bg-yellow-400 animate-pulse' : 'bg-green-500 animate-pulse'}`} />
+
+        {/* Lobby info */}
+        <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             {lobby.isQuickPlay && (
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-brand-500/20 text-brand-600 dark:text-brand-400 border border-brand-500/30">
+              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-brand-500/20 text-brand-600 dark:text-brand-400 border border-brand-500/30 leading-none">
                 QUICK PLAY
               </span>
             )}
-            <h2 className="font-bold text-gray-900 dark:text-slate-100 text-lg">{lobby.title}</h2>
+            <span className="font-semibold text-gray-900 dark:text-slate-100 text-sm truncate">{lobby.title}</span>
           </div>
-          <p className="text-sm text-gray-500 dark:text-slate-400 mt-0.5">
-            {MODE_LABELS[lobby.mode]} · {lobby.entryFee.toLocaleString()} <FaCoins className="inline w-3 h-3 text-yellow-500" /> entrada
+          <p className="text-xs text-gray-500 dark:text-slate-400 truncate">
+            {isFull
+              ? '¡Lobby completo! Iniciando partida...'
+              : lobby.mode === 'PREMADE_5V5'
+              ? 'Esperando equipo rival...'
+              : `${totalSlots - filledSlots} lugar${totalSlots - filledSlots !== 1 ? 'es' : ''} disponible${totalSlots - filledSlots !== 1 ? 's' : ''}`
+            }
           </p>
         </div>
-        {/* Slot counter */}
-        <div className="text-right shrink-0">
-          {lobby.mode === 'PREMADE_5V5' ? (
-            <>
-              <p className="text-lg font-black tabular-nums text-gray-900 dark:text-slate-100">
-                {filledSlots}<span className="text-gray-400 dark:text-slate-600 text-sm font-normal">/2</span>
-              </p>
-              <p className="text-xs text-gray-400 dark:text-slate-500">equipos</p>
-            </>
-          ) : (
-            <>
-              <p className="text-2xl font-black tabular-nums text-gray-900 dark:text-slate-100">
-                {filledSlots}<span className="text-gray-400 dark:text-slate-600 text-base font-normal">/{totalSlots}</span>
-              </p>
-              <p className="text-xs text-gray-400 dark:text-slate-500">jugadores</p>
-            </>
+
+        {/* Avatars */}
+        <div className="flex items-center -space-x-1.5 shrink-0">
+          {lobby.members.slice(0, 5).map(m => (
+            m.user.steamAvatar
+              ? <img key={m.userId} src={m.user.steamAvatar} className="w-7 h-7 rounded-full border-2 border-white dark:border-slate-800 shrink-0" alt="" />
+              : <div key={m.userId} className="w-7 h-7 rounded-full bg-gray-200 dark:bg-slate-700 border-2 border-white dark:border-slate-800 shrink-0" />
+          ))}
+          {lobby.members.length > 5 && (
+            <div className="w-7 h-7 rounded-full bg-gray-200 dark:bg-slate-700 border-2 border-white dark:border-slate-800 flex items-center justify-center shrink-0">
+              <span className="text-[10px] font-bold text-gray-500 dark:text-slate-400">+{lobby.members.length - 5}</span>
+            </div>
           )}
         </div>
+
+        {/* Slot counter */}
+        <span className="text-sm font-bold tabular-nums text-gray-700 dark:text-slate-300 shrink-0">
+          {filledSlots}{lobby.mode !== 'PREMADE_5V5' && <span className="font-normal text-gray-400 dark:text-slate-500">/{totalSlots}</span>}
+        </span>
+
+        {/* Expand toggle */}
+        <button
+          onClick={() => setExpanded(v => !v)}
+          className="shrink-0 p-1 rounded-lg text-gray-400 dark:text-slate-500 hover:text-gray-700 dark:hover:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors"
+          title={expanded ? 'Colapsar' : 'Ver detalle'}
+        >
+          <svg className={`w-4 h-4 transition-transform ${expanded ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+          </svg>
+        </button>
+
+        {/* Leave button */}
+        <button
+          onClick={onLeave}
+          disabled={isLeaving}
+          className="shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold border border-red-300 dark:border-red-800 text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 disabled:opacity-50 transition-colors"
+        >
+          {isLeaving ? '...' : 'Salir'}
+        </button>
       </div>
 
-      {/* Progress bar — hidden for PREMADE */}
+      {/* Progress bar */}
       {lobby.mode !== 'PREMADE_5V5' && (
-        <div className="w-full bg-gray-200 dark:bg-slate-700 rounded-full h-2">
+        <div className="w-full bg-gray-200 dark:bg-slate-700/60 h-0.5">
           <div
-            className="bg-brand-500 h-2 rounded-full transition-all duration-500"
+            className="bg-brand-500 h-0.5 transition-all duration-500"
             style={{ width: `${(filledSlots / totalSlots) * 100}%` }}
           />
         </div>
       )}
 
-      {/* Players grid — team vs team for PREMADE, full grid otherwise */}
-      {lobby.mode === 'PREMADE_5V5' ? (
-        <div className="flex items-stretch gap-3">
-          {/* Team 1 — creator's team */}
-          <div className="flex-1 space-y-1.5">
-            <p className="text-[10px] font-bold text-brand-500 dark:text-brand-400 uppercase tracking-widest text-center">Tu equipo</p>
-            <div className={`flex flex-col items-center gap-1.5 px-3 py-3 rounded-xl ${lobby.members[0]?.userId === userId ? 'bg-brand-50 dark:bg-brand-900/30 border border-brand-200 dark:border-brand-700/40' : 'bg-gray-50 dark:bg-slate-800/60'}`}>
-              {/* Team avatar */}
-              <div className="w-12 h-12 rounded-full overflow-hidden bg-gray-200 dark:bg-slate-700 border-2 border-brand-400/40 shrink-0">
-                {lobby.faceitTeamAvatar
-                  ? <img src={lobby.faceitTeamAvatar} className="w-full h-full object-cover" alt="" />
-                  : <div className="w-full h-full flex items-center justify-center text-lg font-black text-gray-400 dark:text-slate-500">
-                      {(lobby.faceitTeamName ?? '?').charAt(0).toUpperCase()}
-                    </div>
-                }
-              </div>
-              {/* Team name */}
-              <p className="text-sm font-bold text-gray-900 dark:text-slate-100 truncate text-center max-w-full">
-                {lobby.faceitTeamName ?? 'Equipo 1'}
-              </p>
-              {/* Captain (who paid) */}
-              {lobby.members[0] && (
-                <p className="text-[11px] text-gray-400 dark:text-slate-500 truncate">
-                  Cap: {lobby.members[0].user.faceitNickname ?? lobby.members[0].user.steamUsername}
-                </p>
-              )}
-              {lobby.members[0]?.user.faceitLevel && (
-                <FaceitLevelBadge level={lobby.members[0].user.faceitLevel} elo={lobby.members[0].user.faceitElo} size="sm" />
-              )}
-            </div>
-          </div>
-
-          {/* VS */}
-          <div className="flex items-center justify-center shrink-0">
-            <span className="text-lg font-black text-gray-300 dark:text-slate-600">VS</span>
-          </div>
-
-          {/* Team 2 — rival team */}
-          <div className="flex-1 space-y-1.5">
-            <p className="text-[10px] font-bold text-red-400 uppercase tracking-widest text-center">Rival</p>
-            {lobby.members[1] ? (
-              <div className="flex flex-col items-center gap-1.5 px-3 py-3 rounded-xl bg-gray-50 dark:bg-slate-800/60">
-                {/* Rival team avatar */}
-                <div className="w-12 h-12 rounded-full overflow-hidden bg-gray-200 dark:bg-slate-700 border-2 border-red-400/30 shrink-0">
-                  {lobby.members[1].faceitTeamAvatar
-                    ? <img src={lobby.members[1].faceitTeamAvatar} className="w-full h-full object-cover" alt="" />
-                    : <div className="w-full h-full flex items-center justify-center text-lg font-black text-gray-400 dark:text-slate-500">
-                        {(lobby.members[1].faceitTeamName ?? lobby.members[1].user.steamUsername).charAt(0).toUpperCase()}
-                      </div>
-                  }
+      {/* Expanded detail */}
+      {expanded && (
+        <div className="px-4 pb-4 pt-3 border-t border-gray-100 dark:border-slate-800 space-y-3">
+          {lobby.mode === 'PREMADE_5V5' ? (
+            <div className="flex items-stretch gap-3">
+              <div className="flex-1 space-y-1.5">
+                <p className="text-[10px] font-bold text-brand-500 dark:text-brand-400 uppercase tracking-widest text-center">Tu equipo</p>
+                <div className="flex flex-col items-center gap-1.5 px-3 py-3 rounded-xl bg-brand-50 dark:bg-brand-900/30 border border-brand-200 dark:border-brand-700/40">
+                  <div className="w-10 h-10 rounded-full overflow-hidden bg-gray-200 dark:bg-slate-700 border-2 border-brand-400/40">
+                    {lobby.faceitTeamAvatar
+                      ? <img src={lobby.faceitTeamAvatar} className="w-full h-full object-cover" alt="" />
+                      : <div className="w-full h-full flex items-center justify-center font-black text-gray-400 dark:text-slate-500">{(lobby.faceitTeamName ?? '?').charAt(0).toUpperCase()}</div>
+                    }
+                  </div>
+                  <p className="text-sm font-bold text-gray-900 dark:text-slate-100 truncate text-center">{lobby.faceitTeamName ?? 'Tu equipo'}</p>
+                  {lobby.members[0]?.user.faceitLevel && <FaceitLevelBadge level={lobby.members[0].user.faceitLevel} elo={lobby.members[0].user.faceitElo} size="sm" />}
                 </div>
-                {/* Rival team name */}
-                <p className="text-sm font-bold text-gray-900 dark:text-slate-100 truncate text-center max-w-full">
-                  {lobby.members[1].faceitTeamName ?? lobby.members[1].user.steamUsername}
-                </p>
-                {/* Rival captain */}
-                <p className="text-[11px] text-gray-400 dark:text-slate-500 truncate">
-                  Cap: {lobby.members[1].user.faceitNickname ?? lobby.members[1].user.steamUsername}
-                </p>
-                {lobby.members[1].user.faceitLevel && (
-                  <FaceitLevelBadge level={lobby.members[1].user.faceitLevel} elo={lobby.members[1].user.faceitElo} size="sm" />
+              </div>
+              <div className="flex items-center justify-center shrink-0">
+                <span className="text-base font-black text-gray-300 dark:text-slate-600">VS</span>
+              </div>
+              <div className="flex-1 space-y-1.5">
+                <p className="text-[10px] font-bold text-red-400 uppercase tracking-widest text-center">Rival</p>
+                {lobby.members[1] ? (
+                  <div className="flex flex-col items-center gap-1.5 px-3 py-3 rounded-xl bg-gray-50 dark:bg-slate-800/60">
+                    <div className="w-10 h-10 rounded-full overflow-hidden bg-gray-200 dark:bg-slate-700 border-2 border-red-400/30">
+                      {lobby.members[1].faceitTeamAvatar
+                        ? <img src={lobby.members[1].faceitTeamAvatar} className="w-full h-full object-cover" alt="" />
+                        : <div className="w-full h-full flex items-center justify-center font-black text-gray-400 dark:text-slate-500">{(lobby.members[1].faceitTeamName ?? lobby.members[1].user.steamUsername).charAt(0).toUpperCase()}</div>
+                      }
+                    </div>
+                    <p className="text-sm font-bold text-gray-900 dark:text-slate-100 truncate text-center">{lobby.members[1].faceitTeamName ?? lobby.members[1].user.steamUsername}</p>
+                    {lobby.members[1].user.faceitLevel && <FaceitLevelBadge level={lobby.members[1].user.faceitLevel} elo={lobby.members[1].user.faceitElo} size="sm" />}
+                  </div>
+                ) : (
+                  <div className="flex flex-col items-center gap-2 px-3 py-3 rounded-xl border-2 border-dashed border-gray-200 dark:border-slate-700 min-h-[100px] justify-center">
+                    <FaUserGroup className="w-5 h-5 text-gray-300 dark:text-slate-600" />
+                    <p className="text-xs text-gray-400 dark:text-slate-500 text-center leading-snug">Esperando<br/>equipo rival...</p>
+                  </div>
                 )}
               </div>
-            ) : (
-              <div className="flex flex-col items-center gap-2 px-3 py-3 rounded-xl border-2 border-dashed border-gray-200 dark:border-slate-700 min-h-[112px] justify-center">
-                <FaUserGroup className="w-6 h-6 text-gray-300 dark:text-slate-600" />
-                <p className="text-xs text-gray-400 dark:text-slate-500 text-center leading-snug">Esperando<br/>equipo rival...</p>
-              </div>
-            )}
-          </div>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-          {lobby.members.map(m => (
-            <div key={m.userId} className={`flex items-center gap-2 px-3 py-2 rounded-lg ${m.userId === userId ? 'bg-brand-50 dark:bg-brand-900/30 border border-brand-200 dark:border-brand-700/40' : 'bg-gray-50 dark:bg-slate-800/60'}`}>
-              {m.user.steamAvatar
-                ? <img src={m.user.steamAvatar} className="w-7 h-7 rounded-full shrink-0" alt="" />
-                : <div className="w-7 h-7 rounded-full bg-gray-200 dark:bg-slate-700 shrink-0" />
-              }
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-gray-900 dark:text-slate-100 truncate">
-                  {m.userId === lobby.creatorId && !lobby.isQuickPlay && (
-                    <span className="text-brand-500 text-xs mr-1">👑</span>
-                  )}
-                  {m.user.steamUsername}
-                  {m.userId === userId && <span className="text-gray-400 dark:text-slate-500 text-xs ml-1">(vos)</span>}
-                </p>
-                {m.user.faceitNickname && <p className="text-xs text-gray-400 dark:text-slate-500 truncate">{m.user.faceitNickname}</p>}
-              </div>
-              {m.user.faceitLevel && <FaceitLevelBadge level={m.user.faceitLevel} elo={m.user.faceitElo} size="sm" />}
             </div>
-          ))}
-          {/* Empty slots */}
-          {Array.from({ length: totalSlots - filledSlots }).map((_, i) => (
-            <div key={`empty-${i}`} className="flex items-center gap-2 px-3 py-2 rounded-lg border border-dashed border-gray-200 dark:border-slate-700">
-              <div className="w-7 h-7 rounded-full bg-gray-100 dark:bg-slate-800 shrink-0" />
-              <p className="text-sm text-gray-300 dark:text-slate-600">Esperando jugador...</p>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              {lobby.members.map(m => (
+                <div key={m.userId} className={`flex items-center gap-2 px-3 py-2 rounded-lg ${m.userId === userId ? 'bg-brand-50 dark:bg-brand-900/30 border border-brand-200 dark:border-brand-700/40' : 'bg-gray-50 dark:bg-slate-800/60'}`}>
+                  {m.user.steamAvatar
+                    ? <img src={m.user.steamAvatar} className="w-7 h-7 rounded-full shrink-0" alt="" />
+                    : <div className="w-7 h-7 rounded-full bg-gray-200 dark:bg-slate-700 shrink-0" />
+                  }
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-gray-900 dark:text-slate-100 truncate">
+                      {m.userId === lobby.creatorId && !lobby.isQuickPlay && <span className="text-brand-500 text-xs mr-1">👑</span>}
+                      {m.user.steamUsername}
+                      {m.userId === userId && <span className="text-gray-400 dark:text-slate-500 text-xs ml-1">(vos)</span>}
+                    </p>
+                    {m.user.faceitNickname && <p className="text-xs text-gray-400 dark:text-slate-500 truncate">{m.user.faceitNickname}</p>}
+                  </div>
+                  {m.user.faceitLevel && <FaceitLevelBadge level={m.user.faceitLevel} elo={m.user.faceitElo} size="sm" />}
+                </div>
+              ))}
+              {Array.from({ length: totalSlots - filledSlots }).map((_, i) => (
+                <div key={`empty-${i}`} className="flex items-center gap-2 px-3 py-2 rounded-lg border border-dashed border-gray-200 dark:border-slate-700">
+                  <div className="w-7 h-7 rounded-full bg-gray-100 dark:bg-slate-800 shrink-0" />
+                  <p className="text-sm text-gray-300 dark:text-slate-600">Esperando jugador...</p>
+                </div>
+              ))}
             </div>
-          ))}
+          )}
+          <p className="text-xs text-gray-400 dark:text-slate-500 flex items-center gap-1.5">
+            <FaCoins className="w-3 h-3 text-yellow-500" />
+            {lobby.entryFee.toLocaleString()} entrada · {MODE_LABELS[lobby.mode]}
+          </p>
         </div>
-      )}
-
-      {/* Status message */}
-      <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-blue-50 dark:bg-blue-900/10 border border-blue-200 dark:border-blue-800/40">
-        <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse shrink-0" />
-        <p className="text-sm text-blue-700 dark:text-blue-300">
-          {filledSlots >= totalSlots
-            ? '¡Lobby completo! Iniciando partida...'
-            : lobby.mode === 'PREMADE_5V5'
-            ? 'Esperando que el equipo rival se una...'
-            : `Esperando jugadores (${totalSlots - filledSlots} lugar${totalSlots - filledSlots !== 1 ? 'es' : ''} disponible${totalSlots - filledSlots !== 1 ? 's' : ''})`
-          }
-        </p>
-      </div>
-
-      {/* Leave button */}
-      {!lobby.isQuickPlay || isCreator ? (
-        <button
-          onClick={onLeave}
-          disabled={isLeaving}
-          className="btn-secondary text-sm w-full border-red-300 dark:border-red-800 text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 disabled:opacity-50"
-        >
-          {isLeaving ? 'Saliendo...' : 'Salir del lobby'}
-        </button>
-      ) : (
-        <button
-          onClick={onLeave}
-          disabled={isLeaving}
-          className="btn-secondary text-sm w-full disabled:opacity-50"
-        >
-          {isLeaving ? 'Saliendo...' : 'Salir del lobby'}
-        </button>
       )}
     </div>
   )
@@ -1455,7 +1429,7 @@ export function MatchmakingPage() {
         />
       )}
 
-      {/* In-lobby view */}
+      {/* In-lobby banner — always visible while in lobby */}
       {!hasActiveMatch && inLobby && myLobby && (
         <InLobbyView
           lobby={myLobby}
@@ -1465,8 +1439,8 @@ export function MatchmakingPage() {
         />
       )}
 
-      {/* Lobby browser — only shown when not in a lobby/match */}
-      {!hasActiveMatch && !inLobby && (
+      {/* Lobby browser */}
+      {!hasActiveMatch && (
         <div className="space-y-5">
           {/* Player info strip */}
           <div className="flex flex-wrap items-center gap-3 text-xs">

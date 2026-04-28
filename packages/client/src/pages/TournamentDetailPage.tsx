@@ -18,7 +18,6 @@ const BRACKET_LABELS: Record<string, string> = {
 const TOURNAMENT_FORMAT_LABELS: Record<string, string> = {
   DRAFT: 'Draft',
   PREMADE: 'Premade',
-  SOLO: 'Solo',
 }
 
 export function TournamentDetailPage() {
@@ -104,7 +103,6 @@ export function TournamentDetailPage() {
   if (!tournament) return <div className="text-slate-400">Torneo no encontrado.</div>
 
   const isPremade = tournament.format === 'PREMADE'
-  const isSolo    = tournament.format === 'SOLO'
   const isRegistered = !!tournament.myRegistration
   const isWaitlisted = tournament.myRegistration?.status === 'WAITLISTED'
   const isConfirmed = tournament.myRegistration?.status === 'CONFIRMED'
@@ -143,7 +141,7 @@ export function TournamentDetailPage() {
         <div className="shrink-0 flex gap-2">
           {tournament.status === 'DRAFT' && (
             <Link to={`/tournaments/${id}/draft`} className="btn-primary">
-              {isPremade || isSolo ? 'Configuración de zonas' : 'Sala de Draft'}
+              {isPremade ? 'Configuración de zonas' : 'Sala de Draft'}
             </Link>
           )}
           {(tournament.status === 'ONGOING' || tournament.status === 'COMPLETED') && (
@@ -648,7 +646,6 @@ function AdminPanel({ tournamentId, tournament }: { tournamentId: string; tourna
 
   const canEdit = tournament.status === 'UPCOMING' || tournament.status === 'REGISTRATION_OPEN'
   const isPremade = editForm.format === 'PREMADE'
-  const isSolo    = editForm.format === 'SOLO'
 
   function handleEditSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -682,7 +679,7 @@ function AdminPanel({ tournamentId, tournament }: { tournamentId: string; tourna
         )}
         {tournament.status === 'REGISTRATION_OPEN' && (
           <Link to={`/tournaments/${tournamentId}/draft`} className="btn-primary text-sm">
-            {tournament.format === 'PREMADE' || tournament.format === 'SOLO' ? 'Configurar zonas' : 'Ir al Draft'}
+            {tournament.format === 'PREMADE' ? 'Configurar zonas' : 'Ir al Draft'}
           </Link>
         )}
         {tournament.status === 'ONGOING' && (
@@ -761,7 +758,6 @@ function AdminPanel({ tournamentId, tournament }: { tournamentId: string; tourna
               >
                 <option value="DRAFT">Draft</option>
                 <option value="PREMADE">Premade</option>
-                <option value="SOLO">Solo</option>
               </select>
             </div>
 
@@ -781,7 +777,7 @@ function AdminPanel({ tournamentId, tournament }: { tournamentId: string; tourna
             {/* Min */}
             <div>
               <label className="block text-xs text-zinc-400 mb-1">
-                {isPremade ? 'Mín. equipos' : isSolo ? 'Mín. participantes' : 'Mín. jugadores'}
+                {isPremade ? 'Mín. equipos' : 'Mín. jugadores'}
               </label>
               <input
                 type="number"
@@ -795,7 +791,7 @@ function AdminPanel({ tournamentId, tournament }: { tournamentId: string; tourna
             {/* Max */}
             <div>
               <label className="block text-xs text-zinc-400 mb-1">
-                {isPremade ? 'Máx. equipos' : isSolo ? 'Máx. participantes' : 'Máx. jugadores'}
+                {isPremade ? 'Máx. equipos' : 'Máx. jugadores'}
               </label>
               <input
                 type="number"

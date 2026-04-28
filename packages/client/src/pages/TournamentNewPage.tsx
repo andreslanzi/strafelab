@@ -16,7 +16,6 @@ export function TournamentNewPage() {
     trophyImageUrl: '',
     format: 'DRAFT' as TournamentFormat,
     type: 'GROUP_STAGE' as TournamentType,
-    elimStyle: 'SINGLE' as 'SINGLE' | 'DOUBLE',
     minPlayers: 10,
     maxPlayers: 20,
     coinsWinner: 1000,
@@ -49,11 +48,8 @@ export function TournamentNewPage() {
     setForm(f => ({
       ...f,
       format: newFormat,
-      // SOLO: always direct single elimination, sensible player counts
-      type: newFormat === 'SOLO' ? 'DIRECT_ELIMINATION' : f.type,
-      elimStyle: newFormat === 'SOLO' ? 'SINGLE' : f.elimStyle,
-      minPlayers: newFormat === 'PREMADE' ? 4 : newFormat === 'SOLO' ? 4 : 10,
-      maxPlayers: newFormat === 'PREMADE' ? 8 : newFormat === 'SOLO' ? 16 : 20,
+      minPlayers: newFormat === 'PREMADE' ? 4 : 10,
+      maxPlayers: newFormat === 'PREMADE' ? 8 : 20,
     }))
   }
 
@@ -67,10 +63,8 @@ export function TournamentNewPage() {
   }
 
   const isSwiss = form.type === 'SWISS'
-  const isDirectElim = form.type === 'DIRECT_ELIMINATION'
   const isPremade = form.format === 'PREMADE'
-  const isSolo = form.format === 'SOLO'
-  const playerLabel = isPremade ? 'equipos' : isSolo ? 'participantes' : 'jugadores'
+  const playerLabel = isPremade ? 'equipos' : 'jugadores'
 
   return (
     <div className="max-w-xl space-y-6">
@@ -105,41 +99,22 @@ export function TournamentNewPage() {
           )}
         </Field>
 
-        {/* 1. Formato del torneo (DRAFT / PREMADE / SOLO) — siempre visible */}
+        {/* 1. Formato del torneo */}
         <Field label="Formato del torneo">
           <select className="input" value={form.format} onChange={e => handleFormatChange(e.target.value as TournamentFormat)}>
             <option value="DRAFT">Draft (snake draft)</option>
             <option value="PREMADE">Premade (equipos armados)</option>
-            <option value="SOLO">Solo (jugadores individuales)</option>
           </select>
         </Field>
 
-        {/* 2. Tipo de bracket — oculto para SOLO (siempre eliminación directa) */}
-        {!isSolo && (
-          <Field label="Tipo de bracket">
-            <select className="input" value={form.type} onChange={e => handleTypeChange(e.target.value as TournamentType)}>
-              <option value="GROUP_STAGE">Fase de grupos + Playoff</option>
-              <option value="DIRECT_ELIMINATION">Eliminación directa</option>
-              <option value="SWISS">Swiss System (formato CS2 Major)</option>
-            </select>
-          </Field>
-        )}
-
-        {isSolo && (
-          <div className="text-xs text-slate-500 bg-slate-800/50 rounded-lg px-3 py-2">
-            ℹ️ Los torneos Solo usan siempre eliminación directa.
-          </div>
-        )}
-
-        {/* 3. Estilo de eliminación — solo para DIRECT_ELIMINATION (no SOLO) */}
-        {isDirectElim && !isSolo && (
-          <Field label="Estilo de eliminación">
-            <select className="input" value={form.elimStyle} onChange={e => set('elimStyle', e.target.value)}>
-              <option value="SINGLE">Simple (single elimination)</option>
-              <option value="DOUBLE">Doble (double elimination)</option>
-            </select>
-          </Field>
-        )}
+        {/* 2. Tipo de bracket */}
+        <Field label="Tipo de bracket">
+          <select className="input" value={form.type} onChange={e => handleTypeChange(e.target.value as TournamentType)}>
+            <option value="GROUP_STAGE">Fase de grupos + Playoff</option>
+            <option value="DIRECT_ELIMINATION">Eliminación directa</option>
+            <option value="SWISS">Swiss System (formato CS2 Major)</option>
+          </select>
+        </Field>
 
         {isSwiss && (
           <div className="card border-brand-500/30 bg-brand-500/5 text-sm space-y-1">

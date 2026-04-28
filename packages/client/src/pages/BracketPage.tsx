@@ -4,7 +4,6 @@ import { useState } from 'react'
 import { api } from '../lib/api'
 import { useAuth } from '../hooks/useAuth'
 import { SwissBracketView } from '../components/SwissBracketView'
-import { BracketTree } from '../components/BracketTree'
 import type { Match, ZoneStanding, TournamentPlayerStat, Tournament } from '@drxft/shared'
 
 const PHASE_LABELS: Record<string, string> = {
@@ -12,9 +11,6 @@ const PHASE_LABELS: Record<string, string> = {
   ELIMINATION: 'Eliminatorias',
   SEMI_FINAL: 'Semifinales',
   FINAL: 'Final',
-  UPPER: 'Bracket Superior',
-  LOWER: 'Bracket Inferior',
-  GRAND_FINAL: 'Gran Final',
 }
 
 export function BracketPage() {
@@ -29,7 +25,6 @@ export function BracketPage() {
   })
 
   const isSwiss = tournament?.type === 'SWISS'
-  const isDoubleElim = tournament?.elimStyle === 'DOUBLE'
   const isAdmin = !!user?.isAdmin
 
   const { data: matches = [], isLoading } = useQuery<Match[]>({
@@ -124,12 +119,12 @@ export function BracketPage() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">{isDoubleElim ? 'Doble Eliminación' : 'Playoffs'}</h1>
+        <h1 className="text-2xl font-bold">Playoffs</h1>
         <div className="flex rounded-lg overflow-hidden border border-gray-200 dark:border-slate-700">
           {(['bracket', 'stats'] as const).map(t => (
             <button key={t} onClick={() => setActiveTab(t)}
               className={`px-4 py-2 text-sm transition-colors ${activeTab === t ? 'bg-brand-600 text-white' : 'text-gray-500 dark:text-slate-400 hover:text-gray-900 dark:hover:text-slate-100'}`}>
-              {t === 'bracket' ? (isDoubleElim ? 'Bracket' : 'Playoffs') : 'Estadísticas'}
+              {t === 'bracket' ? 'Playoffs' : 'Estadísticas'}
             </button>
           ))}
         </div>
@@ -204,150 +199,34 @@ export function BracketPage() {
         </section>
       )}
 
-      {/* Double-elimination bracket (flat list view) */}
-      {isDoubleElim && (
-        <DoubleEliminationView
-          matches={matches}
-          isAdmin={user?.isAdmin ?? false}
-          onResultSaved={() => {
-            queryClient.invalidateQueries({ queryKey: ['matches', tournamentId] })
-            queryClient.invalidateQueries({ queryKey: ['player-stats', tournamentId] })
-          }}
-        />
-      )}
-
-      {/* Single-elimination visual bracket */}
-      {!isDoubleElim && playoffMatches.length > 0 && (
-        <>
-          {/* Visual tree — for matches that have bracketRound (direct elimination) */}
-          <BracketTree
-            matches={playoffMatches}
-            isAdmin={user?.isAdmin ?? false}
-            onResultSaved={() => {
-              queryClient.invalidateQueries({ queryKey: ['matches', tournamentId] })
-              queryClient.invalidateQueries({ queryKey: ['player-stats', tournamentId] })
-            }}
-          />
-
-          {/* Flat list fallback — for group-stage playoffs (bracketRound=null) */}
-          {playoffMatches.some(m => m.bracketRound == null && m.team1Id !== m.team2Id) && (
-            <section className="space-y-3">
-              <h2 className="text-lg font-semibold text-slate-300">Playoffs</h2>
-              {(['ELIMINATION', 'SEMI_FINAL', 'FINAL'] as const).map(phase => {
-                const phaseMatches = playoffMatches.filter(
-                  m => m.phase === phase && m.bracketRound == null && m.team1Id !== m.team2Id
-                )
-                if (!phaseMatches.length) return null
-                return (
-                  <div key={phase} className="space-y-2">
-                    <h3 className="text-sm text-slate-400 font-medium">{PHASE_LABELS[phase]}</h3>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      {phaseMatches.map(match => (
-                        <MatchCard key={match.id} match={match} isAdmin={user?.isAdmin ?? false}
-                          onResultSaved={() => {
-                            queryClient.invalidateQueries({ queryKey: ['matches', tournamentId] })
-                            queryClient.invalidateQueries({ queryKey: ['player-stats', tournamentId] })
-                          }}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                )
-              })}
-            </section>
-          )}
-        </>
+      {/* Playoffs — flat list by phase */}
+      {playoffMatches.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="text-lg font-semibold text-slate-300">Playoffs</h2>
+          {(['ELIMINATION', 'SEMI_FINAL', 'FINAL'] as const).map(phase => {
+            const phaseMatches = playoffMatches.filter(
+              m => m.phase === phase && m.team1Id !== m.team2Id
+            )
+            if (!phaseMatches.length) return null
+            return (
+              <div key={phase} className="space-y-2">
+                <h3 className="text-sm text-slate-400 font-medium">{PHASE_LABELS[phase]}</h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {phaseMatches.map(match => (
+                    <MatchCard key={match.id} match={match} isAdmin={user?.isAdmin ?? false}
+                      onResultSaved={() => {
+                        queryClient.invalidateQueries({ queryKey: ['matches', tournamentId] })
+                        queryClient.invalidateQueries({ queryKey: ['player-stats', tournamentId] })
+                      }}
+                    />
+                  ))}
+                </div>
+              </div>
+            )
+          })}
+        </section>
       )}
       </>}
-    </div>
-  )
-}
-
-// ─── DoubleEliminationView ────────────────────────────────────────────────────
-
-function DoubleEliminationView({
-  matches, isAdmin, onResultSaved,
-}: {
-  matches: Match[]
-  isAdmin: boolean
-  onResultSaved: () => void
-}) {
-  const [activeDE, setActiveDE] = useState<'upper' | 'lower' | 'final'>('upper')
-
-  const upperMatches = matches.filter(m => m.phase === 'UPPER')
-  const lowerMatches = matches.filter(m => m.phase === 'LOWER')
-  const grandFinal   = matches.find(m => m.phase === 'GRAND_FINAL')
-
-  const hasAny = upperMatches.length > 0 || lowerMatches.length > 0 || !!grandFinal
-  if (!hasAny) return null
-
-  const tabs = [
-    { key: 'upper' as const, label: '🏅 Upper', count: upperMatches.filter(m => m.team1Id !== m.team2Id).length },
-    { key: 'lower' as const, label: '⬇️ Lower', count: lowerMatches.filter(m => m.team1Id !== m.team2Id).length },
-    { key: 'final' as const, label: '🏆 Gran Final', count: grandFinal ? 1 : 0 },
-  ].filter(t => t.count > 0)
-
-  return (
-    <div className="space-y-4">
-      {/* Tab bar */}
-      <div className="flex gap-1 bg-slate-100 dark:bg-slate-900 rounded-lg p-1 w-fit
-                      border border-slate-200 dark:border-slate-800">
-        {tabs.map(tab => (
-          <button
-            key={tab.key}
-            onClick={() => setActiveDE(tab.key)}
-            className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${
-              activeDE === tab.key
-                ? 'bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100 shadow-sm'
-                : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
-            }`}
-          >
-            {tab.label}
-            <span className={`ml-1.5 text-xs px-1.5 py-0.5 rounded-full ${
-              activeDE === tab.key
-                ? 'bg-slate-100 dark:bg-slate-600 text-slate-600 dark:text-slate-300'
-                : 'bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-600'
-            }`}>
-              {tab.count}
-            </span>
-          </button>
-        ))}
-      </div>
-
-      {/* Upper Bracket — full tree with future-round placeholders */}
-      {activeDE === 'upper' && (
-        <BracketTree
-          matches={matches}
-          phases={['UPPER']}
-          isAdmin={isAdmin}
-          onResultSaved={onResultSaved}
-          projectFuture={true}
-        />
-      )}
-
-      {/* Lower Bracket — tree of existing rounds only (structure is irregular) */}
-      {activeDE === 'lower' && (
-        <BracketTree
-          matches={matches}
-          phases={['LOWER']}
-          isAdmin={isAdmin}
-          onResultSaved={onResultSaved}
-          projectFuture={false}
-        />
-      )}
-
-      {/* Grand Final */}
-      {activeDE === 'final' && grandFinal && (
-        <div className="space-y-3">
-          <span className="text-xs text-yellow-600/80 bg-yellow-900/30 px-2 py-0.5 rounded-full
-                           border border-yellow-800/30 inline-block">
-            Upper winner vs Lower winner
-          </span>
-          <div className="max-w-sm">
-            <MatchCard match={grandFinal} isAdmin={isAdmin} onResultSaved={onResultSaved} />
-          </div>
-        </div>
-      )}
     </div>
   )
 }
