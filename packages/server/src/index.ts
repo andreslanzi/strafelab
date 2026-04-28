@@ -79,7 +79,9 @@ app.use('/api/marketplace', marketplaceRouter)
 if (isProd) {
   const clientDist = path.join(__dirname, '../../client/dist')
   // Static assets (JS/CSS have hashed filenames) — cache aggressively
-  app.use(express.static(clientDist, { maxAge: '1y', immutable: true }))
+  // index: false prevents express.static from serving index.html directly
+  // (so it falls through to the catch-all below, which sets no-cache headers)
+  app.use(express.static(clientDist, { maxAge: '1y', immutable: true, index: false }))
   // index.html — never cache so users always get the latest deploy
   app.get('*', (_req, res) => {
     res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate')
