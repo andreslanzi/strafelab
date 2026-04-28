@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
 import { useAuth } from '../hooks/useAuth'
@@ -998,100 +999,27 @@ function MatchCompletedBanner({
   )
 }
 
-// ── History ───────────────────────────────────────────────────────────────────
+// ── History shortcut (replaced by /wallet page) ───────────────────────────────
 
-function MatchHistory({ userId }: { userId: string }) {
-  const [open, setOpen] = useState(false)
-  const { data: history = [] } = useQuery({
-    queryKey: ['matchmaking-history'],
-    queryFn: () => api.get('/matchmaking/matches/history').then(r => r.data),
-    enabled: open,
-  })
-
+function HistoryShortcut() {
   return (
-    <div className="card space-y-2">
-      <button onClick={() => setOpen(o => !o)} className="w-full flex items-center justify-between text-left">
-        <h2 className="font-semibold text-gray-700 dark:text-slate-200 text-sm uppercase tracking-wider">Historial</h2>
-        <span className="text-gray-400 dark:text-slate-500 text-xs">{open ? '▲' : '▼'}</span>
-      </button>
-      {open && (
-        history.length === 0 ? (
-          <p className="text-center py-4 text-gray-400 dark:text-slate-500 text-sm">No hay partidas registradas aún.</p>
-        ) : (
-          <div className="space-y-2">
-            {history.map((m: any) => {
-              const myTeam = m.participants.find((p: any) => p.userId === userId)?.team
-              const isWinner = m.winnerTeam === myTeam
-              const prizePerWinner = myTeam ? Math.floor(m.prizePool / (m.participants.length / 2)) : 0
-              return (
-                <div key={m.id} className="flex items-center justify-between px-3 py-2 rounded-lg bg-gray-50 dark:bg-slate-800 text-sm">
-                  <div>
-                    <span className="text-gray-700 dark:text-slate-300">{MODE_LABELS[m.mode as QueueMode]}</span>
-                  </div>
-                  <div className="text-right">
-                    {m.status === 'COMPLETED' ? (
-                      <span className={isWinner ? 'text-green-600 dark:text-green-400 font-bold' : 'text-red-500 dark:text-red-400'}>
-                        {isWinner ? `+${prizePerWinner.toLocaleString()}` : `-${m.entryFee.toLocaleString()}`} coins
-                      </span>
-                    ) : (
-                      <span className="text-gray-400 dark:text-slate-500">Cancelada</span>
-                    )}
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-        )
-      )}
-    </div>
-  )
-}
-
-// ── Coin History ──────────────────────────────────────────────────────────────
-
-function CoinHistory() {
-  const [open, setOpen] = useState(false)
-  const { data: txs = [], isLoading } = useQuery({
-    queryKey: ['coin-history'],
-    queryFn: () => api.get('/matchmaking/coins/history').then(r => r.data),
-    enabled: open,
-  })
-
-  return (
-    <div className="card space-y-3">
-      <button onClick={() => setOpen(o => !o)} className="w-full flex items-center justify-between text-left">
-        <h2 className="font-semibold text-gray-700 dark:text-slate-200 text-sm uppercase tracking-wider">Balance de monedas</h2>
-        <span className="text-gray-400 dark:text-slate-500 text-xs">{open ? '▲' : '▼'}</span>
-      </button>
-      {open && (isLoading ? (
-        <p className="text-gray-400 dark:text-slate-500 text-sm text-center py-4">Cargando...</p>
-      ) : txs.length === 0 ? (
-        <p className="text-gray-400 dark:text-slate-500 text-sm text-center py-4">Sin movimientos registrados aún.</p>
-      ) : (
-        <div className="space-y-1">
-          {txs.map((tx: any) => {
-            const isPositive = tx.amount > 0
-            const date = new Date(tx.createdAt)
-            const dateStr = date.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: '2-digit' })
-            const timeStr = date.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })
-            return (
-              <div key={tx.id} className="flex items-center justify-between px-3 py-2.5 rounded-lg bg-gray-50 dark:bg-slate-800/60 gap-3">
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm text-gray-800 dark:text-slate-200 truncate">{tx.description || tx.type}</p>
-                  <p className="text-xs text-gray-400 dark:text-slate-500 mt-0.5">{dateStr} · {timeStr}</p>
-                </div>
-                <div className="text-right shrink-0 space-y-0.5">
-                  <p className={`text-sm font-bold tabular-nums ${isPositive ? 'text-green-600 dark:text-green-400' : 'text-red-500 dark:text-red-400'}`}>
-                    {isPositive ? '+' : ''}{tx.amount.toLocaleString()}
-                  </p>
-                  <p className="text-xs text-gray-400 dark:text-slate-500 tabular-nums">{tx.balance.toLocaleString()} coins</p>
-                </div>
-              </div>
-            )
-          })}
+    <Link
+      to="/wallet"
+      className="card flex items-center justify-between gap-3 hover:bg-gray-50 dark:hover:bg-slate-800/60 transition-colors group"
+    >
+      <div className="flex items-center gap-3">
+        <div className="w-9 h-9 rounded-xl bg-yellow-50 dark:bg-yellow-500/10 border border-yellow-200 dark:border-yellow-500/20 flex items-center justify-center shrink-0">
+          <FaCoins className="w-4 h-4 text-yellow-500" />
         </div>
-      ))}
-    </div>
+        <div>
+          <p className="text-sm font-semibold text-gray-800 dark:text-slate-200">Historial de coins</p>
+          <p className="text-xs text-gray-400 dark:text-slate-500">Partidas, pagos y movimientos</p>
+        </div>
+      </div>
+      <svg className="w-4 h-4 text-gray-400 dark:text-slate-500 group-hover:text-gray-600 dark:group-hover:text-slate-300 transition-colors shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+      </svg>
+    </Link>
   )
 }
 
@@ -1748,8 +1676,7 @@ export function MatchmakingPage() {
       )}
 
       {/* History */}
-      <MatchHistory userId={user.id} />
-      <CoinHistory />
+      <HistoryShortcut />
 
       {/* Admin test panel */}
       {user?.isAdmin && <AdminTestPanel />}

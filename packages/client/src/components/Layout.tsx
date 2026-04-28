@@ -188,6 +188,17 @@ export function Layout() {
                       Mi perfil
                     </Link>
 
+                    <Link
+                      to="/wallet"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-gray-700 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-800 transition-colors"
+                    >
+                      <svg className="w-4 h-4 shrink-0 text-gray-400 dark:text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <rect x="2" y="7" width="20" height="14" rx="2" /><path d="M16 3H8a2 2 0 0 0-2 2v2h12V5a2 2 0 0 0-2-2z" /><circle cx="16" cy="14" r="1.5" fill="currentColor" stroke="none" />
+                      </svg>
+                      Historial de coins
+                    </Link>
+
                     <div className="h-px bg-gray-100 dark:bg-slate-800 my-1" />
 
                     <button
@@ -295,12 +306,21 @@ export function Layout() {
                     <p className="text-sm font-semibold text-gray-800 dark:text-slate-200 truncate">{user.steamUsername}</p>
                     <p className="text-xs text-gray-400 dark:text-slate-500">Ver perfil</p>
                   </div>
-                  <Link
-                    to="/profile"
-                    className="ml-auto text-xs px-3 py-1.5 rounded-lg bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-slate-400 hover:bg-gray-200 dark:hover:bg-slate-700 transition-colors shrink-0"
-                  >
-                    Perfil
-                  </Link>
+                  <div className="ml-auto flex items-center gap-2 shrink-0">
+                    <Link
+                      to="/profile"
+                      className="text-xs px-3 py-1.5 rounded-lg bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-slate-400 hover:bg-gray-200 dark:hover:bg-slate-700 transition-colors"
+                    >
+                      Perfil
+                    </Link>
+                    <Link
+                      to="/wallet"
+                      className="text-xs px-3 py-1.5 rounded-lg bg-yellow-50 dark:bg-yellow-500/10 text-yellow-700 dark:text-yellow-400 border border-yellow-200 dark:border-yellow-500/20 hover:bg-yellow-100 dark:hover:bg-yellow-500/20 transition-colors flex items-center gap-1"
+                    >
+                      <FaCoins className="w-3 h-3 shrink-0" />
+                      Historial
+                    </Link>
+                  </div>
                 </div>
 
                 <div className="h-px bg-gray-100 dark:bg-slate-800 mx-4" />

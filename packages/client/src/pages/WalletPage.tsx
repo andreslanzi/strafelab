@@ -1,0 +1,329 @@
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { api } from '../lib/api'
+import { useAuth } from '../hooks/useAuth'
+import { SteamLoginButton } from '../components/SteamLoginButton'
+import { FaCoins } from 'react-icons/fa6'
+import { MODE_LABELS, type QueueMode } from '@drxft/shared'
+
+// ── Types ─────────────────────────────────────────────────────────────────────
+
+type TxType =
+  | 'MATCH_ENTRY'
+  | 'MATCH_WIN'
+  | 'MATCH_REFUND'
+  | 'MATCH_ABANDON_PENALTY'
+  | 'ADMIN_ADJUSTMENT'
+  | 'PAYMENT'
+  | 'MARKETPLACE_PURCHASE'
+  | 'MARKETPLACE_REFUND'
+
+interface CoinTx {
+  id: string
+  type: TxType
+  amount: number
+  balance: number
+  description: string
+  matchId: string | null
+  createdAt: string
+  match?: { faceitMatchId: string | null; mode: string | null } | null
+}
+
+// ── Config ────────────────────────────────────────────────────────────────────
+
+const TX_CONFIG: Record<TxType, { label: string; icon: string; color: string; bg: string; border: string }> = {
+  MATCH_WIN:             { label: 'Victoria',      icon: '🏆', color: 'text-green-600 dark:text-green-400',   bg: 'bg-green-50 dark:bg-green-900/20',   border: 'border-green-200 dark:border-green-800/40' },
+  MATCH_ENTRY:           { label: 'Entrada',        icon: '🎮', color: 'text-blue-600 dark:text-blue-400',     bg: 'bg-blue-50 dark:bg-blue-900/20',     border: 'border-blue-200 dark:border-blue-800/40' },
+  MATCH_REFUND:          { label: 'Reembolso',      icon: '↩️', color: 'text-sky-600 dark:text-sky-400',       bg: 'bg-sky-50 dark:bg-sky-900/20',       border: 'border-sky-200 dark:border-sky-800/40' },
+  MATCH_ABANDON_PENALTY: { label: 'Abandono',       icon: '🚪', color: 'text-orange-600 dark:text-orange-400', bg: 'bg-orange-50 dark:bg-orange-900/20', border: 'border-orange-200 dark:border-orange-800/40' },
+  ADMIN_ADJUSTMENT:      { label: 'Ajuste',         icon: '⚙️', color: 'text-gray-500 dark:text-slate-400',    bg: 'bg-gray-50 dark:bg-slate-800/40',    border: 'border-gray-200 dark:border-slate-700' },
+  PAYMENT:               { label: 'Compra',         icon: '💳', color: 'text-brand-600 dark:text-brand-400',   bg: 'bg-brand-50 dark:bg-brand-900/20',   border: 'border-brand-200 dark:border-brand-800/40' },
+  MARKETPLACE_PURCHASE:  { label: 'Marketplace',    icon: '🛒', color: 'text-purple-600 dark:text-purple-400', bg: 'bg-purple-50 dark:bg-purple-900/20', border: 'border-purple-200 dark:border-purple-800/40' },
+  MARKETPLACE_REFUND:    { label: 'Dev. Marketplace', icon: '↩️', color: 'text-purple-500 dark:text-purple-400', bg: 'bg-purple-50 dark:bg-purple-900/20', border: 'border-purple-200 dark:border-purple-800/40' },
+}
+
+const MATCH_TYPES: TxType[] = ['MATCH_WIN', 'MATCH_ENTRY', 'MATCH_REFUND', 'MATCH_ABANDON_PENALTY']
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+function formatDate(iso: string) {
+  const d = new Date(iso)
+  return d.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: '2-digit' })
+}
+
+function formatTime(iso: string) {
+  return new Date(iso).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })
+}
+
+// ── Single row ────────────────────────────────────────────────────────────────
+
+function TxRow({ tx }: { tx: CoinTx }) {
+  const cfg = TX_CONFIG[tx.type] ?? TX_CONFIG.ADMIN_ADJUSTMENT
+  const isMatch  = MATCH_TYPES.includes(tx.type)
+  const modeLabel = tx.match?.mode ? (MODE_LABELS[tx.match.mode as QueueMode] ?? tx.match.mode) : null
+  const faceitUrl = tx.match?.faceitMatchId
+    ? `https://www.faceit.com/en/cs2/room/${tx.match.faceitMatchId}`
+    : null
+
+  return (
+    <tr className="border-b border-gray-100 dark:border-slate-800 hover:bg-gray-50/60 dark:hover:bg-slate-800/30 transition-colors group">
+      {/* Date */}
+      <td className="px-4 py-3 whitespace-nowrap">
+        <p className="text-xs font-medium text-gray-700 dark:text-slate-300">{formatDate(tx.createdAt)}</p>
+        <p className="text-[11px] text-gray-400 dark:text-slate-500">{formatTime(tx.createdAt)}</p>
+      </td>
+
+      {/* Type badge */}
+      <td className="px-3 py-3 whitespace-nowrap">
+        <span className={`inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full border ${cfg.bg} ${cfg.color} ${cfg.border}`}>
+          <span className="text-xs leading-none">{cfg.icon}</span>
+          {cfg.label}
+        </span>
+      </td>
+
+      {/* Description + context */}
+      <td className="px-3 py-3 min-w-0">
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="text-sm text-gray-700 dark:text-slate-300 truncate max-w-[200px]" title={tx.description}>
+            {tx.description}
+          </span>
+          {isMatch && modeLabel && (
+            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 shrink-0">
+              {modeLabel}
+            </span>
+          )}
+          {faceitUrl && (
+            <a
+              href={faceitUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="shrink-0 inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-orange-50 dark:bg-orange-900/20 text-orange-600 dark:text-orange-400 border border-orange-200 dark:border-orange-700/40 hover:bg-orange-100 dark:hover:bg-orange-900/40 transition-colors"
+              title="Ver partida en FACEIT"
+              onClick={e => e.stopPropagation()}
+            >
+              FACEIT
+              <svg className="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+              </svg>
+            </a>
+          )}
+        </div>
+      </td>
+
+      {/* Amount */}
+      <td className="px-3 py-3 whitespace-nowrap text-right">
+        <span className={`text-sm font-bold tabular-nums ${tx.amount > 0 ? 'text-green-600 dark:text-green-400' : 'text-red-500 dark:text-red-400'}`}>
+          {tx.amount > 0 ? '+' : ''}{tx.amount.toLocaleString()}
+        </span>
+      </td>
+
+      {/* Balance after */}
+      <td className="px-4 py-3 whitespace-nowrap text-right">
+        <span className="text-xs tabular-nums text-gray-500 dark:text-slate-400 flex items-center justify-end gap-1">
+          {tx.balance.toLocaleString()}
+          <FaCoins className="w-3 h-3 text-yellow-500 shrink-0" />
+        </span>
+      </td>
+    </tr>
+  )
+}
+
+// ── Mobile card ───────────────────────────────────────────────────────────────
+
+function TxCard({ tx }: { tx: CoinTx }) {
+  const cfg = TX_CONFIG[tx.type] ?? TX_CONFIG.ADMIN_ADJUSTMENT
+  const isMatch  = MATCH_TYPES.includes(tx.type)
+  const modeLabel = tx.match?.mode ? (MODE_LABELS[tx.match.mode as QueueMode] ?? tx.match.mode) : null
+  const faceitUrl = tx.match?.faceitMatchId
+    ? `https://www.faceit.com/en/cs2/room/${tx.match.faceitMatchId}`
+    : null
+
+  return (
+    <div className="flex items-start gap-3 px-4 py-3 border-b border-gray-100 dark:border-slate-800 last:border-0">
+      {/* Icon */}
+      <span className={`mt-0.5 text-base w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${cfg.bg} ${cfg.border} border`}>
+        {cfg.icon}
+      </span>
+
+      {/* Main */}
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-1.5 flex-wrap mb-0.5">
+          <span className={`text-[11px] font-bold ${cfg.color}`}>{cfg.label}</span>
+          {isMatch && modeLabel && (
+            <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
+              {modeLabel}
+            </span>
+          )}
+        </div>
+        <p className="text-xs text-gray-600 dark:text-slate-400 truncate">{tx.description}</p>
+        <div className="flex items-center gap-2 mt-1">
+          <p className="text-[11px] text-gray-400 dark:text-slate-500">
+            {formatDate(tx.createdAt)} {formatTime(tx.createdAt)}
+          </p>
+          {faceitUrl && (
+            <a
+              href={faceitUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-[10px] font-semibold text-orange-500 dark:text-orange-400 hover:underline"
+            >
+              Ver en FACEIT ↗
+            </a>
+          )}
+        </div>
+      </div>
+
+      {/* Amount + balance */}
+      <div className="text-right shrink-0">
+        <p className={`text-sm font-bold tabular-nums ${tx.amount > 0 ? 'text-green-600 dark:text-green-400' : 'text-red-500 dark:text-red-400'}`}>
+          {tx.amount > 0 ? '+' : ''}{tx.amount.toLocaleString()}
+        </p>
+        <p className="text-[11px] text-gray-400 dark:text-slate-500 tabular-nums flex items-center justify-end gap-0.5 mt-0.5">
+          {tx.balance.toLocaleString()} <FaCoins className="w-2.5 h-2.5 text-yellow-500" />
+        </p>
+      </div>
+    </div>
+  )
+}
+
+// ── Filters ───────────────────────────────────────────────────────────────────
+
+type Filter = 'all' | 'matches' | 'payments' | 'marketplace'
+
+const FILTERS: { key: Filter; label: string }[] = [
+  { key: 'all',         label: 'Todo' },
+  { key: 'matches',     label: 'Partidas' },
+  { key: 'payments',    label: 'Compras' },
+  { key: 'marketplace', label: 'Marketplace' },
+]
+
+function applyFilter(txs: CoinTx[], f: Filter): CoinTx[] {
+  if (f === 'all')         return txs
+  if (f === 'matches')     return txs.filter(tx => MATCH_TYPES.includes(tx.type))
+  if (f === 'payments')    return txs.filter(tx => tx.type === 'PAYMENT')
+  if (f === 'marketplace') return txs.filter(tx => tx.type === 'MARKETPLACE_PURCHASE' || tx.type === 'MARKETPLACE_REFUND')
+  return txs
+}
+
+// ── Page ──────────────────────────────────────────────────────────────────────
+
+export function WalletPage() {
+  const { user } = useAuth()
+  const [filter, setFilter] = useState<Filter>('all')
+
+  const { data: txs = [], isLoading } = useQuery<CoinTx[]>({
+    queryKey: ['coin-history'],
+    queryFn: () => api.get('/matchmaking/coins/history').then(r => r.data),
+    enabled: !!user,
+  })
+
+  if (!user) {
+    return (
+      <div className="text-center py-20 space-y-4">
+        <p className="text-gray-500 dark:text-slate-400">Iniciá sesión para ver tu historial.</p>
+        <SteamLoginButton className="btn-primary" />
+      </div>
+    )
+  }
+
+  const filtered = applyFilter(txs, filter)
+
+  // Stats
+  const totalWon  = txs.filter(t => t.type === 'MATCH_WIN').reduce((s, t) => s + t.amount, 0)
+  const totalLost = txs.filter(t => t.type === 'MATCH_ENTRY').reduce((s, t) => s + Math.abs(t.amount), 0)
+  const totalPaid = txs.filter(t => t.type === 'PAYMENT').reduce((s, t) => s + t.amount, 0)
+  const matchCount = new Set(txs.filter(t => t.matchId).map(t => t.matchId)).size
+
+  return (
+    <div className="space-y-6 max-w-4xl mx-auto">
+      {/* Header */}
+      <div>
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-slate-100">Historial de coins</h1>
+        <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">
+          Todos tus movimientos de monedas en un solo lugar.
+        </p>
+      </div>
+
+      {/* Summary cards */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="card text-center py-4 space-y-1">
+          <p className="text-[11px] text-gray-500 dark:text-slate-500 uppercase tracking-wide font-medium">Balance actual</p>
+          <p className="text-xl font-black tabular-nums text-gray-900 dark:text-slate-100 flex items-center justify-center gap-1.5">
+            {(user.coins ?? 0).toLocaleString()} <FaCoins className="w-4 h-4 text-yellow-500" />
+          </p>
+        </div>
+        <div className="card text-center py-4 space-y-1">
+          <p className="text-[11px] text-gray-500 dark:text-slate-500 uppercase tracking-wide font-medium">Ganado (partidas)</p>
+          <p className="text-xl font-black tabular-nums text-green-600 dark:text-green-400">+{totalWon.toLocaleString()}</p>
+        </div>
+        <div className="card text-center py-4 space-y-1">
+          <p className="text-[11px] text-gray-500 dark:text-slate-500 uppercase tracking-wide font-medium">Invertido (entradas)</p>
+          <p className="text-xl font-black tabular-nums text-red-500 dark:text-red-400">-{totalLost.toLocaleString()}</p>
+        </div>
+        <div className="card text-center py-4 space-y-1">
+          <p className="text-[11px] text-gray-500 dark:text-slate-500 uppercase tracking-wide font-medium">Coins comprados</p>
+          <p className="text-xl font-black tabular-nums text-brand-600 dark:text-brand-400">+{totalPaid.toLocaleString()}</p>
+        </div>
+      </div>
+
+      {/* Filter tabs */}
+      <div className="flex items-center gap-1 p-1 rounded-xl bg-gray-100 dark:bg-slate-800 w-fit">
+        {FILTERS.map(f => (
+          <button
+            key={f.key}
+            onClick={() => setFilter(f.key)}
+            className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+              filter === f.key
+                ? 'bg-white dark:bg-slate-700 text-gray-900 dark:text-slate-100 shadow-sm'
+                : 'text-gray-500 dark:text-slate-400 hover:text-gray-700 dark:hover:text-slate-200'
+            }`}
+          >
+            {f.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Table */}
+      <div className="card overflow-hidden p-0">
+        {isLoading ? (
+          <div className="py-16 text-center text-gray-400 dark:text-slate-500 text-sm">Cargando historial...</div>
+        ) : filtered.length === 0 ? (
+          <div className="py-16 text-center text-gray-400 dark:text-slate-500 text-sm">
+            {filter === 'all' ? 'No hay movimientos registrados aún.' : 'No hay movimientos de este tipo.'}
+          </div>
+        ) : (
+          <>
+            {/* Desktop table */}
+            <div className="hidden sm:block overflow-x-auto">
+              <table className="w-full text-left">
+                <thead>
+                  <tr className="border-b border-gray-100 dark:border-slate-800">
+                    <th className="px-4 py-2.5 text-[11px] font-semibold text-gray-400 dark:text-slate-500 uppercase tracking-wide">Fecha</th>
+                    <th className="px-3 py-2.5 text-[11px] font-semibold text-gray-400 dark:text-slate-500 uppercase tracking-wide">Tipo</th>
+                    <th className="px-3 py-2.5 text-[11px] font-semibold text-gray-400 dark:text-slate-500 uppercase tracking-wide">Descripción</th>
+                    <th className="px-3 py-2.5 text-[11px] font-semibold text-gray-400 dark:text-slate-500 uppercase tracking-wide text-right">Coins</th>
+                    <th className="px-4 py-2.5 text-[11px] font-semibold text-gray-400 dark:text-slate-500 uppercase tracking-wide text-right">Balance</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.map(tx => <TxRow key={tx.id} tx={tx} />)}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile card list */}
+            <div className="sm:hidden divide-y divide-gray-100 dark:divide-slate-800">
+              {filtered.map(tx => <TxCard key={tx.id} tx={tx} />)}
+            </div>
+          </>
+        )}
+      </div>
+
+      {txs.length >= 50 && (
+        <p className="text-center text-xs text-gray-400 dark:text-slate-600">
+          Mostrando los últimos 50 movimientos.
+        </p>
+      )}
+    </div>
+  )
+}

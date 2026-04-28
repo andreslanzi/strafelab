@@ -10,6 +10,7 @@ import { ProfilePage } from './pages/ProfilePage'
 import { MatchmakingPage } from './pages/MatchmakingPage'
 import { PaymentResultPage } from './pages/PaymentResultPage'
 import { MarketplacePage } from './pages/MarketplacePage'
+import { WalletPage } from './pages/WalletPage'
 
 export default function App() {
   return (
@@ -25,6 +26,7 @@ export default function App() {
         <Route path="/profile/:steamId" element={<ProfilePage />} />
         <Route path="/matchmaking" element={<MatchmakingPage />} />
         <Route path="/marketplace" element={<MarketplacePage />} />
+        <Route path="/wallet" element={<WalletPage />} />
         <Route path="/payments/result" element={<PaymentResultPage />} />
       </Route>
     </Routes>

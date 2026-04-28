@@ -703,7 +703,7 @@ matchmakingRouter.get('/coins/history', requireAuth, async (req: AuthRequest, re
       description: true,
       matchId: true,
       createdAt: true,
-      match: { select: { faceitMatchId: true } },
+      match: { select: { faceitMatchId: true, mode: true } },
     },
   })
   res.json(transactions)
