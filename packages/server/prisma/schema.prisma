@@ -10,6 +10,7 @@ datasource db {
 enum TournamentFormat {
   DRAFT
   PREMADE
+  SOLO
 }
 
 enum TournamentType {
@@ -43,6 +44,9 @@ enum MatchPhase {
   SEMI_FINAL
   FINAL
   ELIMINATION
+  UPPER
+  LOWER
+  GRAND_FINAL
 }
 
 enum MatchStatus {
@@ -163,6 +167,7 @@ model Tournament {
   swissCurrentRound          Int              @default(0)
   swissFormatRegular         MatchFormat      @default(BO1)
   swissFormatDeciding        MatchFormat      @default(BO3)
+  elimStyle                  String           @default("SINGLE") // "SINGLE" | "DOUBLE"
   status                     TournamentStatus @default(UPCOMING)
   draftStartedAt        DateTime?
   startedAt             DateTime?
@@ -246,6 +251,7 @@ model Match {
   winnerId      String?
   matchOrder    Int
   swissRound    Int?
+  bracketRound  Int?  // for double elimination: round number within upper/lower bracket
   status        MatchStatus @default(PENDING)
   scheduledAt   DateTime?
   completedAt   DateTime?

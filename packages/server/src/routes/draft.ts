@@ -3,7 +3,7 @@ import { prisma } from '../lib/prisma'
 import { requireAuth, requireAdmin, optionalAuth, AuthRequest } from '../middleware/auth'
 import { getDraftState, makePick } from '../services/draft.service'
 import { getSocketServer } from '../socket'
-import { generateBracket, ZoneConfig } from '../services/bracket.service'
+import { generateBracket, ZoneConfig, generateDoubleEliminationFirstRound } from '../services/bracket.service'
 
 export const draftRouter = Router()
 
@@ -164,7 +164,8 @@ draftRouter.post('/:id/draft/setup-and-generate', requireAuth, requireAdmin, asy
   let tournament = await prisma.tournament.findUnique({ where: { id: req.params.id } })
   if (!tournament) return res.status(404).json({ error: 'Tournament not found' })
 
-  let isPremade = tournament.format === 'PREMADE'
+  const isSolo    = tournament.format === 'SOLO'
+  let   isPremade = tournament.format === 'PREMADE' || isSolo
 
   // Premade registrations always include faceitTeamId; draft signups do not.
   // If format was mis-stored but all confirmed players have FACEIT teams, treat as premade.
@@ -230,13 +231,16 @@ draftRouter.post('/:id/draft/setup-and-generate', requireAuth, requireAdmin, asy
       }
 
       // Create one DraftTeam per registration — captain only (no TeamMember entries)
+      // SOLO format: use steamUsername as name; PREMADE: use faceitTeamName
       await prisma.$transaction(
         regs.map((reg, i) =>
           prisma.draftTeam.create({
             data: {
               tournamentId: req.params.id,
               teamNumber: i + 1,
-              name: reg.faceitTeamName ?? `Team ${reg.user.steamUsername}`,
+              name: isSolo
+                ? reg.user.steamUsername
+                : (reg.faceitTeamName ?? `Team ${reg.user.steamUsername}`),
               captainId: reg.user.id,
             },
           })
@@ -292,7 +296,16 @@ draftRouter.post('/:id/draft/setup-and-generate', requireAuth, requireAdmin, asy
       data: { status: 'DRAFT', numZones: zones?.length ?? null, draftStartedAt: new Date() },
     })
 
-    await generateBracket(tournament, zoneConfigs)
+    if ((tournament as any).elimStyle === 'DOUBLE' && tournament.type === 'DIRECT_ELIMINATION') {
+      // Double elimination: generate only the upper bracket first round
+      const allTeams = await prisma.draftTeam.findMany({
+        where: { tournamentId: req.params.id },
+        orderBy: { teamNumber: 'asc' },
+      })
+      await generateDoubleEliminationFirstRound(tournament, allTeams)
+    } else {
+      await generateBracket(tournament, zoneConfigs)
+    }
 
     await prisma.tournament.update({
       where: { id: req.params.id },

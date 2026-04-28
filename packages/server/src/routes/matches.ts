@@ -2,7 +2,7 @@ import { Router, Response } from 'express'
 import { prisma } from '../lib/prisma'
 import { requireAuth, requireAdmin, optionalAuth, AuthRequest } from '../middleware/auth'
 import { getSocketServer } from '../socket'
-import { generatePlayoffMatches, tryGenerateNextSwissRound } from '../services/bracket.service'
+import { generatePlayoffMatches, tryGenerateNextSwissRound, tryAdvanceDoubleElimination } from '../services/bracket.service'
 
 export const matchesRouter = Router()
 
@@ -81,10 +81,14 @@ matchesRouter.put('/:id/result', requireAuth, requireAdmin, async (req: AuthRequ
       await propagateWinnerChange(match.tournamentId, prevWinnerId, winnerId)
     } else if (!prevWinnerId) {
       // First time setting a winner — create downstream matches
-      if (match.phase === 'GROUP')       await tryGeneratePlayoffs(match.tournamentId)
-      if (match.phase === 'SWISS')       await tryGenerateNextSwissRound(match.tournamentId)
-      if (match.phase === 'ELIMINATION') await tryCreateSemifinals(match.tournamentId)
-      if (match.phase === 'SEMI_FINAL')  await tryCreateFinal(match.tournamentId)
+      if (['UPPER', 'LOWER'].includes(match.phase)) {
+        await tryAdvanceDoubleElimination(match.tournamentId)
+      } else {
+        if (match.phase === 'GROUP')       await tryGeneratePlayoffs(match.tournamentId)
+        if (match.phase === 'SWISS')       await tryGenerateNextSwissRound(match.tournamentId)
+        if (match.phase === 'ELIMINATION') await tryCreateSemifinals(match.tournamentId)
+        if (match.phase === 'SEMI_FINAL')  await tryCreateFinal(match.tournamentId)
+      }
     }
     // prevWinnerId === winnerId → same winner, nothing to do
   }
@@ -332,10 +336,14 @@ matchesRouter.post('/:id/faceit-result', requireAuth, requireAdmin, async (req: 
       await propagateWinnerChange(match.tournamentId, prevWinnerId, winnerId)
     } else if (!prevWinnerId) {
       // First time setting a winner — create downstream matches
-      if (match.phase === 'GROUP')       await tryGeneratePlayoffs(match.tournamentId)
-      if (match.phase === 'SWISS')       await tryGenerateNextSwissRound(match.tournamentId)
-      if (match.phase === 'ELIMINATION') await tryCreateSemifinals(match.tournamentId)
-      if (match.phase === 'SEMI_FINAL')  await tryCreateFinal(match.tournamentId)
+      if (['UPPER', 'LOWER'].includes(match.phase)) {
+        await tryAdvanceDoubleElimination(match.tournamentId)
+      } else {
+        if (match.phase === 'GROUP')       await tryGeneratePlayoffs(match.tournamentId)
+        if (match.phase === 'SWISS')       await tryGenerateNextSwissRound(match.tournamentId)
+        if (match.phase === 'ELIMINATION') await tryCreateSemifinals(match.tournamentId)
+        if (match.phase === 'SEMI_FINAL')  await tryCreateFinal(match.tournamentId)
+      }
     }
     // prevWinnerId === winnerId → same winner, nothing to do
   }

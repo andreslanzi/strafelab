@@ -556,3 +556,236 @@ export async function tryGenerateNextSwissRound(tournamentId: string): Promise<v
 
   await generateNextSwissRound(tournament)
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// DOUBLE ELIMINATION BRACKET
+// ─────────────────────────────────────────────────────────────────────────────
+//
+// Structure (N teams, N = power of 2):
+//   Upper bracket: rounds 1..R where R = log2(N), standard seeding
+//   Lower bracket: rounds 1..(2R-2), alternating:
+//     - Odd rounds: pair lower survivors among themselves
+//     - Even rounds: pair lower survivors with upper bracket losers
+//   Grand Final: upper final winner vs lower final winner
+//
+// Teams are created lazily — a match is created only when both participants
+// are known (same approach as single elimination).
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Generate the first round of the upper bracket for a double-elimination tournament. */
+export async function generateDoubleEliminationFirstRound(
+  tournament: { id: string; formatElimination: MatchFormat | null; formatSemiFinal: MatchFormat; formatFinal: MatchFormat },
+  teams: any[],
+): Promise<void> {
+  const n = teams.length
+  if (n < 2) return
+
+  const seedOrder = bracketSeedOrder(n) // 1-indexed positions
+  let size = 1
+  while (size < n) size *= 2
+
+  const format = tournament.formatElimination ?? tournament.formatSemiFinal
+
+  // Map seed position → team (position 0-indexed → teams[i-1])
+  const teamBySeed = (seed: number): any | null => {
+    const idx = seed - 1
+    return idx < n ? teams[idx] : null
+  }
+
+  let matchOrder = 0
+  for (let i = 0; i < seedOrder.length; i += 2) {
+    const t1 = teamBySeed(seedOrder[i])
+    const t2 = teamBySeed(seedOrder[i + 1])
+    if (!t1) continue
+    if (!t2) {
+      // Bye: t1 advances automatically — handled when result triggers, skip for now
+      // (for simplicity, require power-of-2 teams for double elim)
+      continue
+    }
+    await prisma.match.create({
+      data: {
+        tournamentId: tournament.id,
+        phase: 'UPPER',
+        bracketRound: 1,
+        team1Id: t1.id,
+        team2Id: t2.id,
+        format,
+        matchOrder: matchOrder++,
+      },
+    })
+  }
+}
+
+/**
+ * Called after any UPPER or LOWER bracket match result is saved.
+ * Examines the full double-elimination state and creates whatever matches are ready.
+ */
+export async function tryAdvanceDoubleElimination(tournamentId: string): Promise<void> {
+  const tournament = await prisma.tournament.findUnique({ where: { id: tournamentId } })
+  if (!tournament) return
+
+  const allMatches = await prisma.match.findMany({
+    where: { tournamentId, phase: { in: ['UPPER', 'LOWER', 'GRAND_FINAL'] } },
+    orderBy: [{ bracketRound: 'asc' }, { matchOrder: 'asc' }],
+  })
+
+  const upper: DEMatch[] = allMatches.filter(m => m.phase === 'UPPER')
+  const lower: DEMatch[] = allMatches.filter(m => m.phase === 'LOWER')
+  const grandFinal = allMatches.find(m => m.phase === 'GRAND_FINAL')
+
+  const upperByRound = groupByRound(upper)
+  const lowerByRound = groupByRound(lower)
+
+  const maxUpper = upperByRound.size ? Math.max(...upperByRound.keys()) : 0
+  const maxLower = lowerByRound.size ? Math.max(...lowerByRound.keys()) : 0
+
+  const done = (ms: typeof upper) => ms.every(m => m.status === 'COMPLETED' && m.winnerId)
+  const loser = (m: typeof upper[0]) =>
+    m.winnerId === m.team1Id ? m.team2Id : m.team1Id
+
+  const formatFor = (round: number, isLower: boolean) => {
+    if (!isLower && round === maxUpper + 1) return tournament.formatFinal
+    return tournament.formatElimination ?? tournament.formatSemiFinal
+  }
+
+  // ── Try create next upper round ──────────────────────────────────────────
+  if (maxUpper > 0) {
+    const cur = upperByRound.get(maxUpper)!
+    if (done(cur) && cur.length > 1 && !upperByRound.has(maxUpper + 1)) {
+      const winners = cur.map(m => m.winnerId!)
+      const nextRound = maxUpper + 1
+      await createMatchPairs(
+        tournamentId, winners, 'UPPER', nextRound,
+        formatFor(nextRound, false), nextRound * 1000
+      )
+    }
+  }
+
+  // ── Try create lower R1 (from upper R1 losers) ───────────────────────────
+  const ur1 = upperByRound.get(1)
+  if (ur1 && done(ur1) && !lowerByRound.has(1) && ur1.length >= 2) {
+    const losers = ur1.map(loser)
+    await createMatchPairs(
+      tournamentId, losers as string[], 'LOWER', 1,
+      tournament.formatElimination ?? tournament.formatSemiFinal, 10000
+    )
+  }
+
+  // ── Try create even lower rounds (upper loser injections) ────────────────
+  // LR(2k) ← upper R(k+1) losers + LR(2k-1) winners
+  for (let k = 1; k <= 10; k++) {
+    const lrEven = k * 2
+    if (lowerByRound.has(lrEven)) continue
+
+    const upperFeedRound = k + 1
+    const uf = upperByRound.get(upperFeedRound)
+    const lrPrev = lowerByRound.get(lrEven - 1)
+
+    if (!uf || !lrPrev || !done(uf) || !done(lrPrev)) break
+
+    const lrPrevWinners = lrPrev.map(m => m.winnerId!)
+    const upperLosers = uf.map(m => loser(m) as string)
+
+    if (lrPrevWinners.length === 0 || upperLosers.length === 0) break
+
+    // Pair: lrPrevWinners[i] vs upperLosers[i]
+    const matchOrderBase = 20000 + lrEven * 100
+    for (let i = 0; i < Math.min(lrPrevWinners.length, upperLosers.length); i++) {
+      await prisma.match.create({
+        data: {
+          tournamentId,
+          phase: 'LOWER',
+          bracketRound: lrEven,
+          team1Id: lrPrevWinners[i],
+          team2Id: upperLosers[i],
+          format: tournament.formatElimination ?? tournament.formatSemiFinal,
+          matchOrder: matchOrderBase + i,
+        },
+      })
+    }
+    break
+  }
+
+  // ── Try create odd lower rounds (pair lower survivors) ───────────────────
+  // LR(2k+1) ← LR(2k) winners
+  for (let k = 1; k <= 10; k++) {
+    const lrOdd = k * 2 + 1
+    if (lowerByRound.has(lrOdd)) continue
+
+    const lrPrev = lowerByRound.get(lrOdd - 1)
+    if (!lrPrev || !done(lrPrev) || lrPrev.length < 2) break
+
+    const winners = lrPrev.map(m => m.winnerId!)
+    await createMatchPairs(
+      tournamentId, winners, 'LOWER', lrOdd,
+      tournament.formatElimination ?? tournament.formatSemiFinal, 30000 + lrOdd * 100
+    )
+    break
+  }
+
+  // ── Try create Grand Final ────────────────────────────────────────────────
+  if (!grandFinal) {
+    const upperFinal = upperByRound.get(maxUpper)
+    const lowerFinal = lowerByRound.get(maxLower)
+
+    if (
+      upperFinal?.length === 1 && done(upperFinal) &&
+      lowerFinal?.length === 1 && done(lowerFinal)
+    ) {
+      await prisma.match.create({
+        data: {
+          tournamentId,
+          phase: 'GRAND_FINAL',
+          bracketRound: 9999,
+          team1Id: upperFinal[0].winnerId!,
+          team2Id: lowerFinal[0].winnerId!,
+          format: tournament.formatFinal,
+          matchOrder: 99999,
+        },
+      })
+    }
+  }
+}
+
+type DEMatch = {
+  id: string
+  phase: string
+  bracketRound: number | null
+  status: string
+  winnerId: string | null
+  team1Id: string
+  team2Id: string
+}
+
+function groupByRound(matches: DEMatch[]) {
+  const map = new Map<number, DEMatch[]>()
+  for (const m of matches) {
+    const r = m.bracketRound ?? 1
+    if (!map.has(r)) map.set(r, [])
+    map.get(r)!.push(m)
+  }
+  return map
+}
+
+async function createMatchPairs(
+  tournamentId: string,
+  teams: string[],
+  phase: 'UPPER' | 'LOWER',
+  bracketRound: number,
+  format: MatchFormat,
+  matchOrderBase: number,
+): Promise<void> {
+  for (let i = 0; i + 1 < teams.length; i += 2) {
+    await prisma.match.create({
+      data: {
+        tournamentId,
+        phase,
+        bracketRound,
+        team1Id: teams[i],
+        team2Id: teams[i + 1],
+        format,
+        matchOrder: matchOrderBase + i,
+      },
+    })
+  }
+}

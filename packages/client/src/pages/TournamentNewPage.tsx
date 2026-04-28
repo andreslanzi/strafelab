@@ -16,6 +16,7 @@ export function TournamentNewPage() {
     trophyImageUrl: '',
     format: 'DRAFT' as TournamentFormat,
     type: 'GROUP_STAGE' as TournamentType,
+    elimStyle: 'SINGLE' as 'SINGLE' | 'DOUBLE',
     minPlayers: 10,
     maxPlayers: 20,
     coinsWinner: 1000,
@@ -48,8 +49,8 @@ export function TournamentNewPage() {
     setForm(f => ({
       ...f,
       format: newFormat,
-      minPlayers: newFormat === 'PREMADE' ? 4 : 10,
-      maxPlayers: newFormat === 'PREMADE' ? 8 : 20,
+      minPlayers: newFormat === 'PREMADE' ? 4 : newFormat === 'SOLO' ? 4 : 10,
+      maxPlayers: newFormat === 'PREMADE' ? 8 : newFormat === 'SOLO' ? 16 : 20,
     }))
   }
 
@@ -63,8 +64,10 @@ export function TournamentNewPage() {
   }
 
   const isSwiss = form.type === 'SWISS'
+  const isDirectElim = form.type === 'DIRECT_ELIMINATION'
   const isPremade = form.format === 'PREMADE'
-  const playerLabel = isPremade ? 'equipos' : 'jugadores'
+  const isSolo = form.format === 'SOLO'
+  const playerLabel = (isPremade || isSolo) ? 'equipos' : 'jugadores'
 
   return (
     <div className="max-w-xl space-y-6">
@@ -99,11 +102,12 @@ export function TournamentNewPage() {
           )}
         </Field>
 
-        {/* 1. Formato del torneo (DRAFT / PREMADE) — siempre visible */}
+        {/* 1. Formato del torneo (DRAFT / PREMADE / SOLO) — siempre visible */}
         <Field label="Formato del torneo">
           <select className="input" value={form.format} onChange={e => handleFormatChange(e.target.value as TournamentFormat)}>
             <option value="DRAFT">Draft (snake draft)</option>
             <option value="PREMADE">Premade (equipos armados)</option>
+            <option value="SOLO">Solo (jugadores individuales)</option>
           </select>
         </Field>
 
@@ -115,6 +119,16 @@ export function TournamentNewPage() {
             <option value="SWISS">Swiss System (formato CS2 Major)</option>
           </select>
         </Field>
+
+        {/* 3. Estilo de eliminación — solo para DIRECT_ELIMINATION */}
+        {isDirectElim && (
+          <Field label="Estilo de eliminación">
+            <select className="input" value={form.elimStyle} onChange={e => set('elimStyle', e.target.value)}>
+              <option value="SINGLE">Simple (single elimination)</option>
+              <option value="DOUBLE">Doble (double elimination)</option>
+            </select>
+          </Field>
+        )}
 
         {isSwiss && (
           <div className="card border-brand-500/30 bg-brand-500/5 text-sm space-y-1">

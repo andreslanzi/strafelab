@@ -1,6 +1,6 @@
 import type { MatchFormat } from './tournament'
 
-export type MatchPhase = 'GROUP' | 'SWISS' | 'SEMI_FINAL' | 'FINAL' | 'ELIMINATION'
+export type MatchPhase = 'GROUP' | 'SWISS' | 'SEMI_FINAL' | 'FINAL' | 'ELIMINATION' | 'UPPER' | 'LOWER' | 'GRAND_FINAL'
 export type MatchStatus = 'PENDING' | 'ONGOING' | 'COMPLETED'
 
 export interface MapResult {
@@ -51,6 +51,7 @@ export interface Match {
   winnerId: string | null
   matchOrder: number
   swissRound: number | null
+  bracketRound: number | null
   status: MatchStatus
   completedAt: string | null
   faceitMatchId: string | null
