@@ -15,13 +15,22 @@ export function LandingPage() {
         href="https://discord.gg/jQeA9AuZ9"
         target="_blank"
         rel="noopener noreferrer"
-        className="flex items-center justify-center gap-3 px-4 py-3.5 rounded-xl border border-[#5865F2]/35 bg-[#5865F2]/8 dark:bg-[#5865F2]/10 hover:bg-[#5865F2]/14 dark:hover:bg-[#5865F2]/18 transition-colors group mb-2"
+        className="relative flex items-center justify-center gap-3 px-4 py-3.5 rounded-xl border border-[#5865F2]/35 bg-[#5865F2]/8 dark:bg-[#5865F2]/10 hover:bg-[#5865F2]/14 dark:hover:bg-[#5865F2]/20 hover:border-[#5865F2]/60 hover:shadow-[0_0_28px_rgba(88,101,242,0.18)] hover:scale-[1.012] active:scale-[0.997] transition-all duration-300 group mb-2 overflow-hidden"
       >
-        <DiscordIcon className="w-5 h-5 text-[#5865F2] shrink-0" />
+        {/* shimmer sweep on hover */}
+        <span className="pointer-events-none absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-700 ease-in-out bg-gradient-to-r from-transparent via-[#5865F2]/10 to-transparent" />
+
+        {/* live green dot */}
+        <span className="relative flex h-2 w-2 shrink-0">
+          <span className="absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-60 animate-ping" />
+          <span className="relative inline-flex h-2 w-2 rounded-full bg-green-400" />
+        </span>
+
+        <DiscordIcon className="w-5 h-5 text-[#5865F2] shrink-0 group-hover:rotate-[-10deg] group-hover:scale-110 transition-transform duration-300" />
         <span className="text-sm font-semibold text-[#4752C4] dark:text-[#8b9cf4]">
           Unite a la comunidad · torneos, novedades y soporte en tiempo real
         </span>
-        <span className="text-sm font-bold text-[#5865F2] shrink-0 group-hover:translate-x-0.5 transition-transform">→</span>
+        <span className="text-sm font-bold text-[#5865F2] shrink-0 group-hover:translate-x-1.5 transition-transform duration-300">→</span>
       </a>
 
       {/* ── HERO ── */}
