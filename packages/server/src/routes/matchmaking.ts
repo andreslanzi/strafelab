@@ -1,5 +1,6 @@
 import { Router, Response } from 'express'
 import crypto from 'crypto'
+import axios from 'axios'
 import { prisma } from '../lib/prisma'
 import { requireAuth, AuthRequest } from '../middleware/auth'
 import { getSocketServer } from '../socket'
@@ -209,6 +210,60 @@ matchmakingRouter.get('/matches/history', requireAuth, async (req: AuthRequest, 
   res.json(matches)
 })
 
+// GET /api/matchmaking/matches/:id/summary — detailed post-match summary with FACEIT data
+matchmakingRouter.get('/matches/:id/summary', requireAuth, async (req: AuthRequest, res: Response) => {
+  const match = await prisma.matchmakingMatch.findUnique({
+    where: { id: req.params.id },
+    include: {
+      participants: {
+        include: {
+          user: { select: { id: true, steamUsername: true, steamAvatar: true, faceitLevel: true, faceitElo: true, faceitNickname: true, primaryRole: true } },
+        },
+      },
+    },
+  })
+  if (!match) return res.status(404).json({ error: 'Partida no encontrada' })
+
+  // Verify requester is a participant
+  const isParticipant = match.participants.some(p => p.userId === req.userId)
+  if (!isParticipant) return res.status(403).json({ error: 'No sos participante de esta partida' })
+
+  // Fetch FACEIT match details if we have the ID
+  let faceitData: { mapName?: string; score?: string; matchUrl: string } | null = null
+  if (match.faceitMatchId) {
+    try {
+      const { data: details } = await axios.get(`https://open.faceit.com/data/v4/matches/${match.faceitMatchId}`, {
+        headers: { Authorization: `Bearer ${process.env.FACEIT_API_KEY}` },
+        timeout: 8000,
+      })
+      // Extract map — voting.map.pick is the array of maps chosen; for BO1 it's one entry
+      const mapPick: string[] = details?.voting?.map?.pick ?? []
+      const rawMap: string = mapPick[0] ?? ''
+      // Prettify map name: "de_mirage" → "Mirage"
+      const mapName = rawMap.replace(/^de_/, '').replace(/^(.)/, (c: string) => c.toUpperCase()) || undefined
+
+      // Score: results.score.faction1 vs faction2
+      const score = details?.results?.score
+      const factionKeys = details?.teams ? Object.keys(details.teams) : []
+      const scoreStr = factionKeys.length === 2
+        ? `${score?.[factionKeys[0]] ?? '?'} - ${score?.[factionKeys[1]] ?? '?'}`
+        : undefined
+
+      faceitData = {
+        mapName,
+        score: scoreStr,
+        matchUrl: `https://www.faceit.com/en/cs2/room/${match.faceitMatchId}`,
+      }
+    } catch (err: any) {
+      console.error(`[Summary] Failed to fetch FACEIT details for ${match.faceitMatchId}:`, err?.response?.status)
+      // Return without FACEIT data — still show local result
+      faceitData = { matchUrl: `https://www.faceit.com/en/cs2/room/${match.faceitMatchId}` }
+    }
+  }
+
+  res.json({ ...match, faceit: faceitData })
+})
+
 // In-memory tracking of result reports per match: matchId → Map<teamNumber, 'WIN' | 'LOSS'>
 const resultReports = new Map<string, Map<1 | 2, 'WIN' | 'LOSS'>>()
 
@@ -308,6 +363,7 @@ matchmakingRouter.post('/matches/:id/request-finish', requireAuth, async (req: A
           matchId,
           winnerTeam,
           coinsWon: p.team === winnerTeam ? perWinner : 0,
+          faceitMatchId: match.faceitMatchId ?? null,
         })
       }
 
@@ -418,6 +474,7 @@ matchmakingRouter.post('/admin/resolve', requireAuth, async (req: AuthRequest, r
       matchId,
       winnerTeam,
       coinsWon: p.team === winnerTeam ? perWinner : 0,
+      faceitMatchId: match.faceitMatchId ?? null,
     })
   }
 

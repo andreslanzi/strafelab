@@ -639,6 +639,7 @@ export async function resolveFromFaceitWebhook(payload: any): Promise<boolean> {
       matchId: targetMatch.id,
       winnerTeam,
       coinsWon: p.team === winnerTeam ? perWinner : 0,
+      faceitMatchId,
     })
   }
 

@@ -211,6 +211,7 @@ export async function pollMatchmakingResults(): Promise<void> {
           matchId: match.id,
           winnerTeam,
           coinsWon: p.team === winnerTeam ? perWinner : 0,
+          faceitMatchId,
         })
       }
 
@@ -331,6 +332,7 @@ async function pollSolo1v1Results(): Promise<void> {
             matchId: match.id,
             winnerTeam,
             coinsWon: p.team === winnerTeam ? perWinner : 0,
+            faceitMatchId,
           })
         }
         console.log(`[MM Poll 1v1] Match ${match.id} resolved ✓`)

@@ -869,6 +869,134 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
   )
 }
 
+// ── Post-match completed banner ───────────────────────────────────────────────
+
+type MatchCompletedInfo = {
+  matchId: string
+  winnerTeam: 1 | 2
+  coinsWon: number
+  faceitMatchId: string | null
+}
+
+function MatchCompletedBanner({
+  info,
+  userId,
+  onDismiss,
+}: {
+  info: MatchCompletedInfo
+  userId: string
+  onDismiss: () => void
+}) {
+  const { data: summary, isLoading } = useQuery<any>({
+    queryKey: ['match-summary', info.matchId],
+    queryFn: () => api.get(`/matchmaking/matches/${info.matchId}/summary`).then(r => r.data),
+    staleTime: Infinity,
+    retry: 2,
+  })
+
+  const myParticipant = summary?.participants?.find((p: any) => p.userId === userId)
+  const myTeam: 1 | 2 | undefined = myParticipant?.team
+  const isWinner = myTeam === info.winnerTeam
+  const entryFee: number = summary?.entryFee ?? 0
+  const coinsChange = isWinner ? info.coinsWon : -entryFee
+
+  const faceit = summary?.faceit
+  const mapName: string | undefined = faceit?.mapName
+  const score: string | undefined = faceit?.score
+  const matchUrl: string | undefined = faceit?.matchUrl ?? (info.faceitMatchId ? `https://www.faceit.com/en/cs2/room/${info.faceitMatchId}` : undefined)
+
+  return (
+    <div className={`rounded-2xl border overflow-hidden shadow-xl ${
+      isWinner
+        ? 'border-green-500/40 bg-gradient-to-br from-green-950/60 to-slate-900'
+        : 'border-red-500/30 bg-gradient-to-br from-red-950/40 to-slate-900'
+    }`}>
+      {/* Header stripe */}
+      <div className={`px-5 py-3 flex items-center justify-between ${isWinner ? 'bg-green-900/40' : 'bg-red-900/30'}`}>
+        <div className="flex items-center gap-3">
+          <span className="text-2xl">{isWinner ? '🏆' : '💀'}</span>
+          <div>
+            <p className={`font-bold text-lg leading-tight ${isWinner ? 'text-green-300' : 'text-red-300'}`}>
+              {isWinner ? '¡Victoria!' : 'Derrota'}
+            </p>
+            {summary && (
+              <p className="text-xs text-slate-400">{MODE_LABELS[summary.mode as QueueMode]}</p>
+            )}
+          </div>
+        </div>
+        <button
+          onClick={onDismiss}
+          className="w-7 h-7 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-200 hover:bg-slate-700/60 transition-colors text-lg leading-none"
+          aria-label="Cerrar"
+        >
+          ×
+        </button>
+      </div>
+
+      {/* Body */}
+      <div className="px-5 py-4">
+        {isLoading ? (
+          <div className="flex items-center gap-2 text-slate-400 text-sm py-2">
+            <span className="w-4 h-4 border-2 border-slate-600 border-t-slate-300 rounded-full animate-spin" />
+            Cargando resumen...
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center gap-4">
+            {/* Coins change */}
+            <div className="flex flex-col items-center min-w-[80px]">
+              <span className="text-xs text-slate-500 uppercase tracking-wide mb-0.5">Coins</span>
+              <span className={`text-2xl font-bold tabular-nums ${coinsChange > 0 ? 'text-green-400' : 'text-red-400'}`}>
+                {coinsChange > 0 ? '+' : ''}{coinsChange.toLocaleString()}
+              </span>
+            </div>
+
+            {/* Divider */}
+            <div className="w-px h-10 bg-slate-700/60 hidden sm:block" />
+
+            {/* Map */}
+            {mapName && (
+              <div className="flex flex-col items-center min-w-[80px]">
+                <span className="text-xs text-slate-500 uppercase tracking-wide mb-0.5">Mapa</span>
+                <span className="text-base font-semibold text-slate-200">{mapName}</span>
+              </div>
+            )}
+
+            {/* Score */}
+            {score && (
+              <>
+                <div className="w-px h-10 bg-slate-700/60 hidden sm:block" />
+                <div className="flex flex-col items-center min-w-[80px]">
+                  <span className="text-xs text-slate-500 uppercase tracking-wide mb-0.5">Resultado</span>
+                  <span className="text-base font-semibold text-slate-200 tabular-nums">{score}</span>
+                </div>
+              </>
+            )}
+
+            {/* FACEIT link */}
+            {matchUrl && (
+              <a
+                href={matchUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`ml-auto flex items-center gap-1.5 text-xs font-medium px-3 py-2 rounded-lg border transition-colors ${
+                  isWinner
+                    ? 'border-green-700/50 bg-green-900/30 text-green-300 hover:bg-green-900/50'
+                    : 'border-red-700/40 bg-red-900/20 text-red-300 hover:bg-red-900/30'
+                }`}
+              >
+                Ver en FACEIT
+                <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                </svg>
+              </a>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
 // ── History ───────────────────────────────────────────────────────────────────
 
 function MatchHistory({ userId }: { userId: string }) {
@@ -1190,6 +1318,7 @@ export function MatchmakingPage() {
   const [joiningLobbyId, setJoiningLobbyId] = useState<string | null>(null)
   const [joinError, setJoinError] = useState<string | null>(null)
   const [joinPremadeTarget, setJoinPremadeTarget] = useState<LobbyPublic | null>(null)
+  const [matchCompleted, setMatchCompleted] = useState<MatchCompletedInfo | null>(null)
 
   // Active lobbies list
   const { data: lobbies = [], refetch: refetchLobbies } = useQuery<LobbyPublic[]>({
@@ -1289,7 +1418,13 @@ export function MatchmakingPage() {
           : { text: 'La partida fue rechazada por otro jugador.', type: 'warn' })
       }
     })
-    socket.on('matchmaking:match_completed', () => {
+    socket.on('matchmaking:match_completed', (payload: { matchId: string; winnerTeam: 1 | 2; coinsWon: number; faceitMatchId?: string | null }) => {
+      setMatchCompleted({
+        matchId: payload.matchId,
+        winnerTeam: payload.winnerTeam,
+        coinsWon: payload.coinsWon,
+        faceitMatchId: payload.faceitMatchId ?? null,
+      })
       queryClient.invalidateQueries({ queryKey: ['matchmaking-status'] })
       queryClient.invalidateQueries({ queryKey: ['matchmaking-history'] })
       queryClient.invalidateQueries({ queryKey: ['profile'] })
@@ -1417,6 +1552,15 @@ export function MatchmakingPage() {
           <span>{cancelledMsg.text}</span>
           <button onClick={() => setCancelledMsg(null)} className="shrink-0 opacity-60 hover:opacity-100 text-lg leading-none">×</button>
         </div>
+      )}
+
+      {/* Post-match summary banner */}
+      {!hasActiveMatch && matchCompleted && (
+        <MatchCompletedBanner
+          info={matchCompleted}
+          userId={user.id}
+          onDismiss={() => setMatchCompleted(null)}
+        />
       )}
 
       {/* Active match */}

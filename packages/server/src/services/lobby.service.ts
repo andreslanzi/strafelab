@@ -2,7 +2,7 @@ import { prisma } from '../lib/prisma'
 import { getSocketServer } from '../socket'
 import { ACCEPT_TIMEOUT_MS } from '@drxft/shared'
 import type { QueueMode, MatchFormat } from '@drxft/shared'
-import { getTier } from './matchmaking.service'
+import { getTier, getModeLabel } from './matchmaking.service'
 import { handleAcceptTimeout } from './matchmaking.service'
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -369,27 +369,71 @@ async function startMatchFromLobby(lobbyId: string) {
   const tier = getTier(avgLevel) ?? 'MID'
   const prizePool = members.length * lobby.entryFee
 
-  const match = await prisma.matchmakingMatch.create({
-    data: {
-      mode: lobby.mode,
-      tier,
-      entryFee: lobby.entryFee,
-      prizePool,
-      participants: {
-        create: [
-          ...team1.map(m => ({ userId: m.userId, team: 1 })),
-          ...team2.map(m => ({ userId: m.userId, team: 2 })),
-        ],
+  // Custom lobbies (non-quick-play): players already committed by joining the lobby,
+  // so skip the WAITING_ACCEPT phase entirely — create match as IN_PROGRESS and
+  // deduct coins immediately. Quick play still uses the accept flow.
+  const skipAccept = !lobby.isQuickPlay
+
+  let match: any
+  if (skipAccept) {
+    // Create match + deduct coins atomically
+    await prisma.$transaction(async (tx) => {
+      match = await tx.matchmakingMatch.create({
+        data: {
+          mode: lobby.mode,
+          tier,
+          entryFee: lobby.entryFee,
+          prizePool,
+          status: 'IN_PROGRESS',
+          participants: {
+            create: [
+              ...team1.map(m => ({ userId: m.userId, team: 1, accepted: true, acceptedAt: new Date(), coinsDeducted: true })),
+              ...team2.map(m => ({ userId: m.userId, team: 2, accepted: true, acceptedAt: new Date(), coinsDeducted: true })),
+            ],
+          },
+        },
+        include: { participants: { include: { user: { select: USER_SELECT } } } },
+      })
+
+      const modeLabel = getModeLabel(lobby.mode as any)
+      for (const m of members) {
+        const updated = await tx.user.update({
+          where: { id: m.userId },
+          data: { coins: { decrement: lobby.entryFee } },
+        })
+        await tx.coinTransaction.create({
+          data: {
+            userId: m.userId,
+            type: 'MATCH_ENTRY',
+            amount: -lobby.entryFee,
+            balance: updated.coins,
+            description: `Entrada a partida ${modeLabel}`,
+            matchId: match.id,
+          },
+        })
+      }
+    })
+  } else {
+    match = await prisma.matchmakingMatch.create({
+      data: {
+        mode: lobby.mode,
+        tier,
+        entryFee: lobby.entryFee,
+        prizePool,
+        participants: {
+          create: [
+            ...team1.map(m => ({ userId: m.userId, team: 1 })),
+            ...team2.map(m => ({ userId: m.userId, team: 2 })),
+          ],
+        },
       },
-    },
-    include: {
-      participants: { include: { user: { select: USER_SELECT } } },
-    },
-  })
+      include: { participants: { include: { user: { select: USER_SELECT } } } },
+    })
+  }
 
   const io = getSocketServer()
-  const t1 = match.participants.filter(p => p.team === 1)
-  const t2 = match.participants.filter(p => p.team === 2)
+  const t1 = match.participants.filter((p: any) => p.team === 1)
+  const t2 = match.participants.filter((p: any) => p.team === 2)
 
   const mapParticipant = (p: typeof match.participants[number]) => ({
     userId: p.userId, team: p.team as 1 | 2, accepted: p.accepted,
@@ -404,17 +448,25 @@ async function startMatchFromLobby(lobbyId: string) {
     matchId: match.id,
     team1: t1.map(mapParticipant),
     team2: t2.map(mapParticipant),
-    acceptDeadlineMs: ACCEPT_TIMEOUT_MS,
+    acceptDeadlineMs: skipAccept ? 0 : ACCEPT_TIMEOUT_MS,
     prizePool: match.prizePool,
     entryFee: match.entryFee,
   }
 
-  for (const p of match.participants) {
-    io.to(`matchmaking:${p.userId}`).emit('matchmaking:match_found', eventPayload)
+  if (skipAccept) {
+    // Notify directly that match is starting (no accept needed)
+    for (const p of match.participants) {
+      io.to(`matchmaking:${p.userId}`).emit('matchmaking:match_start', { matchId: match.id })
+    }
+    console.log(`[Lobby] Custom match ${match.id} started immediately (no accept phase)`)
+  } else {
+    for (const p of match.participants) {
+      io.to(`matchmaking:${p.userId}`).emit('matchmaking:match_found', eventPayload)
+    }
+    setTimeout(() => handleAcceptTimeout(match.id), ACCEPT_TIMEOUT_MS + 2000)
   }
 
-  setTimeout(() => handleAcceptTimeout(match.id), ACCEPT_TIMEOUT_MS + 2000)
-  console.log(`[Lobby] Started match ${match.id} from lobby ${lobbyId}`)
+  console.log(`[Lobby] Started match ${match.id} from lobby ${lobbyId} (skipAccept=${skipAccept})`)
 
   // Immediately spin up replacement quick play lobby
   if (lobby.isQuickPlay) {
