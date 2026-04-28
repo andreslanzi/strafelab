@@ -81,6 +81,24 @@ export function TournamentDetailPage() {
     return () => { socket.off('tournament:checkin_removed', handleRemoved) }
   }, [id, queryClient])
 
+  // When the tournament is closed and prizes are awarded, refresh the user's coin balance
+  useEffect(() => {
+    const handleClosed = (data: {
+      tournamentId: string
+      winnerPlayerIds: string[]
+      runnerUpPlayerIds: string[]
+    }) => {
+      if (data.tournamentId !== id) return
+      queryClient.invalidateQueries({ queryKey: ['tournament', id] })
+      // If the current user is one of the prize recipients, refresh their balance immediately
+      if (user && (data.winnerPlayerIds.includes(user.id) || data.runnerUpPlayerIds.includes(user.id))) {
+        queryClient.invalidateQueries({ queryKey: ['me'] })
+      }
+    }
+    socket.on('tournament:closed', handleClosed)
+    return () => { socket.off('tournament:closed', handleClosed) }
+  }, [id, user, queryClient])
+
   if (isLoading) return <div className="animate-pulse card h-64" />
   if (!tournament) return <div className="text-slate-400">Torneo no encontrado.</div>
 
@@ -606,7 +624,11 @@ function AdminPanel({ tournamentId, tournament }: { tournamentId: string; tourna
 
   const closeTournamentMutation = useMutation({
     mutationFn: () => api.post(`/tournaments/${tournamentId}/close`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', tournamentId] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tournament', tournamentId] })
+      // Refresh coin balance for whoever is currently logged in (may be a participant)
+      queryClient.invalidateQueries({ queryKey: ['me'] })
+    },
   })
 
   const deleteTournamentMutation = useMutation({

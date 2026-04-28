@@ -423,6 +423,16 @@ tournamentsRouter.post('/:id/close', requireAuth, requireAdmin, async (req: Auth
     }),
   ])
 
+  // Notify all connected clients so winners can update their coin balance in real time
+  const io = getSocketServer()
+  io.to(`tournament:${tournament.id}`).emit('tournament:closed', {
+    tournamentId: tournament.id,
+    winnerPlayerIds,
+    runnerUpPlayerIds,
+    prizePerWinner,
+    prizePerRunnerUp,
+  })
+
   res.json({ ok: true })
 })
 
