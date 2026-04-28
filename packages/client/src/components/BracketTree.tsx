@@ -4,22 +4,6 @@ import { useMutation } from '@tanstack/react-query'
 import { api } from '../lib/api'
 import type { Match } from '@drxft/shared'
 
-// ── Theme ──────────────────────────────────────────────────────────────────────
-
-const DARK_THEME = {
-  textColor: { main: '#cbd5e1', highlighted: '#f1f5f9', dark: '#475569' },
-  matchBackground: { wonColor: '#0f172a', lostColor: '#0f172a' },
-  score: {
-    background: { wonColor: '#14532d', lostColor: '#1e293b' },
-    text: { highlightedWonColor: '#86efac', highlightedLostColor: '#64748b' },
-  },
-  border: { color: '#1e293b', highlightedColor: '#6366f1' },
-  roundHeader: { backgroundColor: '#0f172a', fontColor: '#475569' },
-  connectorColor: '#1e293b',
-  connectorColorHighlight: '#6366f1',
-  svgBackground: '#060e1a',
-}
-
 // ── Label helpers ─────────────────────────────────────────────────────────────
 
 function getRoundLabel(round: number, totalRounds: number): string {
@@ -221,7 +205,6 @@ export function BracketTree({ matches, isAdmin, onResultSaved }: BracketTreeProp
         <SingleEliminationBracket
           matches={bracketData}
           matchComponent={MatchNode as any}
-          theme={DARK_THEME}
           options={{
             style: {
               roundHeader: { backgroundColor: '#0a1628', fontColor: '#475569' },
