@@ -11,6 +11,9 @@ const PHASE_LABELS: Record<string, string> = {
   ELIMINATION: 'Eliminatorias',
   SEMI_FINAL: 'Semifinales',
   FINAL: 'Final',
+  UPPER: 'Bracket Superior',
+  LOWER: 'Bracket Inferior',
+  GRAND_FINAL: 'Gran Final',
 }
 
 export function BracketPage() {
@@ -25,6 +28,7 @@ export function BracketPage() {
   })
 
   const isSwiss = tournament?.type === 'SWISS'
+  const isDoubleElim = tournament?.elimStyle === 'DOUBLE'
   const isAdmin = !!user?.isAdmin
 
   const { data: matches = [], isLoading } = useQuery<Match[]>({
@@ -119,12 +123,12 @@ export function BracketPage() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Playoffs</h1>
+        <h1 className="text-2xl font-bold">{isDoubleElim ? 'Doble Eliminación' : 'Playoffs'}</h1>
         <div className="flex rounded-lg overflow-hidden border border-gray-200 dark:border-slate-700">
           {(['bracket', 'stats'] as const).map(t => (
             <button key={t} onClick={() => setActiveTab(t)}
               className={`px-4 py-2 text-sm transition-colors ${activeTab === t ? 'bg-brand-600 text-white' : 'text-gray-500 dark:text-slate-400 hover:text-gray-900 dark:hover:text-slate-100'}`}>
-              {t === 'bracket' ? 'Playoffs' : 'Estadísticas'}
+              {t === 'bracket' ? (isDoubleElim ? 'Bracket' : 'Playoffs') : 'Estadísticas'}
             </button>
           ))}
         </div>
@@ -199,8 +203,20 @@ export function BracketPage() {
         </section>
       )}
 
-      {/* Playoffs */}
-      {playoffMatches.length > 0 && (
+      {/* Double-elimination bracket */}
+      {isDoubleElim && (
+        <DoubleEliminationView
+          matches={matches}
+          isAdmin={user?.isAdmin ?? false}
+          onResultSaved={() => {
+            queryClient.invalidateQueries({ queryKey: ['matches', tournamentId] })
+            queryClient.invalidateQueries({ queryKey: ['player-stats', tournamentId] })
+          }}
+        />
+      )}
+
+      {/* Single-elimination playoffs */}
+      {!isDoubleElim && playoffMatches.length > 0 && (
         <section className="space-y-3">
           <h2 className="text-lg font-semibold text-slate-300">Playoffs</h2>
           {(['ELIMINATION', 'SEMI_FINAL', 'FINAL'] as const).map(phase => {
@@ -225,6 +241,94 @@ export function BracketPage() {
         </section>
       )}
       </>}
+    </div>
+  )
+}
+
+// ─── DoubleEliminationView ────────────────────────────────────────────────────
+
+function DoubleEliminationView({
+  matches, isAdmin, onResultSaved,
+}: {
+  matches: Match[]
+  isAdmin: boolean
+  onResultSaved: () => void
+}) {
+  const upperMatches = matches.filter(m => m.phase === 'UPPER')
+  const lowerMatches = matches.filter(m => m.phase === 'LOWER')
+  const grandFinal = matches.find(m => m.phase === 'GRAND_FINAL')
+
+  // Group by bracketRound, sort rounds ascending
+  function groupByRound(ms: Match[]) {
+    const map = new Map<number, Match[]>()
+    for (const m of ms) {
+      const r = m.bracketRound ?? 0
+      if (!map.has(r)) map.set(r, [])
+      map.get(r)!.push(m)
+    }
+    return [...map.entries()].sort((a, b) => a[0] - b[0])
+  }
+
+  const upperRounds = groupByRound(upperMatches)
+  const lowerRounds = groupByRound(lowerMatches)
+
+  const hasAny = upperMatches.length > 0 || lowerMatches.length > 0 || !!grandFinal
+  if (!hasAny) return null
+
+  return (
+    <div className="space-y-6">
+      {/* Upper Bracket */}
+      {upperRounds.length > 0 && (
+        <section className="space-y-3">
+          <div className="flex items-center gap-3 border-t border-slate-700/50 pt-4">
+            <h2 className="text-lg font-bold text-slate-200">🏅 Bracket Superior</h2>
+            <span className="text-xs text-slate-500 bg-slate-800 px-2 py-0.5 rounded-full">Upper Bracket</span>
+          </div>
+          {upperRounds.map(([round, roundMatches]) => (
+            <div key={round} className="space-y-2">
+              <h3 className="text-sm text-slate-400 font-medium">Ronda {round}</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {roundMatches.map(match => (
+                  <MatchCard key={match.id} match={match} isAdmin={isAdmin} onResultSaved={onResultSaved} />
+                ))}
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
+
+      {/* Lower Bracket */}
+      {lowerRounds.length > 0 && (
+        <section className="space-y-3">
+          <div className="flex items-center gap-3 border-t border-slate-700/50 pt-4">
+            <h2 className="text-lg font-bold text-slate-200">⬇️ Bracket Inferior</h2>
+            <span className="text-xs text-slate-500 bg-slate-800 px-2 py-0.5 rounded-full">Lower Bracket</span>
+          </div>
+          {lowerRounds.map(([round, roundMatches]) => (
+            <div key={round} className="space-y-2">
+              <h3 className="text-sm text-slate-400 font-medium">Ronda {round}</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {roundMatches.map(match => (
+                  <MatchCard key={match.id} match={match} isAdmin={isAdmin} onResultSaved={onResultSaved} />
+                ))}
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
+
+      {/* Grand Final */}
+      {grandFinal && (
+        <section className="space-y-3">
+          <div className="flex items-center gap-3 border-t border-yellow-700/40 pt-4">
+            <h2 className="text-lg font-bold text-yellow-300">🏆 Gran Final</h2>
+            <span className="text-xs text-yellow-600/80 bg-yellow-900/30 px-2 py-0.5 rounded-full">Grand Final</span>
+          </div>
+          <div className="max-w-sm">
+            <MatchCard match={grandFinal} isAdmin={isAdmin} onResultSaved={onResultSaved} />
+          </div>
+        </section>
+      )}
     </div>
   )
 }
