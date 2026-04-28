@@ -39,7 +39,7 @@ export function LandingPage() {
         <div
           className="absolute inset-0 hidden dark:block"
           style={{
-            backgroundImage: 'url(/team-photo-5.jpg)',
+            backgroundImage: 'url(/team-photo-5.png)',
             backgroundSize: 'cover',
             backgroundPosition: 'center top',
           }}
@@ -325,7 +325,7 @@ export function LandingPage() {
         {[1, 2, 3, 4, 5].map(n => (
           <div key={n} className="flex-1 overflow-hidden" style={{ aspectRatio: '16/9' }}>
             <img
-              src={`/team-photo-${n}.jpg`}
+              src={n === 5 ? `/team-photo-${n}.png` : `/team-photo-${n}.jpg`}
               alt=""
               className="w-full h-full object-cover object-center grayscale opacity-25 hover:opacity-50 hover:grayscale-0 transition-all duration-700 select-none"
               draggable={false}
