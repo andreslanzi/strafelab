@@ -49,6 +49,8 @@ export function TournamentNewPage() {
     setForm(f => ({
       ...f,
       format: newFormat,
+      // SOLO: always direct elimination, sensible player counts
+      type: newFormat === 'SOLO' ? 'DIRECT_ELIMINATION' : f.type,
       minPlayers: newFormat === 'PREMADE' ? 4 : newFormat === 'SOLO' ? 4 : 10,
       maxPlayers: newFormat === 'PREMADE' ? 8 : newFormat === 'SOLO' ? 16 : 20,
     }))
@@ -67,7 +69,7 @@ export function TournamentNewPage() {
   const isDirectElim = form.type === 'DIRECT_ELIMINATION'
   const isPremade = form.format === 'PREMADE'
   const isSolo = form.format === 'SOLO'
-  const playerLabel = (isPremade || isSolo) ? 'equipos' : 'jugadores'
+  const playerLabel = isPremade ? 'equipos' : isSolo ? 'participantes' : 'jugadores'
 
   return (
     <div className="max-w-xl space-y-6">
@@ -111,17 +113,25 @@ export function TournamentNewPage() {
           </select>
         </Field>
 
-        {/* 2. Tipo de bracket — siempre visible */}
-        <Field label="Tipo de bracket">
-          <select className="input" value={form.type} onChange={e => handleTypeChange(e.target.value as TournamentType)}>
-            <option value="GROUP_STAGE">Fase de grupos + Playoff</option>
-            <option value="DIRECT_ELIMINATION">Eliminación directa</option>
-            <option value="SWISS">Swiss System (formato CS2 Major)</option>
-          </select>
-        </Field>
+        {/* 2. Tipo de bracket — oculto para SOLO (siempre eliminación directa) */}
+        {!isSolo && (
+          <Field label="Tipo de bracket">
+            <select className="input" value={form.type} onChange={e => handleTypeChange(e.target.value as TournamentType)}>
+              <option value="GROUP_STAGE">Fase de grupos + Playoff</option>
+              <option value="DIRECT_ELIMINATION">Eliminación directa</option>
+              <option value="SWISS">Swiss System (formato CS2 Major)</option>
+            </select>
+          </Field>
+        )}
 
-        {/* 3. Estilo de eliminación — solo para DIRECT_ELIMINATION */}
-        {isDirectElim && (
+        {isSolo && (
+          <div className="text-xs text-slate-500 bg-slate-800/50 rounded-lg px-3 py-2">
+            ℹ️ Los torneos Solo usan siempre eliminación directa.
+          </div>
+        )}
+
+        {/* 3. Estilo de eliminación — solo para DIRECT_ELIMINATION (no SOLO) */}
+        {isDirectElim && !isSolo && (
           <Field label="Estilo de eliminación">
             <select className="input" value={form.elimStyle} onChange={e => set('elimStyle', e.target.value)}>
               <option value="SINGLE">Simple (single elimination)</option>

@@ -2303,8 +2303,8 @@ export function DraftRoomPage() {
       // Use cache so we never mis-detect PREMADE (stale closure would send teams: [] and fail)
       const t = queryClient.getQueryData<typeof tournament>(['tournament', tournamentId])
       const _isGroupStage = t?.type === 'GROUP_STAGE'
-      const _isPremade = t?.format === 'PREMADE' || t?.format === 'SOLO'
-      if (_isPremade) {
+      const _isPremadeOrSolo = t?.format === 'PREMADE' || t?.format === 'SOLO'
+      if (_isPremadeOrSolo) {
         return api.post(`/tournaments/${tournamentId}/draft/setup-and-generate`, {
           zones: _isGroupStage ? zoneConfigs : undefined,
         })
@@ -2323,6 +2323,7 @@ export function DraftRoomPage() {
       const t = queryClient.getQueryData<any>(['tournament', tournamentId])
       if (t?.format === 'PREMADE' || t?.format === 'SOLO') {
         navigate(`/tournaments/${tournamentId}/bracket`, { replace: true })
+        return
       }
     },
   })
@@ -2425,11 +2426,12 @@ export function DraftRoomPage() {
   const isOngoing = tournament?.status === 'ONGOING' || tournament?.status === 'COMPLETED'
   const isDraft = tournament?.status === 'DRAFT'
   const isGroupStage = tournament?.type === 'GROUP_STAGE'
-  const isPremade = tournament?.format === 'PREMADE' || tournament?.format === 'SOLO'
+  const isPremade = tournament?.format === 'PREMADE'
+  const isSolo    = tournament?.format === 'SOLO'
 
   // PREMADE/SOLO tournaments have no ongoing view on /draft — redirect to /bracket
   // DRAFT+SWISS also has no ongoing play view here — redirect too
-  if (isOngoing && (isPremade || tournament?.type === 'SWISS')) {
+  if (isOngoing && (isPremade || isSolo || tournament?.type === 'SWISS')) {
     navigate(`/tournaments/${tournamentId}/bracket`, { replace: true })
     return null
   }
@@ -2526,7 +2528,7 @@ export function DraftRoomPage() {
 
   const activeDraggingPlayer = allPlayers.find(p => p.id === activePlayerId)
 
-  const pageTitle = isPremade ? 'Configuración de zonas' : 'Sala de Draft'
+  const pageTitle = isSolo ? 'Iniciar torneo Solo' : isPremade ? 'Configuración de zonas' : 'Sala de Draft'
 
   // ── ONGOING: Play view ────────────────────────────────────────────────────
   if (isOngoing) {
@@ -2822,6 +2824,57 @@ export function DraftRoomPage() {
           <p className="text-lg">Esperando al administrador...</p>
           <p className="text-sm mt-2">El torneo comenzará pronto.</p>
         </div>
+      </div>
+    )
+  }
+
+  // ── SOLO: single-step wizard ──────────────────────────────────────────────
+  if (isSolo) {
+    return (
+      <div className="space-y-5 max-w-lg">
+        <TournamentBanner name={tournament?.name} trophyImageUrl={tournament?.trophyImageUrl} />
+        <div className="flex items-center justify-between">
+          <h1 className="text-2xl font-bold">{pageTitle}</h1>
+          <Link to={`/tournaments/${tournamentId}`} className="btn-secondary text-sm">← Volver</Link>
+        </div>
+
+        <div className="card space-y-3">
+          <p className="text-sm font-semibold text-slate-200">
+            Participantes confirmados
+            <span className="ml-2 text-brand-400 font-bold">{allPlayers.length}</span>
+          </p>
+          <div className="divide-y divide-slate-800 max-h-72 overflow-y-auto">
+            {allPlayers.map((p, i) => (
+              <div key={p.id} className="flex items-center gap-3 py-2">
+                <span className="text-xs text-slate-500 w-5">{i + 1}</span>
+                {p.steamAvatar && (
+                  <img src={p.steamAvatar} alt="" className="w-7 h-7 rounded-full" />
+                )}
+                <span className="text-sm text-slate-200">{p.steamUsername}</span>
+                {p.faceitLevel && (
+                  <span className="ml-auto text-xs text-slate-500">Lvl {p.faceitLevel}</span>
+                )}
+              </div>
+            ))}
+          </div>
+          {allPlayers.length < 2 && (
+            <p className="text-xs text-red-400">Se necesitan al menos 2 participantes confirmados.</p>
+          )}
+        </div>
+
+        {setupMutation.isError && (
+          <p className="text-sm text-red-400 bg-red-950/50 border border-red-800 rounded-lg px-3 py-2">
+            {(setupMutation.error as any)?.response?.data?.error ?? 'Error al generar el bracket'}
+          </p>
+        )}
+
+        <button
+          onClick={() => setupMutation.mutate()}
+          disabled={setupMutation.isPending || allPlayers.length < 2}
+          className="btn-primary w-full py-3 text-base font-semibold disabled:opacity-50"
+        >
+          {setupMutation.isPending ? 'Generando...' : `🎯 Generar bracket (${allPlayers.length} participantes)`}
+        </button>
       </div>
     )
   }
