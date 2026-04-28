@@ -1163,7 +1163,10 @@ function AdminTestPanel() {
                   key={n}
                   onClick={() => {
                     api.post('/matchmaking/admin/seed-lobbies', { count: n })
-                      .then(() => setResult(`✅ ${n} lobbies fake creados`))
+                      .then(() => {
+                        setResult(`✅ ${n} lobbies fake creados`)
+                        queryClient.invalidateQueries({ queryKey: ['lobbies'] })
+                      })
                       .catch((e: any) => setResult(`❌ ${e.response?.data?.error ?? 'Error'}`))
                   }}
                   className="px-3 py-1 rounded text-xs font-semibold border border-gray-300 dark:border-slate-700 text-gray-500 dark:text-slate-400 hover:border-gray-400 dark:hover:border-slate-500 transition-colors"
@@ -1173,8 +1176,12 @@ function AdminTestPanel() {
               ))}
               <button
                 onClick={() => {
-                  api.delete('/matchmaking/admin/clear-lobbies').catch(() => {})
-                  setResult('🗑️ Comando enviado (si el endpoint existe)')
+                  api.delete('/matchmaking/admin/clear-lobbies')
+                    .then(() => {
+                      setResult('🗑️ Lobbies fake eliminados')
+                      queryClient.invalidateQueries({ queryKey: ['lobbies'] })
+                    })
+                    .catch(() => setResult('❌ Error al limpiar lobbies'))
                 }}
                 className="px-3 py-1 rounded text-xs font-semibold border border-red-300 dark:border-red-800/60 text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
               >
@@ -1324,6 +1331,10 @@ export function MatchmakingPage() {
       refetchLobbies()
       setCancelledMsg({ text: 'El lobby fue cancelado.', type: 'warn' })
     })
+    // Global list refresh — fires when any lobby is created, joined, cancelled or expired
+    socket.on('lobby:list_changed', () => {
+      refetchLobbies()
+    })
 
     return () => {
       socket.off('matchmaking:match_found')
@@ -1335,6 +1346,7 @@ export function MatchmakingPage() {
       socket.off('matchmaking:dispute')
       socket.off('lobby:update')
       socket.off('lobby:cancelled')
+      socket.off('lobby:list_changed')
     }
   }, [queryClient, refetchLobbies])
 

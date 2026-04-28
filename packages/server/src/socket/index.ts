@@ -38,6 +38,8 @@ export function initSocket(httpServer: HttpServer) {
     // Auto-join matchmaking personal room for authenticated users
     if (socket.data.userId) {
       socket.join(`matchmaking:${socket.data.userId}`)
+      // Global room so all users on the matchmaking page get lobby list updates
+      socket.join('matchmaking:lobby_list')
     }
 
     socket.on('client:join', async (tournamentId) => {

@@ -93,6 +93,12 @@ function emitLobbyUpdate(lobby: NonNullable<Awaited<ReturnType<typeof getLobby>>
   }
 }
 
+/** Notify all users on the matchmaking page that the public lobby list changed. */
+function emitLobbyListChanged() {
+  const io = getSocketServer()
+  io.to('matchmaking:lobby_list').emit('lobby:list_changed')
+}
+
 // ── Public queries ────────────────────────────────────────────────────────────
 
 export async function getOpenLobbies() {
@@ -182,6 +188,7 @@ export async function createLobby(params: {
     },
   })
 
+  emitLobbyListChanged()
   return { ok: true, lobby: formatLobby(lobby) }
 }
 
@@ -267,6 +274,7 @@ export async function joinLobby(
   if (!updatedLobby) return { ok: false, error: 'Error interno' }
 
   emitLobbyUpdate(updatedLobby)
+  emitLobbyListChanged()
 
   if (updatedLobby.members.length >= updatedLobby.maxPlayers) {
     await startMatchFromLobby(lobbyId)
@@ -323,6 +331,7 @@ export async function cancelLobby(userId: string, lobbyId: string, isAdmin = fal
   for (const m of lobby.members) {
     io.to(`matchmaking:${m.userId}`).emit('lobby:cancelled', { lobbyId, reason: 'cancelled_by_host' })
   }
+  emitLobbyListChanged()
 
   // If a quick play lobby was cancelled, spin up a replacement
   if (lobby.isQuickPlay) {
@@ -470,6 +479,7 @@ export async function expireStaleLobbies() {
     for (const m of lobby.members) {
       io.to(`matchmaking:${m.userId}`).emit('lobby:cancelled', { lobbyId: lobby.id, reason: 'expired' })
     }
+    emitLobbyListChanged()
     console.log(`[Lobby] Expired lobby ${lobby.id}`)
   }
 
@@ -525,5 +535,6 @@ export async function seedFakeLobbies(count = 5): Promise<number> {
     console.log(`[Lobby] Seeded fake lobby: "${title}" (${memberCount}/${maxPlayers})`)
   }
 
+  emitLobbyListChanged()
   return created
 }

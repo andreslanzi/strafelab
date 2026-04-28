@@ -64,6 +64,7 @@ export interface ServerToClientEvents {
   // Lobby events
   'lobby:update': (data: { lobby: LobbyPublic }) => void
   'lobby:cancelled': (data: { lobbyId: string; reason: string }) => void
+  'lobby:list_changed': () => void
 }
 
 export interface ClientToServerEvents {
