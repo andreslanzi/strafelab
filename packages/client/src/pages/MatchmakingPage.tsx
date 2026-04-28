@@ -12,10 +12,11 @@ import {
 import { FaceitLevelBadge } from '../components/FaceitBadge'
 import { SteamLoginButton } from '../components/SteamLoginButton'
 import { FaceitTeamPicker } from '../components/FaceitTeamPicker'
-import { FaCoins, FaLock, FaUserGroup } from 'react-icons/fa6'
+import { FaCoins, FaLock, FaUserGroup, FaVolumeHigh, FaVolumeXmark } from 'react-icons/fa6'
 import { IoAddCircle, IoClose } from 'react-icons/io5'
 import { MdOutlineSportsEsports } from 'react-icons/md'
 import { TIER_COLORS, TIER_LABELS } from '@drxft/shared'
+import { sounds, isSoundMuted, setSoundMuted } from '../lib/sounds'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -1319,6 +1320,13 @@ export function MatchmakingPage() {
   const [joinError, setJoinError] = useState<string | null>(null)
   const [joinPremadeTarget, setJoinPremadeTarget] = useState<LobbyPublic | null>(null)
   const [matchCompleted, setMatchCompleted] = useState<MatchCompletedInfo | null>(null)
+  const [soundMuted, setSoundMutedState] = useState(isSoundMuted)
+
+  const toggleSound = () => {
+    const next = !soundMuted
+    setSoundMuted(next)
+    setSoundMutedState(next)
+  }
 
   // Active lobbies list
   const { data: lobbies = [], refetch: refetchLobbies } = useQuery<LobbyPublic[]>({
@@ -1393,18 +1401,24 @@ export function MatchmakingPage() {
     if (!socket.connected) socket.connect()
 
     socket.on('matchmaking:match_found', (payload) => {
+      sounds.matchFound()
       setMatchFound(payload)
       setAcceptedCount(0)
       setAccepted(false)
       queryClient.invalidateQueries({ queryKey: ['matchmaking-status'] })
     })
-    socket.on('matchmaking:accept_update', ({ accepted: n }) => setAcceptedCount(n))
+    socket.on('matchmaking:accept_update', ({ accepted: n }) => {
+      sounds.acceptUpdate()
+      setAcceptedCount(n)
+    })
     socket.on('matchmaking:match_start', () => {
+      sounds.matchStart()
       setMatchFound(null)
       queryClient.invalidateQueries({ queryKey: ['matchmaking-status'] })
       queryClient.refetchQueries({ queryKey: ['me'] })
     })
     socket.on('matchmaking:match_cancelled', ({ reason, requeued }: { reason: string; requeued?: boolean }) => {
+      sounds.cancelled()
       setMatchFound(null)
       setAccepted(false)
       queryClient.invalidateQueries({ queryKey: ['matchmaking-status'] })
@@ -1419,6 +1433,8 @@ export function MatchmakingPage() {
       }
     })
     socket.on('matchmaking:match_completed', (payload: { matchId: string; winnerTeam: 1 | 2; coinsWon: number; faceitMatchId?: string | null }) => {
+      if (payload.coinsWon > 0) sounds.win()
+      else sounds.lose()
       setMatchCompleted({
         matchId: payload.matchId,
         winnerTeam: payload.winnerTeam,
@@ -1436,6 +1452,7 @@ export function MatchmakingPage() {
       refetchLobbies()
     })
     socket.on('lobby:cancelled', () => {
+      sounds.cancelled()
       queryClient.setQueryData(['my-lobby'], null)
       refetchLobbies()
       setCancelledMsg({ text: 'El lobby fue cancelado.', type: 'warn' })
@@ -1531,15 +1548,28 @@ export function MatchmakingPage() {
           <h1 className="text-2xl font-bold text-gray-900 dark:text-slate-100">Matchmaking</h1>
           <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">Unite a un lobby existente o creá el tuyo propio.</p>
         </div>
-        {!hasActiveMatch && !inLobby && (
+        <div className="flex items-center gap-2 shrink-0">
+          {/* Sound toggle */}
           <button
-            onClick={() => setShowCreateModal(true)}
-            className="btn-primary flex items-center gap-2 shrink-0"
+            onClick={toggleSound}
+            title={soundMuted ? 'Activar sonidos' : 'Silenciar sonidos'}
+            className="p-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900/60 text-gray-400 dark:text-slate-500 hover:text-gray-700 dark:hover:text-slate-200 hover:bg-gray-50 dark:hover:bg-slate-800 transition-colors"
           >
-            <IoAddCircle className="w-4 h-4" />
-            Crear lobby
+            {soundMuted
+              ? <FaVolumeXmark className="w-4 h-4" />
+              : <FaVolumeHigh className="w-4 h-4" />
+            }
           </button>
-        )}
+          {!hasActiveMatch && !inLobby && (
+            <button
+              onClick={() => setShowCreateModal(true)}
+              className="btn-primary flex items-center gap-2"
+            >
+              <IoAddCircle className="w-4 h-4" />
+              Crear lobby
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Cancelled match notice */}
