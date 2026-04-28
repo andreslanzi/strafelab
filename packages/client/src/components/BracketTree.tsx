@@ -4,17 +4,17 @@ import { api } from '../lib/api'
 import type { Match } from '@drxft/shared'
 
 // ── Layout constants ──────────────────────────────────────────────────────────
-const MATCH_W   = 188
-const MATCH_H   = 70
-const COL_GAP   = 52
-const COL_W     = MATCH_W + COL_GAP
-const BASE_SLOT = 96
-const PAD_V     = 20
-const PAD_H     = 16
+const MATCH_W    = 188
+const MATCH_H    = 70
+const COL_GAP    = 52
+const COL_W      = MATCH_W + COL_GAP
+const BASE_SLOT  = 120   // increased for more breathing room between first-round matches
+const PAD_V      = 20
+const PAD_H      = 16
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 function getRoundLabel(ri: number, total: number): string {
-  const fromEnd = total - 1 - ri   // 0 = final, 1 = semi, 2 = cuartos, …
+  const fromEnd = total - 1 - ri  // 0 = final, 1 = semi, 2 = quarters …
   if (fromEnd === 0) return 'Final'
   if (fromEnd === 1) return 'Semifinal'
   if (fromEnd === 2) return 'Cuartos'
@@ -34,29 +34,30 @@ function getScores(m: Match) {
   }
 }
 
-// ── Placeholder card (future match, teams not yet decided) ────────────────────
+// ── Placeholder card (future match) ──────────────────────────────────────────
 function PlaceholderCard({ label }: { label: string }) {
   return (
     <div
-      className="flex flex-col rounded overflow-hidden text-[11px]"
-      style={{
-        width: MATCH_W,
-        background: '#080e1a',
-        border: '1px dashed #1e2d40',
-        opacity: 0.45,
-      }}
+      className="flex flex-col rounded overflow-hidden text-[11px] opacity-40
+                 border border-dashed border-slate-300 dark:border-[#1e2d40]
+                 bg-slate-100 dark:bg-[#080e1a]"
+      style={{ width: MATCH_W }}
     >
-      <div className="px-2 py-[3px] text-[9px] text-slate-700 uppercase tracking-widest border-b border-[#1e2d40]/60">
+      <div className="px-2 py-[3px] text-[9px] uppercase tracking-widest
+                      border-b border-slate-200 dark:border-[#1e2d40]/50
+                      text-slate-400 dark:text-slate-700">
         {label}
       </div>
       {[0, 1].map(i => (
         <div
           key={i}
-          className={`flex items-center gap-1.5 px-2 py-[6px] ${
-            i === 0 ? 'border-b border-[#1e2d40]/40' : ''
+          className={`flex items-center px-2 py-[6px] ${
+            i === 0 ? 'border-b border-slate-200/60 dark:border-[#1e2d40]/40' : ''
           }`}
         >
-          <span className="text-slate-700 text-[10px] italic">Por definir</span>
+          <span className="text-slate-400 dark:text-slate-700 text-[10px] italic">
+            Por definir
+          </span>
         </div>
       ))}
     </div>
@@ -84,32 +85,37 @@ function MatchCard({
   const w1 = match.winnerId === match.team1Id
   const w2 = !isBye && match.winnerId === match.team2Id
 
-  // Bye: compact dashed card
+  // ── Bye: compact dashed card ──────────────────────────────────────────────
   if (isBye) {
     return (
       <div
-        className="flex items-center px-2 gap-2 rounded text-[11px]"
-        style={{
-          width: MATCH_W,
-          height: 40,
-          background: '#090f1c',
-          border: '1px dashed #1e293b',
-          opacity: 0.5,
-        }}
+        className="flex items-center px-2 gap-2 rounded text-[11px] opacity-50
+                   border border-dashed
+                   border-slate-200 dark:border-[#1e293b]
+                   bg-slate-50 dark:bg-[#090f1c]"
+        style={{ width: MATCH_W, height: 40 }}
       >
-        <span className="flex-1 truncate text-green-500 font-medium">{n1}</span>
-        <span className="text-[9px] text-slate-600">bye</span>
+        <span className="flex-1 truncate font-medium text-green-600 dark:text-green-500">
+          {n1}
+        </span>
+        <span className="text-[9px] text-slate-400 dark:text-slate-600">bye</span>
       </div>
     )
   }
 
+  // ── Regular match ─────────────────────────────────────────────────────────
   return (
     <div
-      className="flex flex-col rounded overflow-hidden text-[11px] select-none"
-      style={{ width: MATCH_W, background: '#0f172a', border: '1px solid #1e293b' }}
+      className="flex flex-col rounded overflow-hidden text-[11px] select-none
+                 border border-slate-200 dark:border-[#1e293b]
+                 bg-white dark:bg-[#0f172a]"
+      style={{ width: MATCH_W }}
     >
       {/* Round label */}
-      <div className="px-2 py-[3px] text-[9px] text-slate-600 uppercase tracking-widest border-b border-slate-800 bg-slate-900/50">
+      <div className="px-2 py-[3px] text-[9px] uppercase tracking-widest
+                      border-b border-slate-100 dark:border-slate-800
+                      text-slate-400 dark:text-slate-600
+                      bg-slate-50 dark:bg-slate-900/50">
         {label}
       </div>
 
@@ -122,12 +128,20 @@ function MatchCard({
           key={i}
           className={[
             'flex items-center gap-1.5 px-2 py-[5px]',
-            i === 0 ? 'border-b border-slate-800/50' : '',
-            winner ? 'bg-green-950/25' : '',
+            i === 0
+              ? 'border-b border-slate-100 dark:border-slate-800/50'
+              : '',
+            winner
+              ? 'bg-green-50 dark:bg-green-950/25'
+              : '',
           ].join(' ')}
         >
           <span
-            className={`flex-1 truncate font-medium ${winner ? 'text-green-300' : 'text-slate-300'}`}
+            className={`flex-1 truncate font-medium ${
+              winner
+                ? 'text-green-600 dark:text-green-300'
+                : 'text-slate-700 dark:text-slate-300'
+            }`}
             title={name}
           >
             {name}
@@ -135,7 +149,9 @@ function MatchCard({
           {score != null && score !== '' && (
             <span
               className={`tabular-nums font-bold shrink-0 ${
-                winner ? 'text-green-400' : 'text-slate-500'
+                winner
+                  ? 'text-green-500 dark:text-green-400'
+                  : 'text-slate-400 dark:text-slate-500'
               }`}
             >
               {score}
@@ -149,10 +165,11 @@ function MatchCard({
         <button
           onClick={onEdit}
           className={[
-            'text-[9px] py-[3px] text-center border-t border-slate-800 transition-colors',
+            'text-[9px] py-[3px] text-center transition-colors',
+            'border-t border-slate-100 dark:border-slate-800',
             done
-              ? 'text-slate-700 hover:text-slate-400 hover:bg-slate-800/40'
-              : 'text-slate-600 hover:text-indigo-400 hover:bg-slate-800',
+              ? 'text-slate-400 dark:text-slate-700 hover:text-slate-600 dark:hover:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/40'
+              : 'text-slate-500 dark:text-slate-600 hover:text-indigo-500 dark:hover:text-indigo-400 hover:bg-slate-50 dark:hover:bg-slate-800',
           ].join(' ')}
         >
           {done ? 'editar' : '+ cargar resultado'}
@@ -167,15 +184,23 @@ interface BracketTreeProps {
   matches: Match[]
   isAdmin: boolean
   onResultSaved: () => void
+  /** Which match phases to include. Default: single-elimination phases. */
+  phases?: string[]
+  /** Project placeholder rounds for future matches. Default: true. */
+  projectFuture?: boolean
 }
 
-export function BracketTree({ matches, isAdmin, onResultSaved }: BracketTreeProps) {
+export function BracketTree({
+  matches,
+  isAdmin,
+  onResultSaved,
+  phases = ['ELIMINATION', 'SEMI_FINAL', 'FINAL'],
+  projectFuture = true,
+}: BracketTreeProps) {
   const [selected, setSelected] = useState<Match | null>(null)
 
   const treeMatches = matches.filter(
-    m =>
-      m.bracketRound != null &&
-      ['ELIMINATION', 'SEMI_FINAL', 'FINAL'].includes(m.phase),
+    m => m.bracketRound != null && phases.includes(m.phase),
   )
   if (!treeMatches.length) return null
 
@@ -193,31 +218,27 @@ export function BracketTree({ matches, isAdmin, onResultSaved }: BracketTreeProp
       matches: [...ms].sort((a, b) => a.matchOrder - b.matchOrder),
     }))
 
-  // ── Build full round list (including future placeholder rounds) ───────────
+  // ── Build full round list (with optional future placeholders) ─────────────
   const r1Count = realRounds[0]?.matches.length ?? 1
-  // total expected rounds: r1Count=1→1, r1Count=2→2, r1Count=4→3, r1Count=8→4
-  const totalRounds = r1Count <= 1 ? 1 : Math.round(Math.log2(r1Count)) + 1
+  const totalRounds = projectFuture
+    ? (r1Count <= 1 ? 1 : Math.round(Math.log2(r1Count)) + 1)
+    : realRounds.length
 
   interface RoundSlot {
     ri: number
     label: string
-    matches: Array<Match | null>   // null = placeholder (future match)
+    matches: Array<Match | null>
   }
 
   const allRounds: RoundSlot[] = Array.from({ length: totalRounds }, (_, ri) => {
-    const expected = Math.max(1, Math.round(r1Count / Math.pow(2, ri)))
-    const label    = getRoundLabel(ri, totalRounds)
-    const real     = realRounds[ri]
-
+    const label = getRoundLabel(ri, totalRounds)
+    const real  = realRounds[ri]
     if (real) {
       return { ri, label, matches: real.matches as Array<Match | null> }
     }
     // Future round — fill with null placeholders
-    return {
-      ri,
-      label,
-      matches: Array.from({ length: expected }, () => null),
-    }
+    const expected = Math.max(1, Math.round(r1Count / Math.pow(2, ri)))
+    return { ri, label, matches: Array.from({ length: expected }, () => null) }
   })
 
   // ── Canvas size ───────────────────────────────────────────────────────────
@@ -260,10 +281,10 @@ export function BracketTree({ matches, isAdmin, onResultSaved }: BracketTreeProp
   }
 
   // ── Card positions ────────────────────────────────────────────────────────
-  const cards = allRounds.flatMap(({ ri, label, matches }) => {
+  const cards = allRounds.flatMap(({ ri, label, matches: ms }) => {
     const slotH = BASE_SLOT * Math.pow(2, ri)
     const left  = PAD_H + ri * COL_W
-    return matches.map((match, mi) => ({
+    return ms.map((match, mi) => ({
       key:   match ? String(match.id) : `ph-${ri}-${mi}`,
       match,
       top:   PAD_V + mi * slotH + (slotH - MATCH_H) / 2,
@@ -274,11 +295,14 @@ export function BracketTree({ matches, isAdmin, onResultSaved }: BracketTreeProp
 
   return (
     <>
-      <div className="w-full overflow-x-auto rounded-xl border border-slate-800 bg-[#060e1a]">
+      <div className="w-full overflow-x-auto rounded-xl
+                      border border-slate-200 dark:border-slate-800
+                      bg-slate-50 dark:bg-[#060e1a]">
         <div style={{ position: 'relative', width: canvasW, height: canvasH }}>
 
-          {/* SVG connector lines */}
+          {/* SVG connectors — uses currentColor so Tailwind dark: works */}
           <svg
+            className="text-slate-300 dark:text-[#1e3a5f]"
             style={{
               position: 'absolute', inset: 0,
               width: canvasW, height: canvasH,
@@ -286,7 +310,7 @@ export function BracketTree({ matches, isAdmin, onResultSaved }: BracketTreeProp
             }}
           >
             {connectors.map(c => (
-              <g key={c.key} stroke="#1e3a5f" strokeWidth={1.5} fill="none">
+              <g key={c.key} stroke="currentColor" strokeWidth={1.5} fill="none">
                 <line x1={c.x0}   y1={c.cy0} x2={c.midX} y2={c.cy0} />
                 {c.hasPair && <line x1={c.x0}   y1={c.cy1} x2={c.midX} y2={c.cy1} />}
                 {c.hasPair && <line x1={c.midX}  y1={c.cy0} x2={c.midX} y2={c.cy1} />}

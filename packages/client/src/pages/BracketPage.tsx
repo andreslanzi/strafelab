@@ -276,20 +276,7 @@ function DoubleEliminationView({
 
   const upperMatches = matches.filter(m => m.phase === 'UPPER')
   const lowerMatches = matches.filter(m => m.phase === 'LOWER')
-  const grandFinal = matches.find(m => m.phase === 'GRAND_FINAL')
-
-  function groupByRound(ms: Match[]) {
-    const map = new Map<number, Match[]>()
-    for (const m of ms) {
-      const r = m.bracketRound ?? 0
-      if (!map.has(r)) map.set(r, [])
-      map.get(r)!.push(m)
-    }
-    return [...map.entries()].sort((a, b) => a[0] - b[0])
-  }
-
-  const upperRounds = groupByRound(upperMatches)
-  const lowerRounds = groupByRound(lowerMatches)
+  const grandFinal   = matches.find(m => m.phase === 'GRAND_FINAL')
 
   const hasAny = upperMatches.length > 0 || lowerMatches.length > 0 || !!grandFinal
   if (!hasAny) return null
@@ -303,20 +290,23 @@ function DoubleEliminationView({
   return (
     <div className="space-y-4">
       {/* Tab bar */}
-      <div className="flex gap-1 bg-slate-900 rounded-lg p-1 w-fit border border-slate-800">
+      <div className="flex gap-1 bg-slate-100 dark:bg-slate-900 rounded-lg p-1 w-fit
+                      border border-slate-200 dark:border-slate-800">
         {tabs.map(tab => (
           <button
             key={tab.key}
             onClick={() => setActiveDE(tab.key)}
             className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${
               activeDE === tab.key
-                ? 'bg-slate-700 text-slate-100'
-                : 'text-slate-500 hover:text-slate-300'
+                ? 'bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100 shadow-sm'
+                : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
             }`}
           >
             {tab.label}
             <span className={`ml-1.5 text-xs px-1.5 py-0.5 rounded-full ${
-              activeDE === tab.key ? 'bg-slate-600 text-slate-300' : 'bg-slate-800 text-slate-600'
+              activeDE === tab.key
+                ? 'bg-slate-100 dark:bg-slate-600 text-slate-600 dark:text-slate-300'
+                : 'bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-600'
             }`}>
               {tab.count}
             </span>
@@ -324,46 +314,35 @@ function DoubleEliminationView({
         ))}
       </div>
 
-      {/* Upper Bracket */}
-      {activeDE === 'upper' && upperRounds.length > 0 && (
-        <div className="space-y-3">
-          {upperRounds.map(([round, roundMatches]) => (
-            <div key={round} className="space-y-2">
-              <h3 className="text-sm text-slate-400 font-medium">Ronda {round}</h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {roundMatches.filter(m => m.team1Id !== m.team2Id).map(match => (
-                  <MatchCard key={match.id} match={match} isAdmin={isAdmin} onResultSaved={onResultSaved} />
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
+      {/* Upper Bracket — full tree with future-round placeholders */}
+      {activeDE === 'upper' && (
+        <BracketTree
+          matches={matches}
+          phases={['UPPER']}
+          isAdmin={isAdmin}
+          onResultSaved={onResultSaved}
+          projectFuture={true}
+        />
       )}
 
-      {/* Lower Bracket */}
-      {activeDE === 'lower' && lowerRounds.length > 0 && (
-        <div className="space-y-3">
-          {lowerRounds.map(([round, roundMatches]) => (
-            <div key={round} className="space-y-2">
-              <h3 className="text-sm text-slate-400 font-medium">Ronda {round}</h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {roundMatches.filter(m => m.team1Id !== m.team2Id).map(match => (
-                  <MatchCard key={match.id} match={match} isAdmin={isAdmin} onResultSaved={onResultSaved} />
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
+      {/* Lower Bracket — tree of existing rounds only (structure is irregular) */}
+      {activeDE === 'lower' && (
+        <BracketTree
+          matches={matches}
+          phases={['LOWER']}
+          isAdmin={isAdmin}
+          onResultSaved={onResultSaved}
+          projectFuture={false}
+        />
       )}
 
       {/* Grand Final */}
       {activeDE === 'final' && grandFinal && (
         <div className="space-y-3">
-          <div className="flex items-center gap-3">
-            <span className="text-xs text-yellow-600/80 bg-yellow-900/30 px-2 py-0.5 rounded-full border border-yellow-800/30">
-              Upper winner vs Lower winner
-            </span>
-          </div>
+          <span className="text-xs text-yellow-600/80 bg-yellow-900/30 px-2 py-0.5 rounded-full
+                           border border-yellow-800/30 inline-block">
+            Upper winner vs Lower winner
+          </span>
           <div className="max-w-sm">
             <MatchCard match={grandFinal} isAdmin={isAdmin} onResultSaved={onResultSaved} />
           </div>
