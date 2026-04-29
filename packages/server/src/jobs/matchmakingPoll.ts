@@ -102,15 +102,19 @@ export async function pollMatchmakingResults(): Promise<void> {
         continue
       }
 
-      // Only process matches from our platform — ignore matches from other competitions.
-      // organizer_id can be the hub ID or a queue ID depending on match type, so check all known IDs.
-      const organizerId: string = recentMatch.organizer_id ?? recentMatch.competition_id ?? ''
-      if (organizerId && !OUR_FACEIT_IDS.has(organizerId)) {
-        console.log(`[MM Poll] Skipping ${recentMatch.match_id} — different organizer: ${organizerId}`)
+      // Only process matches from our platform.
+      // organizer_id = hub owner account UUID (NOT the hub ID itself).
+      // competition_id = hub/queue UUID (this IS the hub ID we registered).
+      // Accept the match if EITHER field matches one of our known IDs.
+      const organizerId: string = recentMatch.organizer_id ?? ''
+      const competitionId: string = recentMatch.competition_id ?? ''
+      const isOurPlatform = OUR_FACEIT_IDS.has(organizerId) || OUR_FACEIT_IDS.has(competitionId)
+      if (!isOurPlatform && (organizerId || competitionId)) {
+        console.log(`[MM Poll] Skipping ${recentMatch.match_id} — organizer=${organizerId} competition=${competitionId}`)
         continue
       }
 
-      console.log(`[MM Poll] Candidate match ${recentMatch.match_id} status=${status} organizer=${organizerId}`)
+      console.log(`[MM Poll] Candidate match ${recentMatch.match_id} status=${status} organizer=${organizerId} competition=${competitionId}`)
 
       // Get all player IDs from both teams in this FACEIT match
       const teamsRaw = recentMatch.teams ?? {}
@@ -268,8 +272,11 @@ async function pollSolo1v1Results(): Promise<void> {
       const faceitStartedAt = recentMatch.started_at ? recentMatch.started_at * 1000 : 0
       if (faceitStartedAt < match.createdAt.getTime()) continue
 
-      const organizerId: string = recentMatch.organizer_id ?? recentMatch.competition_id ?? ''
-      if (organizerId && !OUR_FACEIT_IDS.has(organizerId)) continue
+      const organizerId: string = recentMatch.organizer_id ?? ''
+      const competitionId: string = recentMatch.competition_id ?? ''
+      const isOurPlatform = OUR_FACEIT_IDS.has(organizerId) || OUR_FACEIT_IDS.has(competitionId)
+      if (!isOurPlatform && (organizerId || competitionId)) continue
+      console.log(`[MM Poll 1v1] Candidate ${recentMatch.match_id} organizer=${organizerId} competition=${competitionId}`)
 
       const teamsRaw = recentMatch.teams ?? {}
       const factionKeys = Object.keys(teamsRaw)
