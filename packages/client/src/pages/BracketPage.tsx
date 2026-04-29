@@ -705,8 +705,12 @@ function BracketCard({ match, isAdmin, onResultSaved }: { match: Match; isAdmin:
   const [open, setOpen] = useState(false)
   const [inputMode, setInputMode] = useState<'faceit' | 'manual'>('faceit')
   const [faceitUrl, setFaceitUrl] = useState('')
+  // Pre-fill with existing scores so editing a completed match shows current values
   const [mapInputs, setMapInputs] = useState(() =>
-    Array.from({ length: mapsCount }, () => ({ rounds1: 0, rounds2: 0 }))
+    Array.from({ length: mapsCount }, (_, i) => ({
+      rounds1: match.mapResults[i]?.rounds1 ?? 0,
+      rounds2: match.mapResults[i]?.rounds2 ?? 0,
+    }))
   )
 
   const faceitMutation = useMutation({
@@ -761,21 +765,25 @@ function BracketCard({ match, isAdmin, onResultSaved }: { match: Match; isAdmin:
     <div style={{ position: 'relative', zIndex: open ? 40 : 'auto' }}>
       <div
         className={`rounded-lg overflow-hidden border transition-colors ${
-          isCompleted
-            ? 'border-slate-600/70 bg-slate-800'
-            : canEdit
-              ? 'border-slate-700/60 bg-slate-800/80 cursor-pointer hover:border-brand-500/40'
+          canEdit
+            ? isCompleted
+              ? 'border-slate-600/70 bg-slate-800 cursor-pointer hover:border-brand-500/30'
+              : 'border-slate-700/60 bg-slate-800/80 cursor-pointer hover:border-brand-500/40'
+            : isCompleted
+              ? 'border-slate-600/70 bg-slate-800'
               : 'border-slate-700/60 bg-slate-800/80'
         }`}
         onClick={() => canEdit && setOpen(o => !o)}
-        title={canEdit && !isCompleted ? 'Cargar resultado' : undefined}
+        title={canEdit ? (isCompleted ? 'Editar resultado' : 'Cargar resultado') : undefined}
       >
         <Row label={t1} isWinner={match.winnerId === match.team1Id} score={score1} />
         <div className="h-px bg-slate-700/60" />
         <Row label={t2} isWinner={match.winnerId === match.team2Id} score={score2} />
-        {canEdit && !isCompleted && (
+        {canEdit && (
           <div className="flex justify-center py-0.5 bg-slate-700/20">
-            <span className="text-[9px] text-slate-600 uppercase tracking-widest">Cargar resultado</span>
+            <span className="text-[9px] text-slate-600 uppercase tracking-widest">
+              {isCompleted ? 'Editar resultado' : 'Cargar resultado'}
+            </span>
           </div>
         )}
       </div>
@@ -787,7 +795,14 @@ function BracketCard({ match, isAdmin, onResultSaved }: { match: Match; isAdmin:
           onClick={e => e.stopPropagation()}
         >
           <div className="flex items-center justify-between mb-1">
-            <span className="text-[10px] text-slate-400 uppercase tracking-wide font-semibold">{t1} vs {t2} · {match.format}</span>
+            <div>
+              <span className="text-[10px] text-slate-400 uppercase tracking-wide font-semibold">{t1} vs {t2} · {match.format}</span>
+              {isCompleted && (
+                <span className="ml-2 text-[9px] text-yellow-500/80 bg-yellow-500/10 border border-yellow-500/20 rounded px-1.5 py-0.5 uppercase tracking-wider">
+                  Editando
+                </span>
+              )}
+            </div>
             <button onClick={() => setOpen(false)} className="text-slate-600 hover:text-slate-300 text-xs ml-2">✕</button>
           </div>
 
