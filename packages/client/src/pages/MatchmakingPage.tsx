@@ -651,6 +651,48 @@ function JoinPremadeModal({ lobby, onClose, onJoin, isJoining }: {
 
 const PRESET_FEES = [500, 1000, 2000, 5000]
 
+const LOBBY_MODES: {
+  mode: QueueMode
+  label: string
+  tag: string
+  headline: string
+  desc: string
+  features: string[]
+  image: string
+  accentColor: string
+}[] = [
+  {
+    mode: 'SOLO_1V1',
+    label: '1v1 Solo',
+    tag: '1 VS 1',
+    headline: 'El duelo definitivo',
+    desc: 'Enfrentate cara a cara contra un rival. Sin aliados, sin excusas — solo vos y tu mecánica.',
+    features: ['Resultado en 1 mapa', 'Quick Play gratis', 'Ranking individual'],
+    image: '/images/roles/entry.jpg',
+    accentColor: 'from-red-900/80',
+  },
+  {
+    mode: 'SOLO_5V5',
+    label: '5v5 Mix',
+    tag: '5 VS 5',
+    headline: 'Armá tu squad al instante',
+    desc: 'Unite o creá un lobby abierto. Los equipos se balancean automáticamente por ELO de FACEIT.',
+    features: ['10 jugadores', 'Balance por ELO', 'Quick Play disponible'],
+    image: '/images/team-photo-1.jpg',
+    accentColor: 'from-brand-900/80',
+  },
+  {
+    mode: 'PREMADE_5V5',
+    label: 'TEAM PCW',
+    tag: 'EQUIPO VS EQUIPO',
+    headline: 'Tu equipo contra el mundo',
+    desc: 'Retá a otra organización de FACEIT. Elegí el formato y demostrá de qué está hecha tu alineación.',
+    features: ['BO1 · BO3 · BO5', 'Stats de equipo', 'Equipo vs Equipo'],
+    image: '/images/team-photo-4.jpg',
+    accentColor: 'from-purple-900/80',
+  },
+]
+
 function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreated: (lobby: LobbyPublic) => void }) {
   const { user } = useAuth()
   const [mode, setMode] = useState<QueueMode>('SOLO_5V5')
@@ -667,12 +709,13 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
 
   const effectiveFee = isCustomFee ? (parseInt(customFee, 10) || 0) : entryFee
 
-  // Preview title
-  const previewTitle = (() => {
+  // Internal lobby name (used server-side, not shown to user)
+  const _lobbyName = (() => {
     if (mode === 'SOLO_1V1') return `1v1 vs ${user?.steamUsername ?? '...'}`
     if (mode === 'PREMADE_5V5') return `${format} vs ${faceitTeamName || '...'}`
     return `MIX 10 por ${effectiveFee} coins`
   })()
+  void _lobbyName // suppress unused warning
 
   const { data: faceitTeams = [], isLoading: loadingTeams } = useQuery<{ teamId: string; name: string; avatar: string | null }[]>({
     queryKey: ['faceit-teams'],
@@ -705,46 +748,115 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
     createMutation.mutate()
   }
 
-  const modes: { mode: QueueMode; label: string; desc: string }[] = [
-    { mode: 'SOLO_1V1',    label: '1v1',        desc: 'Mano a mano contra otro jugador' },
-    { mode: 'SOLO_5V5',    label: '5v5 Mix',    desc: 'Cualquiera puede unirse, equipos balanceados por ELO' },
-    { mode: 'PREMADE_5V5', label: 'Tu equipo vs otro', desc: 'Tu equipo de FACEIT contra otro equipo de 5' },
-  ]
+  const selectedMode = LOBBY_MODES.find(m => m.mode === mode)!
+  const prizePool = effectiveFee * 2
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-      <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto">
-        <div className="p-6 space-y-5">
-          {/* Header */}
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-bold text-gray-900 dark:text-slate-100">Crear Lobby</h2>
-            <button onClick={onClose} className="text-gray-400 hover:text-gray-600 dark:hover:text-slate-200 text-2xl leading-none">
-              <IoClose />
-            </button>
-          </div>
+      <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700/80 rounded-2xl shadow-2xl w-full max-w-lg max-h-[92vh] overflow-y-auto bracket-scroll">
 
-          {/* Mode */}
-          <div className="space-y-2">
-            <p className="label">Modo de juego</p>
-            <div className="grid grid-cols-3 gap-2">
-              {modes.map(m => (
+        {/* ── Header ── */}
+        <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-gray-100 dark:border-slate-800">
+          <div>
+            <h2
+              className="text-xl font-bold text-gray-900 dark:text-slate-100"
+              style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif' }}
+            >
+              Crear Lobby
+            </h2>
+            <p className="text-xs text-gray-400 dark:text-slate-500 mt-0.5">
+              Elegí el modo y configurá tu partida
+            </p>
+          </div>
+          <button
+            onClick={onClose}
+            className="w-8 h-8 flex items-center justify-center rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors"
+          >
+            <IoClose className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="p-6 space-y-5">
+
+          {/* ── Mode cards ── */}
+          <div className="space-y-2.5">
+            {LOBBY_MODES.map(m => {
+              const isSelected = mode === m.mode
+              return (
                 <button
                   key={m.mode}
                   onClick={() => { setMode(m.mode); setFaceitTeamId(''); setFaceitTeamName(''); setFaceitTeamAvatar(null) }}
-                  className={`p-3 rounded-xl border-2 text-center flex flex-col items-center justify-start min-h-[80px] transition-all ${
-                    mode === m.mode
-                      ? 'border-brand-500 bg-brand-50 dark:bg-brand-950/50'
-                      : 'border-gray-200 dark:border-slate-700 hover:border-gray-300 dark:hover:border-slate-500'
+                  className={`relative w-full overflow-hidden rounded-xl border-2 text-left transition-all duration-200 ${
+                    isSelected
+                      ? 'border-brand-500 shadow-[0_0_20px_rgba(0,180,255,0.15)]'
+                      : 'border-gray-200 dark:border-slate-700/60 hover:border-gray-300 dark:hover:border-slate-500'
                   }`}
                 >
-                  <p className={`text-sm font-bold leading-snug ${mode === m.mode ? 'text-brand-600 dark:text-brand-400' : 'text-gray-800 dark:text-slate-200'}`}>{m.label}</p>
-                  <p className="text-[10px] text-gray-400 dark:text-slate-500 mt-1 leading-snug">{m.desc}</p>
+                  {/* Background image */}
+                  <div
+                    className="absolute inset-0 bg-cover bg-center scale-105 transition-transform duration-500"
+                    style={{ backgroundImage: `url(${m.image})` }}
+                  />
+                  {/* Gradient overlays */}
+                  <div className={`absolute inset-0 bg-gradient-to-r ${m.accentColor} via-slate-900/70 to-slate-900/40`} />
+                  <div className="absolute inset-0 bg-gradient-to-t from-slate-900/60 via-transparent to-transparent" />
+
+                  {/* Content */}
+                  <div className="relative z-10 flex items-center gap-4 px-4 py-3.5">
+                    <div className="flex-1 min-w-0">
+                      {/* Top row: label + tag */}
+                      <div className="flex items-center gap-2 mb-1">
+                        <span
+                          className={`text-base font-bold uppercase tracking-wide ${isSelected ? 'text-brand-300' : 'text-white'}`}
+                          style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif' }}
+                        >
+                          {m.label}
+                        </span>
+                        <span className={`text-[9px] font-bold uppercase tracking-widest px-1.5 py-0.5 rounded border ${
+                          isSelected
+                            ? 'bg-brand-500/20 border-brand-500/40 text-brand-300'
+                            : 'bg-white/10 border-white/20 text-white/70'
+                        }`}>
+                          {m.tag}
+                        </span>
+                      </div>
+                      {/* Headline */}
+                      <p className={`text-xs font-semibold mb-0.5 ${isSelected ? 'text-slate-200' : 'text-slate-300'}`}>
+                        {m.headline}
+                      </p>
+                      {/* Description */}
+                      <p className="text-[11px] text-slate-400 leading-relaxed line-clamp-2">
+                        {m.desc}
+                      </p>
+                      {/* Feature pills */}
+                      <div className="flex items-center gap-2 mt-2 flex-wrap">
+                        {m.features.map(f => (
+                          <span
+                            key={f}
+                            className="flex items-center gap-1 text-[10px] text-slate-400"
+                          >
+                            <span className={`w-1 h-1 rounded-full shrink-0 ${isSelected ? 'bg-brand-400' : 'bg-slate-500'}`} />
+                            {f}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Selection indicator */}
+                    <div className={`shrink-0 w-5 h-5 rounded-full border-2 flex items-center justify-center transition-all ${
+                      isSelected
+                        ? 'border-brand-400 bg-brand-500'
+                        : 'border-slate-600 bg-transparent'
+                    }`}>
+                      {isSelected && <div className="w-2 h-2 rounded-full bg-white" />}
+                    </div>
+                  </div>
                 </button>
-              ))}
-            </div>
+              )
+            })}
           </div>
 
-          {/* Premade: FACEIT team picker + BO format */}
+          {/* ── Premade: FACEIT team picker + BO format ── */}
           {mode === 'PREMADE_5V5' && (
             <>
               <div className="space-y-2">
@@ -757,16 +869,16 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
                 />
               </div>
               <div className="space-y-2">
-                <p className="label">Formato</p>
+                <p className="label">Formato de la serie</p>
                 <div className="flex gap-2">
                   {(['BO1', 'BO3', 'BO5'] as const).map(f => (
                     <button
                       key={f}
                       onClick={() => setFormat(f)}
-                      className={`flex-1 py-2 rounded-lg text-sm font-bold border transition-colors ${
+                      className={`flex-1 py-2.5 rounded-lg text-sm font-bold border transition-colors ${
                         format === f
-                          ? 'border-purple-500 bg-purple-50 dark:bg-purple-900/20 text-purple-700 dark:text-purple-300'
-                          : 'border-gray-200 dark:border-slate-700 text-gray-600 dark:text-slate-400 hover:border-gray-300 dark:hover:border-slate-500'
+                          ? 'border-purple-500 bg-purple-500/10 text-purple-400'
+                          : 'border-gray-200 dark:border-slate-700 text-gray-500 dark:text-slate-500 hover:border-slate-500 hover:text-slate-300'
                       }`}
                     >
                       {f}
@@ -777,93 +889,120 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
             </>
           )}
 
-          {/* Lobby name preview */}
-          <div className="px-3 py-2.5 rounded-lg bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700">
-            <p className="text-[10px] font-semibold text-gray-400 dark:text-slate-500 uppercase tracking-wider mb-0.5">Nombre del lobby</p>
-            <p className="text-sm font-semibold text-gray-700 dark:text-slate-200">{previewTitle}</p>
-          </div>
+          {/* ── Fee de entrada ── */}
+          <div className="space-y-3">
+            <div className="flex items-baseline justify-between">
+              <label className="label">Fee de entrada</label>
+              <span className="text-[11px] text-yellow-500 font-semibold flex items-center gap-1">
+                <FaCoins className="w-3 h-3" />
+                El ganador se lleva el 100%
+              </span>
+            </div>
 
-          {/* Entry fee */}
-          <div className="space-y-2">
-            <label className="label">Entrada</label>
             <div className="flex gap-2 flex-wrap">
               {PRESET_FEES.map(fee => (
                 <button
                   key={fee}
                   onClick={() => { setEntryFee(fee); setIsCustomFee(false) }}
-                  className={`px-3 py-1.5 rounded-lg text-sm font-semibold border transition-colors ${
+                  className={`flex-1 min-w-[60px] py-2 rounded-lg text-sm font-bold border transition-colors ${
                     !isCustomFee && entryFee === fee
-                      ? 'border-yellow-400 bg-yellow-50 dark:bg-yellow-900/20 text-yellow-700 dark:text-yellow-300'
-                      : 'border-gray-200 dark:border-slate-700 text-gray-600 dark:text-slate-400 hover:border-gray-300 dark:hover:border-slate-500'
+                      ? 'border-yellow-400 bg-yellow-500/10 text-yellow-300'
+                      : 'border-gray-200 dark:border-slate-700 text-gray-500 dark:text-slate-500 hover:border-slate-500 hover:text-slate-300'
                   }`}
                 >
-                  {fee.toLocaleString()} <FaCoins className="inline w-3 h-3" />
+                  {fee >= 1000 ? `${fee / 1000}k` : fee}
                 </button>
               ))}
               <button
                 onClick={() => setIsCustomFee(true)}
-                className={`px-3 py-1.5 rounded-lg text-sm font-semibold border transition-colors ${
+                className={`flex-1 min-w-[60px] py-2 rounded-lg text-sm font-bold border transition-colors ${
                   isCustomFee
-                    ? 'border-yellow-400 bg-yellow-50 dark:bg-yellow-900/20 text-yellow-700 dark:text-yellow-300'
-                    : 'border-gray-200 dark:border-slate-700 text-gray-600 dark:text-slate-400 hover:border-gray-300 dark:hover:border-slate-500'
+                    ? 'border-yellow-400 bg-yellow-500/10 text-yellow-300'
+                    : 'border-gray-200 dark:border-slate-700 text-gray-500 dark:text-slate-500 hover:border-slate-500 hover:text-slate-300'
                 }`}
               >
                 Custom
               </button>
             </div>
+
             {isCustomFee && (
-              <div className="space-y-1.5">
-                <div className="flex items-center gap-2">
-                  <input
-                    type="number"
-                    className="input flex-1"
-                    placeholder="Ej: 2500"
-                    min={500}
-                    max={20000}
-                    value={customFee}
-                    onChange={e => setCustomFee(e.target.value)}
-                    autoFocus
-                  />
-                  <span className="text-sm text-gray-400 dark:text-slate-500 flex items-center gap-1 shrink-0">
-                    <FaCoins className="w-3 h-3 text-yellow-500" /> coins
-                  </span>
-                </div>
-                <p className="text-[10px] text-gray-400 dark:text-slate-500 leading-snug">
-                  Entre 500 y 20,000 coins · entrada <span className="font-semibold">POR EQUIPO</span> · el premio se lo lleva el creador del lobby o quien pague la entrada del equipo rival
-                </p>
+              <div className="flex items-center gap-2">
+                <input
+                  type="number"
+                  className="input flex-1"
+                  placeholder="Ej: 2500"
+                  min={500}
+                  max={20000}
+                  value={customFee}
+                  onChange={e => setCustomFee(e.target.value)}
+                  autoFocus
+                />
+                <span className="text-sm text-slate-500 flex items-center gap-1 shrink-0">
+                  <FaCoins className="w-3 h-3 text-yellow-500" /> coins
+                </span>
               </div>
+            )}
+
+            {/* Prize pool summary */}
+            {effectiveFee > 0 && (
+              <div className="flex items-center justify-between px-3 py-2.5 rounded-lg bg-yellow-500/5 border border-yellow-500/15">
+                <div className="text-xs text-slate-400">
+                  <span className="font-semibold text-slate-300">Fee por lado:</span>
+                  {' '}{effectiveFee.toLocaleString()} coins
+                </div>
+                <div className="flex items-center gap-1.5 text-sm font-bold text-yellow-300">
+                  <FaCoins className="w-3.5 h-3.5" />
+                  Pozo: {prizePool.toLocaleString()} coins
+                </div>
+              </div>
+            )}
+
+            {isCustomFee && (
+              <p className="text-[11px] text-slate-600 leading-snug">
+                Mínimo 500 · máximo 20,000 coins por lado
+              </p>
             )}
           </div>
 
-          {/* Level filter — only for 5v5 Mix */}
+          {/* ── Level filter (Mix only) ── */}
           {mode === 'SOLO_5V5' && (
-            <div className="space-y-1">
-              <label className="label">Filtro de nivel FACEIT <span className="text-gray-400 font-normal">(opcional)</span></label>
+            <div className="space-y-2">
+              <label className="label">
+                Filtro de nivel FACEIT{' '}
+                <span className="text-gray-400 dark:text-slate-500 font-normal text-xs">(opcional)</span>
+              </label>
               <div className="flex items-center gap-2">
                 <input
-                  type="number" className="input w-20" placeholder="Min" min={1} max={10}
+                  type="number" className="input w-20 text-center" placeholder="Min" min={1} max={10}
                   value={minLevel ?? ''}
                   onChange={e => setMinLevel(e.target.value ? Number(e.target.value) : null)}
                 />
-                <span className="text-gray-400 dark:text-slate-500">—</span>
+                <span className="text-slate-500">—</span>
                 <input
-                  type="number" className="input w-20" placeholder="Max" min={1} max={10}
+                  type="number" className="input w-20 text-center" placeholder="Max" min={1} max={10}
                   value={maxLevel ?? ''}
                   onChange={e => setMaxLevel(e.target.value ? Number(e.target.value) : null)}
                 />
-                <span className="text-xs text-gray-400 dark:text-slate-500">Nivel 1–10</span>
+                <span className="text-xs text-slate-500">Nivel 1–10</span>
               </div>
             </div>
           )}
 
-          {error && <p className="text-xs text-red-500">{error}</p>}
+          {error && (
+            <p className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">
+              {error}
+            </p>
+          )}
 
           <button
             onClick={handleSubmit}
             disabled={createMutation.isPending || (mode === 'PREMADE_5V5' && !faceitTeamId) || (isCustomFee && (effectiveFee < 500 || effectiveFee > 20000))}
-            className="btn-primary w-full py-3 text-base disabled:opacity-50"
+            className="btn-primary w-full py-3 text-base font-bold uppercase tracking-wide disabled:opacity-50"
+            style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif' }}
           >
-            {createMutation.isPending ? 'Creando...' : 'Crear lobby'}
+            {createMutation.isPending
+              ? 'Creando...'
+              : `Crear lobby · ${selectedMode.label}`}
           </button>
         </div>
       </div>
