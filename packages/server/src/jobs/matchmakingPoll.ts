@@ -158,10 +158,29 @@ export async function pollMatchmakingResults(): Promise<void> {
       const winnerRoster = extractPlayerIds(detailTeams[winnerFaction])
       console.log(`[MM Poll] Winner roster (${winnerFaction}): ${winnerRoster}`)
       const winnerParticipant = match.participants.find(p =>
-        winnerRoster.includes(p.user.faceitId ?? '')
+        p.user.faceitId && winnerRoster.includes(p.user.faceitId)
       )
-      const winnerTeam: 1 | 2 = winnerParticipant ? (winnerParticipant.team as 1 | 2) : 1
-      console.log(`[MM Poll] Winner participant: userId=${winnerParticipant?.userId}, team=${winnerTeam}`)
+
+      let winnerTeam: 1 | 2
+      if (winnerParticipant) {
+        winnerTeam = winnerParticipant.team as 1 | 2
+        console.log(`[MM Poll] Winner found: userId=${winnerParticipant.userId}, team=${winnerTeam}`)
+      } else {
+        // Winner's faceitId not linked on our platform.
+        // Find the loser's faction and look up their DB participant — their team LOST.
+        const loserFactionKey = detailFactionKeys.find(k => k !== winnerFaction)
+        const loserRoster = loserFactionKey ? extractPlayerIds(detailTeams[loserFactionKey]) : []
+        const loserParticipant = match.participants.find(p =>
+          p.user.faceitId && loserRoster.includes(p.user.faceitId)
+        )
+        if (loserParticipant) {
+          winnerTeam = loserParticipant.team === 1 ? 2 : 1
+          console.log(`[MM Poll] Winner not in DB — loser is userId=${loserParticipant.userId} team=${loserParticipant.team} → winnerTeam=${winnerTeam}`)
+        } else {
+          console.log(`[MM Poll] Neither winner nor loser found in DB — cannot resolve match ${match.id}`)
+          continue
+        }
+      }
 
       const winners = match.participants.filter(p => p.team === winnerTeam)
       const perWinner = Math.floor(match.prizePool / winners.length)
@@ -278,14 +297,33 @@ async function pollSolo1v1Results(): Promise<void> {
 
       // Use winnerFaction directly as the key into detailTeams — same response, keys guaranteed to match.
       const detailTeams = details.teams ?? {}
-      console.log(`[MM Poll 1v1] detailTeams keys=${Object.keys(detailTeams)}, winnerFaction=${winnerFaction}`)
+      const allFactionKeys = Object.keys(detailTeams)
+      console.log(`[MM Poll 1v1] detailTeams keys=${allFactionKeys}, winnerFaction=${winnerFaction}`)
 
       const winnerRoster = extractPlayerIds(detailTeams[winnerFaction])
       const winnerParticipant = match.participants.find(p =>
-        winnerRoster.includes(p.user.faceitId ?? '')
+        p.user.faceitId && winnerRoster.includes(p.user.faceitId)
       )
-      const winnerTeam: 1 | 2 = winnerParticipant ? (winnerParticipant.team as 1 | 2) : 1
-      console.log(`[MM Poll 1v1] Winner roster (${winnerFaction}): ${winnerRoster}, resolved team=${winnerTeam}`)
+
+      let winnerTeam: 1 | 2
+      if (winnerParticipant) {
+        winnerTeam = winnerParticipant.team as 1 | 2
+        console.log(`[MM Poll 1v1] Winner found: userId=${winnerParticipant.userId}, team=${winnerTeam}`)
+      } else {
+        // Winner's faceitId not linked on our platform — find the loser and invert.
+        const loserFactionKey = allFactionKeys.find(k => k !== winnerFaction)
+        const loserRoster = loserFactionKey ? extractPlayerIds(detailTeams[loserFactionKey]) : []
+        const loserParticipant = match.participants.find(p =>
+          p.user.faceitId && loserRoster.includes(p.user.faceitId)
+        )
+        if (loserParticipant) {
+          winnerTeam = loserParticipant.team === 1 ? 2 : 1
+          console.log(`[MM Poll 1v1] Winner not in DB — loser is userId=${loserParticipant.userId} team=${loserParticipant.team} → winnerTeam=${winnerTeam}`)
+        } else {
+          console.log(`[MM Poll 1v1] Neither winner nor loser found in DB — cannot resolve match ${match.id}`)
+          break
+        }
+      }
 
       const winners = match.participants.filter(p => p.team === winnerTeam)
       const perWinner = Math.floor(match.prizePool / winners.length)
