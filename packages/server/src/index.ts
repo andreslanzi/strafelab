@@ -127,4 +127,14 @@ httpServer.listen(PORT, async () => {
   } catch (err: any) {
     console.error('❌ Database connection FAILED:', err?.message ?? err)
   }
+
+  // Warn if FACEIT webhook secret is not configured — webhook validation will be skipped
+  if (!process.env.FACEIT_HUB_WEBHOOK_SECRET) {
+    const msg = '[⚠ CONFIG] FACEIT_HUB_WEBHOOK_SECRET is not set — FACEIT webhook requests will NOT be validated. Set this env var in production to prevent unauthorized result injection.'
+    if (isProd) {
+      console.error(msg)
+    } else {
+      console.warn(msg)
+    }
+  }
 })

@@ -382,6 +382,64 @@ async function pollSolo1v1Results(): Promise<void> {
   }
 }
 
+// ── Expire stale IN_PROGRESS matches ─────────────────────────────────────────
+// Matches that have been IN_PROGRESS for > 4 hours are cancelled and coins refunded.
+// This guards against matches that were never resolved (e.g. server crash, FACEIT outage).
+
+async function expireStaleMatches(): Promise<void> {
+  const cutoff = new Date(Date.now() - 4 * 60 * 60 * 1000) // 4 hours ago
+
+  const staleMatches = await prisma.matchmakingMatch.findMany({
+    where: { status: 'IN_PROGRESS', createdAt: { lt: cutoff } },
+    include: { participants: true },
+  })
+
+  if (staleMatches.length === 0) return
+  console.log(`[MM Expire] Found ${staleMatches.length} stale match(es) to expire`)
+
+  const io = getSocketServer()
+  const modeLabel = getModeLabel as (m: string) => string
+
+  for (const match of staleMatches) {
+    console.log(`[MM Expire] Expiring match ${match.id} (created ${match.createdAt.toISOString()})`)
+
+    await prisma.$transaction(async (tx) => {
+      const updated = await tx.matchmakingMatch.updateMany({
+        where: { id: match.id, status: 'IN_PROGRESS' },
+        data: { status: 'CANCELLED', completedAt: new Date() },
+      })
+      if (updated.count === 0) return // already resolved concurrently
+
+      // Refund entry fee to all participants who were charged
+      for (const p of match.participants.filter(p => p.coinsDeducted)) {
+        const updatedUser = await tx.user.update({
+          where: { id: p.userId },
+          data: { coins: { increment: match.entryFee } },
+        })
+        await tx.coinTransaction.create({
+          data: {
+            userId: p.userId,
+            type: 'MATCH_REFUND',
+            amount: match.entryFee,
+            balance: updatedUser.coins,
+            description: `Reembolso — partida ${getModeLabel(match.mode as any)} expirada`,
+            matchId: match.id,
+          },
+        })
+      }
+    })
+
+    for (const p of match.participants) {
+      io.to(`matchmaking:${p.userId}`).emit('matchmaking:match_cancelled', {
+        reason: 'expired',
+        requeued: false,
+      })
+    }
+
+    console.log(`[MM Expire] Match ${match.id} expired and refunded ✓`)
+  }
+}
+
 export function startMatchmakingPollJob() {
   // General poll every 2 minutes (5v5, PREMADE)
   cron.schedule('*/2 * * * *', async () => {
@@ -401,5 +459,14 @@ export function startMatchmakingPollJob() {
     }
   })
 
-  console.log('[MM Poll] Scheduled — general every 2 min, 1v1 every 30 sec')
+  // Expire stale IN_PROGRESS matches every hour
+  cron.schedule('0 * * * *', async () => {
+    try {
+      await expireStaleMatches()
+    } catch (err) {
+      console.error('[MM Expire] Unhandled error:', err)
+    }
+  })
+
+  console.log('[MM Poll] Scheduled — general every 2 min, 1v1 every 30 sec, expire every hour')
 }

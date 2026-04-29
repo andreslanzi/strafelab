@@ -44,6 +44,12 @@ matchmakingRouter.post('/queue/join', requireAuth, async (req: AuthRequest, res:
   if (mode === 'PREMADE_5V5' && !faceitTeamId?.trim())
     return res.status(400).json({ error: 'Debés especificar el ID de tu equipo de FACEIT para el modo premade' })
 
+  // Reject if the player is already queued in a different mode — they must leave first
+  const existingEntry = await prisma.queueEntry.findUnique({ where: { userId: req.userId! } })
+  if (existingEntry && existingEntry.mode !== mode) {
+    return res.status(400).json({ error: 'Ya estás en cola con otro modo. Salí de la cola antes de cambiar de modo.' })
+  }
+
   const validation = await validateEntry(req.userId!, mode)
   if (!validation.ok) return res.status(400).json({ error: validation.reason })
 
@@ -264,10 +270,8 @@ matchmakingRouter.get('/matches/:id/summary', requireAuth, async (req: AuthReque
   res.json({ ...match, faceit: faceitData })
 })
 
-// In-memory tracking of result reports per match: matchId → Map<teamNumber, 'WIN' | 'LOSS'>
-const resultReports = new Map<string, Map<1 | 2, 'WIN' | 'LOSS'>>()
-
 // POST /api/matchmaking/matches/:id/request-finish — player reports their result (WIN or LOSS)
+// Reports are persisted in DB so they survive server restarts / deploys.
 // body: { result: 'WIN' | 'LOSS' }
 matchmakingRouter.post('/matches/:id/request-finish', requireAuth, async (req: AuthRequest, res: Response) => {
   const matchId = req.params.id
@@ -288,13 +292,32 @@ matchmakingRouter.post('/matches/:id/request-finish', requireAuth, async (req: A
 
   const myTeam = participant.team as 1 | 2
 
-  if (!resultReports.has(matchId)) resultReports.set(matchId, new Map())
-  resultReports.get(matchId)!.set(myTeam, result)
+  // Check if this team already has a report (any participant on the team)
+  const existingTeamReport = match.participants.find(p => p.team === myTeam && p.resultReport)
+  if (existingTeamReport) {
+    return res.json({ ok: true, resolved: false, alreadyReported: true })
+  }
 
-  const reports = resultReports.get(matchId)!
-  const reportCount = reports.size
-  // Total teams (2 for all modes)
+  // Persist the report in DB — survives restarts/deploys
+  await prisma.matchmakingParticipant.update({
+    where: { id: participant.id },
+    data: { resultReport: result },
+  })
+
+  // Count how many teams have reported (one report per team counts)
+  const allReports = await prisma.matchmakingParticipant.findMany({
+    where: { matchId, resultReport: { not: null } },
+    select: { team: true, resultReport: true },
+  })
+
+  // Deduplicate by team — take first report per team
+  const byTeam = new Map<number, string>()
+  for (const r of allReports) {
+    if (!byTeam.has(r.team)) byTeam.set(r.team, r.resultReport!)
+  }
+
   const totalTeams = 2
+  const reportCount = byTeam.size
 
   console.log(`[Result Report] Match ${matchId}: team ${myTeam} reports ${result} (${reportCount}/${totalTeams} teams reported)`)
 
@@ -308,15 +331,13 @@ matchmakingRouter.post('/matches/:id/request-finish', requireAuth, async (req: A
   }
 
   // Both teams have reported — check consistency
-  if (reports.size >= totalTeams) {
-    const team1Report = reports.get(1)
-    const team2Report = reports.get(2)
+  if (byTeam.size >= totalTeams) {
+    const team1Report = byTeam.get(1)
+    const team2Report = byTeam.get(2)
 
     let winnerTeam: 1 | 2 | null = null
     if (team1Report === 'WIN' && team2Report === 'LOSS') winnerTeam = 1
     else if (team1Report === 'LOSS' && team2Report === 'WIN') winnerTeam = 2
-
-    resultReports.delete(matchId)
 
     if (winnerTeam) {
       // Consistent reports → resolve immediately
@@ -328,7 +349,6 @@ matchmakingRouter.post('/matches/:id/request-finish', requireAuth, async (req: A
 
       let didResolve = false
       await prisma.$transaction(async (tx) => {
-        // Idempotency guard: only update if still IN_PROGRESS.
         const updated = await tx.matchmakingMatch.updateMany({
           where: { id: matchId, status: 'IN_PROGRESS' },
           data: { status: 'COMPLETED', winnerTeam, completedAt: new Date() },

@@ -54,7 +54,11 @@ export async function validateEntry(
   if (user.coins < ENTRY_FEE)
     return { ok: false, reason: `Necesitás al menos ${ENTRY_FEE} monedas para entrar` }
 
-  const tier = getTier(user.faceitLevel ?? 5) ?? 'MID'
+  const rawTier = getTier(user.faceitLevel ?? 5)
+  if (!rawTier) {
+    console.warn(`[MM] getTier returned null for user ${userId} (faceitLevel=${user.faceitLevel}) — defaulting to MID`)
+  }
+  const tier = rawTier ?? 'MID'
 
   // Steam account age check temporarily disabled
   // if (!user.steamCreatedAt) {
@@ -353,6 +357,10 @@ export async function acceptMatch(userId: string, matchId: string): Promise<{ ok
       for (const p of match.participants) {
         io.to(`matchmaking:${p.userId}`).emit('matchmaking:match_start', { matchId })
       }
+    } else {
+      // Race condition: another concurrent accept already transitioned this match.
+      // Emit match_start to the current user only so they don't get stuck on the accept screen.
+      io.to(`matchmaking:${userId}`).emit('matchmaking:match_start', { matchId })
     }
   }
 
