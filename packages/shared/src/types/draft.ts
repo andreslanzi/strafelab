@@ -48,6 +48,7 @@ export interface ServerToClientEvents {
   'draft:team_confirmed': (data: { teamId: string; confirmedTeams: string[] }) => void
   'match:result_updated': (data: { matchId: string; winnerId: string }) => void
   'tournament:status_change': (data: { tournamentId: string; status: string }) => void
+  'tournament:started': (data: { tournamentId: string }) => void
   'tournament:closed': (data: { tournamentId: string; winnerPlayerIds: string[]; runnerUpPlayerIds: string[]; prizePerWinner: number; prizePerRunnerUp: number }) => void
   // Matchmaking events
   'matchmaking:queue_update': (data: { position: number; totalInQueue: number }) => void
