@@ -188,6 +188,23 @@ export function TournamentDetailPage() {
         ))}
       </div>
 
+      {/* Trophy showcase */}
+      {tournament.trophyImageUrl && (
+        <div className="card flex items-center gap-5 border border-yellow-500/20 bg-yellow-500/5 dark:bg-yellow-500/5">
+          <img
+            src={tournament.trophyImageUrl}
+            alt="Trofeo"
+            className="w-20 h-20 object-contain shrink-0 drop-shadow-[0_0_12px_rgba(234,179,8,0.4)]"
+          />
+          <div>
+            <div className="text-sm font-semibold text-yellow-300">Trofeo del Campeón</div>
+            <div className="text-xs text-slate-400 mt-1 leading-relaxed">
+              El ganador recibirá este trofeo como medalla permanente en su perfil.
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Check-in banner */}
       {tournament.checkInOpenAt && tournament.scheduledStartAt && (
         <div className={`card space-y-3 border ${
@@ -662,6 +679,7 @@ function AdminPanel({ tournamentId, tournament }: { tournamentId: string; tourna
 
   const canEdit = tournament.status === 'UPCOMING' || tournament.status === 'REGISTRATION_OPEN'
   const isPremade = editForm.format === 'PREMADE'
+  const isEditSolo = editForm.format === 'SOLO'
 
   function handleEditSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -693,7 +711,7 @@ function AdminPanel({ tournamentId, tournament }: { tournamentId: string; tourna
             Abrir inscripciones
           </button>
         )}
-        {tournament.status === 'REGISTRATION_OPEN' && (
+        {tournament.status === 'REGISTRATION_OPEN' && tournament.format !== 'SOLO' && (
           <Link to={`/tournaments/${tournamentId}/draft`} className="btn-primary text-sm">
             {tournament.format === 'PREMADE' ? 'Configurar zonas' : 'Ir al Draft'}
           </Link>
@@ -770,24 +788,35 @@ function AdminPanel({ tournamentId, tournament }: { tournamentId: string; tourna
               <select
                 className="input w-full text-sm"
                 value={editForm.format}
-                onChange={e => setEditForm(f => ({ ...f, format: e.target.value }))}
+                onChange={e => setEditForm(f => ({
+                  ...f,
+                  format: e.target.value,
+                  type: e.target.value === 'SOLO' ? 'DIRECT_ELIMINATION' : f.type,
+                }))}
               >
                 <option value="DRAFT">Draft</option>
                 <option value="PREMADE">Premade</option>
+                <option value="SOLO">1v1 Solo</option>
               </select>
             </div>
 
             {/* Tipo de bracket */}
             <div>
               <label className="block text-xs text-zinc-400 mb-1">Tipo de bracket</label>
-              <select
-                className="input w-full text-sm"
-                value={editForm.type}
-                onChange={e => setEditForm(f => ({ ...f, type: e.target.value }))}
-              >
-                <option value="GROUP_STAGE">Fase de grupos + Playoff</option>
-                <option value="DIRECT_ELIMINATION">Eliminación directa</option>
-              </select>
+              {isEditSolo ? (
+                <p className="input w-full text-sm bg-slate-100 dark:bg-slate-800/50 text-slate-500 dark:text-slate-400 cursor-default">
+                  Eliminación directa (fijo)
+                </p>
+              ) : (
+                <select
+                  className="input w-full text-sm"
+                  value={editForm.type}
+                  onChange={e => setEditForm(f => ({ ...f, type: e.target.value }))}
+                >
+                  <option value="GROUP_STAGE">Fase de grupos + Playoff</option>
+                  <option value="DIRECT_ELIMINATION">Eliminación directa</option>
+                </select>
+              )}
             </div>
 
             {/* Min */}
