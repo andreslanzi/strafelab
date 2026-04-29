@@ -40,7 +40,7 @@ export function LandingPage() {
         {/* Background photo at very low opacity — adds depth without covering text */}
         <div className="absolute inset-0 hidden dark:block overflow-hidden">
           <img
-            src="/team-photo-5.png"
+            src="/team-photo-2.jpg"
             alt=""
             className="w-full h-full object-cover object-center opacity-[0.10]"
             draggable={false}
@@ -322,20 +322,6 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* ── PHOTO STRIP ── dark mode only */}
-      <div className="hidden dark:flex overflow-hidden -mx-3 sm:-mx-4 border-y border-slate-800/40 my-0">
-        {[1, 2, 3, 4, 5].map(n => (
-          <div key={n} className="flex-1 overflow-hidden" style={{ aspectRatio: '16/9' }}>
-            <img
-              src={n === 5 ? `/team-photo-${n}.png` : `/team-photo-${n}.jpg`}
-              alt=""
-              className="w-full h-full object-cover object-center grayscale opacity-25 hover:opacity-50 hover:grayscale-0 transition-all duration-700 select-none"
-              draggable={false}
-            />
-          </div>
-        ))}
-      </div>
-
       {/* ── TORNEOS ── */}
       <section className="py-16 border-t border-gray-200 dark:border-slate-800/60">
         <div className="flex flex-col items-center text-center gap-2 mb-10">
@@ -455,19 +441,6 @@ export function LandingPage() {
 
       {/* ── CLOSER ── */}
       <section className="relative py-20 border-t border-gray-200 dark:border-slate-800/60 flex flex-col items-center text-center gap-8 overflow-hidden -mx-3 sm:-mx-4 px-3 sm:px-4">
-        {/* Dark base — dark mode only */}
-        <div className="absolute inset-0 hidden dark:block bg-[#070B14]" />
-        {/* Background photo at very low opacity — dark mode only */}
-        <div className="absolute inset-0 hidden dark:block overflow-hidden">
-          <img
-            src="/team-photo-4.jpg"
-            alt=""
-            className="w-full h-full object-cover object-center opacity-[0.10]"
-            draggable={false}
-          />
-        </div>
-        {/* Gradient vignette — dark mode only */}
-        <div className="absolute inset-0 hidden dark:block bg-gradient-to-b from-[#070B14]/70 via-transparent to-[#070B14]/80" />
         {/* Bottom electric glow — dark mode only */}
         <div
           className="absolute inset-0 hidden dark:block pointer-events-none"
