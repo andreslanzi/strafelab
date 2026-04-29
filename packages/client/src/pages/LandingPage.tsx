@@ -204,82 +204,6 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* ── MATCHMAKING ── */}
-      <section className="py-16 border-t border-gray-200 dark:border-slate-800/60">
-        <div className="flex flex-col items-center text-center gap-2 mb-10">
-          <span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-brand-600 dark:text-brand-400">
-            <span className="w-4 h-px bg-brand-500 inline-block" />{t.mm.label}<span className="w-4 h-px bg-brand-500 inline-block" />
-          </span>
-          <h2 className="text-3xl md:text-4xl font-bold text-gray-900 dark:text-white">
-            {t.mm.title}
-          </h2>
-          <p className="text-base text-gray-500 dark:text-slate-400 max-w-xl mt-2">
-            {t.mm.sub}
-          </p>
-        </div>
-
-        {/* Mode cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-          {[
-            { title: t.mm.mode_1v1_title, desc: t.mm.mode_1v1_desc },
-            { title: t.mm.mode_5v5_title, desc: t.mm.mode_5v5_desc, badge: t.mm.mode_5v5_badge, highlight: true },
-            { title: t.mm.mode_pre_title, desc: t.mm.mode_pre_desc },
-          ].map(({ title, desc, badge, highlight }) => (
-            <div
-              key={title}
-              className={`card space-y-2.5 text-center py-6 ${
-                highlight
-                  ? 'border-brand-500/40 bg-brand-50 dark:bg-brand-950/40 shadow-[0_0_20px_rgba(0,180,255,0.08)]'
-                  : 'hover:border-brand-500/25 dark:hover:border-brand-500/25 hover:bg-brand-500/5 dark:hover:bg-brand-500/5'
-              } transition-colors`}
-            >
-              <h3 className="text-base font-bold text-gray-800 dark:text-slate-100">{title}</h3>
-              <p className="text-sm text-gray-500 dark:text-slate-400 leading-relaxed">{desc}</p>
-              {highlight && badge && (
-                <span className="inline-block text-[10px] px-2 py-0.5 rounded-full bg-brand-500/20 text-brand-700 dark:text-brand-300 border border-brand-500/30 font-semibold uppercase tracking-wide">
-                  {badge}
-                </span>
-              )}
-            </div>
-          ))}
-        </div>
-
-        {/* Lobby hint strip */}
-        <div className="card dark:border-slate-700 dark:bg-slate-800/40 flex flex-wrap items-center justify-between gap-4 mb-6">
-          <p className="text-sm text-gray-500 dark:text-slate-400 flex-1">
-            {t.mm.lobby_hint}
-          </p>
-          <div className="text-center shrink-0">
-            <div className="text-xs text-gray-400 dark:text-slate-500">{t.mm.prize_label}</div>
-            <div className="text-yellow-600 dark:text-yellow-400 font-bold text-lg">{t.mm.prize_value}</div>
-          </div>
-        </div>
-
-        {/* Tier / range strip */}
-        <div className="mb-8">
-          <p className="text-xs text-center text-gray-400 dark:text-slate-500 uppercase tracking-widest mb-3">{t.mm.tiers_title}</p>
-          <div className="grid grid-cols-3 gap-3">
-            {[
-              { range: t.mm.tier_low, label: t.mm.tier_low_label, color: 'border-green-500/30 bg-green-500/5 text-green-600 dark:text-green-400' },
-              { range: t.mm.tier_mid, label: t.mm.tier_mid_label, color: 'border-yellow-500/30 bg-yellow-500/5 text-yellow-600 dark:text-yellow-400' },
-              { range: t.mm.tier_high, label: t.mm.tier_high_label, color: 'border-red-500/30 bg-red-500/5 text-red-600 dark:text-red-400' },
-            ].map(({ range, label, color }) => (
-              <div key={range} className={`rounded-lg border px-3 py-3 text-center ${color}`}>
-                <div className="text-sm font-bold" style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif' }}>{range}</div>
-                <div className="text-[10px] uppercase tracking-widest opacity-80 mt-0.5">{label}</div>
-              </div>
-            ))}
-          </div>
-          <p className="text-[11px] text-center text-gray-400 dark:text-slate-600 mt-2">{t.mm.tier_note}</p>
-        </div>
-
-        <div className="text-center">
-          <Link to="/matchmaking" className="btn-primary px-8 py-3">
-            {t.mm.cta}
-          </Link>
-        </div>
-      </section>
-
       {/* ── DRAFT ── */}
       <section className="py-16 border-t border-gray-200 dark:border-slate-800/60">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
@@ -371,27 +295,9 @@ export function LandingPage() {
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
           {[
-            {
-              title: t.prizes.c1_title,
-              desc: t.prizes.c1_desc,
-              icon: '⚡',
-              iconColor: 'text-yellow-500',
-              highlight: false,
-            },
-            {
-              title: t.prizes.c2_title,
-              desc: t.prizes.c2_desc,
-              icon: '⚡',
-              iconColor: 'text-brand-500',
-              highlight: true,
-            },
-            {
-              title: t.prizes.c3_title,
-              desc: t.prizes.c3_desc,
-              icon: '⚡',
-              iconColor: 'text-green-500',
-              highlight: false,
-            },
+            { title: t.prizes.c1_title, desc: t.prizes.c1_desc, highlight: false },
+            { title: t.prizes.c2_title, desc: t.prizes.c2_desc, highlight: true },
+            { title: t.prizes.c3_title, desc: t.prizes.c3_desc, highlight: false },
           ].map(({ title, desc, highlight }) => (
             <div
               key={title}
@@ -406,8 +312,26 @@ export function LandingPage() {
           ))}
         </div>
 
+        {/* Tier strip — matching system for 1v1 & 5v5 */}
+        <div className="mb-8">
+          <p className="text-xs text-center text-gray-400 dark:text-slate-500 uppercase tracking-widest mb-3">{t.mm.tiers_title}</p>
+          <div className="grid grid-cols-3 gap-3">
+            {[
+              { range: t.mm.tier_low, label: t.mm.tier_low_label, color: 'border-green-500/30 bg-green-500/5 text-green-600 dark:text-green-400' },
+              { range: t.mm.tier_mid, label: t.mm.tier_mid_label, color: 'border-yellow-500/30 bg-yellow-500/5 text-yellow-600 dark:text-yellow-400' },
+              { range: t.mm.tier_high, label: t.mm.tier_high_label, color: 'border-red-500/30 bg-red-500/5 text-red-600 dark:text-red-400' },
+            ].map(({ range, label, color }) => (
+              <div key={range} className={`rounded-lg border px-3 py-3 text-center ${color}`}>
+                <div className="text-sm font-bold" style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif' }}>{range}</div>
+                <div className="text-[10px] uppercase tracking-widest opacity-80 mt-0.5">{label}</div>
+              </div>
+            ))}
+          </div>
+          <p className="text-[11px] text-center text-gray-400 dark:text-slate-600 mt-2">{t.mm.tier_note}</p>
+        </div>
+
         <div className="text-center">
-          <Link to="/matchmaking" className="btn-secondary px-6 py-2.5 text-sm">
+          <Link to="/matchmaking" className="btn-primary px-8 py-3">
             {t.prizes.cta}
           </Link>
         </div>

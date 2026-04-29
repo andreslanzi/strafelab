@@ -38,17 +38,17 @@ const t = {
       title: 'Lobbies competitivos.',
       sub: 'Unite a un Quick Play gratis o creá tu propio lobby con el fee, nivel y formato que quieras. El sistema balancea equipos por ELO para que cada partida sea justa.',
       mode_1v1_title: '1v1 Duelo',
-      mode_1v1_desc: 'Mano a mano. Emparejado por rango de FACEIT: Nivel 1-4, 5-7 u 8-10. Lobby gratis o con fee custom.',
+      mode_1v1_desc: 'Mano a mano. Emparejado por rango de FACEIT. Ganador cobra el 100%.',
       mode_5v5_title: '5v5 Mix',
       mode_5v5_desc: 'Entrás solo, el sistema arma 2 equipos de 5 balanceados por ELO.',
       mode_5v5_badge: 'Más popular',
       mode_pre_title: 'TEAM PCW',
       mode_pre_desc: 'Traé tu equipo de FACEIT, fijá el fee y desafiá a otro equipo. BO1, BO3 o BO5.',
-      lobby_hint: 'Quick Play disponible las 24hs para 1v1 y 5v5. O creá tu lobby con fee, filtro de nivel y formato a medida.',
-      entry_label: 'Entrada',
-      entry_value: 'Desde gratis',
-      prize_label: 'Fee máximo',
-      prize_value: '20.000 coins',
+      lobby_hint: 'Quick Play: 1,000 coins fijo, siempre disponible, 1v1 y 5v5. O creá tu lobby custom con el fee que quieras — hasta 20,000 coins.',
+      entry_label: 'Quick Play',
+      entry_value: '1,000 coins',
+      prize_label: 'Lobby Custom',
+      prize_value: 'hasta 20,000',
       tiers_title: 'Rangos para 1v1 y 5v5',
       tier_low: 'Nivel 1–4',
       tier_low_label: 'Principiante',
@@ -86,7 +86,7 @@ const t = {
       c2_desc: 'Vos fijás el fee por equipo (hasta 20.000 coins). El ganador cobra todo el pozo. Sin comisión, sin retención.',
       c3_title: 'TEAM PCW',
       c3_desc: 'Tu equipo de FACEIT (BO1, BO3 o BO5) vs otro. Fee libre acordado entre equipos. El pozo íntegro al ganador.',
-      cta: 'Ver todos los modos →',
+      cta: 'Ir al matchmaking →',
     },
 
     // ── Tournaments ──────────────────────────────────────────────────────────
@@ -221,7 +221,7 @@ const t = {
       c2_desc: 'Você define a taxa por time (até 20.000 coins). O vencedor recebe tudo. Sem comissão, sem retenção.',
       c3_title: 'TEAM PCW',
       c3_desc: 'Seu time do FACEIT (BO1, BO3 ou BO5) vs outro. Taxa livre combinada entre os times. O prêmio total para o vencedor.',
-      cta: 'Ver todos os modos →',
+      cta: 'Ir para o matchmaking →',
     },
 
     tournaments: {
@@ -352,7 +352,7 @@ const t = {
       c2_desc: 'You set the fee per team (up to 20,000 coins). Winner collects everything. No commission, no cut.',
       c3_title: 'TEAM PCW',
       c3_desc: 'Your FACEIT team (BO1, BO3 or BO5) vs another. Open fee agreed between teams. Full prize pool to the winner.',
-      cta: 'See all modes →',
+      cta: 'Go to matchmaking →',
     },
 
     tournaments: {

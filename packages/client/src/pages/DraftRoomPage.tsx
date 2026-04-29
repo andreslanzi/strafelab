@@ -148,10 +148,10 @@ function getRoundLabel(matchCount: number): string {
   return `${teams}vos de final`
 }
 
-const CARD_H = 64    // height of each bracket match card (px)
-const CARD_W = 216   // width of each bracket match card (px)
-const COL_GAP = 48   // horizontal space between rounds (where connector lines go)
-const FIRST_SLOT = CARD_H + 16  // slot height in round 0: card + minimum vertical gap
+const CARD_H = 68    // height of each bracket match card (px)
+const CARD_W = 230   // width of each bracket match card (px)
+const COL_GAP = 80   // horizontal space between rounds (where connector lines go)
+const FIRST_SLOT = CARD_H + 44  // slot height in round 0: card + gap (room for floating result form)
 
 function BracketMatchCard({ match, isAdmin, onSaved }: { match: Match; isAdmin: boolean; onSaved: () => void }) {
   const team1Won = match.winnerId === match.team1Id

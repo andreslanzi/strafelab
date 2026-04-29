@@ -1649,10 +1649,13 @@ export function MatchmakingPage() {
 
             {customLobbies.length === 0 ? (
               <div className="card text-center py-10 space-y-3">
-                <p className="text-gray-400 dark:text-slate-500 text-sm">No hay lobbies activos ahora mismo.</p>
-                <button onClick={() => setShowCreateModal(true)} className="btn-primary text-sm inline-flex items-center gap-2">
+                <p className="text-gray-800 dark:text-slate-200 text-sm font-semibold">No hay lobbies activos ahora mismo.</p>
+                <p className="text-gray-400 dark:text-slate-500 text-xs max-w-xs mx-auto leading-relaxed">
+                  Podés crear uno en segundos: elegí el modo (1v1, 5v5 Mix o TEAM PCW), el fee de entrada — o jugá gratis en Quick Play — y el formato de mapa.
+                </p>
+                <button onClick={() => setShowCreateModal(true)} className="btn-primary text-sm inline-flex items-center gap-2 mt-1">
                   <IoAddCircle className="w-4 h-4" />
-                  Crear el primero
+                  Crea tu lobby
                 </button>
               </div>
             ) : (

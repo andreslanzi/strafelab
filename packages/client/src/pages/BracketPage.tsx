@@ -125,7 +125,12 @@ export function BracketPage() {
 
   // ── Standard (non-Swiss) view ─────────────────────────────────────────────
   const groupMatches = matches.filter(m => m.phase === 'GROUP')
-  const playoffMatches = matches.filter(m => m.phase !== 'GROUP' && m.team1Id !== m.team2Id)
+  // Keep ALL non-group matches, including byes (team1Id === team2Id).
+  // Filtering out byes breaks the bracket structure: a 27-player bracket needs
+  // 16 first-round slots (11 real + 5 byes). Without byes, the SVG Y-position
+  // algorithm sees only 11 matches in round 0 vs 8 in round 1, causing indices
+  // 11-15 to resolve as undefined and cards to stack up at y=0.
+  const playoffMatches = matches.filter(m => m.phase !== 'GROUP')
   const hasGroups = tournament?.type === 'GROUP_STAGE'
 
   const tabs = hasGroups
@@ -495,12 +500,12 @@ function MatchCard({
 // ─── PlayoffBracket ───────────────────────────────────────────────────────────
 // Renders a single-elimination bracket as an SVG-connected card tree.
 
-const B_CARD_W = 220
-const B_CARD_H = 64    // height of BracketCard (2 rows + divider)
-const B_V_GAP  = 16    // vertical gap between cards in the same column
-const B_H_GAP  = 60    // horizontal gap between columns
-const B_PAD    = 16    // outer padding inside the container
-const B_LABEL_H = 22   // height reserved for column labels at the top
+const B_CARD_W = 230
+const B_CARD_H = 68    // height of BracketCard (2 rows + divider)
+const B_V_GAP  = 44    // vertical gap between cards — extra room for floating result form
+const B_H_GAP  = 80    // horizontal gap between columns
+const B_PAD    = 20    // outer padding inside the container
+const B_LABEL_H = 24   // height reserved for column labels at the top
 
 function PlayoffBracket({ matches, isAdmin, onResultSaved }: { matches: Match[]; isAdmin: boolean; onResultSaved: () => void }) {
   const phases = ['ELIMINATION', 'SEMI_FINAL', 'FINAL'] as const
@@ -616,6 +621,7 @@ function PlayoffBracket({ matches, isAdmin, onResultSaved }: { matches: Match[];
 }
 
 function BracketCard({ match, isAdmin, onResultSaved }: { match: Match; isAdmin: boolean; onResultSaved: () => void }) {
+  // ── All hooks declared first (React rules of hooks) ──────────────────────────
   const t1 = match.team1.name ?? `Team ${match.team1.teamNumber}`
   const t2 = match.team2.name ?? `Team ${match.team2.teamNumber}`
   const isBO1 = match.format === 'BO1'
@@ -646,7 +652,23 @@ function BracketCard({ match, isAdmin, onResultSaved }: { match: Match; isAdmin:
     onSuccess: () => { setOpen(false); onResultSaved() },
   })
 
-  const canEdit = isAdmin && !isBye
+  // ── Bye card — same 2-row structure (height = B_CARD_H) so SVG positions stay intact ──
+  if (isBye) {
+    return (
+      <div className="rounded-lg overflow-hidden border border-slate-700/30 bg-slate-900/40 opacity-55">
+        <div className="flex items-center gap-2 px-2.5 py-2">
+          <span className="flex-1 text-xs font-medium truncate text-green-400/70">{t1}</span>
+          <span className="text-[9px] font-bold uppercase tracking-wider text-green-600/60 bg-green-900/30 px-1.5 py-0.5 rounded shrink-0">BYE</span>
+        </div>
+        <div className="h-px bg-slate-700/30" />
+        <div className="flex items-center px-2.5 py-2">
+          <span className="text-[10px] italic text-slate-700">Pase automático</span>
+        </div>
+      </div>
+    )
+  }
+
+  const canEdit = isAdmin
 
   function Row({ label, isWinner, score }: { label: string; isWinner: boolean; score: number | string }) {
     return (
