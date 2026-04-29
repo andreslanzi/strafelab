@@ -9,7 +9,9 @@ import { useLocaleStore } from '../stores/locale.store'
 import { LOCALES } from '../lib/i18n'
 import { SteamLoginButton } from './SteamLoginButton'
 import axios from 'axios'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { api } from '../lib/api'
+import { socket } from '../lib/socket'
 
 function SunIcon() {
   return (
@@ -68,6 +70,95 @@ function HamburgerIcon({ open }: { open: boolean }) {
         </>
       )}
     </svg>
+  )
+}
+
+// ─── Tournament Start Banner ──────────────────────────────────────────────────
+// Shows a dismissible alert when a tournament the user is registered in
+// transitions to DRAFT or ONGOING status.
+
+type ActiveTournament = {
+  id: string
+  name: string
+  status: string
+  format: string
+  type: string
+}
+
+function TournamentStartBanner({ userId }: { userId: string }) {
+  const { data: activeTournaments = [] } = useQuery<ActiveTournament[]>({
+    queryKey: ['my-active-tournaments'],
+    queryFn: () => api.get('/tournaments/mine').then(r => r.data),
+    refetchInterval: 30_000,
+    enabled: !!userId,
+  })
+
+  // dismissed IDs survive re-renders but not page reload (intentional — show once per session)
+  const [dismissed, setDismissed] = useState<Set<string>>(new Set())
+
+  // Join socket rooms for each active tournament to receive real-time status changes
+  const queryClient = useQueryClient()
+  useEffect(() => {
+    for (const t of activeTournaments) {
+      if (!socket.connected) socket.connect()
+      socket.emit('client:join', t.id)
+    }
+  }, [activeTournaments])
+
+  useEffect(() => {
+    function onStatusChange({ tournamentId }: { tournamentId?: string; status?: string }) {
+      if (tournamentId) {
+        queryClient.invalidateQueries({ queryKey: ['my-active-tournaments'] })
+      }
+    }
+    socket.on('tournament:status_change', onStatusChange)
+    socket.on('tournament:started', onStatusChange)
+    return () => {
+      socket.off('tournament:status_change', onStatusChange)
+      socket.off('tournament:started', onStatusChange)
+    }
+  }, [queryClient])
+
+  const visible = activeTournaments.filter(t => !dismissed.has(t.id))
+  if (visible.length === 0) return null
+
+  return (
+    <div className="space-y-2 mb-2">
+      {visible.map(t => {
+        const isDraft = t.status === 'DRAFT'
+        const href = isDraft
+          ? `/tournaments/${t.id}/draft`
+          : `/tournaments/${t.id}/bracket`
+        const label = isDraft ? 'Ir al Draft Room' : 'Ver el Bracket'
+        return (
+          <div
+            key={t.id}
+            className="flex items-center justify-between gap-3 px-4 py-3 rounded-xl border border-brand-500/40 bg-brand-500/8 dark:bg-brand-500/10"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="w-2 h-2 rounded-full bg-brand-400 shrink-0 animate-pulse inline-block" />
+              <span className="text-sm font-semibold text-brand-700 dark:text-brand-300 truncate">
+                {isDraft ? 'Tu torneo comenzó:' : 'Tu torneo está en curso:'}
+                {' '}
+                <span className="text-gray-900 dark:text-white">{t.name}</span>
+              </span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <Link to={href} className="btn-primary text-xs px-4 py-1.5">
+                {label} →
+              </Link>
+              <button
+                onClick={() => setDismissed(s => new Set([...s, t.id]))}
+                className="text-slate-400 hover:text-slate-200 text-xs px-1"
+                aria-label="Cerrar"
+              >
+                ✕
+              </button>
+            </div>
+          </div>
+        )
+      })}
+    </div>
   )
 }
 
@@ -405,6 +496,7 @@ export function Layout() {
       )}
 
       <main className="flex-1 max-w-6xl mx-auto w-full px-3 sm:px-4 py-6 sm:py-8">
+        {user && <TournamentStartBanner userId={user.id} />}
         <Outlet />
       </main>
 

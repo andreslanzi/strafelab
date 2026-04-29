@@ -153,7 +153,7 @@ const CARD_W = 216   // width of each bracket match card (px)
 const COL_GAP = 48   // horizontal space between rounds (where connector lines go)
 const FIRST_SLOT = CARD_H + 16  // slot height in round 0: card + minimum vertical gap
 
-function BracketMatchCard({ match }: { match: Match }) {
+function BracketMatchCard({ match, isAdmin, onSaved }: { match: Match; isAdmin: boolean; onSaved: () => void }) {
   const team1Won = match.winnerId === match.team1Id
   const team2Won = match.winnerId === match.team2Id
   const t1 = match.team1.name ?? `Team ${match.team1.teamNumber}`
@@ -161,30 +161,116 @@ function BracketMatchCard({ match }: { match: Match }) {
   const mapsWon1 = match.mapResults.filter(r => r.rounds1 > r.rounds2).length
   const mapsWon2 = match.mapResults.filter(r => r.rounds2 > r.rounds1).length
   const isBO1 = match.format === 'BO1'
+  const mapsCount = { BO1: 1, BO3: 3, BO5: 5 }[match.format] ?? 1
   const hasResult = match.mapResults.length > 0
+  const isCompleted = match.status === 'COMPLETED'
   const score1 = hasResult ? (isBO1 ? match.mapResults[0].rounds1 : mapsWon1) : null
   const score2 = hasResult ? (isBO1 ? match.mapResults[0].rounds2 : mapsWon2) : null
 
+  const [open, setOpen] = useState(false)
+  const [inputMode, setInputMode] = useState<'faceit' | 'manual'>('faceit')
+  const [faceitUrl, setFaceitUrl] = useState('')
+  const [mapInputs, setMapInputs] = useState(() =>
+    Array.from({ length: mapsCount }, () => ({ rounds1: 0, rounds2: 0 }))
+  )
+
+  const faceitMut = useMutation({
+    mutationFn: () => api.post(`/matches/${match.id}/faceit-result`, { faceitMatchUrl: faceitUrl }),
+    onSuccess: () => { setOpen(false); setFaceitUrl(''); onSaved() },
+  })
+  const manualMut = useMutation({
+    mutationFn: () => api.put(`/matches/${match.id}/result`, {
+      mapResults: mapInputs.map((m, i) => ({ mapNumber: i + 1, ...m })),
+    }),
+    onSuccess: () => { setOpen(false); onSaved() },
+  })
+
   return (
-    <div className="w-full h-full rounded-lg border border-slate-700 overflow-hidden bg-slate-900 shadow-md text-xs">
-      {/* Team 1 row */}
-      <div className={`flex items-center justify-between px-2.5 h-1/2 border-b border-slate-700/60 ${team1Won ? 'bg-green-950/50' : ''}`}>
-        <span className={`font-semibold truncate flex-1 ${team1Won ? 'text-green-300' : 'text-slate-200'}`}>
-          {team1Won && <span className="mr-1 text-green-400">›</span>}{t1}
-        </span>
-        <span className={`font-bold ml-2 w-5 text-right tabular-nums ${team1Won ? 'text-green-300' : score1 !== null ? 'text-slate-400' : 'text-slate-700'}`}>
-          {score1 !== null ? score1 : '–'}
-        </span>
+    <div style={{ position: 'relative', zIndex: open ? 40 : 'auto', width: '100%', height: '100%' }}>
+      <div
+        className={`w-full h-full rounded-lg border overflow-hidden bg-slate-900 shadow-md text-xs transition-colors ${
+          isAdmin && !isCompleted
+            ? 'border-slate-700 hover:border-brand-500/50 cursor-pointer'
+            : 'border-slate-700'
+        }`}
+        onClick={() => isAdmin && !isCompleted && setOpen(o => !o)}
+      >
+        {/* Team 1 row */}
+        <div className={`flex items-center justify-between px-2.5 border-b border-slate-700/60 ${team1Won ? 'bg-green-950/50' : ''}`} style={{ height: '50%' }}>
+          <span className={`font-semibold truncate flex-1 ${team1Won ? 'text-green-300' : 'text-slate-200'}`}>
+            {team1Won && <span className="mr-1 text-green-400">›</span>}{t1}
+          </span>
+          <span className={`font-bold ml-2 w-5 text-right tabular-nums ${team1Won ? 'text-green-300' : score1 !== null ? 'text-slate-400' : 'text-slate-700'}`}>
+            {score1 !== null ? score1 : '–'}
+          </span>
+        </div>
+        {/* Team 2 row */}
+        <div className={`flex items-center justify-between px-2.5 ${team2Won ? 'bg-green-950/50' : ''}`} style={{ height: '50%' }}>
+          <span className={`font-semibold truncate flex-1 ${team2Won ? 'text-green-300' : 'text-slate-200'}`}>
+            {team2Won && <span className="mr-1 text-green-400">›</span>}{t2}
+          </span>
+          <span className={`font-bold ml-2 w-5 text-right tabular-nums ${team2Won ? 'text-green-300' : score2 !== null ? 'text-slate-400' : 'text-slate-700'}`}>
+            {score2 !== null ? score2 : '–'}
+          </span>
+        </div>
       </div>
-      {/* Team 2 row */}
-      <div className={`flex items-center justify-between px-2.5 h-1/2 ${team2Won ? 'bg-green-950/50' : ''}`}>
-        <span className={`font-semibold truncate flex-1 ${team2Won ? 'text-green-300' : 'text-slate-200'}`}>
-          {team2Won && <span className="mr-1 text-green-400">›</span>}{t2}
-        </span>
-        <span className={`font-bold ml-2 w-5 text-right tabular-nums ${team2Won ? 'text-green-300' : score2 !== null ? 'text-slate-400' : 'text-slate-700'}`}>
-          {score2 !== null ? score2 : '–'}
-        </span>
-      </div>
+
+      {open && (
+        <div
+          style={{ position: 'absolute', top: '100%', left: 0, minWidth: CARD_W + 40, zIndex: 50 }}
+          className="mt-1 bg-slate-900 border border-slate-600 rounded-lg p-3 shadow-2xl space-y-2.5"
+          onClick={e => e.stopPropagation()}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] text-slate-400 uppercase tracking-wide font-semibold">{t1} vs {t2} · {match.format}</span>
+            <button onClick={() => setOpen(false)} className="text-slate-600 hover:text-slate-300 text-xs ml-2">✕</button>
+          </div>
+          <div className="flex gap-0 border-b border-slate-700 text-xs">
+            {(['faceit', 'manual'] as const).map(m => (
+              <button key={m} onClick={() => setInputMode(m)}
+                className={`px-3 py-1 transition-colors ${inputMode === m ? 'text-brand-400 border-b-2 border-brand-500 -mb-px' : 'text-slate-500 hover:text-slate-300'}`}>
+                {m === 'faceit' ? 'FACEIT URL' : 'Manual'}
+              </button>
+            ))}
+          </div>
+          {inputMode === 'faceit' ? (
+            <div className="space-y-2">
+              <input type="text" placeholder="https://www.faceit.com/en/cs2/room/..."
+                value={faceitUrl} onChange={e => setFaceitUrl(e.target.value)}
+                className="input text-xs w-full" />
+              <div className="flex gap-2">
+                <button onClick={() => faceitMut.mutate()} disabled={faceitMut.isPending || !faceitUrl.trim()}
+                  className="btn-primary text-xs flex-1 disabled:opacity-50">
+                  {faceitMut.isPending ? '...' : 'Importar'}
+                </button>
+                <button onClick={() => setOpen(false)} className="btn-secondary text-xs">Cancelar</button>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {mapInputs.map((map, i) => (
+                <div key={i} className="flex items-center gap-2 text-xs">
+                  <span className="text-slate-500 w-12 shrink-0">Mapa {i + 1}</span>
+                  <input type="number" min={0} max={30} value={map.rounds1}
+                    onChange={e => setMapInputs(p => p.map((m, j) => j === i ? { ...m, rounds1: +e.target.value } : m))}
+                    className="input w-14 text-center text-xs py-1" />
+                  <span className="text-slate-600">:</span>
+                  <input type="number" min={0} max={30} value={map.rounds2}
+                    onChange={e => setMapInputs(p => p.map((m, j) => j === i ? { ...m, rounds2: +e.target.value } : m))}
+                    className="input w-14 text-center text-xs py-1" />
+                </div>
+              ))}
+              <div className="flex gap-2">
+                <button onClick={() => manualMut.mutate()} disabled={manualMut.isPending}
+                  className="btn-primary text-xs flex-1">
+                  {manualMut.isPending ? '...' : 'Guardar'}
+                </button>
+                <button onClick={() => setOpen(false)} className="btn-secondary text-xs">Cancelar</button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   )
 }
@@ -217,7 +303,7 @@ function ByeBracketCard({ match }: { match: Match }) {
   )
 }
 
-function BracketTree({ matches }: { matches: Match[] }) {
+function BracketTree({ matches, isAdmin, onSaved }: { matches: Match[]; isAdmin: boolean; onSaved: () => void }) {
   const isBye = (m: Match) => m.team1Id === m.team2Id
 
   // Need all matches (real + synthetic byes) to build the correct bracket structure
@@ -334,7 +420,7 @@ function BracketTree({ matches }: { matches: Match[] }) {
                 ? <TBDBracketCard />
                 : isBye(match)
                   ? <ByeBracketCard match={match} />
-                  : <BracketMatchCard match={match} />
+                  : <BracketMatchCard match={match} isAdmin={isAdmin} onSaved={onSaved} />
               }
             </div>
           ))
@@ -2744,36 +2830,8 @@ export function DraftRoomPage() {
                 </div>
               )
             ) : (
-              <div className="space-y-6">
-                {/* Visual bracket tree */}
-                <BracketTree matches={playoffMatches} />
-
-                {/* Detailed match cards for result entry (admin) or result viewing */}
-                <div className="border-t border-slate-700 pt-5 space-y-5">
-                  <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Detalle de partidos</h3>
-                  {BRACKET_PHASES.map(phase => {
-                    const phaseMatches = playoffMatches.filter(m => m.phase === phase && m.team1Id !== m.team2Id)
-                    if (phaseMatches.length === 0) return null
-                    return (
-                      <div key={phase} className="space-y-3">
-                        <h4 className="text-sm font-semibold text-slate-300">
-                          {getRoundLabel(phaseMatches.length)}
-                        </h4>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                          {phaseMatches.map(m => (
-                            <MatchCard
-                              key={m.id}
-                              match={m}
-                              isAdmin={user?.isAdmin ?? false}
-                              onSaved={invalidateAll}
-                            />
-                          ))}
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
-              </div>
+              /* Visual bracket tree — click any card to enter result (admin) */
+              <BracketTree matches={playoffMatches} isAdmin={user?.isAdmin ?? false} onSaved={invalidateAll} />
             )}
           </div>
         )}

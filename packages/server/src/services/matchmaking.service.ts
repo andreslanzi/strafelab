@@ -121,11 +121,9 @@ function pickLobby(entries: QueueEntryWithUser[], count: number): QueueEntryWith
 
   // Only enforce the ELO spread limit when there are MORE players than needed.
   // If there are exactly the minimum needed, always proceed — no other option.
-  // For 1v1, skip the spread limit entirely (no tier filtering).
   const entryTier = entries[0]?.tier
   const hasAlternatives = entries.length > count
-  const skipSpreadLimit = count === 2 // SOLO_1V1
-  if (best && entryTier && hasAlternatives && !skipSpreadLimit && minSpread > TIER_ELO_DIFF_LIMIT[entryTier]) return null
+  if (best && entryTier && hasAlternatives && minSpread > TIER_ELO_DIFF_LIMIT[entryTier]) return null
 
   return best
 }
@@ -182,8 +180,8 @@ export function getModeLabel(mode: QueueMode): string {
 
 export async function tryMatch(mode: QueueMode, tier: MatchmakingTier) {
   const count = mode === 'SOLO_1V1' ? 2 : PLAYERS_PER_5V5
-  // 1v1: ignore tier — match any two players regardless of level
-  const entries = await getQueueEntries(mode, mode === 'SOLO_1V1' ? null : tier)
+  // Use tier for all modes — 1v1 players are matched within their FACEIT level range
+  const entries = await getQueueEntries(mode, tier)
 
   let team1: QueueEntryWithUser[]
   let team2: QueueEntryWithUser[]

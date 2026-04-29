@@ -55,6 +55,24 @@ tournamentsRouter.get('/', optionalAuth, async (req: AuthRequest, res: Response)
   res.json(withCounts)
 })
 
+// GET /api/tournaments/mine — returns tournaments where the logged-in user has a CONFIRMED
+// registration and the tournament is in DRAFT or ONGOING status.
+// Used by the global banner to alert players when their tournament starts.
+tournamentsRouter.get('/mine', requireAuth, async (req: AuthRequest, res: Response) => {
+  const regs = await prisma.tournamentRegistration.findMany({
+    where: {
+      userId: req.userId!,
+      status: 'CONFIRMED',
+      tournament: { status: { in: ['DRAFT', 'ONGOING'] } },
+    },
+    include: {
+      tournament: { select: { id: true, name: true, status: true, format: true, type: true } },
+    },
+    orderBy: { registeredAt: 'asc' },
+  })
+  res.json(regs.map(r => r.tournament))
+})
+
 // GET /api/tournaments/:id
 tournamentsRouter.get('/:id', optionalAuth, async (req: AuthRequest, res: Response) => {
   const tournament = await prisma.tournament.findUnique({

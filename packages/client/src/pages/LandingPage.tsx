@@ -245,7 +245,7 @@ export function LandingPage() {
         </div>
 
         {/* Lobby hint strip */}
-        <div className="card dark:border-slate-700 dark:bg-slate-800/40 flex flex-wrap items-center justify-between gap-4 mb-8">
+        <div className="card dark:border-slate-700 dark:bg-slate-800/40 flex flex-wrap items-center justify-between gap-4 mb-6">
           <p className="text-sm text-gray-500 dark:text-slate-400 flex-1">
             {t.mm.lobby_hint}
           </p>
@@ -253,6 +253,24 @@ export function LandingPage() {
             <div className="text-xs text-gray-400 dark:text-slate-500">{t.mm.prize_label}</div>
             <div className="text-yellow-600 dark:text-yellow-400 font-bold text-lg">{t.mm.prize_value}</div>
           </div>
+        </div>
+
+        {/* Tier / range strip */}
+        <div className="mb-8">
+          <p className="text-xs text-center text-gray-400 dark:text-slate-500 uppercase tracking-widest mb-3">{t.mm.tiers_title}</p>
+          <div className="grid grid-cols-3 gap-3">
+            {[
+              { range: t.mm.tier_low, label: t.mm.tier_low_label, color: 'border-green-500/30 bg-green-500/5 text-green-600 dark:text-green-400' },
+              { range: t.mm.tier_mid, label: t.mm.tier_mid_label, color: 'border-yellow-500/30 bg-yellow-500/5 text-yellow-600 dark:text-yellow-400' },
+              { range: t.mm.tier_high, label: t.mm.tier_high_label, color: 'border-red-500/30 bg-red-500/5 text-red-600 dark:text-red-400' },
+            ].map(({ range, label, color }) => (
+              <div key={range} className={`rounded-lg border px-3 py-3 text-center ${color}`}>
+                <div className="text-sm font-bold" style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif' }}>{range}</div>
+                <div className="text-[10px] uppercase tracking-widest opacity-80 mt-0.5">{label}</div>
+              </div>
+            ))}
+          </div>
+          <p className="text-[11px] text-center text-gray-400 dark:text-slate-600 mt-2">{t.mm.tier_note}</p>
         </div>
 
         <div className="text-center">
@@ -300,21 +318,23 @@ export function LandingPage() {
               </span>
             </div>
             {[
-              { team: 'Team xX_headshotr', pick: 'devGOD', role: 'IGL', elo: 2140 },
-              { team: 'Team clutchmaster', pick: 'awpOrNothing', role: 'AWPer', elo: 2310 },
-              { team: 'Team xX_headshotr', pick: 'rushB_cyka', role: 'Entry', elo: 1980 },
+              { team: 'Team xX_headshotr', pick: 'devGOD', role: 'IGL', elo: 2140, roleColor: 'bg-purple-500/20 text-purple-400 border-purple-500/30' },
+              { team: 'Team clutchmaster', pick: 'awpOrNothing', role: 'AWPer', elo: 2310, roleColor: 'bg-red-500/20 text-red-400 border-red-500/30' },
+              { team: 'Team xX_headshotr', pick: 'rushB_cyka', role: 'Entry', elo: 1980, roleColor: 'bg-orange-500/20 text-orange-400 border-orange-500/30' },
             ].map((row, i) => (
               <div key={i} className="flex items-center gap-3 text-sm py-2 border-b border-gray-100 dark:border-slate-700/50 last:border-0">
                 <span className={`text-xs font-bold px-2 py-0.5 rounded ${i % 2 === 0 ? 'bg-brand-500/20 text-brand-700 dark:text-brand-300' : 'bg-orange-500/20 text-orange-700 dark:text-orange-300'}`}>
                   Pick {i + 1}
                 </span>
                 <div className="flex-1 min-w-0">
-                  <span className="text-gray-800 dark:text-slate-200 font-medium truncate block">{row.pick}</span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-gray-800 dark:text-slate-200 font-medium truncate">{row.pick}</span>
+                    <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${row.roleColor} shrink-0`}>{row.role}</span>
+                  </div>
                   <span className="text-xs text-gray-400 dark:text-slate-500">{row.team}</span>
                 </div>
                 <div className="text-right shrink-0">
-                  <span className="text-xs text-yellow-600 dark:text-yellow-400 font-semibold block">{row.elo} ELO</span>
-                  <span className="text-[10px] text-gray-400 dark:text-slate-500">{row.role}</span>
+                  <span className="text-xs text-yellow-600 dark:text-yellow-400 font-semibold">{row.elo} ELO</span>
                 </div>
               </div>
             ))}
@@ -342,40 +362,46 @@ export function LandingPage() {
           </p>
         </div>
 
+        {/* 0% commission callout */}
+        <div className="flex items-center justify-center gap-3 mb-8 px-4 py-3 rounded-xl border border-brand-500/30 bg-brand-500/5 dark:bg-brand-500/8">
+          <span className="w-2 h-2 rounded-full bg-brand-400 shrink-0 inline-block" />
+          <span className="text-sm font-semibold text-brand-700 dark:text-brand-300">{t.prizes.no_commission}</span>
+          <span className="w-2 h-2 rounded-full bg-brand-400 shrink-0 inline-block" />
+        </div>
+
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
           {[
             {
               title: t.prizes.c1_title,
-              value: t.prizes.c1_value,
               desc: t.prizes.c1_desc,
-              color: 'text-yellow-600 dark:text-yellow-400',
+              icon: '⚡',
+              iconColor: 'text-yellow-500',
+              highlight: false,
             },
             {
               title: t.prizes.c2_title,
-              value: t.prizes.c2_value,
               desc: t.prizes.c2_desc,
-              color: 'text-brand-600 dark:text-brand-400',
+              icon: '⚡',
+              iconColor: 'text-brand-500',
               highlight: true,
             },
             {
               title: t.prizes.c3_title,
-              value: t.prizes.c3_value,
               desc: t.prizes.c3_desc,
-              color: 'text-green-600 dark:text-green-400',
+              icon: '⚡',
+              iconColor: 'text-green-500',
+              highlight: false,
             },
-          ].map(({ title, value, desc, color, highlight }) => (
+          ].map(({ title, desc, highlight }) => (
             <div
               key={title}
-              className={`card text-center space-y-3 py-6 ${highlight ? 'border-brand-500/40 bg-brand-50 dark:bg-brand-900/15' : ''}`}
+              className={`card space-y-3 py-6 px-5 ${highlight ? 'border-brand-500/40 bg-brand-50 dark:bg-brand-900/15' : ''}`}
             >
-              <div>
-                <div className="text-xs text-gray-400 dark:text-slate-500 uppercase tracking-widest mb-1">{title}</div>
-                <div className={`text-3xl font-extrabold ${color}`}
-                  style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif' }}>
-                  {value}
-                </div>
+              <div className="flex items-center gap-2">
+                <span className="w-1.5 h-1.5 rounded-full bg-brand-500 shrink-0 inline-block" />
+                <span className="text-xs font-bold uppercase tracking-widest text-gray-500 dark:text-slate-400">{title}</span>
               </div>
-              <p className="text-sm text-gray-500 dark:text-slate-400 leading-relaxed">{desc}</p>
+              <p className="text-sm text-gray-600 dark:text-slate-300 leading-relaxed">{desc}</p>
             </div>
           ))}
         </div>
@@ -402,12 +428,12 @@ export function LandingPage() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
-          {[
+          {([
             { n: '01', title: t.tournaments.f1_title, desc: t.tournaments.f1_desc },
             { n: '02', title: t.tournaments.f2_title, desc: t.tournaments.f2_desc },
             { n: '03', title: t.tournaments.f3_title, desc: t.tournaments.f3_desc },
             { n: '04', title: t.tournaments.f4_title, desc: t.tournaments.f4_desc },
-          ].map(({ n, title, desc }) => (
+          ] as const).map(({ n, title, desc }) => (
             <div key={title} className="card flex gap-4 items-start hover:border-brand-500/25 dark:hover:border-brand-500/25 hover:bg-brand-500/5 dark:hover:bg-brand-500/5 transition-colors">
               <span
                 className="text-2xl font-bold text-brand-500/40 dark:text-brand-500/30 shrink-0 leading-none mt-0.5 select-none"
