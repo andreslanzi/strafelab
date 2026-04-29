@@ -520,6 +520,23 @@ function getBracketRoundKey(matchOrder: number): number {
   return 0
 }
 
+// TBD placeholder card shown for rounds not yet generated in the DB
+function TBDBracketCard() {
+  return (
+    <div
+      className="w-full rounded-lg border border-dashed border-slate-700/40 bg-slate-900/30 text-xs"
+      style={{ height: B_CARD_H }}
+    >
+      <div className="flex items-center px-2.5 h-1/2 border-b border-slate-700/30">
+        <span className="text-slate-700 italic text-[11px]">TBD</span>
+      </div>
+      <div className="flex items-center px-2.5 h-1/2">
+        <span className="text-slate-700 italic text-[11px]">TBD</span>
+      </div>
+    </div>
+  )
+}
+
 function PlayoffBracket({ matches, isAdmin, onResultSaved }: { matches: Match[]; isAdmin: boolean; onResultSaved: () => void }) {
   // Group matches by matchOrder batch (handles any number of rounds)
   const roundMap = new Map<number, Match[]>()
@@ -528,34 +545,48 @@ function PlayoffBracket({ matches, isAdmin, onResultSaved }: { matches: Match[];
     if (!roundMap.has(key)) roundMap.set(key, [])
     roundMap.get(key)!.push(m)
   }
-  const rounds = [...roundMap.entries()]
+  const existingRounds = [...roundMap.entries()]
     .sort(([a], [b]) => a - b)
     .map(([_, ms]) => ms.sort((a, b) => a.matchOrder - b.matchOrder))
     .filter(r => r.length > 0)
 
-  if (rounds.length === 0) return null
+  if (existingRounds.length === 0) return null
 
-  const nRounds = rounds.length
+  // firstBatchSize is always a power of 2 (bracketSeedOrder pads up).
+  // Use it to compute the FULL bracket depth so column labels and TBD
+  // placeholder columns are correct even when only early rounds exist in DB.
+  const firstBatchSize = existingRounds[0].length
+  const totalExpectedRounds = Math.round(Math.log2(firstBatchSize)) + 1
 
-  // Column label derived from position-from-end so labels are always correct
-  // regardless of total depth: [Eliminatorias…, Cuartos, Semifinales, Final]
+  // Build allRounds: actual matches for existing rounds, null-filled for future ones.
+  const allRounds: (Match | null)[][] = []
+  for (let ri = 0; ri < totalExpectedRounds; ri++) {
+    const slotCount = Math.round(firstBatchSize / Math.pow(2, ri))
+    if (ri < existingRounds.length && existingRounds[ri].length === slotCount) {
+      allRounds.push(existingRounds[ri] as (Match | null)[])
+    } else {
+      allRounds.push(Array<Match | null>(slotCount).fill(null))
+    }
+  }
+
+  // Column label: position-from-end relative to TOTAL expected depth
   function columnLabel(idx: number): string {
-    const fromEnd = nRounds - 1 - idx
+    const fromEnd = totalExpectedRounds - 1 - idx
     if (fromEnd === 0) return 'Final'
     if (fromEnd === 1) return 'Semifinales'
     if (fromEnd === 2) return 'Cuartos de Final'
     return 'Eliminatorias'
   }
 
-  // Compute Y position (top of card) for each match in each round.
+  // Compute Y position (top of card) for each slot in each round.
   // Round 0: uniform spacing. Each subsequent round: center between pairs.
   const allPositions: number[][] = [
-    rounds[0].map((_, i) => i * (B_CARD_H + B_V_GAP)),
+    allRounds[0].map((_, i) => i * (B_CARD_H + B_V_GAP)),
   ]
-  for (let r = 1; r < rounds.length; r++) {
+  for (let r = 1; r < allRounds.length; r++) {
     const prev = allPositions[r - 1]
     allPositions.push(
-      rounds[r].map((_, i) => {
+      allRounds[r].map((_, i) => {
         const c1 = (prev[i * 2] ?? 0) + B_CARD_H / 2
         const c2 = (prev[i * 2 + 1] ?? prev[i * 2] ?? 0) + B_CARD_H / 2
         return (c1 + c2) / 2 - B_CARD_H / 2
@@ -563,9 +594,9 @@ function PlayoffBracket({ matches, isAdmin, onResultSaved }: { matches: Match[];
     )
   }
 
-  const firstCount = rounds[0].length
+  const firstCount = allRounds[0].length
   const svgH = B_LABEL_H + B_PAD * 2 + firstCount * B_CARD_H + Math.max(0, firstCount - 1) * B_V_GAP
-  const svgW = B_PAD * 2 + rounds.length * B_CARD_W + Math.max(0, rounds.length - 1) * B_H_GAP
+  const svgW = B_PAD * 2 + totalExpectedRounds * B_CARD_W + Math.max(0, totalExpectedRounds - 1) * B_H_GAP
 
   // Column X helper
   const colX = (ri: number) => B_PAD + ri * (B_CARD_W + B_H_GAP)
@@ -574,28 +605,32 @@ function PlayoffBracket({ matches, isAdmin, onResultSaved }: { matches: Match[];
   // Card vertical center helper
   const midY  = (ri: number, mi: number) => cardY(ri, mi) + B_CARD_H / 2
 
-  // Build SVG connector paths
-  type Connector = { key: string; d: string }
+  // Build SVG connector paths — span all expected rounds, dim future (null) ones
+  type Connector = { key: string; d: string; dim: boolean }
   const connectors: Connector[] = []
-  for (let r = 0; r < rounds.length - 1; r++) {
+  for (let r = 0; r < allRounds.length - 1; r++) {
     const midX = colX(r) + B_CARD_W + B_H_GAP / 2
     const nextX = colX(r + 1)
 
-    for (let ni = 0; ni < rounds[r + 1].length; ni++) {
+    for (let ni = 0; ni < allRounds[r + 1].length; ni++) {
       const yn = midY(r + 1, ni)
       const i1 = ni * 2
       const i2 = ni * 2 + 1
+      const slot1 = allRounds[r][i1] ?? null
+      const slot2 = allRounds[r][i2] ?? null
+      const bothNull = slot1 === null && slot2 === null
 
-      if (i1 < rounds[r].length) {
+      if (i1 < allRounds[r].length) {
         const y1 = midY(r, i1)
         connectors.push({
           key: `${r}-${ni}-a`,
           d: `M ${colX(r) + B_CARD_W} ${y1} H ${midX} V ${yn} H ${nextX}`,
+          dim: bothNull,
         })
       }
-      if (i2 < rounds[r].length) {
+      if (i2 < allRounds[r].length) {
         const y2 = midY(r, i2)
-        connectors.push({ key: `${r}-${ni}-b`, d: `M ${colX(r) + B_CARD_W} ${y2} H ${midX}` })
+        connectors.push({ key: `${r}-${ni}-b`, d: `M ${colX(r) + B_CARD_W} ${y2} H ${midX}`, dim: bothNull })
       }
     }
   }
@@ -605,7 +640,7 @@ function PlayoffBracket({ matches, isAdmin, onResultSaved }: { matches: Match[];
       <div style={{ position: 'relative', width: svgW, height: svgH }}>
 
         {/* Column labels */}
-        {rounds.map((_round, ri) => (
+        {allRounds.map((_round, ri) => (
           <div
             key={ri}
             style={{ position: 'absolute', left: colX(ri), top: 4, width: B_CARD_W, textAlign: 'center' }}
@@ -621,12 +656,12 @@ function PlayoffBracket({ matches, isAdmin, onResultSaved }: { matches: Match[];
           width={svgW}
           height={svgH}
         >
-          {connectors.map(({ key, d }) => (
+          {connectors.map(({ key, d, dim }) => (
             <path
               key={key}
               d={d}
               fill="none"
-              stroke="rgb(71 85 105)"
+              stroke={dim ? 'rgb(30 41 59)' : 'rgb(71 85 105)'}
               strokeWidth={1.5}
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -634,14 +669,17 @@ function PlayoffBracket({ matches, isAdmin, onResultSaved }: { matches: Match[];
           ))}
         </svg>
 
-        {/* Match cards */}
-        {rounds.map((round, ri) =>
+        {/* Match cards — real match or TBD placeholder for future rounds */}
+        {allRounds.map((round, ri) =>
           round.map((match, mi) => (
             <div
-              key={match.id}
+              key={match ? match.id : `tbd-${ri}-${mi}`}
               style={{ position: 'absolute', left: colX(ri), top: cardY(ri, mi), width: B_CARD_W }}
             >
-              <BracketCard match={match} isAdmin={isAdmin} onResultSaved={onResultSaved} />
+              {match === null
+                ? <TBDBracketCard />
+                : <BracketCard match={match} isAdmin={isAdmin} onResultSaved={onResultSaved} />
+              }
             </div>
           ))
         )}

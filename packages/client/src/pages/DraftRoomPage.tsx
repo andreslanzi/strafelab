@@ -334,8 +334,9 @@ function BracketTree({ matches, isAdmin, onSaved }: { matches: Match[]; isAdmin:
 
   // First batch includes byes — its length determines the full bracket shape
   const firstBatchSize = existingBatches[0].length
-  // Total rounds = ceil(log2(firstBatchSize)) + 1  (e.g. 8 matches → 4 rounds)
-  const totalRounds = Math.ceil(Math.log2(Math.max(firstBatchSize, 2))) + 1
+  // Total rounds = round(log2(firstBatchSize)) + 1  (e.g. 8 matches → 4 rounds, 1 match → 1 round)
+  // Math.round (not ceil) is needed so firstBatchSize=1 (single final) gives 1, not 2.
+  const totalRounds = Math.round(Math.log2(Math.max(firstBatchSize, 1))) + 1
 
   type RoundDef = { label: string; slots: (Match | null)[] }
   const rounds: RoundDef[] = []
