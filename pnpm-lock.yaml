@@ -144,9 +144,15 @@ importers:
       passport-steam:
         specifier: ^1.0.18
         version: 1.0.18
+      prisma:
+        specifier: ^5.14.0
+        version: 5.22.0
       socket.io:
         specifier: ^4.7.5
         version: 4.8.3
+      typescript:
+        specifier: ^5.4.5
+        version: 5.9.3
     devDependencies:
       '@types/cookie-parser':
         specifier: ^1.4.7
@@ -172,15 +178,9 @@ importers:
       '@types/passport':
         specifier: ^1.0.16
         version: 1.0.17
-      prisma:
-        specifier: ^5.14.0
-        version: 5.22.0
       tsx:
         specifier: ^4.15.5
         version: 4.21.0
-      typescript:
-        specifier: ^5.4.5
-        version: 5.9.3
 
   packages/shared:
     dependencies:
