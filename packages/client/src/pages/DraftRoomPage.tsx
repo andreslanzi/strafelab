@@ -137,7 +137,17 @@ function DroppableTeamColumn({
 
 // ─── BracketTree ─────────────────────────────────────────────────────────────
 
-const BRACKET_PHASES = ['ELIMINATION', 'SEMI_FINAL', 'FINAL'] as const
+// Group bracket matches by matchOrder range (mirrors server getBracketBatchBounds).
+// Supports any number of rounds without relying on phase names.
+function getBracketRoundKey(matchOrder: number): number {
+  if (matchOrder >= 9999) return 9999
+  if (matchOrder >= 5000) return 5000
+  if (matchOrder >= 4000) return 4000
+  if (matchOrder >= 3000) return 3000
+  if (matchOrder >= 2000) return 2000
+  if (matchOrder >= 1000) return 1000
+  return 0
+}
 
 // matchCount = number of matches in the round; teamCount = matchCount * 2
 function getRoundLabel(matchCount: number): string {
@@ -306,36 +316,40 @@ function ByeBracketCard({ match }: { match: Match }) {
 function BracketTree({ matches, isAdmin, onSaved }: { matches: Match[]; isAdmin: boolean; onSaved: () => void }) {
   const isBye = (m: Match) => m.team1Id === m.team2Id
 
-  // Need all matches (real + synthetic byes) to build the correct bracket structure
   if (matches.length === 0) return null
 
-  // Find the first phase that has any match (real or bye)
-  const firstPhaseIdx = BRACKET_PHASES.findIndex(p => matches.some(m => m.phase === p))
-  if (firstPhaseIdx < 0) return null
+  // Group matches by matchOrder batch (handles any bracket depth)
+  const batchMap = new Map<number, Match[]>()
+  for (const m of matches) {
+    const key = getBracketRoundKey(m.matchOrder)
+    if (!batchMap.has(key)) batchMap.set(key, [])
+    batchMap.get(key)!.push(m)
+  }
+  const existingBatches = [...batchMap.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([_, ms]) => ms.sort((a, b) => a.matchOrder - b.matchOrder))
+    .filter(r => r.length > 0)
 
-  // Build rounds. For the first round, slot count includes bye matches so the
-  // bracket shape is correct (e.g. 6 teams → 4 slots: 2 byes + 2 real).
-  // Subsequent rounds: ceil(prevCount / 2).
-  type RoundDef = { phase: string; label: string; slots: (Match | null)[] }
+  if (existingBatches.length === 0) return null
+
+  // First batch includes byes — its length determines the full bracket shape
+  const firstBatchSize = existingBatches[0].length
+  // Total rounds = ceil(log2(firstBatchSize)) + 1  (e.g. 8 matches → 4 rounds)
+  const totalRounds = Math.ceil(Math.log2(Math.max(firstBatchSize, 2))) + 1
+
+  type RoundDef = { label: string; slots: (Match | null)[] }
   const rounds: RoundDef[] = []
-  let prevCount = 0
 
-  for (let i = firstPhaseIdx; i < BRACKET_PHASES.length; i++) {
-    const phase = BRACKET_PHASES[i]
-    // All matches for this phase (byes included in first round only)
-    const phaseMatches = matches.filter(m => m.phase === phase)
+  for (let ri = 0; ri < totalRounds; ri++) {
+    const slotCount = Math.ceil(firstBatchSize / Math.pow(2, ri))
+    const batch = ri < existingBatches.length ? existingBatches[ri] : undefined
 
-    // First round: count all including byes; later rounds: halve previous
-    const slotCount = i === firstPhaseIdx ? phaseMatches.length : Math.ceil(prevCount / 2)
-    if (slotCount === 0) break
-
-    // Use DB matches when they fill the round exactly; otherwise all-TBD
-    const slots: (Match | null)[] = phaseMatches.length === slotCount
-      ? phaseMatches   // preserves bracket order from the backend
+    // Use actual matches when count matches expected; otherwise TBD placeholders
+    const slots: (Match | null)[] = (batch && batch.length === slotCount)
+      ? batch
       : Array<Match | null>(slotCount).fill(null)
 
-    rounds.push({ phase, label: getRoundLabel(slotCount), slots })
-    prevCount = slotCount
+    rounds.push({ label: getRoundLabel(slotCount), slots })
   }
 
   if (rounds.length === 0) return null
@@ -357,7 +371,7 @@ function BracketTree({ matches, isAdmin, onSaved }: { matches: Match[]; isAdmin:
       <div className="flex mb-3" style={{ width: totalWidth }}>
         {rounds.map((r, ri) => (
           <div
-            key={r.phase}
+            key={ri}
             style={{ width: CARD_W, marginLeft: ri === 0 ? 0 : COL_GAP }}
             className="text-xs font-semibold text-slate-400 uppercase tracking-wider text-center"
           >

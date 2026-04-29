@@ -81,10 +81,11 @@ matchesRouter.put('/:id/result', requireAuth, requireAdmin, async (req: AuthRequ
       await propagateWinnerChange(match.tournamentId, prevWinnerId, winnerId)
     } else if (!prevWinnerId) {
       // First time setting a winner — create downstream matches
-      if (match.phase === 'GROUP')       await tryGeneratePlayoffs(match.tournamentId)
-      if (match.phase === 'SWISS')       await tryGenerateNextSwissRound(match.tournamentId)
-      if (match.phase === 'ELIMINATION') await tryCreateSemifinals(match.tournamentId)
-      if (match.phase === 'SEMI_FINAL')  await tryCreateFinal(match.tournamentId)
+      if (match.phase === 'GROUP')  await tryGeneratePlayoffs(match.tournamentId)
+      if (match.phase === 'SWISS')  await tryGenerateNextSwissRound(match.tournamentId)
+      if (!['GROUP', 'SWISS'].includes(match.phase)) {
+        await tryAdvanceBracket(match.tournamentId, match.matchOrder)
+      }
     }
     // prevWinnerId === winnerId → same winner, nothing to do
   }
@@ -332,10 +333,11 @@ matchesRouter.post('/:id/faceit-result', requireAuth, requireAdmin, async (req: 
       await propagateWinnerChange(match.tournamentId, prevWinnerId, winnerId)
     } else if (!prevWinnerId) {
       // First time setting a winner — create downstream matches
-      if (match.phase === 'GROUP')       await tryGeneratePlayoffs(match.tournamentId)
-      if (match.phase === 'SWISS')       await tryGenerateNextSwissRound(match.tournamentId)
-      if (match.phase === 'ELIMINATION') await tryCreateSemifinals(match.tournamentId)
-      if (match.phase === 'SEMI_FINAL')  await tryCreateFinal(match.tournamentId)
+      if (match.phase === 'GROUP')  await tryGeneratePlayoffs(match.tournamentId)
+      if (match.phase === 'SWISS')  await tryGenerateNextSwissRound(match.tournamentId)
+      if (!['GROUP', 'SWISS'].includes(match.phase)) {
+        await tryAdvanceBracket(match.tournamentId, match.matchOrder)
+      }
     }
     // prevWinnerId === winnerId → same winner, nothing to do
   }
@@ -453,6 +455,90 @@ async function propagateWinnerChange(
     await propagateWinnerChange(tournamentId, oldWinnerId, newWinnerId, visited)
   }
 }
+
+// ── Generic bracket advancement ──────────────────────────────────────────────
+// Replaces tryCreateSemifinals + tryCreateFinal with a single function that
+// handles any bracket depth using matchOrder ranges as round identifiers.
+//
+// matchOrder batch ranges:
+//   0 – 999   : round 0  (first ELIMINATION; or direct-elimination seed 0)
+//   1000–1999 : round 0' (GROUP_STAGE playoff seeds start here)
+//   2000–2999 : round 1
+//   3000–3999 : round 2
+//   4000–4999 : round 3
+//   5000–8999 : round 4+  (supports up to 64-slot brackets)
+//   9999      : championship / final (1 match, no further advancement)
+//
+// After each completed batch the next batch is seeded:
+//   N winners → ceil(N/2) matches in next batch.
+//   phase: FINAL when N==2 (true championship), SEMI_FINAL otherwise.
+//   format: formatFinal for the championship, formatSemiFinal for all others.
+
+function getBracketBatchBounds(mo: number): { start: number; end: number } {
+  if (mo >= 9999) return { start: 9999, end: 9999 }
+  if (mo >= 5000) return { start: 5000, end: 8999 }
+  if (mo >= 4000) return { start: 4000, end: 4999 }
+  if (mo >= 3000) return { start: 3000, end: 3999 }
+  if (mo >= 2000) return { start: 2000, end: 2999 }
+  if (mo >= 1000) return { start: 1000, end: 1999 }
+  return { start: 0, end: 999 }
+}
+
+function getNextBracketBatchStart(batchStart: number): number {
+  if (batchStart === 0)    return 2000
+  if (batchStart === 1000) return 2000 // GROUP_STAGE playoff
+  if (batchStart === 2000) return 3000
+  if (batchStart === 3000) return 4000
+  if (batchStart === 4000) return 5000
+  return 9999 // 5000+ → championship final
+}
+
+async function tryAdvanceBracket(tournamentId: string, completedMatchOrder: number) {
+  const { start, end } = getBracketBatchBounds(completedMatchOrder)
+
+  // Fetch all matches in this batch
+  const batchMatches = await prisma.match.findMany({
+    where: { tournamentId, matchOrder: { gte: start, lte: end } },
+    orderBy: { matchOrder: 'asc' },
+  })
+  if (batchMatches.length === 0) return
+  // Wait until every match in the batch is done
+  if (batchMatches.some(m => m.status !== 'COMPLETED' || !m.winnerId)) return
+
+  // Guard: if ANY match with matchOrder ≥ nextStart already exists, next round was
+  // already created (or this is old data where tryCreateFinal wrote to 9999).
+  const nextStart = getNextBracketBatchStart(start)
+  const nextExists = await prisma.match.findFirst({
+    where: { tournamentId, matchOrder: { gte: nextStart } },
+  })
+  if (nextExists) return
+
+  const tournament = await prisma.tournament.findUnique({ where: { id: tournamentId } })
+  if (!tournament) return
+
+  const winners = batchMatches.map(m => m.winnerId!)
+  if (winners.length < 2) return // championship already decided
+
+  const isFinal = winners.length === 2
+  const phase: 'SEMI_FINAL' | 'FINAL' = isFinal ? 'FINAL' : 'SEMI_FINAL'
+  const format = isFinal ? tournament.formatFinal : tournament.formatSemiFinal
+
+  let mo = nextStart
+  for (let i = 0; i + 1 < winners.length; i += 2) {
+    await prisma.match.create({
+      data: {
+        tournamentId,
+        phase,
+        team1Id: winners[i],
+        team2Id: winners[i + 1],
+        format,
+        matchOrder: mo++,
+      },
+    })
+  }
+}
+
+// ── Legacy helpers (kept for reference; no longer called directly) ─────────────
 
 async function tryCreateFinal(tournamentId: string) {
   const semis = await prisma.match.findMany({

@@ -507,15 +507,45 @@ const B_H_GAP  = 80    // horizontal gap between columns
 const B_PAD    = 20    // outer padding inside the container
 const B_LABEL_H = 24   // height reserved for column labels at the top
 
+// Group bracket matches into display rounds by matchOrder batch.
+// Mirrors the server-side getBracketBatchBounds() ranges so new (multi-round)
+// and old (3-phase) bracket data are both displayed correctly.
+function getBracketRoundKey(matchOrder: number): number {
+  if (matchOrder >= 9999) return 9999
+  if (matchOrder >= 5000) return 5000
+  if (matchOrder >= 4000) return 4000
+  if (matchOrder >= 3000) return 3000
+  if (matchOrder >= 2000) return 2000
+  if (matchOrder >= 1000) return 1000
+  return 0
+}
+
 function PlayoffBracket({ matches, isAdmin, onResultSaved }: { matches: Match[]; isAdmin: boolean; onResultSaved: () => void }) {
-  const phases = ['ELIMINATION', 'SEMI_FINAL', 'FINAL'] as const
-  const rounds = phases
-    .map(phase =>
-      matches.filter(m => m.phase === phase).sort((a, b) => a.matchOrder - b.matchOrder)
-    )
+  // Group matches by matchOrder batch (handles any number of rounds)
+  const roundMap = new Map<number, Match[]>()
+  for (const m of matches) {
+    const key = getBracketRoundKey(m.matchOrder)
+    if (!roundMap.has(key)) roundMap.set(key, [])
+    roundMap.get(key)!.push(m)
+  }
+  const rounds = [...roundMap.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([_, ms]) => ms.sort((a, b) => a.matchOrder - b.matchOrder))
     .filter(r => r.length > 0)
 
   if (rounds.length === 0) return null
+
+  const nRounds = rounds.length
+
+  // Column label derived from position-from-end so labels are always correct
+  // regardless of total depth: [Eliminatorias…, Cuartos, Semifinales, Final]
+  function columnLabel(idx: number): string {
+    const fromEnd = nRounds - 1 - idx
+    if (fromEnd === 0) return 'Final'
+    if (fromEnd === 1) return 'Semifinales'
+    if (fromEnd === 2) return 'Cuartos de Final'
+    return 'Eliminatorias'
+  }
 
   // Compute Y position (top of card) for each match in each round.
   // Round 0: uniform spacing. Each subsequent round: center between pairs.
@@ -575,13 +605,13 @@ function PlayoffBracket({ matches, isAdmin, onResultSaved }: { matches: Match[];
       <div style={{ position: 'relative', width: svgW, height: svgH }}>
 
         {/* Column labels */}
-        {rounds.map((round, ri) => (
+        {rounds.map((_round, ri) => (
           <div
             key={ri}
             style={{ position: 'absolute', left: colX(ri), top: 4, width: B_CARD_W, textAlign: 'center' }}
             className="text-[10px] font-bold uppercase tracking-widest text-gray-400 dark:text-slate-500 select-none"
           >
-            {PHASE_LABELS[round[0].phase] ?? round[0].phase}
+            {columnLabel(ri)}
           </div>
         ))}
 
