@@ -667,7 +667,7 @@ const LOBBY_MODES: {
     tag: '1 VS 1',
     headline: 'El duelo definitivo',
     desc: 'Enfrentate cara a cara contra un rival. Sin aliados, sin excusas — solo vos y tu mecánica.',
-    features: ['Resultado en 1 mapa', 'Quick Play gratis', 'Ranking individual'],
+    features: ['Resultado en 1 mapa', 'Ranking individual'],
     image: '/images/roles/entry.jpg',
     accentColor: 'from-red-900/80',
   },
@@ -677,8 +677,8 @@ const LOBBY_MODES: {
     tag: '5 VS 5',
     headline: 'Armá tu squad al instante',
     desc: 'Unite o creá un lobby abierto. Los equipos se balancean automáticamente por ELO de FACEIT.',
-    features: ['10 jugadores', 'Balance por ELO', 'Quick Play disponible'],
-    image: '/images/team-photo-1.jpg',
+    features: ['10 jugadores', 'Balance por ELO'],
+    image: '/team-photo-1.jpg',
     accentColor: 'from-brand-900/80',
   },
   {
@@ -688,7 +688,7 @@ const LOBBY_MODES: {
     headline: 'Tu equipo contra el mundo',
     desc: 'Retá a otra organización de FACEIT. Elegí el formato y demostrá de qué está hecha tu alineación.',
     features: ['BO1 · BO3 · BO5', 'Stats de equipo', 'Equipo vs Equipo'],
-    image: '/images/team-photo-4.jpg',
+    image: '/team-photo-4.jpg',
     accentColor: 'from-purple-900/80',
   },
 ]
