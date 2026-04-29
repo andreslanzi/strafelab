@@ -1,4 +1,4 @@
-import { useParams } from 'react-router-dom'
+import { useParams, Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState, useEffect } from 'react'
 import { api } from '../lib/api'
@@ -63,6 +63,9 @@ export function BracketPage() {
       <div className="space-y-6">
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div>
+            <Link to={`/tournaments/${tournamentId}`} className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-300 mb-1 transition-colors">
+              ← Volver al torneo
+            </Link>
             <h1 className="text-2xl font-bold">{hasPlayoffs ? 'Swiss + Playoffs' : 'Group play'}</h1>
             <p className="text-sm text-gray-500 dark:text-slate-400 mt-0.5">Swiss System — {tournament?.name}</p>
           </div>
@@ -90,7 +93,7 @@ export function BracketPage() {
               {hasPlayoffs && (
                 <section className="space-y-4 pt-2">
                   <div className="flex items-center gap-3 border-t border-slate-700/50 pt-4">
-                    <h2 className="text-lg font-bold text-slate-200">🏆 Playoffs</h2>
+                    <h2 className="text-lg font-bold text-slate-200">Playoffs</h2>
                     <span className="text-xs text-slate-500 bg-slate-800 px-2 py-0.5 rounded-full">Eliminación directa</span>
                   </div>
                   {(['ELIMINATION', 'SEMI_FINAL', 'FINAL'] as const).map(phase => {
@@ -146,6 +149,9 @@ export function BracketPage() {
       {/* Header + tabs */}
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
+          <Link to={`/tournaments/${tournamentId}`} className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-300 mb-1 transition-colors">
+            ← Volver al torneo
+          </Link>
           <h1 className="text-2xl font-bold">{tournament?.name ?? 'Bracket'}</h1>
           <p className="text-sm text-gray-500 dark:text-slate-400 mt-0.5">
             {hasGroups ? 'Fase de grupos + Playoffs' : 'Eliminación directa'}
@@ -281,7 +287,7 @@ function TrophyBanner({ tournament }: { tournament: any }) {
         />
       )}
       <div className="flex-1 min-w-0">
-        <p className="text-xs font-semibold uppercase tracking-widest text-yellow-500/80 mb-2">🏆 Campeón</p>
+        <p className="text-xs font-semibold uppercase tracking-widest text-yellow-500/80 mb-2">Campeón</p>
         <div className="flex flex-wrap gap-2 mb-3">
           {tournament.winners.map((w: any) => (
             <div key={w.steamUsername} className="flex items-center gap-2">

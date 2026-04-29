@@ -213,7 +213,7 @@ export function TournamentDetailPage() {
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div>
               <h2 className="font-semibold text-slate-200 flex items-center gap-2">
-                ✅ Check-in
+                Check-in
                 {isCheckInWindowOpen && <span className="text-xs px-2 py-0.5 rounded-full bg-yellow-500/20 text-yellow-400 border border-yellow-600/30 animate-pulse">Abierto</span>}
                 {isCheckInUpcoming && <span className="text-xs px-2 py-0.5 rounded-full bg-slate-700 text-slate-400">Próximamente</span>}
                 {!isCheckInWindowOpen && !isCheckInUpcoming && <span className="text-xs px-2 py-0.5 rounded-full bg-slate-700 text-slate-500">Cerrado</span>}
@@ -228,7 +228,7 @@ export function TournamentDetailPage() {
             {isConfirmed && isCheckInWindowOpen && (
               alreadyCheckedIn ? (
                 <div className="flex items-center gap-2 text-green-400 text-sm font-semibold">
-                  <span className="text-lg">✓</span> Check-in realizado
+                  <span className="w-2 h-2 rounded-full bg-green-400 inline-block" /> Check-in realizado
                 </div>
               ) : (
                 <button
@@ -236,7 +236,7 @@ export function TournamentDetailPage() {
                   disabled={checkInMutation.isPending}
                   className="btn-primary text-sm disabled:opacity-50"
                 >
-                  {checkInMutation.isPending ? 'Confirmando...' : '✅ Confirmar asistencia'}
+                  {checkInMutation.isPending ? 'Confirmando...' : 'Confirmar asistencia'}
                 </button>
               )
             )}
@@ -248,7 +248,7 @@ export function TournamentDetailPage() {
           {/* Warning for players who haven't checked in and window is open */}
           {isConfirmed && isCheckInWindowOpen && !alreadyCheckedIn && (
             <p className="text-xs text-yellow-400 border-t border-yellow-700/30 pt-2">
-              ⚠️ Si no confirmás tu asistencia antes de las{' '}
+              Si no confirmás tu asistencia antes de las{' '}
               <strong>{new Date(tournament.scheduledStartAt).toLocaleTimeString('es-AR', { timeStyle: 'short' })}</strong>,
               serás removido automáticamente del torneo.
             </p>
@@ -258,8 +258,8 @@ export function TournamentDetailPage() {
           {user?.isAdmin && checkInStatus && (
             <div className="border-t border-slate-700/50 pt-3 space-y-2">
               <div className="flex items-center gap-3 text-xs">
-                <span className="text-green-400 font-semibold">✓ {checkInStatus.checkedInCount} confirmados</span>
-                <span className="text-red-400 font-semibold">✗ {checkInStatus.pendingCount} sin check-in</span>
+                <span className="text-green-400 font-semibold">{checkInStatus.checkedInCount} confirmados</span>
+                <span className="text-red-400 font-semibold">{checkInStatus.pendingCount} sin check-in</span>
                 <button onClick={() => refetchCheckIn()} className="ml-auto text-slate-500 hover:text-slate-300 text-[10px] underline">Actualizar</button>
               </div>
               {checkInStatus.pending.length > 0 && (
@@ -593,7 +593,7 @@ function PremadeTeamCard({ reg, tournamentId, isAdmin }: { reg: RegistrationWith
       {avatar ? (
         <img src={avatar} alt={reg.faceitTeamName ?? reg.user.steamUsername} className="w-10 h-10 rounded-lg shrink-0 object-cover" />
       ) : (
-        <div className="w-10 h-10 rounded-lg bg-slate-700 shrink-0 flex items-center justify-center text-slate-500 text-lg">🛡</div>
+        <div className="w-10 h-10 rounded-lg bg-slate-700 shrink-0 flex items-center justify-center text-slate-400 text-sm font-bold">T</div>
       )}
       <div className="flex-1 min-w-0">
         <p className="font-semibold text-slate-100 truncate leading-tight">{reg.faceitTeamName ?? '—'}</p>

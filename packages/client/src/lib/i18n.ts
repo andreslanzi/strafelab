@@ -27,14 +27,14 @@ const t = {
       cta_play: 'Buscar lobby →',
       cta_tournaments: 'Ver torneos',
       cta_steam: 'Entrar ahora con Steam',
-      trust_1: '✓ Lobbies gratis o con fee a tu elección.',
-      trust_2: '✓ Solo jugadores verificados con FACEIT.',
-      trust_3: '✓ Resultados sincronizados automáticamente.',
+      trust_1: 'Lobbies gratis o con fee a tu elección.',
+      trust_2: 'Solo jugadores verificados con FACEIT.',
+      trust_3: 'Resultados sincronizados automáticamente.',
     },
 
     // ── Matchmaking ───────────────────────────────────────────────────────────
     mm: {
-      label: '⚔️ Matchmaking',
+      label: 'Matchmaking',
       title: 'Lobbies competitivos.',
       sub: 'Unite a un Quick Play gratis o creá tu propio lobby con el fee, nivel y formato que quieras. El sistema balancea equipos por ELO para que cada partida sea justa.',
       mode_1v1_title: '1v1 Duelo',
@@ -54,7 +54,7 @@ const t = {
 
     // ── Draft ─────────────────────────────────────────────────────────────────
     draft: {
-      label: '🧠 Draft',
+      label: 'Draft',
       title: 'Draft en vivo.\nEstrategia real.',
       sub: 'Capitanes eligen jugadores en tiempo real. Cada decisión importa antes de que empiece la partida.',
       b1: 'Snake draft dinámico — el orden rota para mantener el balance',
@@ -68,7 +68,7 @@ const t = {
 
     // ── Prizes ───────────────────────────────────────────────────────────────
     prizes: {
-      label: '💰 Premios',
+      label: 'Premios',
       title: 'Jugás. Ganás. Cobrás.',
       sub: 'El fee lo fijás vos. El equipo que gana se lleva todo el pozo.',
       c1_title: 'Quick Play',
@@ -85,7 +85,7 @@ const t = {
 
     // ── Tournaments ──────────────────────────────────────────────────────────
     tournaments: {
-      label: '🏆 Torneos',
+      label: 'Torneos',
       title: 'Competí en torneos organizados.',
       sub: 'Desde grupos hasta playoffs con bracket visual completo.',
       f1_title: 'Draft o Premade',
@@ -101,7 +101,7 @@ const t = {
 
     // ── Profile ──────────────────────────────────────────────────────────────
     profile: {
-      label: '📊 Perfil',
+      label: 'Perfil',
       title: 'Tu identidad competitiva.',
       sub: 'Mostrá tu nivel real con stats sincronizados de FACEIT.',
       s1_title: 'Stats de FACEIT',
@@ -159,13 +159,13 @@ const t = {
       cta_play: 'Buscar lobby →',
       cta_tournaments: 'Ver torneios',
       cta_steam: 'Entrar agora com Steam',
-      trust_1: '✓ Lobbies gratuitos ou com taxa à sua escolha.',
-      trust_2: '✓ Só jogadores verificados com FACEIT.',
-      trust_3: '✓ Resultados sincronizados automaticamente.',
+      trust_1: 'Lobbies gratuitos ou com taxa à sua escolha.',
+      trust_2: 'Só jogadores verificados com FACEIT.',
+      trust_3: 'Resultados sincronizados automaticamente.',
     },
 
     mm: {
-      label: '⚔️ Matchmaking',
+      label: 'Matchmaking',
       title: 'Lobbies competitivos.',
       sub: 'Entre em um Quick Play gratuito ou crie seu próprio lobby com a taxa, nível e formato que quiser. O sistema balanceia os times por ELO.',
       mode_1v1_title: '1v1 Duelo',
@@ -184,7 +184,7 @@ const t = {
     },
 
     draft: {
-      label: '🧠 Draft',
+      label: 'Draft',
       title: 'Draft ao vivo.\nEstratégia real.',
       sub: 'Capitães escolhem jogadores em tempo real. Cada decisão importa antes da partida começar.',
       b1: 'Snake draft dinâmico — a ordem rotaciona para manter o equilíbrio',
@@ -228,7 +228,7 @@ const t = {
     },
 
     profile: {
-      label: '📊 Perfil',
+      label: 'Perfil',
       title: 'Sua identidade competitiva.',
       sub: 'Mostre seu nível real com estatísticas sincronizadas do FACEIT.',
       s1_title: 'Stats do FACEIT',
@@ -284,13 +284,13 @@ const t = {
       cta_play: 'Find a lobby →',
       cta_tournaments: 'View tournaments',
       cta_steam: 'Enter now with Steam',
-      trust_1: '✓ Free lobbies or custom entry fee — your choice.',
-      trust_2: '✓ Verified FACEIT players only.',
-      trust_3: '✓ Results synced automatically.',
+      trust_1: 'Free lobbies or custom entry fee — your choice.',
+      trust_2: 'Verified FACEIT players only.',
+      trust_3: 'Results synced automatically.',
     },
 
     mm: {
-      label: '⚔️ Matchmaking',
+      label: 'Matchmaking',
       title: 'Competitive lobbies.',
       sub: 'Join a free Quick Play or create your own lobby with the fee, level filter and format you want. The system balances teams by ELO.',
       mode_1v1_title: '1v1 Duel',
@@ -309,7 +309,7 @@ const t = {
     },
 
     draft: {
-      label: '🧠 Draft',
+      label: 'Draft',
       title: 'Live draft.\nReal strategy.',
       sub: 'Captains pick players in real time. Every decision matters before the match starts.',
       b1: 'Dynamic snake draft — order rotates to keep balance',
@@ -322,7 +322,7 @@ const t = {
     },
 
     prizes: {
-      label: '💰 Prizes',
+      label: 'Prizes',
       title: 'Play. Win. Collect.',
       sub: 'You set the fee. The winning team takes it all.',
       c1_title: 'Quick Play',
@@ -338,7 +338,7 @@ const t = {
     },
 
     tournaments: {
-      label: '🏆 Tournaments',
+      label: 'Tournaments',
       title: 'Compete in organized tournaments.',
       sub: 'From group stages to playoffs with a full visual bracket.',
       f1_title: 'Draft or Premade',
@@ -353,7 +353,7 @@ const t = {
     },
 
     profile: {
-      label: '📊 Profile',
+      label: 'Profile',
       title: 'Your competitive identity.',
       sub: 'Show your real level with stats synced from FACEIT.',
       s1_title: 'FACEIT Stats',

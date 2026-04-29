@@ -2550,7 +2550,12 @@ export function DraftRoomPage() {
       <div className="space-y-4">
         <TournamentBanner name={tournament?.name} trophyImageUrl={tournament?.trophyImageUrl} />
         <div className="flex items-center justify-between gap-3">
-          <h1 className="text-2xl font-bold">{pageTitle}</h1>
+          <div>
+            <Link to={`/tournaments/${tournamentId}`} className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-300 mb-1 transition-colors">
+              ← Volver al torneo
+            </Link>
+            <h1 className="text-2xl font-bold">{pageTitle}</h1>
+          </div>
           <div className="flex items-center gap-3">
             {/* Finish tournament button — always visible for admin while ongoing */}
             {user?.isAdmin && !isCompleted && (
@@ -2565,7 +2570,7 @@ export function DraftRoomPage() {
               />
             )}
             <span className={`text-sm px-3 py-1 rounded-full ${isCompleted ? 'bg-yellow-900 text-yellow-300' : 'bg-green-900 text-green-300'}`}>
-              {isCompleted ? '🏆 Finalizado' : 'En curso'}
+              {isCompleted ? 'Finalizado' : 'En curso'}
             </span>
           </div>
         </div>
@@ -2818,7 +2823,12 @@ export function DraftRoomPage() {
     return (
       <div className="space-y-4">
         <TournamentBanner name={tournament?.name} trophyImageUrl={tournament?.trophyImageUrl} />
-        <h1 className="text-2xl font-bold">{pageTitle}</h1>
+        <div>
+          <Link to={`/tournaments/${tournamentId}`} className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-300 mb-1 transition-colors">
+            ← Volver al torneo
+          </Link>
+          <h1 className="text-2xl font-bold">{pageTitle}</h1>
+        </div>
         <div className="card text-center py-16 text-slate-500">
           <p className="text-lg">Esperando al administrador...</p>
           <p className="text-sm mt-2">El torneo comenzará pronto.</p>

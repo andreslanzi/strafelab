@@ -495,8 +495,8 @@ export function LandingPage() {
           </h3>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
             {[t.req.r1, t.req.r2, t.req.r3].map(req => (
-              <div key={req} className="flex items-start gap-2">
-                <span className="text-brand-600 dark:text-brand-400 font-bold mt-0.5 shrink-0">✓</span>
+              <div key={req} className="flex items-start gap-2.5">
+                <span className="mt-1.5 w-1 h-1 rounded-full bg-brand-500 shrink-0 inline-block" />
                 <span className="text-gray-500 dark:text-slate-400">{req}</span>
               </div>
             ))}
