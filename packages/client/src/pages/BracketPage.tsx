@@ -520,18 +520,46 @@ function getBracketRoundKey(matchOrder: number): number {
   return 0
 }
 
-// TBD placeholder card shown for rounds not yet generated in the DB
-function TBDBracketCard() {
+// Helper: extract winner name from a completed match (undefined if undecided)
+function projectedWinner(match: Match | null): string | undefined {
+  if (!match || !match.winnerId) return undefined
+  const w = match.winnerId === match.team1Id ? match.team1 : match.team2
+  return w.name ?? `Equipo ${w.teamNumber ?? '?'}`
+}
+
+// TBD placeholder card — optionally shows projected teams deduced from feeders.
+// team1 / team2: known winner name → shown dimmed but readable.
+// undefined  → true unknown, shown as italic "TBD".
+function TBDBracketCard({ team1, team2 }: { team1?: string; team2?: string }) {
+  const hasAny = team1 !== undefined || team2 !== undefined
   return (
     <div
-      className="w-full rounded-lg border border-dashed border-slate-700/40 bg-slate-900/30 text-xs"
+      className={`w-full rounded-lg border text-xs ${
+        hasAny
+          ? 'border-slate-600/50 bg-slate-800/40'        // projected — slightly more visible
+          : 'border-dashed border-slate-700/40 bg-slate-900/30'  // pure TBD
+      }`}
       style={{ height: B_CARD_H }}
     >
-      <div className="flex items-center px-2.5 h-1/2 border-b border-slate-700/30">
-        <span className="text-slate-700 italic text-[11px]">TBD</span>
+      <div className="flex items-center gap-2 px-2.5 h-1/2 border-b border-slate-700/30">
+        {team1 !== undefined ? (
+          <>
+            <span className="flex-1 text-[11px] font-medium text-slate-400 truncate">{team1}</span>
+            <span className="shrink-0 text-[9px] text-slate-600 italic">proy.</span>
+          </>
+        ) : (
+          <span className="text-slate-700 italic text-[11px]">TBD</span>
+        )}
       </div>
-      <div className="flex items-center px-2.5 h-1/2">
-        <span className="text-slate-700 italic text-[11px]">TBD</span>
+      <div className="flex items-center gap-2 px-2.5 h-1/2">
+        {team2 !== undefined ? (
+          <>
+            <span className="flex-1 text-[11px] font-medium text-slate-400 truncate">{team2}</span>
+            <span className="shrink-0 text-[9px] text-slate-600 italic">proy.</span>
+          </>
+        ) : (
+          <span className="text-slate-700 italic text-[11px]">TBD</span>
+        )}
       </div>
     </div>
   )
@@ -618,6 +646,7 @@ function PlayoffBracket({ matches, isAdmin, onResultSaved }: { matches: Match[];
       const i2 = ni * 2 + 1
       const slot1 = allRounds[r][i1] ?? null
       const slot2 = allRounds[r][i2] ?? null
+      // Dim lines only when both source slots are null (rounds not yet in DB)
       const bothNull = slot1 === null && slot2 === null
 
       // Three-path bracket connector (same pattern as DraftRoomPage):
@@ -683,19 +712,30 @@ function PlayoffBracket({ matches, isAdmin, onResultSaved }: { matches: Match[];
           ))}
         </svg>
 
-        {/* Match cards — real match or TBD placeholder for future rounds */}
+        {/* Match cards — real match or TBD placeholder for future rounds.
+            For TBD slots, project winners from the previous round's feeders so
+            teams appear as soon as their match finishes, before the whole round
+            is complete and the server creates the next batch. */}
         {allRounds.map((round, ri) =>
-          round.map((match, mi) => (
-            <div
-              key={match ? match.id : `tbd-${ri}-${mi}`}
-              style={{ position: 'absolute', left: colX(ri), top: cardY(ri, mi), width: B_CARD_W }}
-            >
-              {match === null
-                ? <TBDBracketCard />
-                : <BracketCard match={match} isAdmin={isAdmin} onResultSaved={onResultSaved} />
-              }
-            </div>
-          ))
+          round.map((match, mi) => {
+            let proj1: string | undefined
+            let proj2: string | undefined
+            if (match === null && ri > 0) {
+              proj1 = projectedWinner(allRounds[ri - 1][mi * 2] ?? null)
+              proj2 = projectedWinner(allRounds[ri - 1][mi * 2 + 1] ?? null)
+            }
+            return (
+              <div
+                key={match ? match.id : `tbd-${ri}-${mi}`}
+                style={{ position: 'absolute', left: colX(ri), top: cardY(ri, mi), width: B_CARD_W }}
+              >
+                {match === null
+                  ? <TBDBracketCard team1={proj1} team2={proj2} />
+                  : <BracketCard match={match} isAdmin={isAdmin} onResultSaved={onResultSaved} />
+                }
+              </div>
+            )
+          })
         )}
       </div>
     </div>
