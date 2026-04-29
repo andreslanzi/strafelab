@@ -1,0 +1,22 @@
+import { Router } from 'express'
+import { prisma } from '../lib/prisma'
+
+export const statsRouter = Router()
+
+// GET /api/stats — public, no auth required
+// Returns real platform stats shown on the landing page.
+// - players:     total registered users
+// - mapsPlayed:  tournament map results + completed matchmaking matches
+//                (matchmaking doesn't store per-map records, so each completed match = 1 unit)
+statsRouter.get('/', async (_req, res) => {
+  const [players, tournamentMaps, matchmakingMatches] = await Promise.all([
+    prisma.user.count(),
+    prisma.mapResult.count(),
+    prisma.matchmakingMatch.count({ where: { status: 'COMPLETED' } }),
+  ])
+
+  res.json({
+    players,
+    mapsPlayed: tournamentMaps + matchmakingMatches,
+  })
+})

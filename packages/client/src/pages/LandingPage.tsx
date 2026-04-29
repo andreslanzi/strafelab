@@ -1,11 +1,74 @@
 import { Link } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
+import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '../hooks/useAuth'
 import { useT } from '../hooks/useT'
 import { SteamLoginButton } from '../components/SteamLoginButton'
+import { api } from '../lib/api'
+
+// Minimum displayed values — shown until real data exceeds them
+const STAT_FLOORS = { players: 28, mapsPlayed: 121 }
+
+function formatStat(n: number): string {
+  if (n >= 1000) return n.toLocaleString('es-AR') + '+'
+  return String(n)
+}
+
+function useStats() {
+  return useQuery({
+    queryKey: ['platform-stats'],
+    queryFn: () => api.get<{ players: number; mapsPlayed: number }>('/stats').then(r => r.data),
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  })
+}
+
+// Animates a number from 0 to `target` over `duration` ms using easeOutQuart
+function useCountUp(target: number | null, duration = 1400): number | null {
+  const [display, setDisplay] = useState<number | null>(null)
+  const rafRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    if (target === null) return
+    const start = performance.now()
+    const animate = (now: number) => {
+      const elapsed = now - start
+      const progress = Math.min(elapsed / duration, 1)
+      // easeOutQuart
+      const eased = 1 - Math.pow(1 - progress, 4)
+      setDisplay(Math.round(eased * target))
+      if (progress < 1) {
+        rafRef.current = requestAnimationFrame(animate)
+      }
+    }
+    rafRef.current = requestAnimationFrame(animate)
+    return () => { if (rafRef.current) cancelAnimationFrame(rafRef.current) }
+  }, [target, duration])
+
+  return display
+}
+
+function AnimatedStat({ target, label }: { target: number | null; label: string }) {
+  const count = useCountUp(target)
+  return (
+    <div className="text-center">
+      <div
+        className="text-2xl font-bold text-brand-600 dark:text-brand-400 leading-none"
+        style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif' }}
+      >
+        {count === null ? (
+          <span className="inline-block w-10 h-5 rounded bg-gray-200 dark:bg-slate-700 animate-pulse align-middle" />
+        ) : formatStat(count)}
+      </div>
+      <div className="text-[10px] uppercase tracking-widest text-gray-400 dark:text-slate-500 mt-1">{label}</div>
+    </div>
+  )
+}
 
 export function LandingPage() {
   const { user } = useAuth()
   const t = useT()
+  const { data: stats } = useStats()
 
   return (
     <div className="flex flex-col">
@@ -111,21 +174,23 @@ export function LandingPage() {
 
           {/* Stats strip */}
           <div className="flex flex-wrap gap-8 justify-center pt-4 border-t border-gray-200 dark:border-white/5 w-full max-w-sm">
-            {[
-              { value: '2,400+', label: 'Jugadores' },
-              { value: '12,000+', label: 'Partidas' },
-              { value: '#1', label: 'LATAM CS2' },
-            ].map(({ value, label }) => (
-              <div key={label} className="text-center">
-                <div
-                  className="text-2xl font-bold text-brand-600 dark:text-brand-400 leading-none"
-                  style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif' }}
-                >
-                  {value}
-                </div>
-                <div className="text-[10px] uppercase tracking-widest text-gray-400 dark:text-slate-500 mt-1">{label}</div>
+            <AnimatedStat
+              target={stats ? Math.max(stats.players, STAT_FLOORS.players) : null}
+              label="Jugadores"
+            />
+            <AnimatedStat
+              target={stats ? Math.max(stats.mapsPlayed, STAT_FLOORS.mapsPlayed) : null}
+              label="Partidas"
+            />
+            <div className="text-center">
+              <div
+                className="text-2xl font-bold text-brand-600 dark:text-brand-400 leading-none"
+                style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif' }}
+              >
+                #1
               </div>
-            ))}
+              <div className="text-[10px] uppercase tracking-widest text-gray-400 dark:text-slate-500 mt-1">LATAM CS2</div>
+            </div>
           </div>
 
           {/* Trust signals */}

@@ -15,6 +15,7 @@ import { faceitRouter } from './routes/faceit'
 import { matchmakingRouter } from './routes/matchmaking'
 import { paymentsRouter } from './routes/payments'
 import { marketplaceRouter } from './routes/marketplace'
+import { statsRouter } from './routes/stats'
 import { prisma } from './lib/prisma'
 import { startFaceitSyncJob } from './jobs/faceitSync'
 import { startMatchmakingPollJob } from './jobs/matchmakingPoll'
@@ -74,6 +75,7 @@ app.use('/api/faceit', faceitRouter)
 app.use('/api/matchmaking', matchmakingRouter)
 app.use('/api/payments', paymentsRouter)
 app.use('/api/marketplace', marketplaceRouter)
+app.use('/api/stats', statsRouter)
 
 // Serve React build in production
 if (isProd) {
