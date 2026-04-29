@@ -152,18 +152,18 @@ export async function pollMatchmakingResults(): Promise<void> {
       const detailRoster2 = extractPlayerIds(detailTeams[faction2Key])
       console.log(`[MM Poll] Detail roster1=${detailRoster1}, roster2=${detailRoster2}`)
 
-      // Map faction → our team number (team 1 / team 2 in our DB)
-      const team1Participant = match.participants.find(p => p.team === 1)
-      const team1FaceitId = team1Participant?.user.faceitId ?? ''
-      const team1IsInFaction1 = detailRoster1.includes(team1FaceitId)
-
-      // faction1Key won → if our team 1 is in faction1, team 1 wins. Otherwise team 2.
-      let winnerTeam: 1 | 2
-      if (winnerFaction === faction1Key) {
-        winnerTeam = team1IsInFaction1 ? 1 : 2
-      } else {
-        winnerTeam = team1IsInFaction1 ? 2 : 1
-      }
+      // Map winning faction → winning player IDs → find the matching DB participant.
+      // This is more robust than comparing faction keys because it doesn't rely on
+      // Object.keys() order matching details.results.winner format.
+      const winnerRoster = winnerFaction === faction1Key
+        ? detailRoster1
+        : detailRoster2
+      console.log(`[MM Poll] Winner roster (${winnerFaction}): ${winnerRoster}`)
+      const winnerParticipant = match.participants.find(p =>
+        winnerRoster.includes(p.user.faceitId ?? '')
+      )
+      const winnerTeam: 1 | 2 = winnerParticipant ? (winnerParticipant.team as 1 | 2) : 1
+      console.log(`[MM Poll] Winner participant: userId=${winnerParticipant?.userId}, team=${winnerTeam}`)
 
       const winners = match.participants.filter(p => p.team === winnerTeam)
       const perWinner = Math.floor(match.prizePool / winners.length)
@@ -280,17 +280,15 @@ async function pollSolo1v1Results(): Promise<void> {
 
       const detailTeams = details.teams ?? {}
       const detailRoster1 = extractPlayerIds(detailTeams[faction1Key])
+      const detailRoster2 = extractPlayerIds(detailTeams[faction2Key])
 
-      const team1Participant = match.participants.find(p => p.team === 1)
-      const team1FaceitId = team1Participant?.user.faceitId ?? ''
-      const team1IsInFaction1 = detailRoster1.includes(team1FaceitId)
-
-      let winnerTeam: 1 | 2
-      if (winnerFaction === faction1Key) {
-        winnerTeam = team1IsInFaction1 ? 1 : 2
-      } else {
-        winnerTeam = team1IsInFaction1 ? 2 : 1
-      }
+      // Map winning faction → winning player IDs → find the matching DB participant.
+      const winnerRoster = winnerFaction === faction1Key ? detailRoster1 : detailRoster2
+      const winnerParticipant = match.participants.find(p =>
+        winnerRoster.includes(p.user.faceitId ?? '')
+      )
+      const winnerTeam: 1 | 2 = winnerParticipant ? (winnerParticipant.team as 1 | 2) : 1
+      console.log(`[MM Poll 1v1] Winner roster (${winnerFaction}): ${winnerRoster}, resolved team=${winnerTeam}`)
 
       const winners = match.participants.filter(p => p.team === winnerTeam)
       const perWinner = Math.floor(match.prizePool / winners.length)
