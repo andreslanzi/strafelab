@@ -7,6 +7,7 @@ import { FaceitLevelBadge } from '../components/FaceitBadge'
 import { SteamLoginButton } from '../components/SteamLoginButton'
 import { FaceitTeamPicker } from '../components/FaceitTeamPicker'
 import { socket } from '../lib/socket'
+import { ConfirmModal } from '../components/ConfirmModal'
 
 const FORMAT_LABELS: Record<string, string> = { BO1: 'BO1', BO3: 'BO3', BO5: 'BO5' }
 
@@ -29,6 +30,9 @@ export function TournamentDetailPage() {
   const [selectedTeamId, setSelectedTeamId] = useState('')
   const [selectedTeamName, setSelectedTeamName] = useState('')
   const [selectedTeamAvatar, setSelectedTeamAvatar] = useState<string | null>(null)
+
+  // Alert modal (check-in removed notification)
+  const [alertModal, setAlertModal] = useState<{ open: boolean; message: string }>({ open: false, message: '' })
 
   const { data: tournament, isLoading } = useQuery({
     queryKey: ['tournament', id],
@@ -81,7 +85,7 @@ export function TournamentDetailPage() {
     const handleRemoved = (data: { tournamentId: string; tournamentName: string; reason: string }) => {
       if (data.tournamentId !== id) return
       queryClient.invalidateQueries({ queryKey: ['tournament', id] })
-      alert(data.reason)
+      setAlertModal({ open: true, message: data.reason })
     }
     socket.on('tournament:checkin_removed', handleRemoved)
     return () => { socket.off('tournament:checkin_removed', handleRemoved) }
@@ -447,6 +451,16 @@ export function TournamentDetailPage() {
       {user?.isAdmin && (
         <AdminPanel tournamentId={id!} tournament={tournament} />
       )}
+
+      {/* Alert modal — check-in removed notification */}
+      <ConfirmModal
+        open={alertModal.open}
+        title="Fuiste removido del torneo"
+        message={alertModal.message}
+        variant="warning"
+        confirmLabel="Entendido"
+        onConfirm={() => setAlertModal({ open: false, message: '' })}
+      />
     </div>
   )
 }
@@ -636,6 +650,8 @@ function DraftPlayerCard({ reg, tournamentId, isAdmin }: { reg: RegistrationWith
 function AdminPanel({ tournamentId, tournament }: { tournamentId: string; tournament: any }) {
   const queryClient = useQueryClient()
   const [editOpen, setEditOpen] = useState(false)
+  const [showCloseConfirm, setShowCloseConfirm] = useState(false)
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [editForm, setEditForm] = useState({
     name: tournament.name ?? '',
     format: tournament.format ?? 'DRAFT',
@@ -718,24 +734,14 @@ function AdminPanel({ tournamentId, tournament }: { tournamentId: string; tourna
         )}
         {tournament.status === 'ONGOING' && (
           <button
-            onClick={() => {
-              if (confirm('¿Cerrar el torneo y otorgar premios?')) {
-                closeTournamentMutation.mutate()
-              }
-            }}
+            onClick={() => setShowCloseConfirm(true)}
             className="btn-secondary text-sm"
           >
             Cerrar torneo
           </button>
         )}
         <button
-          onClick={() => {
-            if (confirm(`¿Eliminar el torneo "${tournament.name}"? Esta acción no se puede deshacer.`)) {
-              if (confirm('Confirmación final: se eliminarán todos los partidos, equipos e inscripciones. ¿Continuar?')) {
-                deleteTournamentMutation.mutate()
-              }
-            }
-          }}
+          onClick={() => setShowDeleteConfirm(true)}
           disabled={deleteTournamentMutation.isPending}
           className="btn-secondary text-sm border-red-800 text-red-400 hover:bg-red-900/20 disabled:opacity-50"
         >
@@ -941,6 +947,36 @@ function AdminPanel({ tournamentId, tournament }: { tournamentId: string; tourna
           )}
         </form>
       )}
+
+      {/* Close tournament confirm modal */}
+      <ConfirmModal
+        open={showCloseConfirm}
+        title="¿Cerrar el torneo?"
+        message="Se otorgarán los premios a los ganadores y el torneo quedará marcado como completado. Esta acción no se puede deshacer."
+        variant="warning"
+        confirmLabel="Cerrar torneo"
+        onCancel={() => setShowCloseConfirm(false)}
+        onConfirm={() => {
+          setShowCloseConfirm(false)
+          closeTournamentMutation.mutate()
+        }}
+        loading={closeTournamentMutation.isPending}
+      />
+
+      {/* Delete tournament confirm modal */}
+      <ConfirmModal
+        open={showDeleteConfirm}
+        title={`¿Eliminar "${tournament.name}"?`}
+        message="Se eliminarán permanentemente todos los partidos, equipos e inscripciones asociados a este torneo. Esta acción no se puede deshacer."
+        variant="danger"
+        confirmLabel="Eliminar torneo"
+        onCancel={() => setShowDeleteConfirm(false)}
+        onConfirm={() => {
+          setShowDeleteConfirm(false)
+          deleteTournamentMutation.mutate()
+        }}
+        loading={deleteTournamentMutation.isPending}
+      />
     </div>
   )
 }

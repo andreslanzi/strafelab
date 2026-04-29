@@ -6,6 +6,7 @@ import { useAuth } from '../hooks/useAuth'
 import { SteamLoginButton } from '../components/SteamLoginButton'
 import type { MarketplaceItem, MarketplaceOrder, ItemCategory, OrderStatus } from '@drxft/shared'
 import { ITEM_CATEGORY_LABELS, ORDER_STATUS_LABELS } from '@drxft/shared'
+import { ConfirmModal } from '../components/ConfirmModal'
 
 // ── Icons ─────────────────────────────────────────────────────────────────────
 
@@ -228,6 +229,9 @@ function AdminPanel() {
   const [orderStatusFilter, setOrderStatusFilter] = useState<string>('')
   const [showItemForm, setShowItemForm] = useState(false)
   const [editingItem, setEditingItem] = useState<MarketplaceItem | null>(null)
+  const [cancelModal, setCancelModal] = useState<{ open: boolean; orderId: string; notes: string }>({
+    open: false, orderId: '', notes: '',
+  })
 
   const { data: ordersData } = useQuery({
     queryKey: ['marketplace-orders-admin', orderPage, orderStatusFilter],
@@ -487,10 +491,7 @@ function AdminPanel() {
                             Cumplir
                           </button>
                           <button
-                            onClick={() => {
-                              const notes = prompt('Motivo de cancelación (opcional):')
-                              updateOrderMutation.mutate({ id: order.id, status: 'CANCELLED', adminNotes: notes ?? undefined })
-                            }}
+                            onClick={() => setCancelModal({ open: true, orderId: order.id, notes: '' })}
                             disabled={updateOrderMutation.isPending}
                             className="text-xs px-2 py-1 rounded-md bg-red-500/10 text-red-400 hover:bg-red-500/20 border border-red-500/30 transition-colors disabled:opacity-50"
                           >
@@ -524,6 +525,30 @@ function AdminPanel() {
         <h3 className="font-semibold text-slate-200">Items del marketplace</h3>
         <AdminItemsTable onEdit={openEdit} />
       </div>
+
+      {/* Cancel order prompt modal */}
+      <ConfirmModal
+        open={cancelModal.open}
+        title="Cancelar orden"
+        message="Podés dejar una nota opcional para el usuario explicando el motivo."
+        variant="danger"
+        confirmLabel="Cancelar orden"
+        cancelLabel="Volver"
+        inputLabel="Motivo de cancelación (opcional)"
+        inputPlaceholder="Ej: stock agotado, datos incorrectos..."
+        inputValue={cancelModal.notes}
+        onInputChange={(v) => setCancelModal(m => ({ ...m, notes: v }))}
+        onCancel={() => setCancelModal({ open: false, orderId: '', notes: '' })}
+        onConfirm={() => {
+          updateOrderMutation.mutate({
+            id: cancelModal.orderId,
+            status: 'CANCELLED',
+            adminNotes: cancelModal.notes || undefined,
+          })
+          setCancelModal({ open: false, orderId: '', notes: '' })
+        }}
+        loading={updateOrderMutation.isPending}
+      />
     </div>
   )
 }
