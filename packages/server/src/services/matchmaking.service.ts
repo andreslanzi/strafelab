@@ -560,15 +560,23 @@ export async function resolveFromFaceitWebhook(payload: any): Promise<boolean> {
   console.log('[FACEIT Webhook] Target match found:', targetMatch?.id ?? 'none')
   if (!targetMatch) return false
 
-  // Determine winner team from FACEIT result
-  // The match_status_finished webhook often does NOT include results.winner —
-  // fetch full match details from the API as fallback.
-  let winnerFactionId: string = payload.payload?.results?.winner
-  if (!winnerFactionId) {
-    console.log('[FACEIT Webhook] results.winner missing in webhook payload — fetching from FACEIT API...')
-    const details = await fetchFaceitMatchDetails(faceitMatchId)
-    winnerFactionId = details?.results?.winner ?? ''
-    console.log('[FACEIT Webhook] API results.winner:', winnerFactionId, '| full results:', JSON.stringify(details?.results))
+  // Determine winner team from FACEIT result.
+  // Strategy: always fetch full match details from the API so that winnerFactionId
+  // and the team rosters come from the SAME response — keys are guaranteed to match.
+  // The webhook payload's results.winner is used only as a fast-path hint; if missing
+  // we fall back to the API anyway. We always re-extract the winning roster from the
+  // API details to avoid cross-source key mismatches.
+  let winnerFactionId: string = payload.payload?.results?.winner ?? ''
+  let apiTeams: Record<string, any> | null = null
+
+  // Always fetch details so we have API-sourced roster data alongside the winner key
+  const details = await fetchFaceitMatchDetails(faceitMatchId)
+  if (details) {
+    if (!winnerFactionId) {
+      winnerFactionId = details?.results?.winner ?? ''
+      console.log('[FACEIT Webhook] API results.winner:', winnerFactionId, '| full results:', JSON.stringify(details?.results))
+    }
+    apiTeams = details.teams ?? null
   }
 
   if (!winnerFactionId) {
@@ -576,11 +584,22 @@ export async function resolveFromFaceitWebhook(payload: any): Promise<boolean> {
     return false
   }
 
-  console.log('[FACEIT Webhook] Winner faction:', winnerFactionId, '| faction1Id:', faction1Id, '| faction2Id:', faction2Id)
+  console.log('[FACEIT Webhook] Winner faction:', winnerFactionId, '| apiTeams keys:', Object.keys(apiTeams ?? {}))
 
-  // Map winner faction → our DB team number using the registered user's faceitId
-  // faction1Id won → find which DB team contains a player from faction1's roster
-  const winnerFaceitIds = winnerFactionId === faction1Id ? team1FaceitIds : team2FaceitIds
+  // Use winnerFactionId directly as the key into the API-sourced teams object.
+  // This is the only reliable mapping — winnerFactionId and apiTeams both come
+  // from the same details response so the key is guaranteed to exist.
+  let winnerFaceitIds: string[] = []
+  if (apiTeams && apiTeams[winnerFactionId]) {
+    const extractPlayerId = (p: any): string => p.player_id ?? p.id ?? ''
+    winnerFaceitIds = (apiTeams[winnerFactionId]?.roster ?? []).map(extractPlayerId).filter(Boolean)
+    console.log('[FACEIT Webhook] Winner roster from API:', winnerFaceitIds)
+  } else {
+    // API teams unavailable — fall back to webhook payload faction comparison
+    console.log('[FACEIT Webhook] apiTeams missing key, falling back to payload faction comparison')
+    winnerFaceitIds = winnerFactionId === faction1Id ? team1FaceitIds : team2FaceitIds
+  }
+
   const winnerUser = users.find(u => winnerFaceitIds.includes(u.faceitId!))
   let winnerTeam: 1 | 2
   if (winnerUser) {

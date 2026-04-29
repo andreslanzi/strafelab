@@ -146,18 +146,16 @@ export async function pollMatchmakingResults(): Promise<void> {
       console.log(`[MM Poll] Winner faction: ${winnerFaction}, results: ${JSON.stringify(details.results)}`)
       if (!winnerFaction) continue
 
-      // Re-extract rosters from full match details (uses "roster" field)
+      // Re-extract rosters from full match details (uses "roster" field).
+      // IMPORTANT: use winnerFaction directly as the key into detailTeams — both come
+      // from the same details response so the keys are guaranteed to match.
+      // Do NOT use faction1Key/faction2Key from the history endpoint here — those keys
+      // may differ from the details endpoint's team keys, causing empty rosters.
       const detailTeams = details.teams ?? {}
-      const detailRoster1 = extractPlayerIds(detailTeams[faction1Key])
-      const detailRoster2 = extractPlayerIds(detailTeams[faction2Key])
-      console.log(`[MM Poll] Detail roster1=${detailRoster1}, roster2=${detailRoster2}`)
+      const detailFactionKeys = Object.keys(detailTeams)
+      console.log(`[MM Poll] detailTeams keys=${detailFactionKeys}, winnerFaction=${winnerFaction}`)
 
-      // Map winning faction → winning player IDs → find the matching DB participant.
-      // This is more robust than comparing faction keys because it doesn't rely on
-      // Object.keys() order matching details.results.winner format.
-      const winnerRoster = winnerFaction === faction1Key
-        ? detailRoster1
-        : detailRoster2
+      const winnerRoster = extractPlayerIds(detailTeams[winnerFaction])
       console.log(`[MM Poll] Winner roster (${winnerFaction}): ${winnerRoster}`)
       const winnerParticipant = match.participants.find(p =>
         winnerRoster.includes(p.user.faceitId ?? '')
@@ -278,12 +276,11 @@ async function pollSolo1v1Results(): Promise<void> {
       const winnerFaction: string = details.results?.winner
       if (!winnerFaction) continue
 
+      // Use winnerFaction directly as the key into detailTeams — same response, keys guaranteed to match.
       const detailTeams = details.teams ?? {}
-      const detailRoster1 = extractPlayerIds(detailTeams[faction1Key])
-      const detailRoster2 = extractPlayerIds(detailTeams[faction2Key])
+      console.log(`[MM Poll 1v1] detailTeams keys=${Object.keys(detailTeams)}, winnerFaction=${winnerFaction}`)
 
-      // Map winning faction → winning player IDs → find the matching DB participant.
-      const winnerRoster = winnerFaction === faction1Key ? detailRoster1 : detailRoster2
+      const winnerRoster = extractPlayerIds(detailTeams[winnerFaction])
       const winnerParticipant = match.participants.find(p =>
         winnerRoster.includes(p.user.faceitId ?? '')
       )
