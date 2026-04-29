@@ -2,7 +2,7 @@ import { Router, Response } from 'express'
 import { prisma } from '../lib/prisma'
 import { requireAuth, requireAdmin, optionalAuth, AuthRequest } from '../middleware/auth'
 import { faceitService } from '../services/faceit.service'
-import { getSwissTeamStats } from '../services/bracket.service'
+import { getSwissTeamStats, generateEliminationFromPool } from '../services/bracket.service'
 import { confirmTeam } from '../services/draft.service'
 import { getSocketServer } from '../socket'
 
@@ -115,23 +115,27 @@ tournamentsRouter.post('/', requireAuth, requireAdmin, async (req: AuthRequest, 
     scheduledStartAt, checkInMinutesBefore, elimStyle,
   } = req.body
 
+  const isSolo = format === 'SOLO'
   const isSwiss = type === 'SWISS'
 
   if (!name || !type || !minPlayers || !maxPlayers || !coinsWinner || !coinsRunnerUp) {
     return res.status(400).json({ error: 'Missing required fields' })
   }
-  if (!isSwiss && (!formatSemiFinal || !formatFinal)) {
+  if (!isSwiss && !isSolo && (!formatSemiFinal || !formatFinal)) {
     return res.status(400).json({ error: 'Missing required fields' })
   }
 
   const checkInOpenAt = computeCheckInOpenAt(scheduledStartAt, checkInMinutesBefore)
+
+  // SOLO: force type to DIRECT_ELIMINATION; formats and player count are free
+  const resolvedType = isSolo ? 'DIRECT_ELIMINATION' : type
 
   const tournament = await prisma.tournament.create({
     data: {
       name,
       trophyImageUrl: trophyImageUrl?.trim() || null,
       format: format || 'DRAFT',
-      type,
+      type: resolvedType,
       minPlayers,
       maxPlayers,
       coinsWinner,
@@ -179,6 +183,54 @@ tournamentsRouter.put('/:id', requireAuth, requireAdmin, async (req: AuthRequest
   })
 
   res.json(updated)
+})
+
+// POST /api/tournaments/:id/start — generate bracket for SOLO tournaments [ADMIN]
+tournamentsRouter.post('/:id/start', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
+  const tournament = await prisma.tournament.findUnique({ where: { id: req.params.id } })
+  if (!tournament) return res.status(404).json({ error: 'Tournament not found' })
+  if (tournament.format !== 'SOLO') return res.status(400).json({ error: 'Only SOLO tournaments use this endpoint' })
+  if (tournament.status !== 'REGISTRATION_OPEN') return res.status(400).json({ error: 'Tournament must be in REGISTRATION_OPEN status' })
+
+  const registrations = await prisma.tournamentRegistration.findMany({
+    where: { tournamentId: tournament.id, status: 'CONFIRMED' },
+    include: { user: { select: { id: true, faceitElo: true, faceitNickname: true, steamUsername: true } } },
+    orderBy: { registeredAt: 'asc' },
+  })
+
+  if (registrations.length < 2) {
+    return res.status(400).json({ error: 'Need at least 2 confirmed players to generate a bracket' })
+  }
+
+  // Seed by faceitElo DESC (highest ELO = seed 1); ties broken by registration order
+  registrations.sort((a, b) => (b.user.faceitElo ?? 0) - (a.user.faceitElo ?? 0))
+
+  // Create one DraftTeam per player (captain only, no members)
+  const teams = await prisma.$transaction(
+    registrations.map((reg, i) =>
+      prisma.draftTeam.create({
+        data: {
+          tournamentId: tournament.id,
+          teamNumber: i + 1,
+          captainId: reg.userId,
+          name: reg.user.faceitNickname ?? reg.user.steamUsername,
+        },
+      })
+    )
+  )
+
+  // Generate elimination bracket — byes are created automatically for non-power-of-2 counts
+  await generateEliminationFromPool(tournament, teams, 0)
+
+  await prisma.tournament.update({
+    where: { id: tournament.id },
+    data: { status: 'ONGOING', startedAt: new Date() },
+  })
+
+  const io = getSocketServer()
+  io.to(`tournament:${tournament.id}`).emit('tournament:started', { tournamentId: tournament.id })
+
+  res.json({ ok: true, teamsCreated: teams.length })
 })
 
 // POST /api/tournaments/:id/register
@@ -380,8 +432,9 @@ tournamentsRouter.post('/:id/close', requireAuth, requireAdmin, async (req: Auth
   const winner = finalMatch.winner
   const runnerUp = winner.id === finalMatch.team1Id ? finalMatch.team2 : finalMatch.team1
 
-  const prizePerWinner = Math.floor(tournament.coinsWinner / 5)
-  const prizePerRunnerUp = Math.floor(tournament.coinsRunnerUp / 5)
+  const teamSize = tournament.format === 'SOLO' ? 1 : 5
+  const prizePerWinner = Math.floor(tournament.coinsWinner / teamSize)
+  const prizePerRunnerUp = Math.floor(tournament.coinsRunnerUp / teamSize)
 
   const winnerPlayerIds = [winner.captainId, ...winner.members.map(m => m.userId)]
   const runnerUpPlayerIds = [runnerUp.captainId, ...runnerUp.members.map(m => m.userId)]

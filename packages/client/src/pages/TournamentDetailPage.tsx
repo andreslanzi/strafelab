@@ -18,6 +18,7 @@ const BRACKET_LABELS: Record<string, string> = {
 const TOURNAMENT_FORMAT_LABELS: Record<string, string> = {
   DRAFT: 'Draft',
   PREMADE: 'Premade',
+  SOLO: '1v1 Solo',
 }
 
 export function TournamentDetailPage() {
@@ -62,6 +63,11 @@ export function TournamentDetailPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', id] }),
   })
 
+  const startSoloMutation = useMutation({
+    mutationFn: () => api.post(`/tournaments/${id}/start`, {}),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', id] }),
+  })
+
   // Admin check-in status
   const { data: checkInStatus, refetch: refetchCheckIn } = useQuery({
     queryKey: ['checkin-status', id],
@@ -103,6 +109,7 @@ export function TournamentDetailPage() {
   if (!tournament) return <div className="text-slate-400">Torneo no encontrado.</div>
 
   const isPremade = tournament.format === 'PREMADE'
+  const isSolo = tournament.format === 'SOLO'
   const isRegistered = !!tournament.myRegistration
   const isWaitlisted = tournament.myRegistration?.status === 'WAITLISTED'
   const isConfirmed = tournament.myRegistration?.status === 'CONFIRMED'
@@ -139,10 +146,19 @@ export function TournamentDetailPage() {
           </div>
         </div>
         <div className="shrink-0 flex gap-2">
-          {tournament.status === 'DRAFT' && (
+          {tournament.status === 'DRAFT' && !isSolo && (
             <Link to={`/tournaments/${id}/draft`} className="btn-primary">
               {isPremade ? 'Configuración de zonas' : 'Sala de Draft'}
             </Link>
+          )}
+          {isSolo && tournament.status === 'REGISTRATION_OPEN' && user?.isAdmin && (
+            <button
+              onClick={() => startSoloMutation.mutate()}
+              disabled={startSoloMutation.isPending}
+              className="btn-primary"
+            >
+              {startSoloMutation.isPending ? 'Generando...' : 'Generar Bracket'}
+            </button>
           )}
           {(tournament.status === 'ONGOING' || tournament.status === 'COMPLETED') && (
             <Link to={`/tournaments/${id}/bracket`} className="btn-secondary">

@@ -177,7 +177,7 @@ function bracketSeedOrder(n: number): number[] {
 // Subsequent rounds (SEMI_FINAL, FINAL) are created dynamically by tryCreateSemifinals / tryCreateFinal
 // as match results come in.
 // Teams are in seed order (index 0 = best seed). Non-existing seeds become synthetic bye matches.
-async function generateEliminationFromPool(
+export async function generateEliminationFromPool(
   tournament: { id: string; formatSemiFinal: MatchFormat; formatFinal: MatchFormat; formatElimination: MatchFormat | null },
   teams: any[],
   matchOrderStart: number,

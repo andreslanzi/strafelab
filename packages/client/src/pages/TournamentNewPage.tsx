@@ -48,8 +48,9 @@ export function TournamentNewPage() {
     setForm(f => ({
       ...f,
       format: newFormat,
-      minPlayers: newFormat === 'PREMADE' ? 4 : 10,
-      maxPlayers: newFormat === 'PREMADE' ? 8 : 20,
+      minPlayers: newFormat === 'PREMADE' ? 4 : newFormat === 'SOLO' ? 2 : 10,
+      maxPlayers: newFormat === 'PREMADE' ? 8 : newFormat === 'SOLO' ? 16 : 20,
+      type: newFormat === 'SOLO' ? 'DIRECT_ELIMINATION' : f.type,
     }))
   }
 
@@ -64,6 +65,7 @@ export function TournamentNewPage() {
 
   const isSwiss = form.type === 'SWISS'
   const isPremade = form.format === 'PREMADE'
+  const isSolo = form.format === 'SOLO'
   const playerLabel = isPremade ? 'equipos' : 'jugadores'
 
   return (
@@ -104,17 +106,24 @@ export function TournamentNewPage() {
           <select className="input" value={form.format} onChange={e => handleFormatChange(e.target.value as TournamentFormat)}>
             <option value="DRAFT">Draft (snake draft)</option>
             <option value="PREMADE">Premade (equipos armados)</option>
+            <option value="SOLO">1v1 Solo (eliminación directa)</option>
           </select>
         </Field>
 
-        {/* 2. Tipo de bracket */}
-        <Field label="Tipo de bracket">
-          <select className="input" value={form.type} onChange={e => handleTypeChange(e.target.value as TournamentType)}>
-            <option value="GROUP_STAGE">Fase de grupos + Playoff</option>
-            <option value="DIRECT_ELIMINATION">Eliminación directa</option>
-            <option value="SWISS">Swiss System (formato CS2 Major)</option>
-          </select>
-        </Field>
+        {/* 2. Tipo de bracket — locked for SOLO */}
+        {isSolo ? (
+          <Field label="Tipo de bracket">
+            <p className="input bg-slate-100 dark:bg-slate-800/50 text-slate-500 dark:text-slate-400 cursor-default">Eliminación directa (fijo)</p>
+          </Field>
+        ) : (
+          <Field label="Tipo de bracket">
+            <select className="input" value={form.type} onChange={e => handleTypeChange(e.target.value as TournamentType)}>
+              <option value="GROUP_STAGE">Fase de grupos + Playoff</option>
+              <option value="DIRECT_ELIMINATION">Eliminación directa</option>
+              <option value="SWISS">Swiss System (formato CS2 Major)</option>
+            </select>
+          </Field>
+        )}
 
         {isSwiss && (
           <div className="card border-brand-500/30 bg-brand-500/5 text-sm space-y-1">

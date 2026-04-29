@@ -1,4 +1,4 @@
-export type TournamentFormat = 'DRAFT' | 'PREMADE'
+export type TournamentFormat = 'DRAFT' | 'PREMADE' | 'SOLO'
 export type TournamentType = 'GROUP_STAGE' | 'DIRECT_ELIMINATION' | 'SWISS'
 export type TournamentStatus = 'UPCOMING' | 'REGISTRATION_OPEN' | 'DRAFT' | 'ONGOING' | 'COMPLETED'
 export type RegistrationStatus = 'CONFIRMED' | 'WAITLISTED'
