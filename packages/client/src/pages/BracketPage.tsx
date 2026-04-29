@@ -809,26 +809,32 @@ function BracketCard({ match, isAdmin, onResultSaved }: { match: Match; isAdmin:
           onClick={e => e.stopPropagation()}
         >
           {/* Header */}
-          <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800 bg-slate-800/60">
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="text-[11px] text-slate-300 font-semibold uppercase tracking-wide truncate">
-                {t1} <span className="text-slate-600">vs</span> {t2}
-              </span>
-              <span className="shrink-0 text-[10px] font-bold text-brand-400 bg-brand-500/10 border border-brand-500/20 rounded px-1.5 py-0.5">
-                {match.format}
-              </span>
-              {isCompleted && (
-                <span className="shrink-0 text-[9px] font-semibold text-yellow-400 bg-yellow-500/10 border border-yellow-500/20 rounded px-1.5 py-0.5 uppercase tracking-wider">
-                  Editando
+          <div className="px-4 pt-3 pb-2.5 border-b border-slate-800 bg-slate-800/60">
+            <div className="flex items-start justify-between gap-2">
+              {/* Team names stacked */}
+              <div className="flex-1 min-w-0 space-y-0.5">
+                <p className="text-xs font-bold text-slate-100 truncate leading-tight">{t1}</p>
+                <p className="text-[10px] font-semibold text-slate-500 uppercase tracking-widest leading-tight">vs</p>
+                <p className="text-xs font-bold text-slate-100 truncate leading-tight">{t2}</p>
+              </div>
+              {/* Badges + close */}
+              <div className="flex items-center gap-1.5 shrink-0 pt-0.5">
+                <span className="text-[10px] font-bold text-brand-400 bg-brand-500/10 border border-brand-500/20 rounded px-1.5 py-0.5">
+                  {match.format}
                 </span>
-              )}
+                {isCompleted && (
+                  <span className="text-[9px] font-semibold text-yellow-400 bg-yellow-500/10 border border-yellow-500/20 rounded px-1.5 py-0.5 uppercase tracking-wider">
+                    Editando
+                  </span>
+                )}
+                <button
+                  onClick={() => setOpen(false)}
+                  className="w-5 h-5 flex items-center justify-center rounded text-slate-600 hover:text-slate-200 hover:bg-slate-700 transition-colors"
+                >
+                  ✕
+                </button>
+              </div>
             </div>
-            <button
-              onClick={() => setOpen(false)}
-              className="shrink-0 ml-2 w-5 h-5 flex items-center justify-center rounded text-slate-600 hover:text-slate-200 hover:bg-slate-700 transition-colors"
-            >
-              ✕
-            </button>
           </div>
 
           {/* Mode tabs */}
