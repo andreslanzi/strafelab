@@ -35,17 +35,19 @@ export function LandingPage() {
 
       {/* ── HERO ── */}
       <section className="relative flex flex-col items-center text-center gap-8 pt-16 pb-24 overflow-hidden -mx-3 sm:-mx-4 px-3 sm:px-4">
-        {/* Background photo (team-photo-5: NAVI) — dark mode only */}
-        <div
-          className="absolute inset-0 hidden dark:block"
-          style={{
-            backgroundImage: 'url(/team-photo-5.png)',
-            backgroundSize: 'cover',
-            backgroundPosition: 'center top',
-          }}
-        />
-        {/* Heavy dark gradient overlay on top of photo — dark mode only */}
-        <div className="absolute inset-0 hidden dark:block bg-gradient-to-b from-[#050912]/88 via-[#0A1020]/82 to-[#050912]/95" />
+        {/* Dark base — dark mode only */}
+        <div className="absolute inset-0 hidden dark:block bg-[#070B14]" />
+        {/* Background photo at very low opacity — adds depth without covering text */}
+        <div className="absolute inset-0 hidden dark:block overflow-hidden">
+          <img
+            src="/team-photo-5.png"
+            alt=""
+            className="w-full h-full object-cover object-center opacity-[0.10]"
+            draggable={false}
+          />
+        </div>
+        {/* Gradient vignette for edges — dark mode only */}
+        <div className="absolute inset-0 hidden dark:block bg-gradient-to-b from-[#070B14]/70 via-transparent to-[#070B14]/80" />
         {/* Dot grid texture — dark mode only */}
         <div
           className="absolute inset-0 hidden dark:block"
@@ -453,17 +455,19 @@ export function LandingPage() {
 
       {/* ── CLOSER ── */}
       <section className="relative py-20 border-t border-gray-200 dark:border-slate-800/60 flex flex-col items-center text-center gap-8 overflow-hidden -mx-3 sm:-mx-4 px-3 sm:px-4">
-        {/* Background photo (team-photo-4: confetti celebration) — dark mode only */}
-        <div
-          className="absolute inset-0 hidden dark:block"
-          style={{
-            backgroundImage: 'url(/team-photo-4.jpg)',
-            backgroundSize: 'cover',
-            backgroundPosition: 'center',
-          }}
-        />
-        {/* Dark overlay — dark mode only */}
-        <div className="absolute inset-0 hidden dark:block bg-gradient-to-b from-[#050912]/92 via-[#0A1020]/88 to-[#050912]/94" />
+        {/* Dark base — dark mode only */}
+        <div className="absolute inset-0 hidden dark:block bg-[#070B14]" />
+        {/* Background photo at very low opacity — dark mode only */}
+        <div className="absolute inset-0 hidden dark:block overflow-hidden">
+          <img
+            src="/team-photo-4.jpg"
+            alt=""
+            className="w-full h-full object-cover object-center opacity-[0.10]"
+            draggable={false}
+          />
+        </div>
+        {/* Gradient vignette — dark mode only */}
+        <div className="absolute inset-0 hidden dark:block bg-gradient-to-b from-[#070B14]/70 via-transparent to-[#070B14]/80" />
         {/* Bottom electric glow — dark mode only */}
         <div
           className="absolute inset-0 hidden dark:block pointer-events-none"
