@@ -116,6 +116,28 @@ html:not(.dark) .text-brand-400  { color: #0099e6; /* brand-600  */ }
   }
 }
 
+/* ── Bracket scrollbar ────────────────────────────────────────────────────────
+   Applied to the overflow-x-auto bracket container so it never shows the
+   default OS scrollbar which looks out-of-place on dark panels.
+────────────────────────────────────────────────────────────────────────────── */
+.bracket-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #334155 transparent;
+}
+.bracket-scroll::-webkit-scrollbar {
+  height: 5px;
+}
+.bracket-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.bracket-scroll::-webkit-scrollbar-thumb {
+  background: #334155;
+  border-radius: 999px;
+}
+.bracket-scroll::-webkit-scrollbar-thumb:hover {
+  background: #475569;
+}
+
 /* ── Role card hover animations ───────────────────────────────────────────────
    Used in RoleOnboardingModal role cards.
 ────────────────────────────────────────────────────────────────────────────── */

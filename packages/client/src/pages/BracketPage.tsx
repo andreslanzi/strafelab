@@ -620,23 +620,37 @@ function PlayoffBracket({ matches, isAdmin, onResultSaved }: { matches: Match[];
       const slot2 = allRounds[r][i2] ?? null
       const bothNull = slot1 === null && slot2 === null
 
+      // Three-path bracket connector (same pattern as DraftRoomPage):
+      //   top feeder  → horizontal to midX, then vertical down to yn
+      //   bot feeder  → horizontal to midX, then vertical up   to yn
+      //   junction    → horizontal from midX to next card
+      // Both feeders always end at the same yn so there is never a gap.
       if (i1 < allRounds[r].length) {
         const y1 = midY(r, i1)
         connectors.push({
-          key: `${r}-${ni}-a`,
-          d: `M ${colX(r) + B_CARD_W} ${y1} H ${midX} V ${yn} H ${nextX}`,
+          key: `${r}-${ni}-top`,
+          d: `M ${colX(r) + B_CARD_W} ${y1} H ${midX} V ${yn}`,
           dim: bothNull,
         })
       }
       if (i2 < allRounds[r].length) {
         const y2 = midY(r, i2)
-        connectors.push({ key: `${r}-${ni}-b`, d: `M ${colX(r) + B_CARD_W} ${y2} H ${midX}`, dim: bothNull })
+        connectors.push({
+          key: `${r}-${ni}-bot`,
+          d: `M ${colX(r) + B_CARD_W} ${y2} H ${midX} V ${yn}`,
+          dim: bothNull,
+        })
       }
+      connectors.push({
+        key: `${r}-${ni}-jct`,
+        d: `M ${midX} ${yn} H ${nextX}`,
+        dim: bothNull,
+      })
     }
   }
 
   return (
-    <div className="overflow-x-auto rounded-xl border border-gray-200 dark:border-slate-700/60 bg-gray-50 dark:bg-slate-950/60 p-2">
+    <div className="bracket-scroll overflow-x-auto rounded-xl border border-gray-200 dark:border-slate-700/60 bg-gray-50 dark:bg-slate-950/60 p-2 pb-3">
       <div style={{ position: 'relative', width: svgW, height: svgH }}>
 
         {/* Column labels */}
@@ -790,72 +804,120 @@ function BracketCard({ match, isAdmin, onResultSaved }: { match: Match; isAdmin:
 
       {open && (
         <div
-          style={{ position: 'absolute', top: '100%', left: 0, minWidth: B_CARD_W + 40, zIndex: 50 }}
-          className="mt-1 bg-slate-900 border border-slate-600 rounded-lg p-3 shadow-2xl space-y-2.5"
+          style={{ position: 'absolute', top: '100%', left: 0, width: 320, zIndex: 50 }}
+          className="mt-2 bg-slate-900 border border-slate-700/80 rounded-xl shadow-2xl overflow-hidden"
           onClick={e => e.stopPropagation()}
         >
-          <div className="flex items-center justify-between mb-1">
-            <div>
-              <span className="text-[10px] text-slate-400 uppercase tracking-wide font-semibold">{t1} vs {t2} · {match.format}</span>
+          {/* Header */}
+          <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800 bg-slate-800/60">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-[11px] text-slate-300 font-semibold uppercase tracking-wide truncate">
+                {t1} <span className="text-slate-600">vs</span> {t2}
+              </span>
+              <span className="shrink-0 text-[10px] font-bold text-brand-400 bg-brand-500/10 border border-brand-500/20 rounded px-1.5 py-0.5">
+                {match.format}
+              </span>
               {isCompleted && (
-                <span className="ml-2 text-[9px] text-yellow-500/80 bg-yellow-500/10 border border-yellow-500/20 rounded px-1.5 py-0.5 uppercase tracking-wider">
+                <span className="shrink-0 text-[9px] font-semibold text-yellow-400 bg-yellow-500/10 border border-yellow-500/20 rounded px-1.5 py-0.5 uppercase tracking-wider">
                   Editando
                 </span>
               )}
             </div>
-            <button onClick={() => setOpen(false)} className="text-slate-600 hover:text-slate-300 text-xs ml-2">✕</button>
+            <button
+              onClick={() => setOpen(false)}
+              className="shrink-0 ml-2 w-5 h-5 flex items-center justify-center rounded text-slate-600 hover:text-slate-200 hover:bg-slate-700 transition-colors"
+            >
+              ✕
+            </button>
           </div>
 
           {/* Mode tabs */}
-          <div className="flex gap-0 border-b border-slate-700 text-xs mb-2">
+          <div className="flex border-b border-slate-800">
             {(['faceit', 'manual'] as const).map(m => (
-              <button key={m} onClick={() => setInputMode(m)}
-                className={`px-3 py-1 transition-colors ${inputMode === m ? 'text-brand-400 border-b-2 border-brand-500 -mb-px' : 'text-slate-500 hover:text-slate-300'}`}>
+              <button
+                key={m}
+                onClick={() => setInputMode(m)}
+                className={`flex-1 py-2 text-xs font-semibold uppercase tracking-widest transition-colors ${
+                  inputMode === m
+                    ? 'text-brand-400 border-b-2 border-brand-500 -mb-px bg-brand-500/5'
+                    : 'text-slate-500 hover:text-slate-300'
+                }`}
+              >
                 {m === 'faceit' ? 'FACEIT URL' : 'Manual'}
               </button>
             ))}
           </div>
 
-          {inputMode === 'faceit' ? (
-            <div className="space-y-2">
-              <input
-                type="text"
-                placeholder="https://www.faceit.com/en/cs2/room/..."
-                value={faceitUrl}
-                onChange={e => setFaceitUrl(e.target.value)}
-                className="input text-xs w-full"
-              />
-              <div className="flex gap-2">
-                <button onClick={() => faceitMutation.mutate()} disabled={faceitMutation.isPending || !faceitUrl.trim()}
-                  className="btn-primary text-xs flex-1 disabled:opacity-50">
-                  {faceitMutation.isPending ? '...' : 'Importar'}
-                </button>
-                <button onClick={() => setOpen(false)} className="btn-secondary text-xs">Cancelar</button>
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {mapInputs.map((map, i) => (
-                <div key={i} className="flex items-center gap-2 text-xs">
-                  <span className="text-slate-500 w-12 shrink-0">Mapa {i + 1}</span>
-                  <input type="number" min={0} max={30} value={map.rounds1}
-                    onChange={e => setMapInputs(p => p.map((m, j) => j === i ? { ...m, rounds1: +e.target.value } : m))}
-                    className="input w-14 text-center text-xs py-1" />
-                  <span className="text-slate-600">:</span>
-                  <input type="number" min={0} max={30} value={map.rounds2}
-                    onChange={e => setMapInputs(p => p.map((m, j) => j === i ? { ...m, rounds2: +e.target.value } : m))}
-                    className="input w-14 text-center text-xs py-1" />
+          <div className="p-4 space-y-4">
+            {inputMode === 'faceit' ? (
+              <div className="space-y-3">
+                <input
+                  type="text"
+                  placeholder="https://www.faceit.com/en/cs2/room/..."
+                  value={faceitUrl}
+                  onChange={e => setFaceitUrl(e.target.value)}
+                  className="input text-xs w-full"
+                />
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => faceitMutation.mutate()}
+                    disabled={faceitMutation.isPending || !faceitUrl.trim()}
+                    className="btn-primary text-xs flex-1 disabled:opacity-50"
+                  >
+                    {faceitMutation.isPending ? 'Importando…' : 'Importar resultado'}
+                  </button>
+                  <button onClick={() => setOpen(false)} className="btn-secondary text-xs">Cancelar</button>
                 </div>
-              ))}
-              <div className="flex gap-2">
-                <button onClick={() => manualMutation.mutate()} disabled={manualMutation.isPending}
-                  className="btn-primary text-xs flex-1">
-                  {manualMutation.isPending ? '...' : 'Guardar'}
-                </button>
-                <button onClick={() => setOpen(false)} className="btn-secondary text-xs">Cancelar</button>
               </div>
-            </div>
-          )}
+            ) : (
+              <div className="space-y-3">
+                {/* Column headers */}
+                <div className="flex items-center text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                  <span className="w-14 shrink-0" />
+                  <span className="flex-1 text-center truncate text-slate-400">{t1}</span>
+                  <span className="w-5 shrink-0" />
+                  <span className="flex-1 text-center truncate text-slate-400">{t2}</span>
+                </div>
+
+                {/* Map rows */}
+                <div className="space-y-2">
+                  {mapInputs.map((map, i) => (
+                    <div key={i} className="flex items-center gap-1.5">
+                      <span className="text-[11px] text-slate-500 w-14 shrink-0 font-medium">Mapa {i + 1}</span>
+                      <input
+                        type="number"
+                        min={0}
+                        max={30}
+                        value={map.rounds1}
+                        onChange={e => setMapInputs(p => p.map((m, j) => j === i ? { ...m, rounds1: +e.target.value } : m))}
+                        className="input flex-1 text-center text-sm font-bold py-1.5 px-1"
+                      />
+                      <span className="text-slate-600 font-bold text-sm shrink-0">:</span>
+                      <input
+                        type="number"
+                        min={0}
+                        max={30}
+                        value={map.rounds2}
+                        onChange={e => setMapInputs(p => p.map((m, j) => j === i ? { ...m, rounds2: +e.target.value } : m))}
+                        className="input flex-1 text-center text-sm font-bold py-1.5 px-1"
+                      />
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex gap-2 pt-1 border-t border-slate-800">
+                  <button
+                    onClick={() => manualMutation.mutate()}
+                    disabled={manualMutation.isPending}
+                    className="btn-primary text-xs flex-1"
+                  >
+                    {manualMutation.isPending ? 'Guardando…' : 'Guardar resultado'}
+                  </button>
+                  <button onClick={() => setOpen(false)} className="btn-secondary text-xs">Cancelar</button>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>

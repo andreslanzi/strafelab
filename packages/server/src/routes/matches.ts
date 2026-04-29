@@ -471,8 +471,10 @@ async function propagateWinnerChange(
 //
 // After each completed batch the next batch is seeded:
 //   N winners → ceil(N/2) matches in next batch.
-//   phase: FINAL when N==2 (true championship), SEMI_FINAL otherwise.
-//   format: formatFinal for the championship, formatSemiFinal for all others.
+//   phase/format is chosen by next-round match count:
+//     1 match  → FINAL        (formatFinal)
+//     2 matches→ SEMI_FINAL   (formatSemiFinal)
+//     3+matches→ ELIMINATION  (formatElimination ?? BO1)
 
 function getBracketBatchBounds(mo: number): { start: number; end: number } {
   if (mo >= 9999) return { start: 9999, end: 9999 }
@@ -519,9 +521,18 @@ async function tryAdvanceBracket(tournamentId: string, completedMatchOrder: numb
   const winners = batchMatches.map(m => m.winnerId!)
   if (winners.length < 2) return // championship already decided
 
-  const isFinal = winners.length === 2
-  const phase: 'SEMI_FINAL' | 'FINAL' = isFinal ? 'FINAL' : 'SEMI_FINAL'
-  const format = isFinal ? tournament.formatFinal : tournament.formatSemiFinal
+  // Determine next round's phase and format from how many matches it will have.
+  //   nextCount == 1 → Final          (use formatFinal)
+  //   nextCount == 2 → Semi-final     (use formatSemiFinal)
+  //   nextCount >= 3 → Elimination    (use formatElimination)
+  // This avoids assigning BO3 to early elimination rounds in large brackets.
+  const nextCount = Math.ceil(winners.length / 2)
+  const phase = nextCount === 1 ? 'FINAL'
+              : nextCount === 2 ? 'SEMI_FINAL'
+              : 'ELIMINATION'
+  const format = nextCount === 1 ? (tournament.formatFinal        ?? 'BO1')
+               : nextCount === 2 ? (tournament.formatSemiFinal    ?? 'BO1')
+               :                   (tournament.formatElimination  ?? 'BO1')
 
   let mo = nextStart
   for (let i = 0; i + 1 < winners.length; i += 2) {
