@@ -753,21 +753,16 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-      <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700/80 rounded-2xl shadow-2xl w-full max-w-lg max-h-[92vh] overflow-y-auto bracket-scroll">
+      <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700/80 rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto bracket-scroll">
 
         {/* ── Header ── */}
-        <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-gray-100 dark:border-slate-800">
-          <div>
-            <h2
-              className="text-xl font-bold text-gray-900 dark:text-slate-100"
-              style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif' }}
-            >
-              Crear Lobby
-            </h2>
-            <p className="text-xs text-gray-400 dark:text-slate-500 mt-0.5">
-              Elegí el modo y configurá tu partida
-            </p>
-          </div>
+        <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b border-gray-100 dark:border-slate-800">
+          <h2
+            className="text-xl font-bold text-gray-900 dark:text-slate-100"
+            style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif' }}
+          >
+            Crear Lobby
+          </h2>
           <button
             onClick={onClose}
             className="w-8 h-8 flex items-center justify-center rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors"
@@ -776,19 +771,19 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
           </button>
         </div>
 
-        <div className="p-6 space-y-5">
+        <div className="p-5 space-y-4">
 
-          {/* ── Mode cards ── */}
-          <div className="space-y-2.5">
+          {/* ── Mode cards — 3 column grid ── */}
+          <div className="grid grid-cols-3 gap-3">
             {LOBBY_MODES.map(m => {
               const isSelected = mode === m.mode
               return (
                 <button
                   key={m.mode}
                   onClick={() => { setMode(m.mode); setFaceitTeamId(''); setFaceitTeamName(''); setFaceitTeamAvatar(null) }}
-                  className={`relative w-full overflow-hidden rounded-xl border-2 text-left transition-all duration-200 ${
+                  className={`relative overflow-hidden rounded-xl border-2 text-left transition-all duration-200 h-36 ${
                     isSelected
-                      ? 'border-brand-500 shadow-[0_0_20px_rgba(0,180,255,0.15)]'
+                      ? 'border-brand-500 shadow-[0_0_20px_rgba(0,180,255,0.2)]'
                       : 'border-gray-200 dark:border-slate-700/60 hover:border-gray-300 dark:hover:border-slate-500'
                   }`}
                 >
@@ -798,57 +793,46 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
                     style={{ backgroundImage: `url(${m.image})` }}
                   />
                   {/* Gradient overlays */}
-                  <div className={`absolute inset-0 bg-gradient-to-r ${m.accentColor} via-slate-900/70 to-slate-900/40`} />
-                  <div className="absolute inset-0 bg-gradient-to-t from-slate-900/60 via-transparent to-transparent" />
+                  <div className={`absolute inset-0 bg-gradient-to-t ${m.accentColor} via-slate-900/50 to-transparent`} />
+                  <div className="absolute inset-0 bg-gradient-to-t from-slate-900/80 via-slate-900/30 to-transparent" />
 
-                  {/* Content */}
-                  <div className="relative z-10 flex items-center gap-4 px-4 py-3.5">
-                    <div className="flex-1 min-w-0">
-                      {/* Top row: label + tag */}
-                      <div className="flex items-center gap-2 mb-1">
-                        <span
-                          className={`text-base font-bold uppercase tracking-wide ${isSelected ? 'text-brand-300' : 'text-white'}`}
-                          style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif' }}
-                        >
-                          {m.label}
-                        </span>
-                        <span className={`text-[9px] font-bold uppercase tracking-widest px-1.5 py-0.5 rounded border ${
+                  {/* Selection dot — top right */}
+                  <div className={`absolute top-2 right-2 w-4 h-4 rounded-full border-2 flex items-center justify-center transition-all z-10 ${
+                    isSelected ? 'border-brand-400 bg-brand-500' : 'border-white/40 bg-black/20'
+                  }`}>
+                    {isSelected && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
+                  </div>
+
+                  {/* Content — pinned to bottom */}
+                  <div className="absolute bottom-0 inset-x-0 z-10 px-3 py-2.5">
+                    <div className="flex items-end justify-between gap-1">
+                      <div className="min-w-0">
+                        <span className={`text-[9px] font-bold uppercase tracking-widest px-1.5 py-0.5 rounded border inline-block mb-1 ${
                           isSelected
-                            ? 'bg-brand-500/20 border-brand-500/40 text-brand-300'
-                            : 'bg-white/10 border-white/20 text-white/70'
+                            ? 'bg-brand-500/25 border-brand-500/50 text-brand-300'
+                            : 'bg-white/10 border-white/20 text-white/60'
                         }`}>
                           {m.tag}
                         </span>
-                      </div>
-                      {/* Headline */}
-                      <p className={`text-xs font-semibold mb-0.5 ${isSelected ? 'text-slate-200' : 'text-slate-300'}`}>
-                        {m.headline}
-                      </p>
-                      {/* Description */}
-                      <p className="text-[11px] text-slate-400 leading-relaxed line-clamp-2">
-                        {m.desc}
-                      </p>
-                      {/* Feature pills */}
-                      <div className="flex items-center gap-2 mt-2 flex-wrap">
-                        {m.features.map(f => (
-                          <span
-                            key={f}
-                            className="flex items-center gap-1 text-[10px] text-slate-400"
-                          >
-                            <span className={`w-1 h-1 rounded-full shrink-0 ${isSelected ? 'bg-brand-400' : 'bg-slate-500'}`} />
-                            {f}
-                          </span>
-                        ))}
+                        <p
+                          className={`text-sm font-bold uppercase leading-tight ${isSelected ? 'text-brand-300' : 'text-white'}`}
+                          style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif' }}
+                        >
+                          {m.label}
+                        </p>
+                        <p className="text-[10px] text-slate-300 leading-tight mt-0.5 line-clamp-1">
+                          {m.headline}
+                        </p>
                       </div>
                     </div>
-
-                    {/* Selection indicator */}
-                    <div className={`shrink-0 w-5 h-5 rounded-full border-2 flex items-center justify-center transition-all ${
-                      isSelected
-                        ? 'border-brand-400 bg-brand-500'
-                        : 'border-slate-600 bg-transparent'
-                    }`}>
-                      {isSelected && <div className="w-2 h-2 rounded-full bg-white" />}
+                    {/* Feature dots */}
+                    <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+                      {m.features.map(f => (
+                        <span key={f} className="flex items-center gap-1 text-[9px] text-slate-400">
+                          <span className={`w-1 h-1 rounded-full shrink-0 ${isSelected ? 'bg-brand-400' : 'bg-slate-500'}`} />
+                          {f}
+                        </span>
+                      ))}
                     </div>
                   </div>
                 </button>
@@ -890,7 +874,7 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
           )}
 
           {/* ── Fee de entrada ── */}
-          <div className="space-y-3">
+          <div className="space-y-2">
             <div className="flex items-baseline justify-between">
               <label className="label">Fee de entrada</label>
               <span className="text-[11px] text-yellow-500 font-semibold flex items-center gap-1">
@@ -945,13 +929,10 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
 
             {/* Prize pool summary */}
             {effectiveFee > 0 && (
-              <div className="flex items-center justify-between px-3 py-2.5 rounded-lg bg-yellow-500/5 border border-yellow-500/15">
-                <div className="text-xs text-slate-400">
-                  <span className="font-semibold text-slate-300">Fee por lado:</span>
-                  {' '}{effectiveFee.toLocaleString()} coins
-                </div>
-                <div className="flex items-center gap-1.5 text-sm font-bold text-yellow-300">
-                  <FaCoins className="w-3.5 h-3.5" />
+              <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-yellow-500/5 border border-yellow-500/15">
+                <span className="text-xs text-slate-400">Fee por lado: <span className="text-slate-300 font-semibold">{effectiveFee.toLocaleString()} coins</span></span>
+                <div className="flex items-center gap-1 text-xs font-bold text-yellow-300">
+                  <FaCoins className="w-3 h-3" />
                   Pozo: {prizePool.toLocaleString()} coins
                 </div>
               </div>
