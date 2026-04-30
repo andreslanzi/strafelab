@@ -235,6 +235,13 @@ export function Layout() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
 
+  // Ensure the socket is connected for every authenticated user so that
+  // global events (check-in notifications, tournament:closed, etc.) are
+  // always received regardless of which page the user is currently on.
+  useEffect(() => {
+    if (user && !socket.connected) socket.connect()
+  }, [user])
+
   // Close desktop dropdown when clicking outside
   useEffect(() => {
     function handleClick(e: MouseEvent) {
