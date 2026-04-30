@@ -187,6 +187,14 @@ export function TournamentDetailPage() {
         </div>
       </div>
 
+      {/* Start-bracket error banner */}
+      {startSoloMutation.isError && (
+        <div className="flex items-start gap-3 px-4 py-3 rounded-lg border border-red-500/40 bg-red-500/10 text-red-400 text-sm">
+          <span className="shrink-0 mt-0.5">⚠</span>
+          <span>{(startSoloMutation.error as any)?.response?.data?.error ?? 'Error al generar el bracket. Intentá de nuevo.'}</span>
+        </div>
+      )}
+
       {/* Stats Grid */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {[
