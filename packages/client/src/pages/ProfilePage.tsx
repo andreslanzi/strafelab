@@ -450,6 +450,24 @@ export function ProfilePage() {
         </div>
       )}
 
+      {/* Platform wallet — only visible to admin on their own profile */}
+      {me?.isAdmin && isOwnProfile && (profile as any).platformWalletBalance != null && (
+        <div className="card flex items-center justify-between gap-4 border-yellow-500/20 bg-yellow-500/5">
+          <div>
+            <p className="font-semibold text-sm text-slate-200 flex items-center gap-1.5">
+              <span className="text-yellow-400">⚙️</span> Wallet de la Plataforma
+            </p>
+            <p className="text-xs text-slate-500 mt-0.5">Comisiones acumuladas de torneos de pago.</p>
+          </div>
+          <div className="text-right shrink-0">
+            <p className="text-2xl font-bold text-yellow-400">
+              {((profile as any).platformWalletBalance as number).toLocaleString()}
+            </p>
+            <p className="text-xs text-slate-500">coins</p>
+          </div>
+        </div>
+      )}
+
       {/* Organizer toggle — only visible to global admin viewing another user's profile */}
       {me?.isAdmin && !isOwnProfile && (
         <div className="card flex items-center justify-between gap-4">

@@ -19,6 +19,11 @@ export interface Tournament {
   maxPlayers: number
   coinsWinner: number
   coinsRunnerUp: number
+  entryFee: number
+  prizePool: number
+  creatorPct: number
+  championPct: number
+  runnerUpPct: number
   numZones: number | null
   teamsAdvancingPerZone: number | null
   registrationDeadline: string | null

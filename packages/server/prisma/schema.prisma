@@ -157,6 +157,11 @@ model Tournament {
   maxPlayers            Int
   coinsWinner           Int
   coinsRunnerUp         Int
+  entryFee              Int              @default(0)
+  prizePool             Int              @default(0)
+  creatorPct            Int              @default(0)
+  championPct           Int              @default(0)
+  runnerUpPct           Int              @default(0)
   numZones              Int?
   teamsAdvancingPerZone Int?
   registrationDeadline  DateTime?
@@ -180,11 +185,12 @@ model Tournament {
   completedAt           DateTime?
   createdAt             DateTime         @default(now())
 
-  creator       User?                    @relation("TournamentCreator", fields: [creatorId], references: [id])
-  registrations TournamentRegistration[]
-  teams         DraftTeam[]
-  zones         Zone[]
-  matches       Match[]
+  creator          User?                    @relation("TournamentCreator", fields: [creatorId], references: [id])
+  registrations    TournamentRegistration[]
+  teams            DraftTeam[]
+  zones            Zone[]
+  matches          Match[]
+  coinTransactions CoinTransaction[]
 }
 
 model TournamentRegistration {
@@ -429,6 +435,13 @@ enum CoinTxType {
   PAYMENT
   MARKETPLACE_PURCHASE
   MARKETPLACE_REFUND
+  TOURNAMENT_ESCROW_HOLD
+  TOURNAMENT_ESCROW_RELEASE
+  TOURNAMENT_ENTRY_FEE
+  TOURNAMENT_ENTRY_REFUND
+  TOURNAMENT_PRIZE_CHAMPION
+  TOURNAMENT_PRIZE_RUNNER_UP
+  TOURNAMENT_PRIZE_CREATOR
 }
 
 // ── Marketplace ───────────────────────────────────────────────────────────────
@@ -445,17 +458,25 @@ enum OrderStatus {
 }
 
 model CoinTransaction {
-  id          String     @id @default(cuid())
-  userId      String
-  type        CoinTxType
-  amount      Int
-  balance     Int
-  description String
-  matchId     String?
-  createdAt   DateTime   @default(now())
+  id           String     @id @default(cuid())
+  userId       String
+  type         CoinTxType
+  amount       Int
+  balance      Int
+  description  String
+  matchId      String?
+  tournamentId String?
+  createdAt    DateTime   @default(now())
 
-  user  User                @relation(fields: [userId], references: [id])
-  match MatchmakingMatch?   @relation(fields: [matchId], references: [id])
+  user       User                @relation(fields: [userId], references: [id])
+  match      MatchmakingMatch?   @relation(fields: [matchId], references: [id])
+  tournament Tournament?         @relation(fields: [tournamentId], references: [id])
+}
+
+model PlatformWallet {
+  id        String   @id @default("main")
+  balance   Int      @default(0)
+  updatedAt DateTime @updatedAt
 }
 
 // ── Marketplace models ────────────────────────────────────────────────────────

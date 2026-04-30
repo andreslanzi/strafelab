@@ -23,6 +23,10 @@ export function TournamentNewPage() {
     maxPlayers: 20,
     coinsWinner: 1000,
     coinsRunnerUp: 500,
+    entryFee: 0,
+    creatorPct: 10,
+    championPct: 60,
+    runnerUpPct: 20,
     registrationDeadline: '',
     scheduledStartAt: '',
     checkInMinutesBefore: 0,
@@ -45,6 +49,7 @@ export function TournamentNewPage() {
       ...form,
       registrationDeadline: toISO(form.registrationDeadline),
       scheduledStartAt: toISO(form.scheduledStartAt),
+      ...(isPaid ? { coinsWinner: 0, coinsRunnerUp: 0 } : {}),
     }),
     onSuccess: (res) => navigate(`/tournaments/${res.data.id}`),
   })
@@ -78,6 +83,30 @@ export function TournamentNewPage() {
   const isPremade = form.format === 'PREMADE'
   const isSolo = form.format === 'SOLO'
   const playerLabel = isPremade ? 'equipos' : 'jugadores'
+  const isPaid = form.entryFee > 0
+  const pctSum = form.creatorPct + form.championPct + form.runnerUpPct
+
+  // Auto-complete the third percentage to reach exactly 90
+  function handlePctChange(field: 'creatorPct' | 'championPct' | 'runnerUpPct', value: number) {
+    const other1: Record<string, ['creatorPct' | 'championPct' | 'runnerUpPct', 'creatorPct' | 'championPct' | 'runnerUpPct']> = {
+      creatorPct: ['championPct', 'runnerUpPct'],
+      championPct: ['creatorPct', 'runnerUpPct'],
+      runnerUpPct: ['creatorPct', 'championPct'],
+    }
+    const [f1, f2] = other1[field]
+    const v1 = form[f1]
+    const v2 = form[f2]
+    // If only one of the two others is 0, auto-fill it
+    const newSum = value + v1 + v2
+    if (newSum > 90) return // don't allow exceeding 90
+    if (v1 === 0 && v2 !== 0) {
+      setForm(f => ({ ...f, [field]: value, [f1]: Math.max(0, 90 - value - v2) }))
+    } else if (v2 === 0 && v1 !== 0) {
+      setForm(f => ({ ...f, [field]: value, [f2]: Math.max(0, 90 - value - v1) }))
+    } else {
+      set(field, value)
+    }
+  }
 
   return (
     <div className="max-w-xl space-y-6">
@@ -199,16 +228,99 @@ export function TournamentNewPage() {
           </Field>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Coins al campeón">
-            <input type="number" className="input" value={form.coinsWinner} min={0}
-              onChange={e => set('coinsWinner', +e.target.value)} />
-          </Field>
-          <Field label="Coins al subcampeón">
-            <input type="number" className="input" value={form.coinsRunnerUp} min={0}
-              onChange={e => set('coinsRunnerUp', +e.target.value)} />
-          </Field>
-        </div>
+        {/* ── Fee de entrada ── */}
+        <Field label="Fee de entrada (coins)">
+          <input
+            type="number"
+            className="input"
+            value={form.entryFee}
+            min={0}
+            max={50000}
+            step={100}
+            onChange={e => set('entryFee', +e.target.value)}
+            placeholder="0 = torneo gratis"
+          />
+          {form.entryFee > 0 && (form.entryFee < 1000 || form.entryFee > 50000) && (
+            <p className="text-xs text-red-400 mt-1">El fee debe estar entre 1,000 y 50,000 coins.</p>
+          )}
+          <p className="text-xs text-slate-500 mt-1">
+            {isPaid
+              ? 'Los jugadores pagarán este fee al inscribirse. El prize pool se arma con los fondos recaudados.'
+              : 'Torneo gratuito. Podés definir un prize pool fijo que se descontará de tu cuenta al crear el torneo.'}
+          </p>
+        </Field>
+
+        {/* ── Prize pool fijo (torneo gratis) ── */}
+        {!isPaid && (
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Coins al campeón">
+              <input type="number" className="input" value={form.coinsWinner} min={0}
+                onChange={e => set('coinsWinner', +e.target.value)} />
+            </Field>
+            <Field label="Coins al subcampeón">
+              <input type="number" className="input" value={form.coinsRunnerUp} min={0}
+                onChange={e => set('coinsRunnerUp', +e.target.value)} />
+            </Field>
+          </div>
+        )}
+
+        {/* ── Distribución del prize pool (torneo con fee) ── */}
+        {isPaid && (
+          <div className="space-y-3 rounded-xl border border-brand-500/30 bg-brand-500/5 p-4">
+            <div className="flex items-center justify-between">
+              <p className="font-semibold text-sm text-slate-200">Distribución del prize pool</p>
+              <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${pctSum === 90 ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}`}>
+                {pctSum}/90%
+              </span>
+            </div>
+            <p className="text-xs text-slate-500 -mt-1">
+              La plataforma retiene siempre un <span className="text-slate-300 font-semibold">10%</span>. Distribuí el 90% restante entre los 3 destinos.
+            </p>
+            <div className="grid grid-cols-3 gap-3">
+              <div className="space-y-1">
+                <label className="label text-xs">Organizador</label>
+                <div className="relative">
+                  <input type="number" className="input pr-7" value={form.creatorPct} min={0} max={90}
+                    onChange={e => handlePctChange('creatorPct', +e.target.value)} />
+                  <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 text-xs">%</span>
+                </div>
+              </div>
+              <div className="space-y-1">
+                <label className="label text-xs">Campeón</label>
+                <div className="relative">
+                  <input type="number" className="input pr-7" value={form.championPct} min={0} max={90}
+                    onChange={e => handlePctChange('championPct', +e.target.value)} />
+                  <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 text-xs">%</span>
+                </div>
+              </div>
+              <div className="space-y-1">
+                <label className="label text-xs">Subcampeón</label>
+                <div className="relative">
+                  <input type="number" className="input pr-7" value={form.runnerUpPct} min={0} max={90}
+                    onChange={e => handlePctChange('runnerUpPct', +e.target.value)} />
+                  <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 text-xs">%</span>
+                </div>
+              </div>
+            </div>
+            {/* Visual breakdown */}
+            <div className="rounded-lg bg-slate-800/60 border border-slate-700 divide-y divide-slate-700 text-xs">
+              {[
+                { label: '🏆 Campeón', pct: form.championPct },
+                { label: '🥈 Subcampeón', pct: form.runnerUpPct },
+                { label: '🎯 Organizador', pct: form.creatorPct },
+                { label: '⚙️ Plataforma', pct: 10, fixed: true },
+              ].map(row => (
+                <div key={row.label} className="flex justify-between items-center px-3 py-1.5">
+                  <span className={row.fixed ? 'text-slate-500' : 'text-slate-300'}>{row.label}</span>
+                  <span className={row.fixed ? 'text-slate-500' : 'font-semibold text-slate-200'}>{row.pct}%</span>
+                </div>
+              ))}
+            </div>
+            {pctSum !== 90 && (
+              <p className="text-xs text-red-400">Los porcentajes deben sumar exactamente 90%.</p>
+            )}
+          </div>
+        )}
 
         <Field label="Fecha límite de inscripción (opcional)">
           <input

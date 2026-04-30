@@ -247,19 +247,30 @@ export function TournamentDetailPage() {
               error={registerMutation.isError ? (registerMutation.error as any)?.response?.data?.error : null}
             />
           ) : (
-            <div className="flex items-center justify-between">
-              <p className="text-slate-300 text-sm">
-                {isFull
-                  ? 'Torneo lleno — podés anotarte a la lista de espera'
-                  : `${tournament.maxPlayers - tournament.confirmedCount} lugar(es) disponible(s)`}
-              </p>
-              <button
-                onClick={() => registerMutation.mutate()}
-                disabled={registerMutation.isPending}
-                className="btn-primary text-sm"
-              >
-                {registerMutation.isPending ? '...' : isFull ? 'Anotarme a espera' : 'Inscribirme'}
-              </button>
+            <div className="space-y-2">
+              {tournament.entryFee > 0 && (
+                <div className="flex items-start gap-2 px-3 py-2 rounded-lg bg-yellow-500/10 border border-yellow-500/30 text-xs text-yellow-300">
+                  <FaCoins className="w-3.5 h-3.5 shrink-0 mt-0.5 text-yellow-400" />
+                  <span>
+                    Este torneo tiene un fee de entrada de <strong>{tournament.entryFee.toLocaleString()} coins</strong>.
+                    Podés desinscribirte y recuperar tu fee mientras el torneo esté en inscripción abierta.
+                  </span>
+                </div>
+              )}
+              <div className="flex items-center justify-between">
+                <p className="text-slate-300 text-sm">
+                  {isFull
+                    ? 'Torneo lleno — podés anotarte a la lista de espera'
+                    : `${tournament.maxPlayers - tournament.confirmedCount} lugar(es) disponible(s)`}
+                </p>
+                <button
+                  onClick={() => registerMutation.mutate()}
+                  disabled={registerMutation.isPending}
+                  className="btn-primary text-sm"
+                >
+                  {registerMutation.isPending ? '...' : isFull ? 'Anotarme a espera' : tournament.entryFee > 0 ? `Inscribirme · ${tournament.entryFee.toLocaleString()} 🪙` : 'Inscribirme'}
+                </button>
+              </div>
             </div>
           )}
         </div>
@@ -287,19 +298,72 @@ export function TournamentDetailPage() {
           <div className="text-xl font-bold text-brand-400">{tournament.waitlistedCount || '—'}</div>
           <div className="text-xs text-slate-500 mt-0.5">Lista espera</div>
         </div>
-        <div className="card text-center">
-          <div className="text-xl font-bold text-brand-400 flex items-center justify-center gap-1.5">
-            {tournament.coinsWinner.toLocaleString()} <FaCoins className="w-4 h-4 text-yellow-400 shrink-0" />
-          </div>
-          <div className="text-xs text-slate-500 mt-0.5">Premio 1°</div>
-        </div>
-        <div className="card text-center">
-          <div className="text-xl font-bold text-brand-400 flex items-center justify-center gap-1.5">
-            {tournament.coinsRunnerUp.toLocaleString()} <FaCoins className="w-4 h-4 text-yellow-400 shrink-0" />
-          </div>
-          <div className="text-xs text-slate-500 mt-0.5">Premio 2°</div>
-        </div>
+        {tournament.entryFee > 0 ? (
+          <>
+            <div className="card text-center col-span-2 md:col-span-1">
+              <div className="text-xl font-bold text-yellow-400 flex items-center justify-center gap-1.5">
+                {tournament.entryFee.toLocaleString()} <FaCoins className="w-4 h-4 shrink-0" />
+              </div>
+              <div className="text-xs text-slate-500 mt-0.5">Fee de entrada</div>
+            </div>
+            <div className="card text-center col-span-2 md:col-span-1 border-brand-500/30 bg-brand-500/5">
+              <div className="text-xl font-bold text-brand-300 flex items-center justify-center gap-1.5">
+                {tournament.prizePool.toLocaleString()} <FaCoins className="w-4 h-4 text-yellow-400 shrink-0" />
+              </div>
+              <div className="text-xs text-slate-500 mt-0.5">Prize pool acumulado</div>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="card text-center">
+              <div className="text-xl font-bold text-brand-400 flex items-center justify-center gap-1.5">
+                {tournament.coinsWinner.toLocaleString()} <FaCoins className="w-4 h-4 text-yellow-400 shrink-0" />
+              </div>
+              <div className="text-xs text-slate-500 mt-0.5">Premio 1°</div>
+            </div>
+            <div className="card text-center">
+              <div className="text-xl font-bold text-brand-400 flex items-center justify-center gap-1.5">
+                {tournament.coinsRunnerUp.toLocaleString()} <FaCoins className="w-4 h-4 text-yellow-400 shrink-0" />
+              </div>
+              <div className="text-xs text-slate-500 mt-0.5">Premio 2°</div>
+            </div>
+          </>
+        )}
       </div>
+
+      {/* Prize pool breakdown (paid tournaments) */}
+      {tournament.entryFee > 0 && (
+        <div className="card space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="font-semibold text-slate-200 flex items-center gap-2">
+              <FaCoins className="w-4 h-4 text-yellow-400" /> Prize Pool
+            </h2>
+            <span className="text-lg font-bold text-yellow-400">
+              {tournament.prizePool.toLocaleString()} coins
+            </span>
+          </div>
+          <p className="text-xs text-slate-500">
+            El prize pool crece con cada jugador inscripto ({tournament.entryFee.toLocaleString()} coins de fee × jugadores).
+            Se distribuye al finalizar el torneo.
+          </p>
+          <div className="grid grid-cols-3 gap-2 text-center">
+            {[
+              { label: '🏆 Campeón', pct: tournament.championPct, color: 'text-yellow-400' },
+              { label: '🥈 Subcampeón', pct: tournament.runnerUpPct, color: 'text-slate-300' },
+              { label: '🎯 Organizador', pct: tournament.creatorPct, color: 'text-brand-400' },
+            ].map(row => (
+              <div key={row.label} className="bg-slate-800/60 rounded-lg px-2 py-2.5 space-y-1">
+                <p className="text-xs text-slate-400">{row.label}</p>
+                <p className={`text-base font-bold ${row.color}`}>{row.pct}%</p>
+                <p className="text-xs text-slate-500">
+                  ~{Math.floor(tournament.prizePool * row.pct / 100).toLocaleString()} <FaCoins className="inline w-2.5 h-2.5 text-yellow-500" />
+                </p>
+              </div>
+            ))}
+          </div>
+          <p className="text-xs text-slate-600 text-center">La plataforma retiene el 10% restante.</p>
+        </div>
+      )}
 
       {/* Format — visible early so players know what to expect */}
       <div className="card space-y-3">

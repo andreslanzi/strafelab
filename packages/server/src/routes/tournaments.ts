@@ -138,13 +138,12 @@ function computeCheckInOpenAt(scheduledStartAt: string | null | undefined, check
 // POST /api/tournaments — create [ADMIN or ORGANIZER]
 tournamentsRouter.post('/', requireAuth, async (req: AuthRequest, res: Response) => {
   // Global admin can always create; organizers need the canOrganize flag
-  if (!req.isAdmin) {
-    const dbUser = await prisma.user.findUnique({ where: { id: req.userId! }, select: { canOrganize: true } })
-    if (!dbUser?.canOrganize) return res.status(403).json({ error: 'Forbidden' })
-  }
+  const dbUser = await prisma.user.findUnique({ where: { id: req.userId! }, select: { canOrganize: true, coins: true } })
+  if (!req.isAdmin && !dbUser?.canOrganize) return res.status(403).json({ error: 'Forbidden' })
 
   const {
     name, format, type, minPlayers, maxPlayers, coinsWinner, coinsRunnerUp,
+    entryFee, creatorPct, championPct, runnerUpPct,
     formatGroupStage, formatElimination, formatSemiFinal, formatFinal,
     registrationDeadline, swissWinsToAdvance, swissLossesToEliminate,
     swissFormatRegular, swissFormatDeciding, trophyImageUrl,
@@ -154,48 +153,100 @@ tournamentsRouter.post('/', requireAuth, async (req: AuthRequest, res: Response)
 
   const isSolo = format === 'SOLO'
   const isSwiss = type === 'SWISS'
+  const isPaid = Number(entryFee) > 0
 
-  if (!name || !type || !minPlayers || !maxPlayers || !coinsWinner || !coinsRunnerUp) {
+  if (!name || !type || !minPlayers || !maxPlayers) {
+    return res.status(400).json({ error: 'Missing required fields' })
+  }
+  if (!isPaid && (!coinsWinner && coinsWinner !== 0 || !coinsRunnerUp && coinsRunnerUp !== 0)) {
     return res.status(400).json({ error: 'Missing required fields' })
   }
   if (!isSwiss && !isSolo && (!formatSemiFinal || !formatFinal)) {
     return res.status(400).json({ error: 'Missing required fields' })
   }
 
-  const checkInOpenAt = computeCheckInOpenAt(scheduledStartAt, checkInMinutesBefore)
+  // Paid tournament validations
+  if (isPaid) {
+    const fee = Number(entryFee)
+    if (fee < 1000 || fee > 50000) return res.status(400).json({ error: 'Entry fee must be between 1,000 and 50,000 coins' })
+    const cPct = Number(creatorPct ?? 0)
+    const chPct = Number(championPct ?? 0)
+    const ruPct = Number(runnerUpPct ?? 0)
+    if (cPct + chPct + ruPct !== 90) return res.status(400).json({ error: 'Percentages must sum to 90 (platform keeps 10%)' })
+    if (cPct < 0 || chPct < 0 || ruPct < 0) return res.status(400).json({ error: 'Percentages cannot be negative' })
+  }
 
-  // SOLO: force type to DIRECT_ELIMINATION; formats and player count are free
+  // Free tournament by non-admin organizer: escrow prize pool
+  const resolvedCoinsWinner = isPaid ? 0 : Number(coinsWinner)
+  const resolvedCoinsRunnerUp = isPaid ? 0 : Number(coinsRunnerUp)
+  const escrowAmount = !isPaid && !req.isAdmin ? resolvedCoinsWinner + resolvedCoinsRunnerUp : 0
+
+  if (escrowAmount > 0) {
+    if ((dbUser?.coins ?? 0) < escrowAmount) {
+      return res.status(400).json({ error: `Saldo insuficiente. Necesitás ${escrowAmount.toLocaleString()} coins para cubrir el prize pool.` })
+    }
+  }
+
+  const checkInOpenAt = computeCheckInOpenAt(scheduledStartAt, checkInMinutesBefore)
   const resolvedType = isSolo ? 'DIRECT_ELIMINATION' : type
 
-  const tournament = await prisma.tournament.create({
-    data: {
-      name,
-      bannerImageUrl: bannerImageUrl?.trim() || null,
-      description: description?.trim() || null,
-      rules: rules?.trim() || null,
-      trophyImageUrl: trophyImageUrl?.trim() || null,
-      format: format || 'DRAFT',
-      type: resolvedType,
-      minPlayers,
-      maxPlayers,
-      coinsWinner,
-      coinsRunnerUp,
-      formatGroupStage: formatGroupStage || null,
-      formatElimination: formatElimination || null,
-      formatSemiFinal: formatSemiFinal || 'BO1',
-      formatFinal: formatFinal || 'BO1',
-      swissWinsToAdvance: swissWinsToAdvance ?? 3,
-      swissLossesToEliminate: swissLossesToEliminate ?? 3,
-      swissFormatRegular: swissFormatRegular || 'BO1',
-      swissFormatDeciding: swissFormatDeciding || 'BO3',
-      elimStyle: 'SINGLE',
-      registrationDeadline: registrationDeadline ? new Date(registrationDeadline) : null,
-      scheduledStartAt: scheduledStartAt ? new Date(scheduledStartAt) : null,
-      checkInMinutesBefore: checkInMinutesBefore ? Number(checkInMinutesBefore) : null,
-      checkInOpenAt,
-      status: 'UPCOMING',
-      creatorId: req.userId!,
-    },
+  // Create tournament (+ escrow in a transaction if needed)
+  const tournament = await prisma.$transaction(async (tx) => {
+    const t = await tx.tournament.create({
+      data: {
+        name,
+        bannerImageUrl: bannerImageUrl?.trim() || null,
+        description: description?.trim() || null,
+        rules: rules?.trim() || null,
+        trophyImageUrl: trophyImageUrl?.trim() || null,
+        format: format || 'DRAFT',
+        type: resolvedType,
+        minPlayers,
+        maxPlayers,
+        coinsWinner: resolvedCoinsWinner,
+        coinsRunnerUp: resolvedCoinsRunnerUp,
+        entryFee: isPaid ? Number(entryFee) : 0,
+        prizePool: escrowAmount,
+        creatorPct: isPaid ? Number(creatorPct ?? 0) : 0,
+        championPct: isPaid ? Number(championPct ?? 0) : 0,
+        runnerUpPct: isPaid ? Number(runnerUpPct ?? 0) : 0,
+        formatGroupStage: formatGroupStage || null,
+        formatElimination: formatElimination || null,
+        formatSemiFinal: formatSemiFinal || 'BO1',
+        formatFinal: formatFinal || 'BO1',
+        swissWinsToAdvance: swissWinsToAdvance ?? 3,
+        swissLossesToEliminate: swissLossesToEliminate ?? 3,
+        swissFormatRegular: swissFormatRegular || 'BO1',
+        swissFormatDeciding: swissFormatDeciding || 'BO3',
+        elimStyle: 'SINGLE',
+        registrationDeadline: registrationDeadline ? new Date(registrationDeadline) : null,
+        scheduledStartAt: scheduledStartAt ? new Date(scheduledStartAt) : null,
+        checkInMinutesBefore: checkInMinutesBefore ? Number(checkInMinutesBefore) : null,
+        checkInOpenAt,
+        status: 'UPCOMING',
+        creatorId: req.userId!,
+      },
+    })
+
+    if (escrowAmount > 0) {
+      const updatedUser = await tx.user.update({
+        where: { id: req.userId! },
+        data: { coins: { decrement: escrowAmount } },
+        select: { coins: true },
+      })
+      await tx.coinTransaction.create({
+        data: {
+          userId: req.userId!,
+          type: 'TOURNAMENT_ESCROW_HOLD',
+          amount: escrowAmount,
+          balance: updatedUser.coins,
+          description: `Prize pool en escrow — ${name}`,
+          tournamentId: t.id,
+        },
+      })
+    }
+
+    return t
   })
 
   res.status(201).json(tournament)
@@ -323,19 +374,52 @@ tournamentsRouter.post('/:id/register', requireAuth, async (req: AuthRequest, re
   })
 
   // maxPlayers representa max equipos en torneos premade
-  const status = confirmedCount < tournament.maxPlayers ? 'CONFIRMED' : 'WAITLISTED'
+  const regStatus = confirmedCount < tournament.maxPlayers ? 'CONFIRMED' : 'WAITLISTED'
+  const isPaid = tournament.entryFee > 0
 
-  const registration = await prisma.tournamentRegistration.create({
-    data: {
-      userId: req.userId!,
-      tournamentId: req.params.id,
-      status,
-      faceitTeamId: faceitTeamId ?? null,
-      faceitTeamName: faceitTeamName ?? null,
-      faceitTeamAvatar: faceitTeamAvatar ?? null,
-      faceitTeamAvgElo,
-    },
-    include: { user: { select: PLAYER_SELECT } },
+  // Check balance for paid tournaments
+  if (isPaid) {
+    const player = await prisma.user.findUnique({ where: { id: req.userId! }, select: { coins: true } })
+    if ((player?.coins ?? 0) < tournament.entryFee) {
+      return res.status(400).json({ error: `Saldo insuficiente. Necesitás ${tournament.entryFee.toLocaleString()} coins para inscribirte.` })
+    }
+  }
+
+  const registration = await prisma.$transaction(async (tx) => {
+    if (isPaid) {
+      const updatedPlayer = await tx.user.update({
+        where: { id: req.userId! },
+        data: { coins: { decrement: tournament.entryFee } },
+        select: { coins: true },
+      })
+      await tx.coinTransaction.create({
+        data: {
+          userId: req.userId!,
+          type: 'TOURNAMENT_ENTRY_FEE',
+          amount: tournament.entryFee,
+          balance: updatedPlayer.coins,
+          description: `Fee de entrada — ${tournament.name}`,
+          tournamentId: tournament.id,
+        },
+      })
+      await tx.tournament.update({
+        where: { id: tournament.id },
+        data: { prizePool: { increment: tournament.entryFee } },
+      })
+    }
+
+    return tx.tournamentRegistration.create({
+      data: {
+        userId: req.userId!,
+        tournamentId: req.params.id,
+        status: regStatus,
+        faceitTeamId: faceitTeamId ?? null,
+        faceitTeamName: faceitTeamName ?? null,
+        faceitTeamAvatar: faceitTeamAvatar ?? null,
+        faceitTeamAvgElo,
+      },
+      include: { user: { select: PLAYER_SELECT } },
+    })
   })
 
   res.status(201).json(registration)
@@ -343,28 +427,59 @@ tournamentsRouter.post('/:id/register', requireAuth, async (req: AuthRequest, re
 
 // DELETE /api/tournaments/:id/register
 tournamentsRouter.delete('/:id/register', requireAuth, async (req: AuthRequest, res: Response) => {
+  const tournament = await prisma.tournament.findUnique({ where: { id: req.params.id } })
+  if (!tournament) return res.status(404).json({ error: 'Tournament not found' })
+
   const registration = await prisma.tournamentRegistration.findUnique({
     where: { userId_tournamentId: { userId: req.userId!, tournamentId: req.params.id } },
   })
   if (!registration) return res.status(404).json({ error: 'Not registered' })
 
-  await prisma.tournamentRegistration.delete({
-    where: { id: registration.id },
-  })
+  // Paid tournaments: only allow deregistration while REGISTRATION_OPEN
+  if (tournament.entryFee > 0 && tournament.status !== 'REGISTRATION_OPEN') {
+    return res.status(400).json({ error: 'No es posible desinscribirse de un torneo de pago que ya no está en inscripción abierta.' })
+  }
 
-  // Promote first waitlisted to confirmed
-  if (registration.status === 'CONFIRMED') {
-    const firstWaitlisted = await prisma.tournamentRegistration.findFirst({
-      where: { tournamentId: req.params.id, status: 'WAITLISTED' },
-      orderBy: { registeredAt: 'asc' },
-    })
-    if (firstWaitlisted) {
-      await prisma.tournamentRegistration.update({
-        where: { id: firstWaitlisted.id },
-        data: { status: 'CONFIRMED' },
+  await prisma.$transaction(async (tx) => {
+    // Refund entry fee if paid
+    if (tournament.entryFee > 0) {
+      const updatedPlayer = await tx.user.update({
+        where: { id: req.userId! },
+        data: { coins: { increment: tournament.entryFee } },
+        select: { coins: true },
+      })
+      await tx.coinTransaction.create({
+        data: {
+          userId: req.userId!,
+          type: 'TOURNAMENT_ENTRY_REFUND',
+          amount: tournament.entryFee,
+          balance: updatedPlayer.coins,
+          description: `Reembolso fee de entrada — ${tournament.name}`,
+          tournamentId: tournament.id,
+        },
+      })
+      await tx.tournament.update({
+        where: { id: tournament.id },
+        data: { prizePool: { decrement: tournament.entryFee } },
       })
     }
-  }
+
+    await tx.tournamentRegistration.delete({ where: { id: registration.id } })
+
+    // Promote first waitlisted to confirmed
+    if (registration.status === 'CONFIRMED') {
+      const firstWaitlisted = await tx.tournamentRegistration.findFirst({
+        where: { tournamentId: req.params.id, status: 'WAITLISTED' },
+        orderBy: { registeredAt: 'asc' },
+      })
+      if (firstWaitlisted) {
+        await tx.tournamentRegistration.update({
+          where: { id: firstWaitlisted.id },
+          data: { status: 'CONFIRMED' },
+        })
+      }
+    }
+  })
 
   res.json({ ok: true })
 })
@@ -372,6 +487,9 @@ tournamentsRouter.delete('/:id/register', requireAuth, async (req: AuthRequest, 
 // DELETE /api/tournaments/:id/registrations/:registrationId [ADMIN or CREATOR]
 tournamentsRouter.delete('/:id/registrations/:registrationId', requireAuth, async (req: AuthRequest, res: Response) => {
   if (!await assertCanManage(req, res, req.params.id)) return
+  const tournament = await prisma.tournament.findUnique({ where: { id: req.params.id } })
+  if (!tournament) return res.status(404).json({ error: 'Tournament not found' })
+
   const registration = await prisma.tournamentRegistration.findUnique({
     where: { id: req.params.registrationId },
   })
@@ -379,21 +497,46 @@ tournamentsRouter.delete('/:id/registrations/:registrationId', requireAuth, asyn
     return res.status(404).json({ error: 'Registration not found' })
   }
 
-  await prisma.tournamentRegistration.delete({ where: { id: registration.id } })
-
-  // Promote first waitlisted to confirmed
-  if (registration.status === 'CONFIRMED') {
-    const firstWaitlisted = await prisma.tournamentRegistration.findFirst({
-      where: { tournamentId: req.params.id, status: 'WAITLISTED' },
-      orderBy: { registeredAt: 'asc' },
-    })
-    if (firstWaitlisted) {
-      await prisma.tournamentRegistration.update({
-        where: { id: firstWaitlisted.id },
-        data: { status: 'CONFIRMED' },
+  await prisma.$transaction(async (tx) => {
+    // Refund entry fee if paid (admin force-removes always trigger refund)
+    if (tournament.entryFee > 0) {
+      const updatedPlayer = await tx.user.update({
+        where: { id: registration.userId },
+        data: { coins: { increment: tournament.entryFee } },
+        select: { coins: true },
+      })
+      await tx.coinTransaction.create({
+        data: {
+          userId: registration.userId,
+          type: 'TOURNAMENT_ENTRY_REFUND',
+          amount: tournament.entryFee,
+          balance: updatedPlayer.coins,
+          description: `Reembolso fee (baja por organizador) — ${tournament.name}`,
+          tournamentId: tournament.id,
+        },
+      })
+      await tx.tournament.update({
+        where: { id: tournament.id },
+        data: { prizePool: { decrement: tournament.entryFee } },
       })
     }
-  }
+
+    await tx.tournamentRegistration.delete({ where: { id: registration.id } })
+
+    // Promote first waitlisted to confirmed
+    if (registration.status === 'CONFIRMED') {
+      const firstWaitlisted = await tx.tournamentRegistration.findFirst({
+        where: { tournamentId: req.params.id, status: 'WAITLISTED' },
+        orderBy: { registeredAt: 'asc' },
+      })
+      if (firstWaitlisted) {
+        await tx.tournamentRegistration.update({
+          where: { id: firstWaitlisted.id },
+          data: { status: 'CONFIRMED' },
+        })
+      }
+    }
+  })
 
   res.json({ ok: true })
 })
@@ -488,59 +631,152 @@ tournamentsRouter.post('/:id/close', requireAuth, async (req: AuthRequest, res: 
   const winner = finalMatch.winner
   const runnerUp = winner.id === finalMatch.team1Id ? finalMatch.team2 : finalMatch.team1
 
-  const teamSize = tournament.format === 'SOLO' ? 1 : 5
-  const prizePerWinner = Math.floor(tournament.coinsWinner / teamSize)
-  const prizePerRunnerUp = Math.floor(tournament.coinsRunnerUp / teamSize)
+  // ── Determine prize recipients by format ──────────────────────────────────
+  // DRAFT: divide among captain + all 5 members (remainder → platform)
+  // PREMADE: only the captain (the person who registered the team)
+  // SOLO: only the captain (single player)
+  let winnerUserIds: string[]
+  let runnerUpUserIds: string[]
 
-  const winnerPlayerIds = [winner.captainId, ...winner.members.map(m => m.userId)]
-  const runnerUpPlayerIds = [runnerUp.captainId, ...runnerUp.members.map(m => m.userId)]
+  if (tournament.format === 'DRAFT') {
+    winnerUserIds = [winner.captainId, ...winner.members.map(m => m.userId)]
+    runnerUpUserIds = [runnerUp.captainId, ...runnerUp.members.map(m => m.userId)]
+  } else {
+    winnerUserIds = [winner.captainId]
+    runnerUpUserIds = [runnerUp.captainId]
+  }
 
-  await prisma.$transaction([
-    // Add coins to winners
-    prisma.user.updateMany({
-      where: { id: { in: winnerPlayerIds } },
-      data: { coins: { increment: prizePerWinner } },
-    }),
-    // Add coins to runner-up
-    prisma.user.updateMany({
-      where: { id: { in: runnerUpPlayerIds } },
-      data: { coins: { increment: prizePerRunnerUp } },
-    }),
-    // Create medals for winners
-    prisma.medal.createMany({
-      data: winnerPlayerIds.map(userId => ({
+  // ── Calculate prize amounts ────────────────────────────────────────────────
+  const isPaid = tournament.entryFee > 0
+  let championTotal: number
+  let runnerUpTotal: number
+  let creatorTotal = 0
+  let platformCut = 0
+
+  if (isPaid) {
+    const pool = tournament.prizePool
+    championTotal = Math.floor(pool * tournament.championPct / 100)
+    runnerUpTotal = Math.floor(pool * tournament.runnerUpPct / 100)
+    creatorTotal = tournament.creatorId ? Math.floor(pool * tournament.creatorPct / 100) : 0
+    platformCut = pool - championTotal - runnerUpTotal - creatorTotal
+  } else {
+    championTotal = tournament.coinsWinner
+    runnerUpTotal = tournament.coinsRunnerUp
+  }
+
+  // Per-player amounts (DRAFT divides equally; remainder goes to platform)
+  const isDraft = tournament.format === 'DRAFT'
+  const perWinner = isDraft ? Math.floor(championTotal / winnerUserIds.length) : championTotal
+  const perRunnerUp = isDraft ? Math.floor(runnerUpTotal / runnerUpUserIds.length) : runnerUpTotal
+  if (isDraft) {
+    platformCut += (championTotal - perWinner * winnerUserIds.length) + (runnerUpTotal - perRunnerUp * runnerUpUserIds.length)
+  }
+
+  await prisma.$transaction(async (tx) => {
+    // ── Pay champions ────────────────────────────────────────────────────────
+    for (const uid of winnerUserIds) {
+      if (perWinner > 0) {
+        const u = await tx.user.update({
+          where: { id: uid },
+          data: { coins: { increment: perWinner } },
+          select: { coins: true },
+        })
+        await tx.coinTransaction.create({
+          data: {
+            userId: uid,
+            type: 'TOURNAMENT_PRIZE_CHAMPION',
+            amount: perWinner,
+            balance: u.coins,
+            description: `Premio campeón — ${tournament.name}`,
+            tournamentId: tournament.id,
+          },
+        })
+      }
+    }
+
+    // ── Pay runner-up ────────────────────────────────────────────────────────
+    for (const uid of runnerUpUserIds) {
+      if (perRunnerUp > 0) {
+        const u = await tx.user.update({
+          where: { id: uid },
+          data: { coins: { increment: perRunnerUp } },
+          select: { coins: true },
+        })
+        await tx.coinTransaction.create({
+          data: {
+            userId: uid,
+            type: 'TOURNAMENT_PRIZE_RUNNER_UP',
+            amount: perRunnerUp,
+            balance: u.coins,
+            description: `Premio subcampeón — ${tournament.name}`,
+            tournamentId: tournament.id,
+          },
+        })
+      }
+    }
+
+    // ── Pay organizer creator cut (paid tournaments only) ────────────────────
+    if (creatorTotal > 0 && tournament.creatorId) {
+      const u = await tx.user.update({
+        where: { id: tournament.creatorId },
+        data: { coins: { increment: creatorTotal } },
+        select: { coins: true },
+      })
+      await tx.coinTransaction.create({
+        data: {
+          userId: tournament.creatorId,
+          type: 'TOURNAMENT_PRIZE_CREATOR',
+          amount: creatorTotal,
+          balance: u.coins,
+          description: `Comisión organizador — ${tournament.name}`,
+          tournamentId: tournament.id,
+        },
+      })
+    }
+
+    // ── Platform cut → PlatformWallet ────────────────────────────────────────
+    if (platformCut > 0) {
+      await tx.platformWallet.upsert({
+        where: { id: 'main' },
+        create: { id: 'main', balance: platformCut },
+        update: { balance: { increment: platformCut } },
+      })
+    }
+
+    // ── Medals ───────────────────────────────────────────────────────────────
+    await tx.medal.createMany({
+      data: winnerUserIds.map(userId => ({
         userId,
         tournamentId: tournament.id,
         tournamentName: tournament.name,
         trophyImageUrl: tournament.trophyImageUrl ?? null,
         placement: 1,
       })),
-    }),
-    // Create medals for runner-up
-    prisma.medal.createMany({
-      data: runnerUpPlayerIds.map(userId => ({
+    })
+    await tx.medal.createMany({
+      data: runnerUpUserIds.map(userId => ({
         userId,
         tournamentId: tournament.id,
         tournamentName: tournament.name,
         trophyImageUrl: tournament.trophyImageUrl ?? null,
         placement: 2,
       })),
-    }),
-    // Update tournament status
-    prisma.tournament.update({
-      where: { id: tournament.id },
-      data: { status: 'COMPLETED', completedAt: new Date() },
-    }),
-  ])
+    })
 
-  // Notify all connected clients so winners can update their coin balance in real time
+    // ── Close tournament ─────────────────────────────────────────────────────
+    await tx.tournament.update({
+      where: { id: tournament.id },
+      data: { status: 'COMPLETED', completedAt: new Date(), prizePool: 0 },
+    })
+  })
+
   const io = getSocketServer()
   io.to(`tournament:${tournament.id}`).emit('tournament:closed', {
     tournamentId: tournament.id,
-    winnerPlayerIds,
-    runnerUpPlayerIds,
-    prizePerWinner,
-    prizePerRunnerUp,
+    winnerPlayerIds: winnerUserIds,
+    runnerUpPlayerIds: runnerUpUserIds,
+    prizePerWinner: perWinner,
+    prizePerRunnerUp: perRunnerUp,
   })
 
   res.json({ ok: true })
@@ -552,9 +788,53 @@ tournamentsRouter.delete('/:id', requireAuth, async (req: AuthRequest, res: Resp
   const tournament = await prisma.tournament.findUnique({ where: { id: req.params.id } })
   if (!tournament) return res.status(404).json({ error: 'Tournament not found' })
 
-  // Delete all related data in FK-safe order (Postgres checks constraints per statement)
-  // PlayerMatchStats/MapResults → Matches → TeamMembers → Teams → Zones → Registrations → Medals → Tournament
   await prisma.$transaction(async (tx) => {
+    // ── Refund entry fees to all registered players ──────────────────────────
+    if (tournament.entryFee > 0) {
+      const registrations = await tx.tournamentRegistration.findMany({
+        where: { tournamentId: tournament.id },
+        select: { userId: true },
+      })
+      for (const reg of registrations) {
+        const u = await tx.user.update({
+          where: { id: reg.userId },
+          data: { coins: { increment: tournament.entryFee } },
+          select: { coins: true },
+        })
+        await tx.coinTransaction.create({
+          data: {
+            userId: reg.userId,
+            type: 'TOURNAMENT_ENTRY_REFUND',
+            amount: tournament.entryFee,
+            balance: u.coins,
+            description: `Reembolso — torneo cancelado: ${tournament.name}`,
+            tournamentId: tournament.id,
+          },
+        })
+      }
+    }
+
+    // ── Return escrow to organizer (free tournament by non-admin) ────────────
+    if (tournament.entryFee === 0 && tournament.prizePool > 0 && tournament.creatorId) {
+      const u = await tx.user.update({
+        where: { id: tournament.creatorId },
+        data: { coins: { increment: tournament.prizePool } },
+        select: { coins: true },
+      })
+      await tx.coinTransaction.create({
+        data: {
+          userId: tournament.creatorId,
+          type: 'TOURNAMENT_ESCROW_RELEASE',
+          amount: tournament.prizePool,
+          balance: u.coins,
+          description: `Escrow devuelto — torneo cancelado: ${tournament.name}`,
+          tournamentId: tournament.id,
+        },
+      })
+    }
+
+    // ── Delete all related data in FK-safe order ─────────────────────────────
+    await tx.coinTransaction.deleteMany({ where: { tournamentId: tournament.id } })
     await tx.playerMatchStat.deleteMany({ where: { match: { tournamentId: tournament.id } } })
     await tx.mapResult.deleteMany({ where: { match: { tournamentId: tournament.id } } })
     await tx.match.deleteMany({ where: { tournamentId: tournament.id } })

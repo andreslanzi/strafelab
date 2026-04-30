@@ -131,9 +131,16 @@ authRouter.get('/me', requireAuth, async (req: AuthRequest, res: Response) => {
 
   if (!user) return res.status(404).json({ error: 'User not found' })
 
+  let platformWalletBalance: number | null = null
+  if (req.isAdmin) {
+    const wallet = await prisma.platformWallet.findUnique({ where: { id: 'main' } })
+    platformWalletBalance = wallet?.balance ?? 0
+  }
+
   res.json({
     ...user,
     isAdmin: req.isAdmin,
+    ...(req.isAdmin ? { platformWalletBalance } : {}),
   })
 })
 
