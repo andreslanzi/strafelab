@@ -161,6 +161,39 @@ export async function pollTournamentMatches(): Promise<void> {
       const allFound = allFaceitIds.every(id => allFaceitPlayers.includes(id))
       if (!allFound) continue
 
+      // ── PREMADE team-name verification ──────────────────────────────────────
+      // For PREMADE 5v5 the captain may be the only member with a linked faceitId,
+      // so player-ID matching alone is weak (1 out of 5). Cross-check using the
+      // DraftTeam.name (= FACEIT team name stored at registration time) against
+      // the faction names returned by the history endpoint.
+      if (!isSolo) {
+        const normalize = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
+        const faceitFactionNames = factionKeys
+          .map(k => normalize(teamsRaw[k]?.name ?? ''))
+          .filter(Boolean)
+
+        if (faceitFactionNames.length > 0) {
+          const nameMatches = (ourName: string | null | undefined) => {
+            if (!ourName) return true // no name stored → skip check
+            const n = normalize(ourName)
+            return faceitFactionNames.some(fn => fn.includes(n) || n.includes(fn))
+          }
+
+          const t1ok = nameMatches(match.team1.name)
+          const t2ok = nameMatches(match.team2.name)
+
+          if (!t1ok && !t2ok) {
+            console.log(
+              `[Tournament Poll] Match ${match.id} — PREMADE name mismatch: ` +
+              `our teams="${match.team1.name}" vs "${match.team2.name}", ` +
+              `FACEIT factions=[${factionKeys.map(k => teamsRaw[k]?.name).join(', ')}] — skipping`
+            )
+            continue
+          }
+        }
+      }
+      // ────────────────────────────────────────────────────────────────────────
+
       const faceitMatchId: string = recentMatch.match_id
       console.log(`[Tournament Poll] Match ${match.id} → candidate FACEIT match ${faceitMatchId}`)
 
