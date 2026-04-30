@@ -131,6 +131,7 @@ tournamentsRouter.post('/', requireAuth, requireAdmin, async (req: AuthRequest, 
     registrationDeadline, swissWinsToAdvance, swissLossesToEliminate,
     swissFormatRegular, swissFormatDeciding, trophyImageUrl,
     scheduledStartAt, checkInMinutesBefore, elimStyle,
+    bannerImageUrl, description, rules,
   } = req.body
 
   const isSolo = format === 'SOLO'
@@ -151,6 +152,9 @@ tournamentsRouter.post('/', requireAuth, requireAdmin, async (req: AuthRequest, 
   const tournament = await prisma.tournament.create({
     data: {
       name,
+      bannerImageUrl: bannerImageUrl?.trim() || null,
+      description: description?.trim() || null,
+      rules: rules?.trim() || null,
       trophyImageUrl: trophyImageUrl?.trim() || null,
       format: format || 'DRAFT',
       type: resolvedType,

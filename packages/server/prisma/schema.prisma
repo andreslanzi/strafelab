@@ -145,6 +145,9 @@ model User {
 model Tournament {
   id                    String           @id @default(cuid())
   name                  String
+  bannerImageUrl        String?
+  description           String?
+  rules                 String?
   trophyImageUrl        String?
   format                TournamentFormat @default(DRAFT)
   type                  TournamentType

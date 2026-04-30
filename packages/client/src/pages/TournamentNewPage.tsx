@@ -13,6 +13,9 @@ export function TournamentNewPage() {
 
   const [form, setForm] = useState({
     name: '',
+    bannerImageUrl: '',
+    description: '',
+    rules: '',
     trophyImageUrl: '',
     format: 'DRAFT' as TournamentFormat,
     type: 'GROUP_STAGE' as TournamentType,
@@ -86,6 +89,48 @@ export function TournamentNewPage() {
       >
         <Field label="Nombre del torneo">
           <input className="input" value={form.name} onChange={e => set('name', e.target.value)} required />
+        </Field>
+
+        <Field label="Banner del torneo (URL)">
+          <input
+            type="url"
+            className="input"
+            placeholder="https://... imagen ancha para el encabezado"
+            value={form.bannerImageUrl}
+            onChange={e => set('bannerImageUrl', e.target.value)}
+          />
+          {form.bannerImageUrl && (
+            <div className="mt-2">
+              <img
+                src={form.bannerImageUrl}
+                alt="Preview banner"
+                className="w-full h-28 object-cover rounded-lg border border-slate-700"
+                onError={e => { (e.target as HTMLImageElement).style.display = 'none' }}
+              />
+              <span className="text-xs text-slate-500 mt-1 block">Preview del banner</span>
+            </div>
+          )}
+        </Field>
+
+        <Field label="Descripción del torneo">
+          <textarea
+            className="input resize-none"
+            rows={3}
+            placeholder="Describí el torneo: contexto, objetivo, nivel de juego esperado..."
+            value={form.description}
+            onChange={e => set('description', e.target.value)}
+          />
+        </Field>
+
+        <Field label="Reglas">
+          <textarea
+            className="input resize-none"
+            rows={6}
+            placeholder={"1. Los mapas se jugarán en el hub oficial.\n2. Se deben respetar los horarios asignados.\n3. ..."}
+            value={form.rules}
+            onChange={e => set('rules', e.target.value)}
+          />
+          <p className="text-xs text-slate-500 mt-1">Podés usar saltos de línea para separar las reglas.</p>
         </Field>
 
         <Field label="Imagen del trofeo (URL)">

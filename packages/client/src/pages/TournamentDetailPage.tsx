@@ -136,6 +136,18 @@ export function TournamentDetailPage() {
 
   return (
     <div className="space-y-6 max-w-3xl">
+      {/* Banner image */}
+      {tournament.bannerImageUrl && (
+        <div className="rounded-xl overflow-hidden border border-slate-700/60">
+          <img
+            src={tournament.bannerImageUrl}
+            alt={`Banner ${tournament.name}`}
+            className="w-full h-48 object-cover"
+            onError={e => { (e.target as HTMLImageElement).parentElement!.style.display = 'none' }}
+          />
+        </div>
+      )}
+
       <div className="flex items-start justify-between gap-4">
         <div className="flex items-center gap-4">
           {tournament.trophyImageUrl && (
@@ -325,6 +337,22 @@ export function TournamentDetailPage() {
               )}
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Description */}
+      {tournament.description && (
+        <div className="card space-y-2">
+          <h2 className="font-semibold text-slate-200">Descripción</h2>
+          <p className="text-sm text-slate-400 leading-relaxed whitespace-pre-wrap">{tournament.description}</p>
+        </div>
+      )}
+
+      {/* Rules */}
+      {tournament.rules && (
+        <div className="card space-y-2">
+          <h2 className="font-semibold text-slate-200">Reglas</h2>
+          <p className="text-sm text-slate-400 leading-relaxed whitespace-pre-wrap">{tournament.rules}</p>
         </div>
       )}
 
@@ -657,6 +685,9 @@ function AdminPanel({ tournamentId, tournament }: { tournamentId: string; tourna
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [editForm, setEditForm] = useState({
     name: tournament.name ?? '',
+    bannerImageUrl: tournament.bannerImageUrl ?? '',
+    description: tournament.description ?? '',
+    rules: tournament.rules ?? '',
     format: tournament.format ?? 'DRAFT',
     type: tournament.type ?? 'GROUP_STAGE',
     minPlayers: tournament.minPlayers ?? 10,
@@ -704,6 +735,9 @@ function AdminPanel({ tournamentId, tournament }: { tournamentId: string; tourna
     e.preventDefault()
     const payload: Record<string, any> = {
       name: editForm.name,
+      bannerImageUrl: editForm.bannerImageUrl.trim() || null,
+      description: editForm.description.trim() || null,
+      rules: editForm.rules.trim() || null,
       format: editForm.format,
       type: editForm.type,
       minPlayers: Number(editForm.minPlayers),
@@ -755,6 +789,9 @@ function AdminPanel({ tournamentId, tournament }: { tournamentId: string; tourna
             onClick={() => {
               setEditForm({
                 name: tournament.name ?? '',
+                bannerImageUrl: tournament.bannerImageUrl ?? '',
+                description: tournament.description ?? '',
+                rules: tournament.rules ?? '',
                 format: tournament.format ?? 'DRAFT',
                 type: tournament.type ?? 'GROUP_STAGE',
                 minPlayers: tournament.minPlayers ?? 10,
@@ -787,6 +824,48 @@ function AdminPanel({ tournamentId, tournament }: { tournamentId: string; tourna
               value={editForm.name}
               onChange={e => setEditForm(f => ({ ...f, name: e.target.value }))}
               required
+            />
+          </div>
+
+          {/* Banner */}
+          <div>
+            <label className="block text-xs text-zinc-400 mb-1">Banner (URL)</label>
+            <input
+              type="url"
+              className="input w-full text-sm"
+              placeholder="https://..."
+              value={editForm.bannerImageUrl}
+              onChange={e => setEditForm(f => ({ ...f, bannerImageUrl: e.target.value }))}
+            />
+            {editForm.bannerImageUrl && (
+              <img
+                src={editForm.bannerImageUrl}
+                alt="Preview banner"
+                className="mt-1 w-full h-20 object-cover rounded-lg border border-slate-700"
+                onError={e => { (e.target as HTMLImageElement).style.display = 'none' }}
+              />
+            )}
+          </div>
+
+          {/* Descripción */}
+          <div>
+            <label className="block text-xs text-zinc-400 mb-1">Descripción</label>
+            <textarea
+              className="input w-full text-sm resize-none"
+              rows={3}
+              value={editForm.description}
+              onChange={e => setEditForm(f => ({ ...f, description: e.target.value }))}
+            />
+          </div>
+
+          {/* Reglas */}
+          <div>
+            <label className="block text-xs text-zinc-400 mb-1">Reglas</label>
+            <textarea
+              className="input w-full text-sm resize-none"
+              rows={5}
+              value={editForm.rules}
+              onChange={e => setEditForm(f => ({ ...f, rules: e.target.value }))}
             />
           </div>
 
