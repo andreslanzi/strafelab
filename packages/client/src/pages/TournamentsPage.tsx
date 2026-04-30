@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
+import { FaCoins } from 'react-icons/fa6'
 import { api } from '../lib/api'
 import { useAuth } from '../hooks/useAuth'
 import type { Tournament, TournamentStatus } from '@drxft/shared'
@@ -155,7 +156,9 @@ function TournamentCard({ tournament: t }: { tournament: TournamentWithCounts })
         )}
         <div className="flex justify-between">
           <span>Premio</span>
-          <span className="text-yellow-400 font-medium">{t.coinsWinner.toLocaleString()} Coins</span>
+          <span className="text-yellow-400 font-medium flex items-center gap-1">
+            {t.coinsWinner.toLocaleString()} <FaCoins className="w-3.5 h-3.5 shrink-0" />
+          </span>
         </div>
       </div>
 
