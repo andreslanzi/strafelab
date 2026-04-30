@@ -122,6 +122,7 @@ model User {
   hsPercent      Float?
   adr            Float?
   coins          Int         @default(0)
+  canOrganize    Boolean     @default(false)
   primaryRole    PlayerRole?
   secondaryRole  PlayerRole?
   tradeUrl       String?
@@ -129,6 +130,7 @@ model User {
   createdAt      DateTime    @default(now())
 
   registrations       TournamentRegistration[]
+  tournamentsCreated  Tournament[]             @relation("TournamentCreator")
   captainOf           DraftTeam[]              @relation("CaptainRelation")
   teamMemberships     TeamMember[]
   medals              Medal[]
@@ -172,11 +174,13 @@ model Tournament {
   swissFormatDeciding        MatchFormat      @default(BO3)
   elimStyle                  String           @default("SINGLE") // always "SINGLE"
   status                     TournamentStatus @default(UPCOMING)
+  creatorId             String?
   draftStartedAt        DateTime?
   startedAt             DateTime?
   completedAt           DateTime?
   createdAt             DateTime         @default(now())
 
+  creator       User?                    @relation("TournamentCreator", fields: [creatorId], references: [id])
   registrations TournamentRegistration[]
   teams         DraftTeam[]
   zones         Zone[]

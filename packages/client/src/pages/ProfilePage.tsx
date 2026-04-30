@@ -94,6 +94,13 @@ export function ProfilePage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['profile'] }),
   })
 
+  const toggleOrganizerMutation = useMutation({
+    mutationFn: (val: boolean) => api.patch(`/users/${profile?.id}/organizer`, { canOrganize: val }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['profile', steamId ?? me?.steamId] })
+    },
+  })
+
   const tradeUrlMutation = useMutation({
     mutationFn: (tradeUrl: string | null) => api.put('/users/me', { tradeUrl }),
     onSuccess: () => {
@@ -420,6 +427,33 @@ export function ProfilePage() {
               </div>
             </div>
           )}
+        </div>
+      )}
+
+      {/* Organizer toggle — only visible to global admin viewing another user's profile */}
+      {me?.isAdmin && !isOwnProfile && (
+        <div className="card flex items-center justify-between gap-4">
+          <div>
+            <p className="font-semibold text-sm text-slate-200">Organizador de torneos</p>
+            <p className="text-xs text-slate-500 mt-0.5">
+              {profile.canOrganize
+                ? 'Este usuario puede crear y administrar sus propios torneos.'
+                : 'Sin acceso de organizador.'}
+            </p>
+          </div>
+          <button
+            onClick={() => toggleOrganizerMutation.mutate(!profile.canOrganize)}
+            disabled={toggleOrganizerMutation.isPending}
+            className={`shrink-0 text-sm px-3 py-1.5 rounded-lg font-semibold transition-colors disabled:opacity-50 ${
+              profile.canOrganize
+                ? 'bg-red-900/30 border border-red-700/50 text-red-400 hover:bg-red-900/50'
+                : 'btn-primary'
+            }`}
+          >
+            {toggleOrganizerMutation.isPending
+              ? '...'
+              : profile.canOrganize ? 'Revocar acceso' : 'Dar acceso'}
+          </button>
         </div>
       )}
 

@@ -5,6 +5,7 @@ export type RegistrationStatus = 'CONFIRMED' | 'WAITLISTED'
 export type MatchFormat = 'BO1' | 'BO3' | 'BO5'
 
 export interface TournamentPlayer {
+  steamId: string
   steamUsername: string
   steamAvatar: string | null
 }
@@ -32,6 +33,7 @@ export interface Tournament {
   swissFormatDeciding: MatchFormat
   elimStyle: string              // always "SINGLE"
   status: TournamentStatus
+  creatorId: string | null
   draftStartedAt: string | null
   startedAt: string | null
   completedAt: string | null

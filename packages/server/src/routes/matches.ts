@@ -3,6 +3,7 @@ import { prisma } from '../lib/prisma'
 import { requireAuth, requireAdmin, optionalAuth, AuthRequest } from '../middleware/auth'
 import { getSocketServer } from '../socket'
 import { generatePlayoffMatches, tryGenerateNextSwissRound } from '../services/bracket.service'
+import { assertCanManage } from './tournaments'
 
 export const matchesRouter = Router()
 
@@ -26,8 +27,8 @@ matchesRouter.get('/', optionalAuth, async (req: AuthRequest, res: Response) => 
   res.json(matches)
 })
 
-// PUT /api/matches/:id/result [ADMIN]
-matchesRouter.put('/:id/result', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
+// PUT /api/matches/:id/result [ADMIN or TOURNAMENT CREATOR]
+matchesRouter.put('/:id/result', requireAuth, async (req: AuthRequest, res: Response) => {
   const { mapResults } = req.body as {
     mapResults: { mapNumber: number; rounds1: number; rounds2: number }[]
   }
@@ -41,6 +42,7 @@ matchesRouter.put('/:id/result', requireAuth, requireAdmin, async (req: AuthRequ
     include: { mapResults: true },
   })
   if (!match) return res.status(404).json({ error: 'Match not found' })
+  if (!await assertCanManage(req, res, match.tournamentId)) return
 
   // Calculate winner from map results
   const required = { BO1: 1, BO3: 2, BO5: 3 }[match.format]
@@ -109,11 +111,11 @@ matchesRouter.put('/:id/result', requireAuth, requireAdmin, async (req: AuthRequ
   res.json(updated)
 })
 
-// POST /api/matches/:id/faceit-result [ADMIN]
+// POST /api/matches/:id/faceit-result [ADMIN or TOURNAMENT CREATOR]
 // Accepts either:
 //   { faceitMatchUrl: string }          — single room (all maps in one room, for BO1 or hubs with built-in BO3)
 //   { faceitMatchUrls: string[] }       — one URL per map (for BO3/BO5 with separate rooms per map)
-matchesRouter.post('/:id/faceit-result', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
+matchesRouter.post('/:id/faceit-result', requireAuth, async (req: AuthRequest, res: Response) => {
   const { faceitMatchUrl, faceitMatchUrls } = req.body as {
     faceitMatchUrl?: string
     faceitMatchUrls?: string[]
@@ -145,6 +147,7 @@ matchesRouter.post('/:id/faceit-result', requireAuth, requireAdmin, async (req: 
     },
   })
   if (!match) return res.status(404).json({ error: 'Match not found' })
+  if (!await assertCanManage(req, res, match.tournamentId)) return
 
   const headers = { Authorization: `Bearer ${process.env.FACEIT_API_KEY}` }
 
@@ -361,10 +364,11 @@ matchesRouter.post('/:id/faceit-result', requireAuth, requireAdmin, async (req: 
   res.json(updated)
 })
 
-// POST /api/matches/generate-playoffs [ADMIN] — fallback manual trigger
-matchesRouter.post('/generate-playoffs', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
+// POST /api/matches/generate-playoffs [ADMIN or TOURNAMENT CREATOR] — fallback manual trigger
+matchesRouter.post('/generate-playoffs', requireAuth, async (req: AuthRequest, res: Response) => {
   const { tournamentId, orderedTeamIds } = req.body
   if (!tournamentId) return res.status(400).json({ error: 'tournamentId required' })
+  if (!await assertCanManage(req, res, tournamentId)) return
 
   const groupMatches = await prisma.match.findMany({
     where: { tournamentId, phase: 'GROUP' },

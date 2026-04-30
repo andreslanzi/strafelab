@@ -4,6 +4,7 @@ import { requireAuth, requireAdmin, optionalAuth, AuthRequest } from '../middlew
 import { getDraftState, makePick } from '../services/draft.service'
 import { getSocketServer } from '../socket'
 import { generateBracket, ZoneConfig } from '../services/bracket.service'
+import { assertCanManage } from './tournaments'
 
 export const draftRouter = Router()
 
@@ -14,8 +15,9 @@ draftRouter.get('/:id/draft', optionalAuth, async (req: AuthRequest, res: Respon
   res.json(state)
 })
 
-// POST /api/tournaments/:id/draft/start [ADMIN]
-draftRouter.post('/:id/draft/start', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
+// POST /api/tournaments/:id/draft/start [ADMIN or CREATOR]
+draftRouter.post('/:id/draft/start', requireAuth, async (req: AuthRequest, res: Response) => {
+  if (!await assertCanManage(req, res, req.params.id)) return
   const tournament = await prisma.tournament.findUnique({ where: { id: req.params.id } })
   if (!tournament) return res.status(404).json({ error: 'Tournament not found' })
 
@@ -155,10 +157,11 @@ draftRouter.post('/:id/draft/pick', requireAuth, async (req: AuthRequest, res: R
   res.json(state)
 })
 
-// POST /api/tournaments/:id/draft/setup-and-generate [ADMIN]
+// POST /api/tournaments/:id/draft/setup-and-generate [ADMIN or CREATOR]
 // DRAFT:   Body: { zones?: ZoneConfig[], teams: string[][] }  — teams[i] = player IDs (first = captain)
 // PREMADE: Body: { zones?: ZoneConfig[] }                     — teams auto-built from registrations
-draftRouter.post('/:id/draft/setup-and-generate', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
+draftRouter.post('/:id/draft/setup-and-generate', requireAuth, async (req: AuthRequest, res: Response) => {
+  if (!await assertCanManage(req, res, req.params.id)) return
   const { zones, teams } = req.body as { zones?: ZoneConfig[]; teams?: string[][] }
 
   let tournament = await prisma.tournament.findUnique({ where: { id: req.params.id } })
@@ -318,8 +321,9 @@ draftRouter.post('/:id/draft/setup-and-generate', requireAuth, requireAdmin, asy
   }
 })
 
-// POST /api/tournaments/:id/draft/generate-bracket [ADMIN]
-draftRouter.post('/:id/draft/generate-bracket', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
+// POST /api/tournaments/:id/draft/generate-bracket [ADMIN or CREATOR]
+draftRouter.post('/:id/draft/generate-bracket', requireAuth, async (req: AuthRequest, res: Response) => {
+  if (!await assertCanManage(req, res, req.params.id)) return
   let tournament = await prisma.tournament.findUnique({ where: { id: req.params.id } })
   if (!tournament) return res.status(404).json({ error: 'Tournament not found' })
 

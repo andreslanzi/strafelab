@@ -60,7 +60,7 @@ export function TournamentsPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">Torneos</h1>
         <div className="flex items-center gap-2">
-          {user?.isAdmin && (
+          {(user?.isAdmin || user?.canOrganize) && (
             <Link to="/tournaments/new" className="btn-primary text-sm px-3 py-1.5">
               + Torneo
             </Link>

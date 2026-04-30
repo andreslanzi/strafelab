@@ -8,6 +8,18 @@ import { getSocketServer } from '../socket'
 
 export const tournamentsRouter = Router()
 
+/**
+ * Authorization helper: allows global admin OR the tournament's creator.
+ * Returns true if the request is authorized; otherwise sends a 403/404 and returns false.
+ */
+export async function assertCanManage(req: AuthRequest, res: Response, tournamentId: string): Promise<boolean> {
+  if (req.isAdmin) return true
+  const t = await prisma.tournament.findUnique({ where: { id: tournamentId }, select: { creatorId: true } })
+  if (!t) { res.status(404).json({ error: 'Tournament not found' }); return false }
+  if (t.creatorId !== req.userId) { res.status(403).json({ error: 'Forbidden' }); return false }
+  return true
+}
+
 const PLAYER_SELECT = {
   id: true,
   steamId: true,
@@ -35,7 +47,7 @@ tournamentsRouter.get('/', optionalAuth, async (req: AuthRequest, res: Response)
   const medals = tournamentIds.length
     ? await prisma.medal.findMany({
         where: { tournamentId: { in: tournamentIds } },
-        include: { user: { select: { steamUsername: true, steamAvatar: true } } },
+        include: { user: { select: { steamId: true, steamUsername: true, steamAvatar: true } } },
       })
     : []
 
@@ -102,12 +114,12 @@ tournamentsRouter.get('/:id', optionalAuth, async (req: AuthRequest, res: Respon
   })
 
   // Include winner/runner-up data for completed tournaments
-  let winners: { steamUsername: string; steamAvatar: string | null }[] = []
-  let runnerUp: { steamUsername: string; steamAvatar: string | null }[] = []
+  let winners: { steamId: string; steamUsername: string; steamAvatar: string | null }[] = []
+  let runnerUp: { steamId: string; steamUsername: string; steamAvatar: string | null }[] = []
   if (tournament.status === 'COMPLETED') {
     const medals = await prisma.medal.findMany({
       where: { tournamentId: tournament.id },
-      include: { user: { select: { steamUsername: true, steamAvatar: true } } },
+      include: { user: { select: { steamId: true, steamUsername: true, steamAvatar: true } } },
     })
     winners = medals.filter(m => m.placement === 1).map(m => m.user)
     runnerUp = medals.filter(m => m.placement === 2).map(m => m.user)
@@ -123,8 +135,14 @@ function computeCheckInOpenAt(scheduledStartAt: string | null | undefined, check
   return new Date(start.getTime() - checkInMinutesBefore * 60 * 1000)
 }
 
-// POST /api/tournaments — create [ADMIN]
-tournamentsRouter.post('/', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
+// POST /api/tournaments — create [ADMIN or ORGANIZER]
+tournamentsRouter.post('/', requireAuth, async (req: AuthRequest, res: Response) => {
+  // Global admin can always create; organizers need the canOrganize flag
+  if (!req.isAdmin) {
+    const dbUser = await prisma.user.findUnique({ where: { id: req.userId! }, select: { canOrganize: true } })
+    if (!dbUser?.canOrganize) return res.status(403).json({ error: 'Forbidden' })
+  }
+
   const {
     name, format, type, minPlayers, maxPlayers, coinsWinner, coinsRunnerUp,
     formatGroupStage, formatElimination, formatSemiFinal, formatFinal,
@@ -176,14 +194,16 @@ tournamentsRouter.post('/', requireAuth, requireAdmin, async (req: AuthRequest, 
       checkInMinutesBefore: checkInMinutesBefore ? Number(checkInMinutesBefore) : null,
       checkInOpenAt,
       status: 'UPCOMING',
+      creatorId: req.userId!,
     },
   })
 
   res.status(201).json(tournament)
 })
 
-// PUT /api/tournaments/:id — update [ADMIN]
-tournamentsRouter.put('/:id', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
+// PUT /api/tournaments/:id — update [ADMIN or CREATOR]
+tournamentsRouter.put('/:id', requireAuth, async (req: AuthRequest, res: Response) => {
+  if (!await assertCanManage(req, res, req.params.id)) return
   const tournament = await prisma.tournament.findUnique({ where: { id: req.params.id } })
   if (!tournament) return res.status(404).json({ error: 'Tournament not found' })
 
@@ -207,8 +227,9 @@ tournamentsRouter.put('/:id', requireAuth, requireAdmin, async (req: AuthRequest
   res.json(updated)
 })
 
-// POST /api/tournaments/:id/start — generate bracket for SOLO tournaments [ADMIN]
-tournamentsRouter.post('/:id/start', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
+// POST /api/tournaments/:id/start — generate bracket for SOLO tournaments [ADMIN or CREATOR]
+tournamentsRouter.post('/:id/start', requireAuth, async (req: AuthRequest, res: Response) => {
+  if (!await assertCanManage(req, res, req.params.id)) return
   const tournament = await prisma.tournament.findUnique({ where: { id: req.params.id } })
   if (!tournament) return res.status(404).json({ error: 'Tournament not found' })
   if (tournament.format !== 'SOLO') return res.status(400).json({ error: 'Only SOLO tournaments use this endpoint' })
@@ -348,8 +369,9 @@ tournamentsRouter.delete('/:id/register', requireAuth, async (req: AuthRequest, 
   res.json({ ok: true })
 })
 
-// DELETE /api/tournaments/:id/registrations/:registrationId [ADMIN]
-tournamentsRouter.delete('/:id/registrations/:registrationId', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
+// DELETE /api/tournaments/:id/registrations/:registrationId [ADMIN or CREATOR]
+tournamentsRouter.delete('/:id/registrations/:registrationId', requireAuth, async (req: AuthRequest, res: Response) => {
+  if (!await assertCanManage(req, res, req.params.id)) return
   const registration = await prisma.tournamentRegistration.findUnique({
     where: { id: req.params.registrationId },
   })
@@ -376,8 +398,9 @@ tournamentsRouter.delete('/:id/registrations/:registrationId', requireAuth, requ
   res.json({ ok: true })
 })
 
-// GET /api/tournaments/:id/registrations [ADMIN]
-tournamentsRouter.get('/:id/registrations', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
+// GET /api/tournaments/:id/registrations [ADMIN or CREATOR]
+tournamentsRouter.get('/:id/registrations', requireAuth, async (req: AuthRequest, res: Response) => {
+  if (!await assertCanManage(req, res, req.params.id)) return
   const registrations = await prisma.tournamentRegistration.findMany({
     where: { tournamentId: req.params.id },
     include: { user: { select: { ...PLAYER_SELECT, faceitNickname: true, kd: true, winRate: true } } },
@@ -443,8 +466,9 @@ tournamentsRouter.get('/:id/standings', optionalAuth, async (req: AuthRequest, r
   res.json(standings)
 })
 
-// POST /api/tournaments/:id/close [ADMIN]
-tournamentsRouter.post('/:id/close', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
+// POST /api/tournaments/:id/close [ADMIN or CREATOR]
+tournamentsRouter.post('/:id/close', requireAuth, async (req: AuthRequest, res: Response) => {
+  if (!await assertCanManage(req, res, req.params.id)) return
   const tournament = await prisma.tournament.findUnique({ where: { id: req.params.id } })
   if (!tournament) return res.status(404).json({ error: 'Tournament not found' })
 
@@ -522,8 +546,9 @@ tournamentsRouter.post('/:id/close', requireAuth, requireAdmin, async (req: Auth
   res.json({ ok: true })
 })
 
-// DELETE /api/tournaments/:id [ADMIN]
-tournamentsRouter.delete('/:id', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
+// DELETE /api/tournaments/:id [ADMIN or CREATOR]
+tournamentsRouter.delete('/:id', requireAuth, async (req: AuthRequest, res: Response) => {
+  if (!await assertCanManage(req, res, req.params.id)) return
   const tournament = await prisma.tournament.findUnique({ where: { id: req.params.id } })
   if (!tournament) return res.status(404).json({ error: 'Tournament not found' })
 
@@ -782,8 +807,9 @@ tournamentsRouter.post('/:id/teams/:teamId/verify-faceit', requireAuth, async (r
 
 // ── Check-in ──────────────────────────────────────────────────────────────────
 
-// POST /api/tournaments/:id/bulk-checkin [ADMIN] — testing helper: mark all confirmed registrations as checked-in
-tournamentsRouter.post('/:id/bulk-checkin', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
+// POST /api/tournaments/:id/bulk-checkin [ADMIN or CREATOR] — testing helper: mark all confirmed registrations as checked-in
+tournamentsRouter.post('/:id/bulk-checkin', requireAuth, async (req: AuthRequest, res: Response) => {
+  if (!await assertCanManage(req, res, req.params.id)) return
   const tournament = await prisma.tournament.findUnique({ where: { id: req.params.id } })
   if (!tournament) return res.status(404).json({ error: 'Tournament not found' })
 
@@ -827,14 +853,15 @@ tournamentsRouter.post('/:id/checkin', requireAuth, async (req: AuthRequest, res
   res.json({ ok: true })
 })
 
-// GET /api/tournaments/:id/checkin-status — admin: see who checked in
-tournamentsRouter.get('/:id/checkin-status', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
+// GET /api/tournaments/:id/checkin-status — admin or creator: see who checked in
+tournamentsRouter.get('/:id/checkin-status', requireAuth, async (req: AuthRequest, res: Response) => {
+  if (!await assertCanManage(req, res, req.params.id)) return
   const tournament = await prisma.tournament.findUnique({ where: { id: req.params.id } })
   if (!tournament) return res.status(404).json({ error: 'Torneo no encontrado' })
 
   const registrations = await prisma.tournamentRegistration.findMany({
     where: { tournamentId: req.params.id, status: 'CONFIRMED' },
-    include: { user: { select: { id: true, steamUsername: true, steamAvatar: true, faceitNickname: true } } },
+    include: { user: { select: { id: true, steamId: true, steamUsername: true, steamAvatar: true, faceitNickname: true } } },
     orderBy: [{ checkedIn: 'desc' }, { registeredAt: 'asc' }],
   })
 

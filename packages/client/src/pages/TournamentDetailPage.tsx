@@ -9,6 +9,7 @@ import { SteamLoginButton } from '../components/SteamLoginButton'
 import { FaceitTeamPicker } from '../components/FaceitTeamPicker'
 import { socket } from '../lib/socket'
 import { ConfirmModal } from '../components/ConfirmModal'
+import { UserPopover } from '../components/UserPopover'
 
 const FORMAT_LABELS: Record<string, string> = { BO1: 'BO1', BO3: 'BO3', BO5: 'BO5' }
 
@@ -84,11 +85,12 @@ export function TournamentDetailPage() {
     },
   })
 
-  // Admin check-in status
+  // Admin/organizer check-in status
+  const canManageForCheckin = !!(user?.isAdmin || (user && tournament?.creatorId === user?.id))
   const { data: checkInStatus, refetch: refetchCheckIn } = useQuery({
     queryKey: ['checkin-status', id],
     queryFn: () => api.get(`/tournaments/${id}/checkin-status`).then(r => r.data),
-    enabled: !!user?.isAdmin && !!tournament?.checkInOpenAt,
+    enabled: canManageForCheckin && !!tournament?.checkInOpenAt,
     refetchInterval: 30000,
   })
 
@@ -126,6 +128,8 @@ export function TournamentDetailPage() {
 
   const isPremade = tournament.format === 'PREMADE'
   const isSolo = tournament.format === 'SOLO'
+  // canManage: global admin always can; organizer can only manage their own tournaments
+  const canManage = !!(user?.isAdmin || (user && tournament.creatorId === user.id))
   const isRegistered = !!tournament.myRegistration
   const isWaitlisted = tournament.myRegistration?.status === 'WAITLISTED'
   const isConfirmed = tournament.myRegistration?.status === 'CONFIRMED'
@@ -179,7 +183,7 @@ export function TournamentDetailPage() {
               {isPremade ? 'Configuración de zonas' : 'Sala de Draft'}
             </Link>
           )}
-          {isSolo && tournament.status === 'REGISTRATION_OPEN' && user?.isAdmin && (
+          {isSolo && tournament.status === 'REGISTRATION_OPEN' && canManage && (
             <button
               onClick={() => startSoloMutation.mutate()}
               disabled={startSoloMutation.isPending}
@@ -410,8 +414,8 @@ export function TournamentDetailPage() {
             </p>
           )}
 
-          {/* Admin: check-in status panel */}
-          {user?.isAdmin && checkInStatus && (
+          {/* Admin/organizer: check-in status panel */}
+          {canManage && checkInStatus && (
             <div className="border-t border-slate-700/50 pt-3 space-y-2">
               <div className="flex items-center gap-3 text-xs flex-wrap">
                 <span className="text-green-400 font-semibold">{checkInStatus.checkedInCount} confirmados</span>
@@ -436,10 +440,12 @@ export function TournamentDetailPage() {
                   <p className="text-[10px] text-slate-500 uppercase tracking-wider">Sin check-in:</p>
                   <div className="flex flex-wrap gap-1.5">
                     {checkInStatus.pending.map((r: any) => (
-                      <div key={r.id} className="flex items-center gap-1 text-xs bg-red-900/20 border border-red-800/30 rounded px-2 py-0.5">
-                        {r.user.steamAvatar && <img src={r.user.steamAvatar} className="w-4 h-4 rounded-full" alt="" />}
-                        <span className="text-red-300">{r.user.steamUsername}</span>
-                      </div>
+                      <UserPopover key={r.id} steamId={r.user.steamId} steamUsername={r.user.steamUsername} steamAvatar={r.user.steamAvatar}>
+                        <div className="flex items-center gap-1 text-xs bg-red-900/20 border border-red-800/30 rounded px-2 py-0.5 hover:border-red-700/50 transition-colors">
+                          {r.user.steamAvatar && <img src={r.user.steamAvatar} className="w-4 h-4 rounded-full" alt="" />}
+                          <span className="text-red-300">{r.user.steamUsername}</span>
+                        </div>
+                      </UserPopover>
                     ))}
                   </div>
                 </div>
@@ -464,24 +470,28 @@ export function TournamentDetailPage() {
               <p className="text-xs font-semibold uppercase tracking-widest text-yellow-500/80 mb-1">Campeón</p>
               <div className="flex flex-wrap gap-2">
                 {tournament.winners.map((w: any) => (
-                  <div key={w.steamUsername} className="flex items-center gap-1.5">
-                    {w.steamAvatar && (
-                      <img src={w.steamAvatar} className="w-6 h-6 rounded-full ring-1 ring-yellow-600/40" alt="" />
-                    )}
-                    <span className="text-sm font-semibold text-yellow-300">{w.steamUsername}</span>
-                  </div>
+                  <UserPopover key={w.steamUsername} steamId={w.steamId} steamUsername={w.steamUsername} steamAvatar={w.steamAvatar}>
+                    <div className="flex items-center gap-1.5 hover:opacity-80 transition-opacity">
+                      {w.steamAvatar && (
+                        <img src={w.steamAvatar} className="w-6 h-6 rounded-full ring-1 ring-yellow-600/40" alt="" />
+                      )}
+                      <span className="text-sm font-semibold text-yellow-300">{w.steamUsername}</span>
+                    </div>
+                  </UserPopover>
                 ))}
               </div>
               {tournament.runnerUp?.length > 0 && (
                 <div className="mt-2 flex flex-wrap gap-2">
                   <span className="text-[10px] text-slate-500 uppercase tracking-wider self-center">Subcampeón</span>
                   {tournament.runnerUp.map((u: any) => (
-                    <div key={u.steamUsername} className="flex items-center gap-1">
-                      {u.steamAvatar && (
-                        <img src={u.steamAvatar} className="w-4 h-4 rounded-full opacity-70" alt="" />
-                      )}
-                      <span className="text-xs text-slate-400">{u.steamUsername}</span>
-                    </div>
+                    <UserPopover key={u.steamUsername} steamId={u.steamId} steamUsername={u.steamUsername} steamAvatar={u.steamAvatar}>
+                      <div className="flex items-center gap-1 hover:opacity-80 transition-opacity">
+                        {u.steamAvatar && (
+                          <img src={u.steamAvatar} className="w-4 h-4 rounded-full opacity-70" alt="" />
+                        )}
+                        <span className="text-xs text-slate-400">{u.steamUsername}</span>
+                      </div>
+                    </UserPopover>
                   ))}
                 </div>
               )}
@@ -512,13 +522,13 @@ export function TournamentDetailPage() {
           registrations={tournament.registrations}
           isPremade={isPremade}
           tournamentId={id!}
-          isAdmin={user?.isAdmin ?? false}
+          isAdmin={canManage}
         />
       )}
 
-      {/* Admin panel */}
-      {user?.isAdmin && (
-        <AdminPanel tournamentId={id!} tournament={tournament} />
+      {/* Admin/organizer panel */}
+      {canManage && (
+        <AdminPanel tournamentId={id!} tournament={tournament} isGlobalAdmin={!!user?.isAdmin} />
       )}
 
       {/* Alert modal — check-in removed notification */}
@@ -592,7 +602,7 @@ type RegistrationWithUser = {
   faceitTeamAvatar: string | null
   faceitTeamAvgElo: number | null
   checkedIn: boolean
-  user: { steamUsername: string; faceitLevel: number | null; faceitRanking: number | null; steamAvatar: string | null }
+  user: { steamId: string; steamUsername: string; faceitLevel: number | null; faceitRanking: number | null; steamAvatar: string | null }
 }
 
 function RegisteredPlayersList({ registrations, isPremade, tournamentId, isAdmin }: {
@@ -680,7 +690,11 @@ function PremadeTeamCard({ reg, tournamentId, isAdmin }: { reg: RegistrationWith
       )}
       <div className="flex-1 min-w-0">
         <p className="font-semibold text-slate-100 truncate leading-tight">{reg.faceitTeamName ?? '—'}</p>
-        <p className="text-xs text-slate-500 truncate">cap. {reg.user.steamUsername}</p>
+        <UserPopover steamId={reg.user.steamId} steamUsername={reg.user.steamUsername} steamAvatar={reg.user.steamAvatar}>
+          <span className="text-xs text-slate-500 truncate hover:text-brand-400 transition-colors">
+            cap. {reg.user.steamUsername}
+          </span>
+        </UserPopover>
         {reg.status === 'WAITLISTED' && <p className="text-xs text-yellow-500">Lista de espera</p>}
       </div>
       {reg.faceitTeamAvgElo != null && (
@@ -697,13 +711,19 @@ function PremadeTeamCard({ reg, tournamentId, isAdmin }: { reg: RegistrationWith
 function DraftPlayerCard({ reg, tournamentId, isAdmin }: { reg: RegistrationWithUser; tournamentId: string; isAdmin: boolean }) {
   return (
     <div className="flex items-center gap-3 p-3 rounded-lg bg-slate-800 border border-slate-700">
-      {reg.user.steamAvatar ? (
-        <img src={reg.user.steamAvatar} alt={reg.user.steamUsername} className="w-10 h-10 rounded-full shrink-0" />
-      ) : (
-        <div className="w-10 h-10 rounded-full bg-slate-700 shrink-0" />
-      )}
+      <UserPopover steamId={reg.user.steamId} steamUsername={reg.user.steamUsername} steamAvatar={reg.user.steamAvatar}>
+        {reg.user.steamAvatar ? (
+          <img src={reg.user.steamAvatar} alt={reg.user.steamUsername} className="w-10 h-10 rounded-full shrink-0 hover:ring-2 hover:ring-brand-500 transition-all" />
+        ) : (
+          <div className="w-10 h-10 rounded-full bg-slate-700 shrink-0" />
+        )}
+      </UserPopover>
       <div className="flex-1 min-w-0">
-        <p className="font-medium text-slate-100 truncate">{reg.user.steamUsername}</p>
+        <UserPopover steamId={reg.user.steamId} steamUsername={reg.user.steamUsername} steamAvatar={reg.user.steamAvatar}>
+          <span className="font-medium text-slate-100 truncate block hover:text-brand-400 transition-colors">
+            {reg.user.steamUsername}
+          </span>
+        </UserPopover>
         {reg.status === 'WAITLISTED' && <p className="text-xs text-yellow-500">Lista de espera</p>}
       </div>
       {reg.user.faceitRanking != null && reg.user.faceitRanking <= 1000 ? (
@@ -716,7 +736,7 @@ function DraftPlayerCard({ reg, tournamentId, isAdmin }: { reg: RegistrationWith
   )
 }
 
-function AdminPanel({ tournamentId, tournament }: { tournamentId: string; tournament: any }) {
+function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId: string; tournament: any; isGlobalAdmin: boolean }) {
   const queryClient = useQueryClient()
   const [editOpen, setEditOpen] = useState(false)
   const [showCloseConfirm, setShowCloseConfirm] = useState(false)
@@ -792,7 +812,9 @@ function AdminPanel({ tournamentId, tournament }: { tournamentId: string; tourna
 
   return (
     <div className="card border-brand-700 space-y-3">
-      <h2 className="font-semibold text-brand-400 text-sm uppercase tracking-wider">Panel Admin</h2>
+      <h2 className="font-semibold text-brand-400 text-sm uppercase tracking-wider">
+        {isGlobalAdmin ? 'Panel Admin' : 'Panel Organizador'}
+      </h2>
       <div className="flex flex-wrap gap-2">
         {tournament.status === 'UPCOMING' && (
           <button

@@ -35,6 +35,7 @@ export interface UserProfile {
   adr: number | null
   faceitStats: Record<string, string | number> | null
   coins: number
+  canOrganize: boolean
   primaryRole: PlayerRole | null
   secondaryRole: PlayerRole | null
   tradeUrl: string | null

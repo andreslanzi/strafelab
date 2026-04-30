@@ -57,6 +57,20 @@ usersRouter.get('/:steamId', async (req, res: Response) => {
   res.json(user)
 })
 
+// PATCH /api/users/:id/organizer [ADMIN] — grant or revoke tournament organizer access
+usersRouter.patch('/:id/organizer', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
+  const { canOrganize } = req.body as { canOrganize: boolean }
+  if (typeof canOrganize !== 'boolean') {
+    return res.status(400).json({ error: 'canOrganize must be a boolean' })
+  }
+  const user = await prisma.user.update({
+    where: { id: req.params.id },
+    data: { canOrganize },
+    select: { id: true, steamUsername: true, canOrganize: true },
+  })
+  res.json(user)
+})
+
 // PATCH /api/users/:id/faceit-nickname [ADMIN]
 // Resolves the given nickname via FACEIT API and stores both faceitId + faceitNickname.
 // This ensures the permanent player UUID is also updated, so verification works correctly.

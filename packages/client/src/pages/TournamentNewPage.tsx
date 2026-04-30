@@ -49,7 +49,7 @@ export function TournamentNewPage() {
     onSuccess: (res) => navigate(`/tournaments/${res.data.id}`),
   })
 
-  if (!user?.isAdmin) return <div className="text-slate-400">Acceso denegado.</div>
+  if (!user?.isAdmin && !user?.canOrganize) return <div className="text-slate-400">Acceso denegado.</div>
 
   function set(key: string, value: any) {
     setForm(f => ({ ...f, [key]: value }))
