@@ -495,7 +495,7 @@ function getNextBracketBatchStart(batchStart: number): number {
   return 9999 // 5000+ → championship final
 }
 
-async function tryAdvanceBracket(tournamentId: string, completedMatchOrder: number) {
+export async function tryAdvanceBracket(tournamentId: string, completedMatchOrder: number) {
   const { start, end } = getBracketBatchBounds(completedMatchOrder)
 
   // Fetch all matches in this batch
@@ -586,7 +586,7 @@ async function tryCreateFinal(tournamentId: string) {
   })
 }
 
-async function tryGeneratePlayoffs(tournamentId: string) {
+export async function tryGeneratePlayoffs(tournamentId: string) {
   const groupMatches = await prisma.match.findMany({
     where: { tournamentId, phase: 'GROUP' },
   })

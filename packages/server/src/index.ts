@@ -22,6 +22,7 @@ import { startMatchmakingPollJob } from './jobs/matchmakingPoll'
 import { startMatchmakingQueueJob } from './jobs/matchmakingQueue'
 import { startCheckInPurgeJob } from './jobs/checkInPurge'
 import { startLobbyJob } from './jobs/lobbyJob'
+import { startTournamentPollJob } from './jobs/tournamentPoll'
 
 // Prevent the process from dying on unhandled async errors — log and keep running
 process.on('unhandledRejection', (reason, promise) => {
@@ -109,6 +110,7 @@ startMatchmakingPollJob()
 startMatchmakingQueueJob()
 startCheckInPurgeJob()
 startLobbyJob()
+startTournamentPollJob()
 
 const PORT = process.env.PORT || 3001
 httpServer.listen(PORT, async () => {
