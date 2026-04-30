@@ -782,6 +782,19 @@ tournamentsRouter.post('/:id/teams/:teamId/verify-faceit', requireAuth, async (r
 
 // ── Check-in ──────────────────────────────────────────────────────────────────
 
+// POST /api/tournaments/:id/bulk-checkin [ADMIN] — testing helper: mark all confirmed registrations as checked-in
+tournamentsRouter.post('/:id/bulk-checkin', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
+  const tournament = await prisma.tournament.findUnique({ where: { id: req.params.id } })
+  if (!tournament) return res.status(404).json({ error: 'Tournament not found' })
+
+  const result = await prisma.tournamentRegistration.updateMany({
+    where: { tournamentId: req.params.id, status: 'CONFIRMED', checkedIn: false },
+    data: { checkedIn: true, checkedInAt: new Date() },
+  })
+
+  res.json({ ok: true, updated: result.count })
+})
+
 // POST /api/tournaments/:id/checkin — player confirms attendance
 tournamentsRouter.post('/:id/checkin', requireAuth, async (req: AuthRequest, res: Response) => {
   const tournament = await prisma.tournament.findUnique({ where: { id: req.params.id } })

@@ -75,6 +75,14 @@ export function TournamentDetailPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', id] }),
   })
 
+  const bulkCheckInMutation = useMutation({
+    mutationFn: () => api.post(`/tournaments/${id}/bulk-checkin`, {}),
+    onSuccess: () => {
+      queryClient.refetchQueries({ queryKey: ['tournament', id] })
+      queryClient.refetchQueries({ queryKey: ['checkin-status', id] })
+    },
+  })
+
   // Admin check-in status
   const { data: checkInStatus, refetch: refetchCheckIn } = useQuery({
     queryKey: ['checkin-status', id],
@@ -284,10 +292,23 @@ export function TournamentDetailPage() {
           {/* Admin: check-in status panel */}
           {user?.isAdmin && checkInStatus && (
             <div className="border-t border-slate-700/50 pt-3 space-y-2">
-              <div className="flex items-center gap-3 text-xs">
+              <div className="flex items-center gap-3 text-xs flex-wrap">
                 <span className="text-green-400 font-semibold">{checkInStatus.checkedInCount} confirmados</span>
                 <span className="text-red-400 font-semibold">{checkInStatus.pendingCount} sin check-in</span>
-                <button onClick={() => refetchCheckIn()} className="ml-auto text-slate-500 hover:text-slate-300 text-[10px] underline">Actualizar</button>
+                <button onClick={() => refetchCheckIn()} className="text-slate-500 hover:text-slate-300 text-[10px] underline">Actualizar</button>
+                {checkInStatus.pendingCount > 0 && (
+                  <button
+                    onClick={() => bulkCheckInMutation.mutate()}
+                    disabled={bulkCheckInMutation.isPending}
+                    className="ml-auto flex items-center gap-1 px-2.5 py-1 rounded-md bg-yellow-900/40 border border-yellow-700/50 text-yellow-300 hover:bg-yellow-900/60 transition-colors disabled:opacity-50 text-[10px] font-semibold"
+                    title="Testing: marcar todos como checked-in"
+                  >
+                    🧪 {bulkCheckInMutation.isPending ? 'Forzando...' : `Forzar check-in (${checkInStatus.pendingCount})`}
+                  </button>
+                )}
+                {bulkCheckInMutation.isSuccess && (
+                  <span className="text-[10px] text-green-400">✓ {(bulkCheckInMutation.data as any)?.data?.updated ?? ''} check-ins forzados</span>
+                )}
               </div>
               {checkInStatus.pending.length > 0 && (
                 <div className="space-y-1">
