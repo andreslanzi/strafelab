@@ -33,8 +33,16 @@ export function TournamentNewPage() {
     swissFormatDeciding: 'BO3' as MatchFormat,
   })
 
+  // datetime-local gives "YYYY-MM-DDTHH:mm" with no timezone.
+  // new Date(str) on the client interprets it as LOCAL time → .toISOString() converts to UTC correctly.
+  const toISO = (s: string) => s ? new Date(s).toISOString() : s
+
   const createMutation = useMutation({
-    mutationFn: () => api.post('/tournaments', form),
+    mutationFn: () => api.post('/tournaments', {
+      ...form,
+      registrationDeadline: toISO(form.registrationDeadline),
+      scheduledStartAt: toISO(form.scheduledStartAt),
+    }),
     onSuccess: (res) => navigate(`/tournaments/${res.data.id}`),
   })
 
