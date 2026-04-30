@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { FaCoins } from 'react-icons/fa6'
 import { api } from '../lib/api'
 import { useAuth } from '../hooks/useAuth'
 import { FaceitLevelBadge } from '../components/FaceitBadge'
@@ -203,24 +204,144 @@ export function TournamentDetailPage() {
         </div>
       )}
 
+      {/* Registration — pinned near the top so users can always see / act on it */}
+      {canRegister && user && (
+        <div className="card space-y-3">
+          {isRegistered ? (
+            <div className="flex items-center justify-between">
+              <div>
+                {isWaitlisted ? (
+                  <p className="text-yellow-400 text-sm">Estás en lista de espera</p>
+                ) : (
+                  <>
+                    <p className="text-green-400 text-sm">Inscripto ✓</p>
+                    {isPremade && tournament.myRegistration?.faceitTeamName && (
+                      <p className="text-slate-400 text-xs mt-0.5">
+                        Equipo: {tournament.myRegistration.faceitTeamName}
+                      </p>
+                    )}
+                  </>
+                )}
+              </div>
+              <button
+                onClick={() => unregisterMutation.mutate()}
+                disabled={unregisterMutation.isPending}
+                className="btn-secondary text-sm"
+              >
+                {unregisterMutation.isPending ? '...' : 'Desinscribirse'}
+              </button>
+            </div>
+          ) : isPremade ? (
+            <PremadeRegistration
+              isFull={isFull}
+              faceitTeams={faceitTeams}
+              loadingTeams={loadingTeams}
+              selectedTeamId={selectedTeamId}
+              onSelectTeam={(id, name, avatar) => { setSelectedTeamId(id); setSelectedTeamName(name); setSelectedTeamAvatar(avatar) }}
+              onRegister={() => registerMutation.mutate()}
+              isPending={registerMutation.isPending}
+              error={registerMutation.isError ? (registerMutation.error as any)?.response?.data?.error : null}
+            />
+          ) : (
+            <div className="flex items-center justify-between">
+              <p className="text-slate-300 text-sm">
+                {isFull
+                  ? 'Torneo lleno — podés anotarte a la lista de espera'
+                  : `${tournament.maxPlayers - tournament.confirmedCount} lugar(es) disponible(s)`}
+              </p>
+              <button
+                onClick={() => registerMutation.mutate()}
+                disabled={registerMutation.isPending}
+                className="btn-primary text-sm"
+              >
+                {registerMutation.isPending ? '...' : isFull ? 'Anotarme a espera' : 'Inscribirme'}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {!user && canRegister && (
+        <div className="card text-center">
+          <SteamLoginButton className="btn-primary">
+            Iniciar sesión con Steam para inscribirse
+          </SteamLoginButton>
+        </div>
+      )}
+
       {/* Stats Grid */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        {[
-          {
-            label: isPremade ? 'Equipos' : 'Inscriptos',
-            value: isPremade
+        <div className="card text-center">
+          <div className="text-xl font-bold text-brand-400">
+            {isPremade
               ? `${tournament.confirmedCount}/${tournament.maxPlayers} eq.`
-              : `${tournament.confirmedCount}/${tournament.maxPlayers}`,
-          },
-          { label: 'Lista espera', value: tournament.waitlistedCount || '—' },
-          { label: 'Premio 1°', value: `${tournament.coinsWinner.toLocaleString()} C` },
-          { label: 'Premio 2°', value: `${tournament.coinsRunnerUp.toLocaleString()} C` },
-        ].map(({ label, value }) => (
-          <div key={label} className="card text-center">
-            <div className="text-xl font-bold text-brand-400">{value}</div>
-            <div className="text-xs text-slate-500 mt-0.5">{label}</div>
+              : `${tournament.confirmedCount}/${tournament.maxPlayers}`}
           </div>
-        ))}
+          <div className="text-xs text-slate-500 mt-0.5">{isPremade ? 'Equipos' : 'Inscriptos'}</div>
+        </div>
+        <div className="card text-center">
+          <div className="text-xl font-bold text-brand-400">{tournament.waitlistedCount || '—'}</div>
+          <div className="text-xs text-slate-500 mt-0.5">Lista espera</div>
+        </div>
+        <div className="card text-center">
+          <div className="text-xl font-bold text-brand-400 flex items-center justify-center gap-1.5">
+            {tournament.coinsWinner.toLocaleString()} <FaCoins className="w-4 h-4 text-yellow-400 shrink-0" />
+          </div>
+          <div className="text-xs text-slate-500 mt-0.5">Premio 1°</div>
+        </div>
+        <div className="card text-center">
+          <div className="text-xl font-bold text-brand-400 flex items-center justify-center gap-1.5">
+            {tournament.coinsRunnerUp.toLocaleString()} <FaCoins className="w-4 h-4 text-yellow-400 shrink-0" />
+          </div>
+          <div className="text-xs text-slate-500 mt-0.5">Premio 2°</div>
+        </div>
+      </div>
+
+      {/* Format — visible early so players know what to expect */}
+      <div className="card space-y-3">
+        <h2 className="font-semibold text-slate-200">Formato</h2>
+        <div className="space-y-2 text-sm text-slate-400">
+          {tournament.formatGroupStage && (
+            <div className="flex justify-between">
+              <span>Fase de grupos</span>
+              <span className="text-slate-200">{FORMAT_LABELS[tournament.formatGroupStage]}</span>
+            </div>
+          )}
+          {tournament.formatElimination && (
+            <div className="flex justify-between">
+              <span>Rondas eliminatorias</span>
+              <span className="text-slate-200">{FORMAT_LABELS[tournament.formatElimination]}</span>
+            </div>
+          )}
+          <div className="flex justify-between">
+            <span>Semifinales</span>
+            <span className="text-slate-200">{FORMAT_LABELS[tournament.formatSemiFinal]}</span>
+          </div>
+          <div className="flex justify-between">
+            <span>Final</span>
+            <span className="text-slate-200">{FORMAT_LABELS[tournament.formatFinal]}</span>
+          </div>
+          {tournament.registrationDeadline && (
+            <div className="flex justify-between pt-1 border-t border-slate-700">
+              <span>Cierre de inscripción</span>
+              <span className="text-slate-200">
+                {new Date(tournament.registrationDeadline).toLocaleString('es-AR', {
+                  dateStyle: 'medium', timeStyle: 'short',
+                })}
+              </span>
+            </div>
+          )}
+          {tournament.scheduledStartAt && (
+            <div className="flex justify-between pt-1 border-t border-slate-700">
+              <span>Inicio programado</span>
+              <span className="text-slate-200">
+                {new Date(tournament.scheduledStartAt).toLocaleString('es-AR', {
+                  dateStyle: 'medium', timeStyle: 'short',
+                })}
+              </span>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Trophy showcase */}
@@ -393,118 +514,6 @@ export function TournamentDetailPage() {
           tournamentId={id!}
           isAdmin={user?.isAdmin ?? false}
         />
-      )}
-
-      {/* Format */}
-      <div className="card space-y-3">
-        <h2 className="font-semibold text-slate-200">Formato</h2>
-        <div className="space-y-2 text-sm text-slate-400">
-          {tournament.formatGroupStage && (
-            <div className="flex justify-between">
-              <span>Fase de grupos</span>
-              <span className="text-slate-200">{FORMAT_LABELS[tournament.formatGroupStage]}</span>
-            </div>
-          )}
-          {tournament.formatElimination && (
-            <div className="flex justify-between">
-              <span>Rondas eliminatorias</span>
-              <span className="text-slate-200">{FORMAT_LABELS[tournament.formatElimination]}</span>
-            </div>
-          )}
-          <div className="flex justify-between">
-            <span>Semifinales</span>
-            <span className="text-slate-200">{FORMAT_LABELS[tournament.formatSemiFinal]}</span>
-          </div>
-          <div className="flex justify-between">
-            <span>Final</span>
-            <span className="text-slate-200">{FORMAT_LABELS[tournament.formatFinal]}</span>
-          </div>
-          {tournament.registrationDeadline && (
-            <div className="flex justify-between pt-1 border-t border-slate-700">
-              <span>Cierre de inscripción</span>
-              <span className="text-slate-200">
-                {new Date(tournament.registrationDeadline).toLocaleString('es-AR', {
-                  dateStyle: 'medium', timeStyle: 'short',
-                })}
-              </span>
-            </div>
-          )}
-          {tournament.scheduledStartAt && (
-            <div className="flex justify-between pt-1 border-t border-slate-700">
-              <span>Inicio programado</span>
-              <span className="text-slate-200">
-                {new Date(tournament.scheduledStartAt).toLocaleString('es-AR', {
-                  dateStyle: 'medium', timeStyle: 'short',
-                })}
-              </span>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Registration */}
-      {canRegister && user && (
-        <div className="card space-y-3">
-          {isRegistered ? (
-            <div className="flex items-center justify-between">
-              <div>
-                {isWaitlisted ? (
-                  <p className="text-yellow-400 text-sm">Estás en lista de espera</p>
-                ) : (
-                  <>
-                    <p className="text-green-400 text-sm">Inscripto</p>
-                    {isPremade && tournament.myRegistration?.faceitTeamName && (
-                      <p className="text-slate-400 text-xs mt-0.5">
-                        Equipo: {tournament.myRegistration.faceitTeamName}
-                      </p>
-                    )}
-                  </>
-                )}
-              </div>
-              <button
-                onClick={() => unregisterMutation.mutate()}
-                disabled={unregisterMutation.isPending}
-                className="btn-secondary text-sm"
-              >
-                {unregisterMutation.isPending ? '...' : 'Desinscribirse'}
-              </button>
-            </div>
-          ) : isPremade ? (
-            <PremadeRegistration
-              isFull={isFull}
-              faceitTeams={faceitTeams}
-              loadingTeams={loadingTeams}
-              selectedTeamId={selectedTeamId}
-              onSelectTeam={(id, name, avatar) => { setSelectedTeamId(id); setSelectedTeamName(name); setSelectedTeamAvatar(avatar) }}
-              onRegister={() => registerMutation.mutate()}
-              isPending={registerMutation.isPending}
-              error={registerMutation.isError ? (registerMutation.error as any)?.response?.data?.error : null}
-            />
-          ) : (
-            <div className="flex items-center justify-between">
-              <p className="text-slate-300 text-sm">
-                {isFull
-                  ? 'Torneo lleno — podés anotarte a la lista de espera'
-                  : `${tournament.maxPlayers - tournament.confirmedCount} lugar(es) disponible(s)`}
-              </p>
-              <button
-                onClick={() => registerMutation.mutate()}
-                disabled={registerMutation.isPending}
-                className="btn-primary text-sm"
-              >
-                {registerMutation.isPending ? '...' : isFull ? 'Anotarme a espera' : 'Inscribirme'}
-              </button>
-            </div>
-          )}
-        </div>
-      )}
-
-      {!user && canRegister && (
-        <div className="card text-center">
-          <SteamLoginButton className="btn-primary">
-            Iniciar sesión con Steam para inscribirse
-          </SteamLoginButton>
-        </div>
       )}
 
       {/* Admin panel */}
