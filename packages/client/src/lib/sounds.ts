@@ -113,6 +113,17 @@ export const sounds = {
     note(330, t + 0.22, 0.28, 0.32, 'sine')
   },
 
+  /** Bell chime — check-in window opened for a tournament */
+  checkIn() {
+    if (isSoundMuted()) return
+    const ac = getCtx(); if (!ac) return
+    const t = ac.currentTime
+    note(1047, t,        0.18, 0.30, 'sine')
+    note(1319, t + 0.20, 0.16, 0.28, 'sine')
+    note(1568, t + 0.38, 0.28, 0.38, 'sine')
+    note(1319, t + 0.62, 0.20, 0.22, 'sine')
+  },
+
   /** Two dull descending tones — match or lobby cancelled */
   cancelled() {
     if (isSoundMuted()) return

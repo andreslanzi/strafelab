@@ -12,6 +12,7 @@ import axios from 'axios'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
 import { socket } from '../lib/socket'
+import { sounds } from '../lib/sounds'
 
 function SunIcon() {
   return (
@@ -70,6 +71,65 @@ function HamburgerIcon({ open }: { open: boolean }) {
         </>
       )}
     </svg>
+  )
+}
+
+// ─── Check-in Toast ───────────────────────────────────────────────────────────
+// Fixed overlay that appears (from any page) when a tournament check-in opens.
+
+type CheckInNotif = { tournamentId: string; tournamentName: string }
+
+function CheckInToast() {
+  const [toasts, setToasts] = useState<CheckInNotif[]>([])
+
+  useEffect(() => {
+    const handler = (data: CheckInNotif) => {
+      setToasts(prev => prev.some(t => t.tournamentId === data.tournamentId) ? prev : [...prev, data])
+      sounds.checkIn()
+      // Auto-dismiss after 60 s
+      setTimeout(() => {
+        setToasts(prev => prev.filter(t => t.tournamentId !== data.tournamentId))
+      }, 60_000)
+    }
+    socket.on('tournament:checkin_open', handler)
+    return () => { socket.off('tournament:checkin_open', handler) }
+  }, [])
+
+  if (toasts.length === 0) return null
+
+  return (
+    <div className="fixed top-16 right-4 z-[200] flex flex-col gap-2 pointer-events-none">
+      {toasts.map(t => (
+        <div
+          key={t.tournamentId}
+          className="pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl border border-green-500/50 bg-slate-900/95 shadow-xl backdrop-blur-sm animate-in slide-in-from-right-4 duration-300 min-w-[300px] max-w-sm"
+        >
+          {/* Bell icon */}
+          <div className="shrink-0 w-9 h-9 rounded-full bg-green-500/15 border border-green-500/30 flex items-center justify-center text-lg">
+            🔔
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-xs font-bold uppercase tracking-widest text-green-400">Check-in abierto</p>
+            <p className="text-sm text-white font-semibold truncate">{t.tournamentName}</p>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <Link
+              to={`/tournaments/${t.tournamentId}`}
+              onClick={() => setToasts(prev => prev.filter(x => x.tournamentId !== t.tournamentId))}
+              className="px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wide bg-green-500 hover:bg-green-400 text-white transition-colors"
+            >
+              Check-in
+            </Link>
+            <button
+              onClick={() => setToasts(prev => prev.filter(x => x.tournamentId !== t.tournamentId))}
+              className="w-6 h-6 flex items-center justify-center text-slate-500 hover:text-slate-300 transition-colors"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+      ))}
+    </div>
   )
 }
 
@@ -219,6 +279,7 @@ export function Layout() {
   return (
     <div className="min-h-screen flex flex-col">
       {user && !user.primaryRole && <RoleOnboardingModal />}
+      {user && <CheckInToast />}
 
       <header className="border-b border-gray-200 dark:border-slate-800/80 bg-white dark:bg-slate-950 sticky top-0 z-50">
         <div className="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between">

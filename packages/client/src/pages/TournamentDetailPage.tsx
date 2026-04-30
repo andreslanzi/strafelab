@@ -64,7 +64,7 @@ export function TournamentDetailPage() {
 
   const checkInMutation = useMutation({
     mutationFn: () => api.post(`/tournaments/${id}/checkin`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', id] }),
+    onSuccess: () => queryClient.refetchQueries({ queryKey: ['tournament', id] }),
   })
 
   const startSoloMutation = useMutation({
@@ -238,9 +238,9 @@ export function TournamentDetailPage() {
                 <button
                   onClick={() => checkInMutation.mutate()}
                   disabled={checkInMutation.isPending}
-                  className="btn-primary text-sm disabled:opacity-50"
+                  className="px-5 py-2 rounded-lg text-sm font-bold uppercase tracking-wide bg-green-600 hover:bg-green-500 text-white transition-colors disabled:opacity-50"
                 >
-                  {checkInMutation.isPending ? 'Confirmando...' : 'Confirmar asistencia'}
+                  {checkInMutation.isPending ? 'Confirmando...' : 'Check-in ✓'}
                 </button>
               )
             )}

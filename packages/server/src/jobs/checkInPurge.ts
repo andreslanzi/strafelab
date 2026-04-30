@@ -2,14 +2,49 @@ import cron from 'node-cron'
 import { prisma } from '../lib/prisma'
 import { getSocketServer } from '../socket'
 
+// Track tournaments already notified this process lifetime to avoid duplicate events
+const notifiedCheckInOpen = new Set<string>()
+
 /**
- * Runs every minute. When a tournament's scheduledStartAt is reached and it has
- * a check-in phase configured, removes all CONFIRMED registrations that never
- * checked in and notifies the affected players via socket.
+ * Runs every minute.
+ * 1. Emits tournament:checkin_open to registered players when the check-in window just opened.
+ * 2. Removes CONFIRMED registrations that missed check-in when scheduledStartAt is reached.
  */
 export async function runCheckInPurge(): Promise<void> {
   const now = new Date()
 
+  const io = getSocketServer()
+
+  // ── 1. Notify players when check-in window just opened ──────────────────────
+  const openingNow = await prisma.tournament.findMany({
+    where: {
+      status: 'REGISTRATION_OPEN',
+      checkInOpenAt: {
+        lte: now,
+        gte: new Date(now.getTime() - 65_000), // within last 65 s (one cron cycle + buffer)
+      },
+    },
+    include: {
+      registrations: {
+        where: { status: 'CONFIRMED' },
+        select: { userId: true },
+      },
+    },
+  })
+
+  for (const t of openingNow) {
+    if (notifiedCheckInOpen.has(t.id)) continue
+    notifiedCheckInOpen.add(t.id)
+    console.log(`[CheckIn] Check-in opened for "${t.name}" — notifying ${t.registrations.length} players`)
+    for (const reg of t.registrations) {
+      io.to(`matchmaking:${reg.userId}`).emit('tournament:checkin_open', {
+        tournamentId: t.id,
+        tournamentName: t.name,
+      })
+    }
+  }
+
+  // ── 2. Purge players who missed check-in when scheduledStartAt is reached ───
   // Find REGISTRATION_OPEN tournaments with check-in enabled whose start time has passed
   const tournaments = await prisma.tournament.findMany({
     where: {
@@ -26,8 +61,6 @@ export async function runCheckInPurge(): Promise<void> {
   })
 
   if (tournaments.length === 0) return
-
-  const io = getSocketServer()
 
   for (const tournament of tournaments) {
     const toRemove = tournament.registrations

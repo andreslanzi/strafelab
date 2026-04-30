@@ -62,6 +62,7 @@ export interface ServerToClientEvents {
   'matchmaking:dispute': (data: { matchId: string }) => void
   // Tournament check-in
   'tournament:checkin_removed': (data: { tournamentId: string; tournamentName: string; reason: string }) => void
+  'tournament:checkin_open': (data: { tournamentId: string; tournamentName: string }) => void
   // Lobby events
   'lobby:update': (data: { lobby: LobbyPublic }) => void
   'lobby:cancelled': (data: { lobbyId: string; reason: string }) => void
