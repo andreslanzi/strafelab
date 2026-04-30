@@ -210,14 +210,24 @@ tournamentsRouter.post('/:id/start', requireAuth, requireAdmin, async (req: Auth
   if (tournament.format !== 'SOLO') return res.status(400).json({ error: 'Only SOLO tournaments use this endpoint' })
   if (tournament.status !== 'REGISTRATION_OPEN') return res.status(400).json({ error: 'Tournament must be in REGISTRATION_OPEN status' })
 
+  const hasCheckIn = !!tournament.checkInMinutesBefore
+
   const registrations = await prisma.tournamentRegistration.findMany({
-    where: { tournamentId: tournament.id, status: 'CONFIRMED' },
+    where: {
+      tournamentId: tournament.id,
+      status: 'CONFIRMED',
+      // If check-in is configured, only include players who completed it
+      ...(hasCheckIn ? { checkedIn: true } : {}),
+    },
     include: { user: { select: { id: true, faceitElo: true, faceitNickname: true, steamUsername: true } } },
     orderBy: { registeredAt: 'asc' },
   })
 
   if (registrations.length < 2) {
-    return res.status(400).json({ error: 'Need at least 2 confirmed players to generate a bracket' })
+    const reason = hasCheckIn
+      ? 'Need at least 2 players who completed check-in'
+      : 'Need at least 2 confirmed players to generate a bracket'
+    return res.status(400).json({ error: reason })
   }
 
   // Seed by faceitElo DESC (highest ELO = seed 1); ties broken by registration order
