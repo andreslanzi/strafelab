@@ -64,7 +64,10 @@ export function TournamentDetailPage() {
 
   const checkInMutation = useMutation({
     mutationFn: () => api.post(`/tournaments/${id}/checkin`),
-    onSuccess: () => queryClient.refetchQueries({ queryKey: ['tournament', id] }),
+    onSuccess: () => {
+      queryClient.refetchQueries({ queryKey: ['tournament', id] })
+      queryClient.refetchQueries({ queryKey: ['checkin-status', id] })
+    },
   })
 
   const startSoloMutation = useMutation({
