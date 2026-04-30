@@ -181,6 +181,16 @@ export function ProfilePage() {
               )}
             </div>
           )}
+
+          {/* Organizer badge — visible to everyone when canOrganize is true */}
+          {profile.canOrganize && (
+            <div className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-brand-500/10 border border-brand-500/30 text-brand-300">
+              <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z"/>
+              </svg>
+              Organizador de Torneos
+            </div>
+          )}
         </div>
         <div className="text-right">
           <div className="text-2xl font-bold text-yellow-400">{profile.coins.toLocaleString()}</div>
