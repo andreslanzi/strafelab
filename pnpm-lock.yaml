@@ -53,9 +53,24 @@ importers:
       '@tanstack/react-query':
         specifier: ^5.45.1
         version: 5.90.21(react@18.3.1)
+      '@types/react':
+        specifier: ^18.3.3
+        version: 18.3.28
+      '@types/react-dom':
+        specifier: ^18.3.0
+        version: 18.3.7(@types/react@18.3.28)
+      '@vitejs/plugin-react':
+        specifier: ^4.3.1
+        version: 4.7.0(vite@5.4.21(@types/node@20.19.37)(terser@5.46.0))
+      autoprefixer:
+        specifier: ^10.4.19
+        version: 10.4.27(postcss@8.5.8)
       axios:
         specifier: ^1.7.2
         version: 1.13.6
+      postcss:
+        specifier: ^8.4.39
+        version: 8.5.8
       react:
         specifier: ^18.3.1
         version: 18.3.1
@@ -71,25 +86,6 @@ importers:
       socket.io-client:
         specifier: ^4.7.5
         version: 4.8.3
-      zustand:
-        specifier: ^4.5.4
-        version: 4.5.7(@types/react@18.3.28)(react@18.3.1)
-    devDependencies:
-      '@types/react':
-        specifier: ^18.3.3
-        version: 18.3.28
-      '@types/react-dom':
-        specifier: ^18.3.0
-        version: 18.3.7(@types/react@18.3.28)
-      '@vitejs/plugin-react':
-        specifier: ^4.3.1
-        version: 4.7.0(vite@5.4.21(@types/node@20.19.37)(terser@5.46.0))
-      autoprefixer:
-        specifier: ^10.4.19
-        version: 10.4.27(postcss@8.5.8)
-      postcss:
-        specifier: ^8.4.39
-        version: 8.5.8
       tailwindcss:
         specifier: ^3.4.4
         version: 3.4.19(tsx@4.21.0)
@@ -102,6 +98,9 @@ importers:
       vite-plugin-pwa:
         specifier: ^0.20.1
         version: 0.20.5(vite@5.4.21(@types/node@20.19.37)(terser@5.46.0))(workbox-build@7.4.0(@types/babel__core@7.20.5))(workbox-window@7.4.0)
+      zustand:
+        specifier: ^4.5.4
+        version: 4.5.7(@types/react@18.3.28)(react@18.3.1)
 
   packages/server:
     dependencies:
