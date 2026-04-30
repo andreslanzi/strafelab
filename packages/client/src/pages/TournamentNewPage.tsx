@@ -7,9 +7,14 @@ import type { MatchFormat, TournamentFormat, TournamentType } from '@drxft/share
 
 const FORMAT_OPTIONS: MatchFormat[] = ['BO1', 'BO3', 'BO5']
 
+type FormErrors = Partial<Record<string, string>>
+
 export function TournamentNewPage() {
   const { user } = useAuth()
   const navigate = useNavigate()
+
+  const [submitted, setSubmitted] = useState(false)
+  const [errors, setErrors] = useState<FormErrors>({})
 
   const [form, setForm] = useState({
     name: '',
@@ -54,10 +59,34 @@ export function TournamentNewPage() {
     onSuccess: (res) => navigate(`/tournaments/${res.data.id}`),
   })
 
+  function validate(): FormErrors {
+    const e: FormErrors = {}
+    if (!form.name.trim()) e.name = 'El nombre del torneo es obligatorio.'
+    if (form.maxPlayers < form.minPlayers) e.maxPlayers = `El máximo debe ser ≥ al mínimo (${form.minPlayers}).`
+    if (isPaid) {
+      if (form.entryFee < 1000 || form.entryFee > 50000)
+        e.entryFee = 'El fee debe estar entre 1,000 y 50,000 coins.'
+      if (pctSum !== 90)
+        e.pcts = `Los porcentajes suman ${pctSum}% — deben sumar exactamente 90%.`
+    }
+    if (form.checkInMinutesBefore > 0 && !form.scheduledStartAt)
+      e.scheduledStartAt = 'Definí una fecha de inicio para activar el check-in.'
+    return e
+  }
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    setSubmitted(true)
+    const errs = validate()
+    setErrors(errs)
+    if (Object.keys(errs).length === 0) createMutation.mutate()
+  }
+
   if (!user?.isAdmin && !user?.canOrganize) return <div className="text-slate-400">Acceso denegado.</div>
 
   function set(key: string, value: any) {
     setForm(f => ({ ...f, [key]: value }))
+    if (submitted) setErrors(prev => ({ ...prev, [key]: undefined }))
   }
 
   function handleFormatChange(newFormat: TournamentFormat) {
@@ -113,16 +142,21 @@ export function TournamentNewPage() {
       <h1 className="text-2xl font-bold">Crear Torneo</h1>
 
       <form
-        onSubmit={e => { e.preventDefault(); createMutation.mutate() }}
+        onSubmit={handleSubmit}
+        noValidate
         className="space-y-4"
       >
-        <Field label="Nombre del torneo">
-          <input className="input" value={form.name} onChange={e => set('name', e.target.value)} required />
+        <Field label="Nombre del torneo" error={errors.name}>
+          <input
+            className={`input ${errors.name ? 'border-red-500 focus:ring-red-500' : ''}`}
+            value={form.name}
+            onChange={e => set('name', e.target.value)}
+            placeholder="Ej: DRxFT Open #1"
+          />
         </Field>
 
         <Field label="Banner del torneo (URL)">
           <input
-            type="url"
             className="input"
             placeholder="https://... imagen ancha para el encabezado"
             value={form.bannerImageUrl}
@@ -164,7 +198,6 @@ export function TournamentNewPage() {
 
         <Field label="Imagen del trofeo (URL)">
           <input
-            type="url"
             className="input"
             placeholder="https://... (.png, .jpg, .webp)"
             value={form.trophyImageUrl}
@@ -222,17 +255,19 @@ export function TournamentNewPage() {
             <input type="number" className="input" value={form.minPlayers} min={2}
               onChange={e => set('minPlayers', +e.target.value)} />
           </Field>
-          <Field label={`Máx. ${playerLabel}`}>
-            <input type="number" className="input" value={form.maxPlayers} min={form.minPlayers}
+          <Field label={`Máx. ${playerLabel}`} error={errors.maxPlayers}>
+            <input type="number"
+              className={`input ${errors.maxPlayers ? 'border-red-500 focus:ring-red-500' : ''}`}
+              value={form.maxPlayers} min={form.minPlayers}
               onChange={e => set('maxPlayers', +e.target.value)} />
           </Field>
         </div>
 
         {/* ── Fee de entrada ── */}
-        <Field label="Fee de entrada (coins)">
+        <Field label="Fee de entrada (coins)" error={errors.entryFee}>
           <input
             type="number"
-            className="input"
+            className={`input ${errors.entryFee ? 'border-red-500 focus:ring-red-500' : ''}`}
             value={form.entryFee}
             min={0}
             max={50000}
@@ -240,9 +275,6 @@ export function TournamentNewPage() {
             onChange={e => set('entryFee', +e.target.value)}
             placeholder="0 = torneo gratis"
           />
-          {form.entryFee > 0 && (form.entryFee < 1000 || form.entryFee > 50000) && (
-            <p className="text-xs text-red-400 mt-1">El fee debe estar entre 1,000 y 50,000 coins.</p>
-          )}
           <p className="text-xs text-slate-500 mt-1">
             {isPaid
               ? 'Los jugadores pagarán este fee al inscribirse. El prize pool se arma con los fondos recaudados.'
@@ -316,8 +348,11 @@ export function TournamentNewPage() {
                 </div>
               ))}
             </div>
-            {pctSum !== 90 && (
-              <p className="text-xs text-red-400">Los porcentajes deben sumar exactamente 90%.</p>
+            {errors.pcts && (
+              <p className="text-xs text-red-400">{errors.pcts}</p>
+            )}
+            {!errors.pcts && pctSum !== 90 && (
+              <p className="text-xs text-amber-400">Los porcentajes suman {pctSum}% — deben sumar exactamente 90%.</p>
             )}
           </div>
         )}
@@ -331,10 +366,10 @@ export function TournamentNewPage() {
           />
         </Field>
 
-        <Field label="Fecha y hora de inicio (opcional)">
+        <Field label="Fecha y hora de inicio (opcional)" error={errors.scheduledStartAt}>
           <input
             type="datetime-local"
-            className="input"
+            className={`input ${errors.scheduledStartAt ? 'border-red-500 focus:ring-red-500' : ''}`}
             value={form.scheduledStartAt}
             onChange={e => set('scheduledStartAt', e.target.value)}
           />
@@ -357,9 +392,6 @@ export function TournamentNewPage() {
             <p className="text-xs text-yellow-400 mt-1">
               ⏰ Check-in abre el {new Date(new Date(form.scheduledStartAt).getTime() - form.checkInMinutesBefore * 60000).toLocaleString('es-AR')}
             </p>
-          )}
-          {form.checkInMinutesBefore > 0 && !form.scheduledStartAt && (
-            <p className="text-xs text-red-400 mt-1">⚠ Definí una fecha de inicio para activar el check-in.</p>
           )}
         </Field>
 
@@ -448,11 +480,19 @@ export function TournamentNewPage() {
   )
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({ label, error, children }: { label: string; error?: string; children: React.ReactNode }) {
   return (
     <div className="space-y-1">
       <label className="label">{label}</label>
       {children}
+      {error && (
+        <p className="text-xs text-red-400 flex items-center gap-1 mt-0.5">
+          <svg className="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+          </svg>
+          {error}
+        </p>
+      )}
     </div>
   )
 }
