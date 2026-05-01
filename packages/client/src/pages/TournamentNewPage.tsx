@@ -23,10 +23,42 @@ const STEP_META = [
 ]
 
 // ── Format picker data ────────────────────────────────────────────────────────
-const FORMAT_CARDS: { value: TournamentFormat; label: string; desc: string; icon: string }[] = [
-  { value: 'DRAFT',   label: 'Draft',   desc: 'Snake draft 5v5', icon: '🐍' },
-  { value: 'PREMADE', label: 'Premade', desc: 'Equipos armados',  icon: '🛡️' },
-  { value: 'SOLO',    label: '1v1 Solo',desc: 'Duelos 1 a 1',    icon: '⚔️' },
+const FORMAT_CARDS: {
+  value: TournamentFormat
+  tag: string
+  label: string
+  headline: string
+  features: string[]
+  image: string
+  accentColor: string
+}[] = [
+  {
+    value: 'DRAFT',
+    tag: '5 VS 5',
+    label: 'Draft',
+    headline: 'Snake draft — armá tu equipo',
+    features: ['Capitanes eligen', 'Equipos balanceados', 'BO1 · BO3'],
+    image: '/team-photo-1.jpg',
+    accentColor: 'from-brand-900/80',
+  },
+  {
+    value: 'PREMADE',
+    tag: 'EQUIPO VS EQUIPO',
+    label: 'Premade',
+    headline: 'Tu squad contra el mundo',
+    features: ['Equipos armados', 'BO1 · BO3 · BO5', 'Stats de equipo'],
+    image: '/team-photo-4.jpg',
+    accentColor: 'from-purple-900/80',
+  },
+  {
+    value: 'SOLO',
+    tag: '1 VS 1',
+    label: '1v1 Solo',
+    headline: 'El duelo definitivo',
+    features: ['Sin aliados', 'Ranking individual', 'Elim. directa'],
+    image: '/images/roles/entry.jpg',
+    accentColor: 'from-red-900/80',
+  },
 ]
 
 export function TournamentNewPage() {
@@ -188,6 +220,9 @@ export function TournamentNewPage() {
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
+    // Guard: Enter key on inputs in steps 1-3 bubbles up to form submit.
+    // Only actually submit when the user is on the final step.
+    if (step !== TOTAL_STEPS) { handleNext(); return }
     const errs = validateStep(4)
     setErrors(errs)
     if (Object.keys(errs).length > 0) { scrollToFirstError(errs); return }
@@ -225,7 +260,7 @@ export function TournamentNewPage() {
             </Field>
 
             <Field label="Formato de juego">
-              <div className="grid grid-cols-3 gap-2">
+              <div className="flex flex-col gap-2">
                 {FORMAT_CARDS.map(opt => {
                   const isSelected = form.format === opt.value
                   return (
@@ -233,20 +268,59 @@ export function TournamentNewPage() {
                       key={opt.value}
                       type="button"
                       onClick={() => handleFormatChange(opt.value)}
-                      className={`rounded-xl border-2 p-3.5 text-center transition-all duration-200 ${
+                      className={`relative overflow-hidden rounded-xl border-2 text-left transition-all duration-200 h-24 w-full ${
                         isSelected
-                          ? 'border-brand-500 bg-brand-500/10 shadow-[0_0_16px_rgba(0,180,255,0.15)]'
-                          : 'border-slate-700/60 bg-slate-800/40 hover:border-slate-500 hover:bg-slate-800'
+                          ? 'border-brand-500 shadow-[0_0_20px_rgba(0,180,255,0.25)]'
+                          : 'border-slate-700/60 hover:border-slate-500'
                       }`}
                     >
-                      <div className="text-2xl mb-2">{opt.icon}</div>
-                      <p className={`text-sm font-bold ${isSelected ? 'text-brand-300' : 'text-slate-200'}`}>
-                        {opt.label}
-                      </p>
-                      <p className="text-[10px] text-slate-500 mt-0.5 leading-tight">{opt.desc}</p>
-                      {isSelected && (
-                        <div className="mt-2 w-1.5 h-1.5 rounded-full bg-brand-400 mx-auto" />
-                      )}
+                      {/* Background image */}
+                      <div
+                        className="absolute inset-0 bg-cover bg-center transition-transform duration-500"
+                        style={{ backgroundImage: `url(${opt.image})` }}
+                      />
+                      {/* Gradient overlays — left accent + overall dark */}
+                      <div className={`absolute inset-0 bg-gradient-to-r ${opt.accentColor} via-slate-900/60 to-slate-900/30`} />
+                      <div className="absolute inset-0 bg-gradient-to-r from-slate-900/70 via-slate-900/40 to-transparent" />
+
+                      {/* Selection dot */}
+                      <div className={`absolute top-2 right-3 w-4 h-4 rounded-full border-2 flex items-center justify-center z-10 transition-all ${
+                        isSelected ? 'border-brand-400 bg-brand-500' : 'border-white/40 bg-black/20'
+                      }`}>
+                        {isSelected && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
+                      </div>
+
+                      {/* Content — horizontal layout */}
+                      <div className="absolute inset-0 z-10 flex items-center px-4 gap-4">
+                        {/* Left: tag + title + headline */}
+                        <div className="flex-1 min-w-0">
+                          <span className={`text-[9px] font-bold uppercase tracking-widest px-1.5 py-0.5 rounded border inline-block mb-1 ${
+                            isSelected
+                              ? 'bg-brand-500/30 border-brand-400/60 text-brand-200'
+                              : 'bg-black/30 border-white/30 text-white/80'
+                          }`}>
+                            {opt.tag}
+                          </span>
+                          <p
+                            className={`text-base font-bold uppercase leading-tight tracking-wide ${isSelected ? 'text-brand-200' : 'text-white'}`}
+                            style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif', textShadow: '0 1px 4px rgba(0,0,0,0.9)' }}
+                          >
+                            {opt.label}
+                          </p>
+                          <p className="text-[11px] font-medium text-white/75 leading-tight mt-0.5" style={{ textShadow: '0 1px 3px rgba(0,0,0,0.9)' }}>
+                            {opt.headline}
+                          </p>
+                        </div>
+                        {/* Right: feature pills */}
+                        <div className="flex flex-col gap-1 shrink-0">
+                          {opt.features.map(f => (
+                            <span key={f} className="flex items-center gap-1.5 text-[10px] font-medium text-white/70">
+                              <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${isSelected ? 'bg-brand-400' : 'bg-white/50'}`} />
+                              {f}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
                     </button>
                   )
                 })}
@@ -264,10 +338,36 @@ export function TournamentNewPage() {
               }
             </Field>
 
-            {isSwiss && (
-              <div className="flex gap-2.5 px-3 py-2.5 rounded-lg bg-slate-800/60 border border-slate-700/60 text-xs text-slate-400">
-                <span className="shrink-0 mt-0.5">ℹ️</span>
-                <span>Equipos con igual récord W:L se enfrentan cada ronda. N victorias = avanzás, N derrotas = eliminado.</span>
+            {/* Bracket type explainer */}
+            {!isSolo && (
+              <div className="rounded-lg border border-slate-700/50 bg-slate-800/40 overflow-hidden">
+                {form.type === 'GROUP_STAGE' && (
+                  <div className="flex gap-3 px-3.5 py-3 text-xs text-slate-400">
+                    <span className="text-lg shrink-0">🏟️</span>
+                    <div className="space-y-0.5">
+                      <p className="font-semibold text-slate-200">Fase de grupos + Playoff</p>
+                      <p>Los equipos se dividen en grupos y juegan todos contra todos. Los clasificados avanzan a una llave de eliminación directa. Ideal para torneos grandes (≥ 8 equipos).</p>
+                    </div>
+                  </div>
+                )}
+                {form.type === 'DIRECT_ELIMINATION' && (
+                  <div className="flex gap-3 px-3.5 py-3 text-xs text-slate-400">
+                    <span className="text-lg shrink-0">⚡</span>
+                    <div className="space-y-0.5">
+                      <p className="font-semibold text-slate-200">Eliminación directa</p>
+                      <p>Bracket clásico. Perdés un partido y quedás afuera. Rápido e intenso — recomendado para 8 a 16 participantes.</p>
+                    </div>
+                  </div>
+                )}
+                {form.type === 'SWISS' && (
+                  <div className="flex gap-3 px-3.5 py-3 text-xs text-slate-400">
+                    <span className="text-lg shrink-0">🔄</span>
+                    <div className="space-y-0.5">
+                      <p className="font-semibold text-slate-200">Swiss System</p>
+                      <p>Todos juegan el mismo número de rondas. Los que tienen igual récord W:L se enfrentan entre sí. N victorias = avanzás al playoff, N derrotas = eliminado. Ideal para comunidades donde todos quieren jugar más de una vez.</p>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
