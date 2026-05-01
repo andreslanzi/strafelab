@@ -238,7 +238,7 @@ tournamentsRouter.post('/', requireAuth, async (req: AuthRequest, res: Response)
         data: {
           userId: req.userId!,
           type: 'TOURNAMENT_ESCROW_HOLD',
-          amount: escrowAmount,
+          amount: -escrowAmount,   // negative = deduction from wallet
           balance: updatedUser.coins,
           description: `Prize pool en escrow — ${name}`,
           tournamentId: t.id,
@@ -369,15 +369,9 @@ tournamentsRouter.post('/:id/register', requireAuth, async (req: AuthRequest, re
     }
   }
 
-  const confirmedCount = await prisma.tournamentRegistration.count({
-    where: { tournamentId: req.params.id, status: 'CONFIRMED' },
-  })
-
-  // maxPlayers representa max equipos en torneos premade
-  const regStatus = confirmedCount < tournament.maxPlayers ? 'CONFIRMED' : 'WAITLISTED'
   const isPaid = tournament.entryFee > 0
 
-  // Check balance for paid tournaments
+  // Pre-flight balance check (fast path — avoids entering the transaction unnecessarily)
   if (isPaid) {
     const player = await prisma.user.findUnique({ where: { id: req.userId! }, select: { coins: true } })
     if ((player?.coins ?? 0) < tournament.entryFee) {
@@ -385,42 +379,67 @@ tournamentsRouter.post('/:id/register', requireAuth, async (req: AuthRequest, re
     }
   }
 
-  const registration = await prisma.$transaction(async (tx) => {
-    if (isPaid) {
-      const updatedPlayer = await tx.user.update({
-        where: { id: req.userId! },
-        data: { coins: { decrement: tournament.entryFee } },
-        select: { coins: true },
+  // Use a tagged error to bubble client-visible messages out of the transaction
+  class ClientError extends Error { constructor(public clientMessage: string) { super(clientMessage) } }
+
+  let registration: Awaited<ReturnType<typeof prisma.tournamentRegistration.findUniqueOrThrow>>
+  try {
+    registration = await prisma.$transaction(async (tx) => {
+      // Re-check confirmed count INSIDE the transaction to prevent race conditions
+      // where two concurrent requests both read the same count before either writes.
+      const confirmedCount = await tx.tournamentRegistration.count({
+        where: { tournamentId: req.params.id, status: 'CONFIRMED' },
       })
-      await tx.coinTransaction.create({
+      const isFull = confirmedCount >= tournament.maxPlayers
+
+      // Paid tournaments never go to waitlist — the entry fee must only be charged
+      // when a confirmed spot is guaranteed.
+      if (isFull && isPaid) {
+        throw new ClientError('El torneo está completo. No quedan lugares disponibles.')
+      }
+
+      const regStatus = isFull ? 'WAITLISTED' : 'CONFIRMED'
+
+      if (isPaid) {
+        // Only reached when regStatus === 'CONFIRMED' (guarded above)
+        const updatedPlayer = await tx.user.update({
+          where: { id: req.userId! },
+          data: { coins: { decrement: tournament.entryFee } },
+          select: { coins: true },
+        })
+        await tx.coinTransaction.create({
+          data: {
+            userId: req.userId!,
+            type: 'TOURNAMENT_ENTRY_FEE',
+            amount: -tournament.entryFee,   // negative = deduction
+            balance: updatedPlayer.coins,
+            description: `Fee de entrada — ${tournament.name}`,
+            tournamentId: tournament.id,
+          },
+        })
+        await tx.tournament.update({
+          where: { id: tournament.id },
+          data: { prizePool: { increment: tournament.entryFee } },
+        })
+      }
+
+      return tx.tournamentRegistration.create({
         data: {
           userId: req.userId!,
-          type: 'TOURNAMENT_ENTRY_FEE',
-          amount: tournament.entryFee,
-          balance: updatedPlayer.coins,
-          description: `Fee de entrada — ${tournament.name}`,
-          tournamentId: tournament.id,
+          tournamentId: req.params.id,
+          status: regStatus,
+          faceitTeamId: faceitTeamId ?? null,
+          faceitTeamName: faceitTeamName ?? null,
+          faceitTeamAvatar: faceitTeamAvatar ?? null,
+          faceitTeamAvgElo,
         },
+        include: { user: { select: PLAYER_SELECT } },
       })
-      await tx.tournament.update({
-        where: { id: tournament.id },
-        data: { prizePool: { increment: tournament.entryFee } },
-      })
-    }
-
-    return tx.tournamentRegistration.create({
-      data: {
-        userId: req.userId!,
-        tournamentId: req.params.id,
-        status: regStatus,
-        faceitTeamId: faceitTeamId ?? null,
-        faceitTeamName: faceitTeamName ?? null,
-        faceitTeamAvatar: faceitTeamAvatar ?? null,
-        faceitTeamAvgElo,
-      },
-      include: { user: { select: PLAYER_SELECT } },
     })
-  })
+  } catch (err) {
+    if (err instanceof ClientError) return res.status(400).json({ error: err.clientMessage })
+    throw err
+  }
 
   res.status(201).json(registration)
 })

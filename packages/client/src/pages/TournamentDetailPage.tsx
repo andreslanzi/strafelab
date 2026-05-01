@@ -36,6 +36,9 @@ export function TournamentDetailPage() {
   // Alert modal (check-in removed notification)
   const [alertModal, setAlertModal] = useState<{ open: boolean; message: string }>({ open: false, message: '' })
 
+  // Live clock so check-in window opens/closes automatically without requiring a page reload
+  const [now, setNow] = useState(() => new Date())
+
   const { data: tournament, isLoading } = useQuery({
     queryKey: ['tournament', id],
     queryFn: () => api.get(`/tournaments/${id}`).then(r => r.data),
@@ -123,6 +126,12 @@ export function TournamentDetailPage() {
     return () => { socket.off('tournament:closed', handleClosed) }
   }, [id, user, queryClient])
 
+  // Tick every 30s so check-in window state updates automatically
+  useEffect(() => {
+    const interval = setInterval(() => setNow(new Date()), 30_000)
+    return () => clearInterval(interval)
+  }, [])
+
   if (isLoading) return <div className="animate-pulse card h-64" />
   if (!tournament) return <div className="text-slate-400">Torneo no encontrado.</div>
 
@@ -134,10 +143,10 @@ export function TournamentDetailPage() {
   const isWaitlisted = tournament.myRegistration?.status === 'WAITLISTED'
   const isConfirmed = tournament.myRegistration?.status === 'CONFIRMED'
   const isFull = tournament.confirmedCount >= tournament.maxPlayers
+  const isPaid = tournament.entryFee > 0
   const canRegister = tournament.status === 'UPCOMING' || tournament.status === 'REGISTRATION_OPEN'
 
-  // Check-in state
-  const now = new Date()
+  // Check-in state — `now` is a reactive state that ticks every 30s (see useEffect above)
   const checkInOpenAt = tournament.checkInOpenAt ? new Date(tournament.checkInOpenAt) : null
   const scheduledStartAt = tournament.scheduledStartAt ? new Date(tournament.scheduledStartAt) : null
   const isCheckInWindowOpen = !!(checkInOpenAt && scheduledStartAt && now >= checkInOpenAt && now < scheduledStartAt)
@@ -227,13 +236,20 @@ export function TournamentDetailPage() {
                   </>
                 )}
               </div>
-              <button
-                onClick={() => unregisterMutation.mutate()}
-                disabled={unregisterMutation.isPending}
-                className="btn-secondary text-sm"
-              >
-                {unregisterMutation.isPending ? '...' : 'Desinscribirse'}
-              </button>
+              <div className="flex flex-col items-end gap-1">
+                <button
+                  onClick={() => unregisterMutation.mutate()}
+                  disabled={unregisterMutation.isPending}
+                  className="btn-secondary text-sm"
+                >
+                  {unregisterMutation.isPending ? '...' : 'Desinscribirse'}
+                </button>
+                {unregisterMutation.isError && (
+                  <p className="text-xs text-red-400 text-right max-w-[220px]">
+                    {(unregisterMutation.error as any)?.response?.data?.error ?? 'No se pudo desinscribir. Intentá de nuevo.'}
+                  </p>
+                )}
+              </div>
             </div>
           ) : isPremade ? (
             <PremadeRegistration
@@ -248,7 +264,7 @@ export function TournamentDetailPage() {
             />
           ) : (
             <div className="space-y-2">
-              {tournament.entryFee > 0 && (
+              {isPaid && (
                 <div className="flex items-start gap-2 px-3 py-2 rounded-lg bg-yellow-500/10 border border-yellow-500/30 text-xs text-yellow-300">
                   <FaCoins className="w-3.5 h-3.5 shrink-0 mt-0.5 text-yellow-400" />
                   <span>
@@ -257,20 +273,33 @@ export function TournamentDetailPage() {
                   </span>
                 </div>
               )}
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-3">
                 <p className="text-slate-300 text-sm">
-                  {isFull
-                    ? 'Torneo lleno — podés anotarte a la lista de espera'
-                    : `${tournament.maxPlayers - tournament.confirmedCount} lugar(es) disponible(s)`}
+                  {isFull && isPaid
+                    ? 'Torneo completo — sin cupos disponibles'
+                    : isFull
+                      ? 'Torneo lleno — podés anotarte a la lista de espera'
+                      : `${tournament.maxPlayers - tournament.confirmedCount} lugar(es) disponible(s)`}
                 </p>
                 <button
                   onClick={() => registerMutation.mutate()}
-                  disabled={registerMutation.isPending}
-                  className="btn-primary text-sm"
+                  disabled={registerMutation.isPending || (isFull && isPaid)}
+                  className="btn-primary text-sm shrink-0"
                 >
-                  {registerMutation.isPending ? '...' : isFull ? 'Anotarme a espera' : tournament.entryFee > 0 ? `Inscribirme · ${tournament.entryFee.toLocaleString()} 🪙` : 'Inscribirme'}
+                  {registerMutation.isPending
+                    ? '...'
+                    : isFull
+                      ? (isPaid ? 'Sin cupos' : 'Anotarme a espera')
+                      : isPaid
+                        ? `Inscribirme · ${tournament.entryFee.toLocaleString()} 🪙`
+                        : 'Inscribirme'}
                 </button>
               </div>
+              {registerMutation.isError && (
+                <p className="text-xs text-red-400 flex items-center gap-1">
+                  ⚠ {(registerMutation.error as any)?.response?.data?.error ?? 'Error al inscribirse. Intentá de nuevo.'}
+                </p>
+              )}
             </div>
           )}
         </div>

@@ -112,6 +112,63 @@ startCheckInPurgeJob()
 startLobbyJob()
 startTournamentPollJob()
 
+/**
+ * On startup, cancel any matches that were left in WAITING_ACCEPT state from a
+ * previous server instance (crash, deploy restart, Railway cycling).
+ * Players in those matches have already paid but their setTimeout accept-timer
+ * is gone — they would be stuck unable to re-queue. We refund and cancel.
+ */
+async function cleanupStuckMatches() {
+  const stuck = await prisma.match.findMany({
+    where: { status: 'WAITING_ACCEPT' },
+    include: { participants: { select: { userId: true } } },
+  })
+  if (stuck.length === 0) return
+
+  console.log(`[startup:cleanup] ${stuck.length} match(es) stuck in WAITING_ACCEPT — cancelling & refunding`)
+
+  for (const match of stuck) {
+    try {
+      await prisma.$transaction(async (tx) => {
+        for (const { userId } of match.participants) {
+          // Find the original MATCH_ENTRY tx to know the exact amount to refund
+          const entryTx = await tx.coinTransaction.findFirst({
+            where: { matchId: match.id, userId, type: 'MATCH_ENTRY' },
+            orderBy: { createdAt: 'desc' },
+          })
+          const refundAmount = entryTx ? Math.abs(entryTx.amount) : 1000 // fallback
+
+          const u = await tx.user.update({
+            where: { id: userId },
+            data: { coins: { increment: refundAmount } },
+            select: { coins: true },
+          })
+          await tx.coinTransaction.create({
+            data: {
+              userId,
+              type: 'MATCH_REFUND',
+              amount: refundAmount,
+              balance: u.coins,
+              description: 'Reembolso — partida cancelada por reinicio del servidor',
+              matchId: match.id,
+            },
+          })
+        }
+
+        await tx.match.update({ where: { id: match.id }, data: { status: 'CANCELLED' } })
+
+        // Remove any lingering queue entries so these players can re-join matchmaking
+        await tx.queueEntry.deleteMany({
+          where: { userId: { in: match.participants.map(p => p.userId) } },
+        })
+      })
+      console.log(`[startup:cleanup] Cancelled match ${match.id}, refunded ${match.participants.length} player(s)`)
+    } catch (err) {
+      console.error(`[startup:cleanup] Failed to cleanup match ${match.id}:`, err)
+    }
+  }
+}
+
 const PORT = process.env.PORT || 3001
 httpServer.listen(PORT, async () => {
   console.log(`Server running on port ${PORT}`)
@@ -128,6 +185,7 @@ httpServer.listen(PORT, async () => {
   try {
     await prisma.$connect()
     console.log('✅ Database connection OK')
+    await cleanupStuckMatches()
   } catch (err: any) {
     console.error('❌ Database connection FAILED:', err?.message ?? err)
   }

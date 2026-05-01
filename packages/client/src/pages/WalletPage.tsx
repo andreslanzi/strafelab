@@ -17,6 +17,13 @@ type TxType =
   | 'PAYMENT'
   | 'MARKETPLACE_PURCHASE'
   | 'MARKETPLACE_REFUND'
+  | 'TOURNAMENT_ESCROW_HOLD'
+  | 'TOURNAMENT_ESCROW_RELEASE'
+  | 'TOURNAMENT_ENTRY_FEE'
+  | 'TOURNAMENT_ENTRY_REFUND'
+  | 'TOURNAMENT_PRIZE_CHAMPION'
+  | 'TOURNAMENT_PRIZE_RUNNER_UP'
+  | 'TOURNAMENT_PRIZE_CREATOR'
 
 interface CoinTx {
   id: string
@@ -25,6 +32,7 @@ interface CoinTx {
   balance: number
   description: string
   matchId: string | null
+  tournamentId: string | null
   createdAt: string
   match?: { faceitMatchId: string | null; mode: string | null } | null
 }
@@ -36,13 +44,26 @@ const TX_CONFIG: Record<TxType, { label: string; icon: string; color: string; bg
   MATCH_ENTRY:           { label: 'Entrada',        icon: '🎮', color: 'text-blue-600 dark:text-blue-400',     bg: 'bg-blue-50 dark:bg-blue-900/20',     border: 'border-blue-200 dark:border-blue-800/40' },
   MATCH_REFUND:          { label: 'Reembolso',      icon: '↩️', color: 'text-sky-600 dark:text-sky-400',       bg: 'bg-sky-50 dark:bg-sky-900/20',       border: 'border-sky-200 dark:border-sky-800/40' },
   MATCH_ABANDON_PENALTY: { label: 'Abandono',       icon: '🚪', color: 'text-orange-600 dark:text-orange-400', bg: 'bg-orange-50 dark:bg-orange-900/20', border: 'border-orange-200 dark:border-orange-800/40' },
-  ADMIN_ADJUSTMENT:      { label: 'Ajuste',         icon: '⚙️', color: 'text-gray-500 dark:text-slate-400',    bg: 'bg-gray-50 dark:bg-slate-800/40',    border: 'border-gray-200 dark:border-slate-700' },
-  PAYMENT:               { label: 'Compra',         icon: '💳', color: 'text-brand-600 dark:text-brand-400',   bg: 'bg-brand-50 dark:bg-brand-900/20',   border: 'border-brand-200 dark:border-brand-800/40' },
-  MARKETPLACE_PURCHASE:  { label: 'Marketplace',    icon: '🛒', color: 'text-purple-600 dark:text-purple-400', bg: 'bg-purple-50 dark:bg-purple-900/20', border: 'border-purple-200 dark:border-purple-800/40' },
-  MARKETPLACE_REFUND:    { label: 'Dev. Marketplace', icon: '↩️', color: 'text-purple-500 dark:text-purple-400', bg: 'bg-purple-50 dark:bg-purple-900/20', border: 'border-purple-200 dark:border-purple-800/40' },
+  ADMIN_ADJUSTMENT:         { label: 'Ajuste',            icon: '⚙️', color: 'text-gray-500 dark:text-slate-400',    bg: 'bg-gray-50 dark:bg-slate-800/40',    border: 'border-gray-200 dark:border-slate-700' },
+  PAYMENT:                  { label: 'Compra',            icon: '💳', color: 'text-brand-600 dark:text-brand-400',   bg: 'bg-brand-50 dark:bg-brand-900/20',   border: 'border-brand-200 dark:border-brand-800/40' },
+  MARKETPLACE_PURCHASE:     { label: 'Marketplace',       icon: '🛒', color: 'text-purple-600 dark:text-purple-400', bg: 'bg-purple-50 dark:bg-purple-900/20', border: 'border-purple-200 dark:border-purple-800/40' },
+  MARKETPLACE_REFUND:       { label: 'Dev. Marketplace',  icon: '↩️', color: 'text-purple-500 dark:text-purple-400', bg: 'bg-purple-50 dark:bg-purple-900/20', border: 'border-purple-200 dark:border-purple-800/40' },
+  // ── Tournament ──────────────────────────────────────────────────────────────
+  TOURNAMENT_ESCROW_HOLD:   { label: 'Escrow torneo',     icon: '🔒', color: 'text-orange-600 dark:text-orange-400', bg: 'bg-orange-50 dark:bg-orange-900/20', border: 'border-orange-200 dark:border-orange-800/40' },
+  TOURNAMENT_ESCROW_RELEASE:{ label: 'Escrow devuelto',   icon: '🔓', color: 'text-sky-600 dark:text-sky-400',      bg: 'bg-sky-50 dark:bg-sky-900/20',       border: 'border-sky-200 dark:border-sky-800/40' },
+  TOURNAMENT_ENTRY_FEE:     { label: 'Entrada torneo',    icon: '🏟️', color: 'text-red-600 dark:text-red-400',      bg: 'bg-red-50 dark:bg-red-900/20',       border: 'border-red-200 dark:border-red-800/40' },
+  TOURNAMENT_ENTRY_REFUND:  { label: 'Dev. torneo',       icon: '↩️', color: 'text-sky-600 dark:text-sky-400',      bg: 'bg-sky-50 dark:bg-sky-900/20',       border: 'border-sky-200 dark:border-sky-800/40' },
+  TOURNAMENT_PRIZE_CHAMPION:{ label: 'Premio campeón',    icon: '🏆', color: 'text-yellow-600 dark:text-yellow-400',bg: 'bg-yellow-50 dark:bg-yellow-900/20', border: 'border-yellow-200 dark:border-yellow-800/40' },
+  TOURNAMENT_PRIZE_RUNNER_UP:{ label: 'Premio subcampeón',icon: '🥈', color: 'text-slate-600 dark:text-slate-300',  bg: 'bg-slate-50 dark:bg-slate-800/40',   border: 'border-slate-200 dark:border-slate-700' },
+  TOURNAMENT_PRIZE_CREATOR: { label: 'Comisión torneo',   icon: '🎯', color: 'text-brand-600 dark:text-brand-400',  bg: 'bg-brand-50 dark:bg-brand-900/20',   border: 'border-brand-200 dark:border-brand-800/40' },
 }
 
 const MATCH_TYPES: TxType[] = ['MATCH_WIN', 'MATCH_ENTRY', 'MATCH_REFUND', 'MATCH_ABANDON_PENALTY']
+const TOURNAMENT_TYPES: TxType[] = [
+  'TOURNAMENT_ESCROW_HOLD', 'TOURNAMENT_ESCROW_RELEASE',
+  'TOURNAMENT_ENTRY_FEE', 'TOURNAMENT_ENTRY_REFUND',
+  'TOURNAMENT_PRIZE_CHAMPION', 'TOURNAMENT_PRIZE_RUNNER_UP', 'TOURNAMENT_PRIZE_CREATOR',
+]
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -188,11 +209,12 @@ function TxCard({ tx }: { tx: CoinTx }) {
 
 // ── Filters ───────────────────────────────────────────────────────────────────
 
-type Filter = 'all' | 'matches' | 'payments' | 'marketplace'
+type Filter = 'all' | 'matches' | 'tournaments' | 'payments' | 'marketplace'
 
 const FILTERS: { key: Filter; label: string }[] = [
   { key: 'all',         label: 'Todo' },
   { key: 'matches',     label: 'Partidas' },
+  { key: 'tournaments', label: 'Torneos' },
   { key: 'payments',    label: 'Compras' },
   { key: 'marketplace', label: 'Marketplace' },
 ]
@@ -200,6 +222,7 @@ const FILTERS: { key: Filter; label: string }[] = [
 function applyFilter(txs: CoinTx[], f: Filter): CoinTx[] {
   if (f === 'all')         return txs
   if (f === 'matches')     return txs.filter(tx => MATCH_TYPES.includes(tx.type))
+  if (f === 'tournaments') return txs.filter(tx => TOURNAMENT_TYPES.includes(tx.type))
   if (f === 'payments')    return txs.filter(tx => tx.type === 'PAYMENT')
   if (f === 'marketplace') return txs.filter(tx => tx.type === 'MARKETPLACE_PURCHASE' || tx.type === 'MARKETPLACE_REFUND')
   return txs
