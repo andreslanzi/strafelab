@@ -199,9 +199,11 @@ async function main() {
   }
 
   const n = nArg ?? tournament.minPlayers
+  const isPaid = tournament.entryFee > 0
 
   console.log(`\n📋 Torneo: "${tournament.name}" (${tournament.id})`)
   console.log(`   Status: ${tournament.status} | Min: ${tournament.minPlayers} | Max: ${tournament.maxPlayers} jugadores`)
+  console.log(`   Entry fee: ${isPaid ? `${tournament.entryFee.toLocaleString()} coins` : 'Gratis'}`)
   console.log(`   Creando: ${n} jugadores seed\n`)
 
   // ── Abrir registro si está UPCOMING ───────────────────────────────────────
@@ -215,14 +217,16 @@ async function main() {
 
   // ── Crear o reusar jugadores falsos ───────────────────────────────────────
   const toCreate = Math.min(n, tournament.maxPlayers)
-  console.log(`Creando/actualizando ${toCreate} jugadores seed...`)
+  // For paid tournaments give each player plenty of coins to cover the fee
+  const startingCoins = isPaid ? tournament.entryFee * 3 : 0
+  console.log(`Creando/actualizando ${toCreate} jugadores seed${isPaid ? ` (${startingCoins.toLocaleString()} coins cada uno)` : ''}...`)
 
   const players = []
   for (let i = 1; i <= toCreate; i++) {
-    const data = fakePlayer(i)
+    const data = { ...fakePlayer(i), coins: startingCoins }
     const user = await prisma.user.upsert({
       where: { steamId: data.steamId },
-      update: {},          // si ya existe no lo pisamos
+      update: isPaid ? { coins: startingCoins } : {}, // top up coins if paid
       create: data,
     })
     players.push(user)
@@ -236,28 +240,71 @@ async function main() {
     select: { userId: true },
   })
   const alreadyIds = new Set(alreadyRegistered.map(r => r.userId))
-
   const toRegister = players.filter(p => !alreadyIds.has(p.id))
+
   if (toRegister.length > 0) {
-    await prisma.tournamentRegistration.createMany({
-      data: toRegister.map(p => ({
-        userId: p.id,
-        tournamentId: tournament.id,
-        status: 'CONFIRMED',
-      })),
-      skipDuplicates: true,
-    })
+    if (isPaid) {
+      // Paid tournament: deduct entry fee per player and grow prizePool, same as the real registration flow
+      console.log(`Cobrando ${tournament.entryFee.toLocaleString()} coins de entrada a ${toRegister.length} jugadores...`)
+      for (const player of toRegister) {
+        await prisma.$transaction(async (tx) => {
+          const updatedUser = await tx.user.update({
+            where: { id: player.id },
+            data: { coins: { decrement: tournament.entryFee } },
+            select: { coins: true },
+          })
+          await tx.coinTransaction.create({
+            data: {
+              userId: player.id,
+              type: 'TOURNAMENT_ENTRY_FEE',
+              amount: -tournament.entryFee,
+              balance: updatedUser.coins,
+              description: `Fee de entrada — ${tournament.name} [seed]`,
+              tournamentId: tournament.id,
+            },
+          })
+          await tx.tournamentRegistration.create({
+            data: { userId: player.id, tournamentId: tournament.id, status: 'CONFIRMED' },
+          })
+          await tx.tournament.update({
+            where: { id: tournament.id },
+            data: { prizePool: { increment: tournament.entryFee } },
+          })
+        })
+        process.stdout.write(`  💰 ${player.steamUsername}\r`)
+      }
+      console.log()
+    } else {
+      // Free tournament: bulk insert
+      await prisma.tournamentRegistration.createMany({
+        data: toRegister.map(p => ({
+          userId: p.id,
+          tournamentId: tournament.id,
+          status: 'CONFIRMED',
+        })),
+        skipDuplicates: true,
+      })
+    }
   }
 
   const totalRegistered = alreadyIds.size + toRegister.length
+  const updatedTournament = await prisma.tournament.findUnique({
+    where: { id: tournament.id },
+    select: { prizePool: true },
+  })
   console.log(`✓ ${toRegister.length} nuevas registraciones (${totalRegistered} total en el torneo)`)
+  if (isPaid) {
+    console.log(`💰 Prize pool acumulado: ${(updatedTournament?.prizePool ?? 0).toLocaleString()} coins`)
+  }
 
   // ── Resumen ────────────────────────────────────────────────────────────────
   console.log(`
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
   Torneo listo para testear:
-  ID:     ${tournament.id}
-  URL:    http://localhost:5173/tournaments/${tournament.id}
+  ID:        ${tournament.id}
+  URL:       http://localhost:5173/tournaments/${tournament.id}
+  Fee:       ${isPaid ? `${tournament.entryFee.toLocaleString()} coins` : 'Gratis'}
+  Prize pool: ${(updatedTournament?.prizePool ?? 0).toLocaleString()} coins
 
   Próximos pasos:
   1. Abrí la URL arriba (logueado como admin)
