@@ -342,30 +342,21 @@ export function TournamentNewPage() {
             {!isSolo && (
               <div className="rounded-lg border border-slate-700/50 bg-slate-800/40 overflow-hidden">
                 {form.type === 'GROUP_STAGE' && (
-                  <div className="flex gap-3 px-3.5 py-3 text-xs text-slate-400">
-                    <span className="text-lg shrink-0">🏟️</span>
-                    <div className="space-y-0.5">
-                      <p className="font-semibold text-slate-200">Fase de grupos + Playoff</p>
-                      <p>Los equipos se dividen en grupos y juegan todos contra todos. Los clasificados avanzan a una llave de eliminación directa. Ideal para torneos grandes (≥ 8 equipos).</p>
-                    </div>
+                  <div className="px-3.5 py-3 text-xs text-slate-400 space-y-0.5">
+                    <p className="font-semibold text-slate-200">Fase de grupos + Playoff</p>
+                    <p>Los equipos se dividen en grupos y juegan todos contra todos. Los clasificados avanzan a una llave de eliminación directa. Ideal para torneos grandes (≥ 8 equipos).</p>
                   </div>
                 )}
                 {form.type === 'DIRECT_ELIMINATION' && (
-                  <div className="flex gap-3 px-3.5 py-3 text-xs text-slate-400">
-                    <span className="text-lg shrink-0">⚡</span>
-                    <div className="space-y-0.5">
-                      <p className="font-semibold text-slate-200">Eliminación directa</p>
-                      <p>Bracket clásico. Perdés un partido y quedás afuera. Rápido e intenso — recomendado para 8 a 16 participantes.</p>
-                    </div>
+                  <div className="px-3.5 py-3 text-xs text-slate-400 space-y-0.5">
+                    <p className="font-semibold text-slate-200">Eliminación directa</p>
+                    <p>Bracket clásico. Perdés un partido y quedás afuera. Rápido e intenso — recomendado para 8 a 16 participantes.</p>
                   </div>
                 )}
                 {form.type === 'SWISS' && (
-                  <div className="flex gap-3 px-3.5 py-3 text-xs text-slate-400">
-                    <span className="text-lg shrink-0">🔄</span>
-                    <div className="space-y-0.5">
-                      <p className="font-semibold text-slate-200">Swiss System</p>
-                      <p>Todos juegan el mismo número de rondas. Los que tienen igual récord W:L se enfrentan entre sí. N victorias = avanzás al playoff, N derrotas = eliminado. Ideal para comunidades donde todos quieren jugar más de una vez.</p>
-                    </div>
+                  <div className="px-3.5 py-3 text-xs text-slate-400 space-y-0.5">
+                    <p className="font-semibold text-slate-200">Swiss System</p>
+                    <p>Todos juegan el mismo número de rondas. Los que tienen igual récord W:L se enfrentan entre sí. N victorias = avanzás al playoff, N derrotas = eliminado. Ideal para comunidades donde todos quieren jugar más de una vez.</p>
                   </div>
                 )}
               </div>
