@@ -7,6 +7,7 @@ import { SteamLoginButton } from '../components/SteamLoginButton'
 import type { MarketplaceItem, MarketplaceOrder, ItemCategory, OrderStatus } from '@drxft/shared'
 import { ITEM_CATEGORY_LABELS, ORDER_STATUS_LABELS } from '@drxft/shared'
 import { ConfirmModal } from '../components/ConfirmModal'
+import { NumberInput } from '../components/NumberInput'
 
 // ── Icons ─────────────────────────────────────────────────────────────────────
 
@@ -323,11 +324,11 @@ function AdminPanel() {
             </div>
             <div className="space-y-1">
               <label className="label text-xs">Precio (coins) *</label>
-              <input type="number" className="input text-sm" value={itemForm.priceCoins} onChange={e => setItemForm(f => ({ ...f, priceCoins: Number(e.target.value) }))} min={1} />
+              <NumberInput value={itemForm.priceCoins} min={1} step={100} onChange={v => setItemForm(f => ({ ...f, priceCoins: Number(v) }))} />
             </div>
             <div className="space-y-1">
               <label className="label text-xs">Stock *</label>
-              <input type="number" className="input text-sm" value={itemForm.stock} onChange={e => setItemForm(f => ({ ...f, stock: Number(e.target.value) }))} min={0} />
+              <NumberInput value={itemForm.stock} min={0} onChange={v => setItemForm(f => ({ ...f, stock: Number(v) }))} />
             </div>
             <div className="space-y-1">
               <label className="label text-xs">URL de imagen</label>
@@ -371,11 +372,11 @@ function AdminPanel() {
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="label text-xs">Precio (coins)</label>
-                  <input type="number" className="input text-sm" value={editForm.priceCoins ?? ''} onChange={e => setEditForm(f => ({ ...f, priceCoins: Number(e.target.value) }))} min={1} />
+                  <NumberInput value={editForm.priceCoins ?? ''} min={1} step={100} onChange={v => setEditForm(f => ({ ...f, priceCoins: Number(v) }))} />
                 </div>
                 <div className="space-y-1">
                   <label className="label text-xs">Stock</label>
-                  <input type="number" className="input text-sm" value={editForm.stock ?? ''} onChange={e => setEditForm(f => ({ ...f, stock: Number(e.target.value) }))} min={0} />
+                  <NumberInput value={editForm.stock ?? ''} min={0} onChange={v => setEditForm(f => ({ ...f, stock: Number(v) }))} />
                 </div>
               </div>
               <div className="space-y-1">

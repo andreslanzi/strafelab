@@ -10,6 +10,7 @@ import { FaceitTeamPicker } from '../components/FaceitTeamPicker'
 import { socket } from '../lib/socket'
 import { ConfirmModal } from '../components/ConfirmModal'
 import { UserPopover } from '../components/UserPopover'
+import { NumberInput } from '../components/NumberInput'
 
 const FORMAT_LABELS: Record<string, string> = { BO1: 'BO1', BO3: 'BO3', BO5: 'BO5' }
 
@@ -1065,12 +1066,10 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
               <label className="block text-xs text-zinc-400 mb-1">
                 {isPremade ? 'Mín. equipos' : 'Mín. jugadores'}
               </label>
-              <input
-                type="number"
-                className="input w-full text-sm"
+              <NumberInput
                 value={editForm.minPlayers}
-                onChange={e => setEditForm(f => ({ ...f, minPlayers: Number(e.target.value) }))}
                 min={2}
+                onChange={v => setEditForm(f => ({ ...f, minPlayers: Number(v) }))}
               />
             </div>
 
@@ -1079,36 +1078,32 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
               <label className="block text-xs text-zinc-400 mb-1">
                 {isPremade ? 'Máx. equipos' : 'Máx. jugadores'}
               </label>
-              <input
-                type="number"
-                className="input w-full text-sm"
+              <NumberInput
                 value={editForm.maxPlayers}
-                onChange={e => setEditForm(f => ({ ...f, maxPlayers: Number(e.target.value) }))}
                 min={2}
+                onChange={v => setEditForm(f => ({ ...f, maxPlayers: Number(v) }))}
               />
             </div>
 
             {/* Coins winner */}
             <div>
               <label className="block text-xs text-zinc-400 mb-1">Coins ganador (total)</label>
-              <input
-                type="number"
-                className="input w-full text-sm"
+              <NumberInput
                 value={editForm.coinsWinner}
-                onChange={e => setEditForm(f => ({ ...f, coinsWinner: Number(e.target.value) }))}
                 min={0}
+                step={100}
+                onChange={v => setEditForm(f => ({ ...f, coinsWinner: Number(v) }))}
               />
             </div>
 
             {/* Coins runner-up */}
             <div>
               <label className="block text-xs text-zinc-400 mb-1">Coins runner-up (total)</label>
-              <input
-                type="number"
-                className="input w-full text-sm"
+              <NumberInput
                 value={editForm.coinsRunnerUp}
-                onChange={e => setEditForm(f => ({ ...f, coinsRunnerUp: Number(e.target.value) }))}
                 min={0}
+                step={100}
+                onChange={v => setEditForm(f => ({ ...f, coinsRunnerUp: Number(v) }))}
               />
             </div>
           </div>

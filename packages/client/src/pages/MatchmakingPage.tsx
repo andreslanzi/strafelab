@@ -11,6 +11,7 @@ import {
   type LobbyPublic,
 } from '@drxft/shared'
 import { FaceitLevelBadge } from '../components/FaceitBadge'
+import { NumberInput } from '../components/NumberInput'
 import { SteamLoginButton } from '../components/SteamLoginButton'
 import { FaceitTeamPicker } from '../components/FaceitTeamPicker'
 import { FaCoins, FaLock, FaUserGroup, FaVolumeHigh, FaVolumeXmark } from 'react-icons/fa6'
@@ -911,15 +912,14 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
 
             {isCustomFee && (
               <div className="flex items-center gap-2">
-                <input
-                  type="number"
-                  className="input flex-1"
-                  placeholder="Ej: 2500"
+                <NumberInput
+                  value={customFee}
                   min={500}
                   max={20000}
-                  value={customFee}
-                  onChange={e => setCustomFee(e.target.value)}
-                  autoFocus
+                  step={100}
+                  placeholder="Ej: 2500"
+                  className="flex-1"
+                  onChange={v => setCustomFee(v)}
                 />
                 <span className="text-sm text-slate-500 flex items-center gap-1 shrink-0">
                   <FaCoins className="w-3 h-3 text-yellow-500" /> coins
@@ -953,16 +953,18 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
                 <span className="text-gray-400 dark:text-slate-500 font-normal text-xs">(opcional)</span>
               </label>
               <div className="flex items-center gap-2">
-                <input
-                  type="number" className="input w-20 text-center" placeholder="Min" min={1} max={10}
+                <NumberInput
                   value={minLevel ?? ''}
-                  onChange={e => setMinLevel(e.target.value ? Number(e.target.value) : null)}
+                  min={1} max={10} placeholder="Min"
+                  className="w-24 text-center"
+                  onChange={v => setMinLevel(v !== '' ? Number(v) : null)}
                 />
                 <span className="text-slate-500">—</span>
-                <input
-                  type="number" className="input w-20 text-center" placeholder="Max" min={1} max={10}
+                <NumberInput
                   value={maxLevel ?? ''}
-                  onChange={e => setMaxLevel(e.target.value ? Number(e.target.value) : null)}
+                  min={1} max={10} placeholder="Max"
+                  className="w-24 text-center"
+                  onChange={v => setMaxLevel(v !== '' ? Number(v) : null)}
                 />
                 <span className="text-xs text-slate-500">Nivel 1–10</span>
               </div>

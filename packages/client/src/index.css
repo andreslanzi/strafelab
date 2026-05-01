@@ -116,26 +116,63 @@ html:not(.dark) .text-brand-400  { color: #0099e6; /* brand-600  */ }
   }
 }
 
-/* ── Bracket scrollbar ────────────────────────────────────────────────────────
-   Applied to the overflow-x-auto bracket container so it never shows the
-   default OS scrollbar which looks out-of-place on dark panels.
+/* ── Hide native number input spinners globally ──────────────────────────────
+   All <input type="number" className="input"> use either the NumberInput
+   component (which adds its own styled chevrons) or are compact score inputs
+   that don't need arrows at all. Either way the native OS spinners are hidden.
 ────────────────────────────────────────────────────────────────────────────── */
-.bracket-scroll {
+input[type="number"].input::-webkit-outer-spin-button,
+input[type="number"].input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  appearance: none;
+  margin: 0;
+}
+input[type="number"].input {
+  -moz-appearance: textfield;
+}
+
+/* ── Global scrollbar styling ─────────────────────────────────────────────────
+   Thin, brand-tinted scrollbars across the whole app. The dark theme uses a
+   slate track with a brand-500 thumb; light mode stays neutral.
+────────────────────────────────────────────────────────────────────────────── */
+
+/* Firefox */
+* {
   scrollbar-width: thin;
   scrollbar-color: #334155 transparent;
 }
-.bracket-scroll::-webkit-scrollbar {
+.dark * {
+  scrollbar-color: #1e3a52 transparent;
+}
+
+/* Webkit (Chrome, Safari, Edge) — vertical */
+::-webkit-scrollbar {
+  width: 5px;
   height: 5px;
 }
-.bracket-scroll::-webkit-scrollbar-track {
+::-webkit-scrollbar-track {
   background: transparent;
 }
-.bracket-scroll::-webkit-scrollbar-thumb {
-  background: #334155;
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;   /* slate-300 — visible on light bg */
   border-radius: 999px;
 }
-.bracket-scroll::-webkit-scrollbar-thumb:hover {
-  background: #475569;
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;   /* slate-400 */
+}
+.dark ::-webkit-scrollbar-thumb {
+  background: #1e3a52;   /* dark brand-adjacent blue */
+}
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: #0099e6;   /* brand-500 — pops on hover */
+}
+
+/* ── Bracket scrollbar (horizontal) ──────────────────────────────────────────
+   Inherits the global rules above; kept as a named class for any extra
+   bracket-specific overrides if needed.
+────────────────────────────────────────────────────────────────────────────── */
+.bracket-scroll {
+  scrollbar-width: thin;
 }
 
 /* ── Role card hover animations ───────────────────────────────────────────────

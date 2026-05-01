@@ -8,6 +8,7 @@ import { socket } from '../lib/socket'
 import type { Match, ZoneStanding, ZoneStandingsRow, DraftState } from '@drxft/shared'
 import { ROLE_LABELS, ROLE_COLORS, type PlayerRole } from '@drxft/shared'
 import { FaceitLevelBadge } from '../components/FaceitBadge'
+import { NumberInput } from '../components/NumberInput'
 
 // ─── Tournament context banner ────────────────────────────────────────────────
 function TournamentBanner({ name, trophyImageUrl }: { name?: string; trophyImageUrl?: string | null }) {
@@ -2959,28 +2960,26 @@ export function DraftRoomPage() {
                     </span>
                     <div className="flex items-center gap-1.5">
                       <label className="text-xs text-slate-500">Equipos</label>
-                      <input
-                        type="number" min={2} max={32}
-                        className="input w-16 text-sm py-1"
-                        value={zone.teams}
-                        onChange={e => {
+                      <NumberInput
+                        value={zone.teams} min={2} max={32}
+                        className="w-20 text-sm py-1"
+                        onChange={v => {
                           const next = [...zoneConfigs]
-                          next[i] = { ...next[i], teams: Math.max(2, +e.target.value) }
+                          next[i] = { ...next[i], teams: Math.max(2, Number(v) || 2) }
                           setZoneConfigs(next)
                         }}
                       />
                     </div>
                     <div className="flex items-center gap-1.5">
                       <label className="text-xs text-slate-500">Clasifican</label>
-                      <input
-                        type="number" min={1} max={Math.max(1, zone.teams - 1)}
-                        className="input w-16 text-sm py-1"
-                        value={zone.advancing}
-                        onChange={e => {
+                      <NumberInput
+                        value={zone.advancing} min={1} max={Math.max(1, zone.teams - 1)}
+                        className="w-20 text-sm py-1"
+                        onChange={v => {
                           const next = [...zoneConfigs]
                           next[i] = {
                             ...next[i],
-                            advancing: Math.max(1, Math.min(zone.teams - 1, +e.target.value)),
+                            advancing: Math.max(1, Math.min(zone.teams - 1, Number(v) || 1)),
                           }
                           setZoneConfigs(next)
                         }}
@@ -3033,11 +3032,10 @@ export function DraftRoomPage() {
               </div>
 
               <label className="text-sm text-slate-300">Cantidad de equipos</label>
-              <input
-                type="number" min={2} max={Math.floor(allPlayers.length / 5) || 32}
-                className="input w-32 text-sm"
-                value={numTeamsDirect}
-                onChange={e => setNumTeamsDirect(Math.max(2, +e.target.value))}
+              <NumberInput
+                value={numTeamsDirect} min={2} max={Math.floor(allPlayers.length / 5) || 32}
+                className="w-36 text-sm"
+                onChange={v => setNumTeamsDirect(Math.max(2, Number(v) || 2))}
               />
               <p className={`text-xs ${numTeamsDirect * 5 > allPlayers.length ? 'text-red-400' : 'text-slate-500'}`}>
                 {numTeamsDirect * 5 > allPlayers.length
