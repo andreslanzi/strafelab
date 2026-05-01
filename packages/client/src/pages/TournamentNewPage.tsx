@@ -133,6 +133,7 @@ export function TournamentNewPage() {
   function set(key: string, value: any) {
     setForm(f => ({ ...f, [key]: value }))
     setErrors(prev => ({ ...prev, [key]: undefined }))
+    if (createMutation.isError) createMutation.reset()
   }
 
   function handleFormatChange(newFormat: TournamentFormat) {
@@ -143,6 +144,7 @@ export function TournamentNewPage() {
       maxPlayers: newFormat === 'PREMADE' ? '8' : newFormat === 'SOLO' ? '16' : '20',
       type:       newFormat === 'SOLO' ? 'DIRECT_ELIMINATION' : f.type,
     }))
+    if (createMutation.isError) createMutation.reset()
   }
 
   function handleTypeChange(newType: TournamentType) {
@@ -152,6 +154,7 @@ export function TournamentNewPage() {
       minPlayers: newType === 'SWISS' ? '8'  : f.minPlayers,
       maxPlayers: newType === 'SWISS' ? '16' : f.maxPlayers,
     }))
+    if (createMutation.isError) createMutation.reset()
   }
 
   function handlePctChange(field: 'creatorPct' | 'championPct' | 'runnerUpPct', rawValue: string) {
