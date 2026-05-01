@@ -674,9 +674,12 @@ tournamentsRouter.post('/:id/close', requireAuth, async (req: AuthRequest, res: 
 
   if (isPaid) {
     const pool = tournament.prizePool
-    championTotal = Math.floor(pool * tournament.championPct / 100)
-    runnerUpTotal = Math.floor(pool * tournament.runnerUpPct / 100)
-    creatorTotal = tournament.creatorId ? Math.floor(pool * tournament.creatorPct / 100) : 0
+    // Platform always keeps 10% off the top; the organizer's percentages
+    // (which sum to 100) describe how the remaining 90% is split.
+    const distributable = Math.floor(pool * 0.9)
+    championTotal = Math.floor(distributable * tournament.championPct / 100)
+    runnerUpTotal = Math.floor(distributable * tournament.runnerUpPct / 100)
+    creatorTotal = tournament.creatorId ? Math.floor(distributable * tournament.creatorPct / 100) : 0
     platformCut = pool - championTotal - runnerUpTotal - creatorTotal
   } else {
     championTotal = tournament.coinsWinner

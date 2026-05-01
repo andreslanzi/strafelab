@@ -116,6 +116,18 @@ html:not(.dark) .text-brand-400  { color: #0099e6; /* brand-600  */ }
   }
 }
 
+/* ── datetime-local calendar picker — dark mode fix ─────────────────────────
+   Chrome/Edge render the native date picker calendar using the OS/browser
+   color scheme. In dark mode the popup is black-on-black. Setting a light
+   color-scheme on the input forces the browser to render the picker with a
+   white background regardless of the OS preference.
+────────────────────────────────────────────────────────────────────────────── */
+.dark input[type="datetime-local"],
+.dark input[type="date"],
+.dark input[type="time"] {
+  color-scheme: light;
+}
+
 /* ── Hide native number input spinners globally ──────────────────────────────
    All <input type="number" className="input"> use either the NumberInput
    component (which adds its own styled chevrons) or are compact score inputs

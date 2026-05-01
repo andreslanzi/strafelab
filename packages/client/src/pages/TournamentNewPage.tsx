@@ -761,6 +761,12 @@ function PctSection({ creatorPct, championPct, runnerUpPct, pctSum, error, onCha
               Distribución completa.
             </p>
       }
+
+      {/* Platform fee notice */}
+      <p className="text-[11px] text-slate-500 border-t border-slate-700/50 pt-2 mt-1">
+        💡 Estos porcentajes se aplican sobre el <strong className="text-slate-400">90%</strong> del prize pool.
+        La plataforma retiene siempre el <strong className="text-slate-400">10%</strong> restante.
+      </p>
     </div>
   )
 }
