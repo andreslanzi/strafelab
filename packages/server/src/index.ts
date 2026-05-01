@@ -119,33 +119,30 @@ startTournamentPollJob()
  * is gone — they would be stuck unable to re-queue. We refund and cancel.
  */
 async function cleanupStuckMatches() {
-  const stuck = await prisma.match.findMany({
+  const stuck = await prisma.matchmakingMatch.findMany({
     where: { status: 'WAITING_ACCEPT' },
-    include: { participants: { select: { userId: true } } },
+    include: { participants: { select: { userId: true, coinsDeducted: true } } },
   })
   if (stuck.length === 0) return
 
-  console.log(`[startup:cleanup] ${stuck.length} match(es) stuck in WAITING_ACCEPT — cancelling & refunding`)
+  console.log(`[startup:cleanup] ${stuck.length} matchmaking match(es) stuck in WAITING_ACCEPT — cancelling & refunding`)
 
   for (const match of stuck) {
     try {
       await prisma.$transaction(async (tx) => {
-        for (const { userId } of match.participants) {
-          // Find the original MATCH_ENTRY tx to know the exact amount to refund
-          const entryTx = await tx.coinTransaction.findFirst({
-            where: { matchId: match.id, userId, type: 'MATCH_ENTRY' },
-            orderBy: { createdAt: 'desc' },
-          })
-          const refundAmount = entryTx ? Math.abs(entryTx.amount) : 1000 // fallback
+        for (const p of match.participants) {
+          // Only refund if coins were actually deducted for this participant
+          if (!p.coinsDeducted) continue
+          const refundAmount = match.entryFee
 
           const u = await tx.user.update({
-            where: { id: userId },
+            where: { id: p.userId },
             data: { coins: { increment: refundAmount } },
             select: { coins: true },
           })
           await tx.coinTransaction.create({
             data: {
-              userId,
+              userId: p.userId,
               type: 'MATCH_REFUND',
               amount: refundAmount,
               balance: u.coins,
@@ -155,14 +152,14 @@ async function cleanupStuckMatches() {
           })
         }
 
-        await tx.match.update({ where: { id: match.id }, data: { status: 'CANCELLED' } })
+        await tx.matchmakingMatch.update({ where: { id: match.id }, data: { status: 'CANCELLED' } })
 
-        // Remove any lingering queue entries so these players can re-join matchmaking
+        // Remove lingering queue entries so players can re-join matchmaking
         await tx.queueEntry.deleteMany({
           where: { userId: { in: match.participants.map(p => p.userId) } },
         })
       })
-      console.log(`[startup:cleanup] Cancelled match ${match.id}, refunded ${match.participants.length} player(s)`)
+      console.log(`[startup:cleanup] Cancelled match ${match.id}, refunded ${match.participants.filter(p => p.coinsDeducted).length} player(s)`)
     } catch (err) {
       console.error(`[startup:cleanup] Failed to cleanup match ${match.id}:`, err)
     }
