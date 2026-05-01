@@ -83,7 +83,7 @@ export function TournamentNewPage() {
     coinsRunnerUp:          '500',
     entryFee:               '0',
     creatorPct:             '10',
-    championPct:            '60',
+    championPct:            '70',
     runnerUpPct:            '20',
     registrationDeadline:   '',
     scheduledStartAt:       '',
@@ -154,23 +154,7 @@ export function TournamentNewPage() {
   }
 
   function handlePctChange(field: 'creatorPct' | 'championPct' | 'runnerUpPct', rawValue: string) {
-    const value = num(rawValue)
-    const siblings = {
-      creatorPct:  ['championPct', 'runnerUpPct'],
-      championPct: ['creatorPct',  'runnerUpPct'],
-      runnerUpPct: ['creatorPct',  'championPct'],
-    } as const
-    const [f1, f2] = siblings[field]
-    const v1 = num(form[f1])
-    const v2 = num(form[f2])
-    if (value + v1 + v2 > 90) return
-    if (rawValue !== '' && v1 === 0 && v2 !== 0) {
-      setForm(f => ({ ...f, [field]: rawValue, [f1]: String(Math.max(0, 90 - value - v2)) }))
-    } else if (rawValue !== '' && v2 === 0 && v1 !== 0) {
-      setForm(f => ({ ...f, [field]: rawValue, [f2]: String(Math.max(0, 90 - value - v1)) }))
-    } else {
-      set(field, rawValue)
-    }
+    set(field, rawValue)
     setErrors(prev => ({ ...prev, pcts: undefined }))
   }
 
@@ -184,8 +168,8 @@ export function TournamentNewPage() {
     if (s === 2) {
       if (isPaid && (num(form.entryFee) < 1000 || num(form.entryFee) > 50000))
         e.entryFee = 'El fee debe estar entre 1,000 y 50,000 coins.'
-      if (isPaid && pctSum !== 90)
-        e.pcts = `Los % suman ${pctSum} — deben sumar 90.`
+      if (isPaid && pctSum !== 100)
+        e.pcts = `Los % suman ${pctSum} — deben sumar 100.`
     }
     if (s === 4) {
       if (form.checkInMinutesBefore > 0 && !form.scheduledStartAt)
@@ -243,7 +227,26 @@ export function TournamentNewPage() {
       {/* Stepper */}
       <Stepper current={step} />
 
-      <form onSubmit={handleSubmit} noValidate className="space-y-5">
+      <form
+        onSubmit={handleSubmit}
+        noValidate
+        className="space-y-5"
+        onKeyDown={e => {
+          // Intercept Enter on any input/select (not textarea, not buttons) when not on final step
+          // to prevent accidental form submission and advance the stepper instead
+          const tag = (e.target as HTMLElement).tagName
+          if (
+            e.key === 'Enter' &&
+            tag !== 'TEXTAREA' &&
+            tag !== 'BUTTON' &&
+            tag !== 'SELECT' &&
+            step < TOTAL_STEPS
+          ) {
+            e.preventDefault()
+            handleNext()
+          }
+        }}
+      >
 
         {/* ── STEP 1: Estructura ─────────────────────────────────────────── */}
         {step === 1 && (
@@ -442,8 +445,7 @@ export function TournamentNewPage() {
           <div className="space-y-5">
 
             <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <label className="text-sm font-semibold text-slate-100 dark:text-slate-100 text-gray-800">Banner (URL)</label>
+              <Field label="Banner" optional>
                 <input className="input text-sm" placeholder="https://..." value={form.bannerImageUrl}
                   onChange={e => set('bannerImageUrl', e.target.value)} autoFocus />
                 {form.bannerImageUrl && (
@@ -451,9 +453,8 @@ export function TournamentNewPage() {
                     className="w-full h-20 object-cover rounded-lg border border-slate-700 mt-1"
                     onError={e => { (e.target as HTMLImageElement).style.display = 'none' }} />
                 )}
-              </div>
-              <div className="space-y-1.5">
-                <label className="text-sm font-semibold text-slate-100 dark:text-slate-100 text-gray-800">Trofeo (URL)</label>
+              </Field>
+              <Field label="Trofeo" optional>
                 <input className="input text-sm" placeholder="https://..." value={form.trophyImageUrl}
                   onChange={e => set('trophyImageUrl', e.target.value)} />
                 {form.trophyImageUrl && (
@@ -461,22 +462,20 @@ export function TournamentNewPage() {
                     className="w-16 h-16 object-contain rounded-lg border border-slate-700 bg-slate-800 p-1 mt-1"
                     onError={e => { (e.target as HTMLImageElement).style.display = 'none' }} />
                 )}
-              </div>
+              </Field>
             </div>
 
-            <Field label="Descripción">
+            <Field label="Descripción" optional>
               <textarea className="input resize-none text-sm" rows={3}
                 placeholder="Contexto, nivel esperado, objetivo del torneo..."
                 value={form.description} onChange={e => set('description', e.target.value)} />
             </Field>
 
-            <Field label="Reglas">
+            <Field label="Reglas" optional>
               <textarea className="input resize-none text-sm" rows={5}
                 placeholder={"1. Los mapas se jugarán en el hub oficial.\n2. Respetar los horarios asignados.\n3. ..."}
                 value={form.rules} onChange={e => set('rules', e.target.value)} />
             </Field>
-
-            <p className="text-xs text-slate-600 text-center">Todos los campos de este paso son opcionales.</p>
 
           </div>
         )}
@@ -488,11 +487,11 @@ export function TournamentNewPage() {
             <SectionLabel>Fechas</SectionLabel>
 
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Cierre inscripción">
+              <Field label="Cierre inscripción" optional>
                 <input type="datetime-local" className="input text-sm" value={form.registrationDeadline}
-                  onChange={e => set('registrationDeadline', e.target.value)} autoFocus />
+                  onChange={e => set('registrationDeadline', e.target.value)} />
               </Field>
-              <Field id="field-scheduledStartAt" label="Inicio programado" error={errors.scheduledStartAt}>
+              <Field id="field-scheduledStartAt" label="Inicio programado" optional error={errors.scheduledStartAt}>
                 <input type="datetime-local"
                   className={`input text-sm ${errors.scheduledStartAt ? 'border-red-500 focus:ring-red-500' : ''}`}
                   value={form.scheduledStartAt}
@@ -500,7 +499,7 @@ export function TournamentNewPage() {
               </Field>
             </div>
 
-            <Field label="Check-in">
+            <Field label="Check-in" optional>
               <select className="input text-sm" value={form.checkInMinutesBefore}
                 onChange={e => set('checkInMinutesBefore', +e.target.value)}>
                 <option value={0}>Sin check-in</option>
@@ -529,18 +528,18 @@ export function TournamentNewPage() {
                     <input type="number" className="input" value={form.swissLossesToEliminate} min={1} max={5}
                       onChange={e => set('swissLossesToEliminate', e.target.value)} />
                   </Field>
-                  <Field label="Partidos normales">
+                  <Field label="Partidos normales" optional>
                     <FormatSelect value={form.swissFormatRegular} onChange={v => set('swissFormatRegular', v)} />
                   </Field>
-                  <Field label="Partidos decisivos">
+                  <Field label="Partidos decisivos" optional>
                     <FormatSelect value={form.swissFormatDeciding} onChange={v => set('swissFormatDeciding', v)} />
                   </Field>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
-                  <Field label="Playoffs — Semis">
+                  <Field label="Playoffs — Semis" optional>
                     <FormatSelect value={form.formatSemiFinal} onChange={v => set('formatSemiFinal', v)} />
                   </Field>
-                  <Field label="Playoffs — Final">
+                  <Field label="Playoffs — Final" optional>
                     <FormatSelect value={form.formatFinal} onChange={v => set('formatFinal', v)} />
                   </Field>
                 </div>
@@ -548,25 +547,25 @@ export function TournamentNewPage() {
             ) : (
               <div className="grid grid-cols-2 gap-3">
                 {form.type === 'GROUP_STAGE' && (
-                  <Field label="Fase de grupos">
+                  <Field label="Fase de grupos" optional>
                     <FormatSelect value={form.formatGroupStage} onChange={v => set('formatGroupStage', v)} />
                   </Field>
                 )}
                 {form.type === 'DIRECT_ELIMINATION' && (
-                  <Field label="Rondas elim.">
+                  <Field label="Rondas elim." optional>
                     <FormatSelect value={form.formatElimination} onChange={v => set('formatElimination', v)} />
                   </Field>
                 )}
-                <Field label="Semifinales">
+                <Field label="Semifinales" optional>
                   <FormatSelect value={form.formatSemiFinal} onChange={v => set('formatSemiFinal', v)} />
                 </Field>
-                <Field label="Final">
+                <Field label="Final" optional>
                   <FormatSelect value={form.formatFinal} onChange={v => set('formatFinal', v)} />
                 </Field>
               </div>
             )}
 
-            <p className="text-xs text-slate-600 text-center">Podés dejar las fechas en blanco y configurarlas después.</p>
+            <p className="text-xs text-slate-600">Las fechas y formatos se pueden configurar después de crear el torneo.</p>
 
           </div>
         )}
@@ -678,19 +677,21 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
 }
 
 function Field({
-  id, label, error, required, children,
+  id, label, error, required, optional, children,
 }: {
   id?: string
   label: string
   error?: string
   required?: boolean
+  optional?: boolean
   children: React.ReactNode
 }) {
   return (
     <div id={id} className="space-y-1.5">
-      <label className="flex items-center gap-1 text-sm font-semibold text-slate-100 dark:text-slate-100 text-gray-800">
+      <label className="flex items-center gap-1.5 text-sm font-semibold text-slate-100 dark:text-slate-100 text-gray-800">
         {label}
         {required && <span className="text-brand-400 text-xs font-bold">*</span>}
+        {optional && <span className="text-[10px] font-normal text-slate-500 uppercase tracking-wider">Opcional</span>}
       </label>
       {children}
       {error && (
@@ -735,30 +736,25 @@ function PctSection({ creatorPct, championPct, runnerUpPct, pctSum, error, onCha
   const creator   = num(creatorPct)
   const champion  = num(championPct)
   const runnerUp  = num(runnerUpPct)
-  const remaining = 90 - pctSum
-  const complete  = pctSum === 90
+  const remaining = 100 - pctSum
+  const complete  = pctSum === 100
 
   return (
     <div id="field-pcts" className={`space-y-3 rounded-xl border p-3 transition-colors ${error ? 'border-red-500/50 bg-red-500/5' : 'border-brand-500/30 bg-brand-500/5'}`}>
       <div className="flex items-center justify-between">
         <p className="text-xs font-semibold text-slate-300">Distribución del prize pool</p>
         <span className={`text-xs font-bold px-2 py-0.5 rounded-full transition-colors ${complete ? 'bg-green-500/20 text-green-400' : 'bg-amber-500/20 text-amber-400'}`}>
-          {pctSum} / 90%
+          {pctSum} / 100%
         </span>
       </div>
 
       {/* Distribution bar */}
       <div className="flex h-2 rounded-full overflow-hidden bg-slate-800/80 gap-[1px]">
-        <div className="bg-blue-500   transition-all duration-300 ease-out" style={{ width: `${(creator  / 90) * 100}%` }} />
-        <div className="bg-yellow-400 transition-all duration-300 ease-out" style={{ width: `${(champion / 90) * 100}%` }} />
-        <div className="bg-slate-400  transition-all duration-300 ease-out" style={{ width: `${(runnerUp / 90) * 100}%` }} />
+        <div className="bg-blue-500   transition-all duration-300 ease-out" style={{ width: `${creator}%` }} />
+        <div className="bg-yellow-400 transition-all duration-300 ease-out" style={{ width: `${champion}%` }} />
+        <div className="bg-slate-400  transition-all duration-300 ease-out" style={{ width: `${runnerUp}%` }} />
         <div className="bg-slate-700/60 flex-1 transition-all duration-300" />
-        <div className="bg-rose-500/50 w-[10%] shrink-0" title="10% plataforma" />
       </div>
-
-      <p className="text-[11px] text-slate-500">
-        Plataforma retiene siempre el <strong className="text-rose-400/80">10%</strong>. Distribuí el 90% restante.
-      </p>
 
       <div className="grid grid-cols-3 gap-2">
         {PCT_SLOTS.map(({ key, label, emoji, bar, card, text, glow }) => (
@@ -770,13 +766,13 @@ function PctSection({ creatorPct, championPct, runnerUpPct, pctSum, error, onCha
               <input
                 type="number" inputMode="numeric"
                 className={`w-14 bg-transparent text-center text-2xl font-bold leading-none ${text} border-none outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none`}
-                value={vals[key]} min={0} max={90} placeholder="0"
+                value={vals[key]} min={0} max={100} placeholder="0"
                 onChange={e => onChange(key, e.target.value)}
               />
               <span className={`text-base font-semibold ${text} opacity-70`}>%</span>
             </div>
             <div className="w-full h-0.5 rounded-full bg-slate-800/80 overflow-hidden">
-              <div className={`h-full ${bar} transition-all duration-300 ease-out`} style={{ width: `${(num(vals[key]) / 90) * 100}%` }} />
+              <div className={`h-full ${bar} transition-all duration-300 ease-out`} style={{ width: `${num(vals[key])}%` }} />
             </div>
           </div>
         ))}

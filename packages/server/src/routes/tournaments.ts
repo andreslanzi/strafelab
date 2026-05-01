@@ -172,7 +172,7 @@ tournamentsRouter.post('/', requireAuth, async (req: AuthRequest, res: Response)
     const cPct = Number(creatorPct ?? 0)
     const chPct = Number(championPct ?? 0)
     const ruPct = Number(runnerUpPct ?? 0)
-    if (cPct + chPct + ruPct !== 90) return res.status(400).json({ error: 'Percentages must sum to 90 (platform keeps 10%)' })
+    if (cPct + chPct + ruPct !== 100) return res.status(400).json({ error: 'Los porcentajes deben sumar 100.' })
     if (cPct < 0 || chPct < 0 || ruPct < 0) return res.status(400).json({ error: 'Percentages cannot be negative' })
   }
 
