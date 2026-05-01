@@ -804,32 +804,32 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
                   </div>
 
                   {/* Content — pinned to bottom */}
-                  <div className="absolute bottom-0 inset-x-0 z-10 px-3 py-2.5">
+                  <div className="absolute bottom-0 inset-x-0 z-10 px-3 py-3">
                     <div className="flex items-end justify-between gap-1">
                       <div className="min-w-0">
-                        <span className={`text-[9px] font-bold uppercase tracking-widest px-1.5 py-0.5 rounded border inline-block mb-1 ${
+                        <span className={`text-[10px] font-bold uppercase tracking-widest px-1.5 py-0.5 rounded border inline-block mb-1 ${
                           isSelected
-                            ? 'bg-brand-500/25 border-brand-500/50 text-brand-300'
-                            : 'bg-white/10 border-white/20 text-white/60'
+                            ? 'bg-brand-500/30 border-brand-400/60 text-brand-200'
+                            : 'bg-black/30 border-white/30 text-white/80'
                         }`}>
                           {m.tag}
                         </span>
                         <p
-                          className={`text-sm font-bold uppercase leading-tight ${isSelected ? 'text-brand-300' : 'text-white'}`}
-                          style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif' }}
+                          className={`text-base font-bold uppercase leading-tight tracking-wide ${isSelected ? 'text-brand-200' : 'text-white'}`}
+                          style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif', textShadow: '0 1px 4px rgba(0,0,0,0.8)' }}
                         >
                           {m.label}
                         </p>
-                        <p className="text-[10px] text-slate-300 leading-tight mt-0.5 line-clamp-1">
+                        <p className="text-[11px] font-medium text-white/75 leading-tight mt-0.5 line-clamp-1" style={{ textShadow: '0 1px 3px rgba(0,0,0,0.9)' }}>
                           {m.headline}
                         </p>
                       </div>
                     </div>
                     {/* Feature dots */}
-                    <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+                    <div className="flex items-center gap-2 mt-2 flex-wrap">
                       {m.features.map(f => (
-                        <span key={f} className="flex items-center gap-1 text-[9px] text-slate-400">
-                          <span className={`w-1 h-1 rounded-full shrink-0 ${isSelected ? 'bg-brand-400' : 'bg-slate-500'}`} />
+                        <span key={f} className="flex items-center gap-1 text-[10px] font-medium text-white/70">
+                          <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${isSelected ? 'bg-brand-400' : 'bg-white/50'}`} />
                           {f}
                         </span>
                       ))}
