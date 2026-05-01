@@ -206,11 +206,7 @@ export function TournamentNewPage() {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault()
-    // onKeyDown already handles step advancement; handleSubmit must ONLY
-    // submit on the final step — never call handleNext() here or it fires twice.
-    if (step !== TOTAL_STEPS) return
+  function handleFinalSubmit() {
     const errs = validateStep(4)
     setErrors(errs)
     if (Object.keys(errs).length > 0) { scrollToFirstError(errs); return }
@@ -231,26 +227,7 @@ export function TournamentNewPage() {
       {/* Stepper */}
       <Stepper current={step} />
 
-      <form
-        onSubmit={handleSubmit}
-        noValidate
-        className="space-y-5"
-        onKeyDown={e => {
-          // Intercept Enter on any input/select (not textarea, not buttons) when not on final step
-          // to prevent accidental form submission and advance the stepper instead
-          const tag = (e.target as HTMLElement).tagName
-          if (
-            e.key === 'Enter' &&
-            tag !== 'TEXTAREA' &&
-            tag !== 'BUTTON' &&
-            tag !== 'SELECT' &&
-            step < TOTAL_STEPS
-          ) {
-            e.preventDefault()
-            handleNext()
-          }
-        }}
-      >
+      <div className="space-y-5">
 
         {/* ── STEP 1: Estructura ─────────────────────────────────────────── */}
         {step === 1 && (
@@ -592,13 +569,13 @@ export function TournamentNewPage() {
               Siguiente →
             </button>
           ) : (
-            <button type="submit" disabled={createMutation.isPending} className="btn-primary flex-1">
+            <button type="button" onClick={handleFinalSubmit} disabled={createMutation.isPending} className="btn-primary flex-1">
               {createMutation.isPending ? 'Creando...' : '🚀 Crear Torneo'}
             </button>
           )}
         </div>
 
-      </form>
+      </div>
     </div>
   )
 }
