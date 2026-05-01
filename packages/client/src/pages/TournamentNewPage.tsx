@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useMutation } from '@tanstack/react-query'
 import { api } from '../lib/api'
 import { useAuth } from '../hooks/useAuth'
+import { NumberInput } from '../components/NumberInput'
 import type { MatchFormat, TournamentFormat, TournamentType } from '@drxft/shared'
 
 const FORMAT_OPTIONS: MatchFormat[] = ['BO1', 'BO3', 'BO5']
@@ -204,9 +205,9 @@ export function TournamentNewPage() {
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    // Guard: Enter key on inputs in steps 1-3 bubbles up to form submit.
-    // Only actually submit when the user is on the final step.
-    if (step !== TOTAL_STEPS) { handleNext(); return }
+    // onKeyDown already handles step advancement; handleSubmit must ONLY
+    // submit on the final step — never call handleNext() here or it fires twice.
+    if (step !== TOTAL_STEPS) return
     const errs = validateStep(4)
     setErrors(errs)
     if (Object.keys(errs).length > 0) { scrollToFirstError(errs); return }
@@ -367,14 +368,13 @@ export function TournamentNewPage() {
 
             <div className="grid grid-cols-2 gap-3">
               <Field label={`Mín. ${playerLabel}`}>
-                <input type="number" className="input" value={form.minPlayers} min={2}
-                  onChange={e => set('minPlayers', e.target.value)} />
+                <NumberInput value={form.minPlayers} min={2} onChange={v => set('minPlayers', v)} />
               </Field>
               <Field id="field-maxPlayers" label={`Máx. ${playerLabel}`} error={errors.maxPlayers}>
-                <input type="number"
-                  className={`input ${errors.maxPlayers ? 'border-red-500 focus:ring-red-500' : ''}`}
+                <NumberInput
                   value={form.maxPlayers} min={num(form.minPlayers)}
-                  onChange={e => set('maxPlayers', e.target.value)} />
+                  className={errors.maxPlayers ? 'border-red-500 focus:ring-red-500' : ''}
+                  onChange={v => set('maxPlayers', v)} />
               </Field>
             </div>
 
@@ -386,13 +386,11 @@ export function TournamentNewPage() {
           <div className="space-y-5">
 
             <Field id="field-entryFee" label="Fee de entrada (coins)" error={errors.entryFee}>
-              <input
-                type="number"
-                className={`input ${errors.entryFee ? 'border-red-500 focus:ring-red-500' : ''}`}
+              <NumberInput
                 value={form.entryFee} min={0} max={50000} step={100}
-                onChange={e => set('entryFee', e.target.value)}
+                className={errors.entryFee ? 'border-red-500 focus:ring-red-500' : ''}
                 placeholder="0 = torneo gratis"
-                autoFocus
+                onChange={v => set('entryFee', v)}
               />
               <p className="text-xs text-slate-500 mt-1">
                 {isPaid
@@ -405,12 +403,10 @@ export function TournamentNewPage() {
               <>
                 <div className="grid grid-cols-2 gap-3">
                   <Field label="🏆 Premio Campeón">
-                    <input type="number" className="input" value={form.coinsWinner} min={0}
-                      onChange={e => set('coinsWinner', e.target.value)} />
+                    <NumberInput value={form.coinsWinner} min={0} step={100} onChange={v => set('coinsWinner', v)} />
                   </Field>
                   <Field label="🥈 Premio Subcampeón">
-                    <input type="number" className="input" value={form.coinsRunnerUp} min={0}
-                      onChange={e => set('coinsRunnerUp', e.target.value)} />
+                    <NumberInput value={form.coinsRunnerUp} min={0} step={100} onChange={v => set('coinsRunnerUp', v)} />
                   </Field>
                 </div>
                 {!user?.isAdmin && (num(form.coinsWinner) > 0 || num(form.coinsRunnerUp) > 0) && (
@@ -521,12 +517,10 @@ export function TournamentNewPage() {
               <>
                 <div className="grid grid-cols-2 gap-3">
                   <Field label="Victorias para avanzar">
-                    <input type="number" className="input" value={form.swissWinsToAdvance} min={1} max={5}
-                      onChange={e => set('swissWinsToAdvance', e.target.value)} />
+                    <NumberInput value={form.swissWinsToAdvance} min={1} max={5} onChange={v => set('swissWinsToAdvance', v)} />
                   </Field>
                   <Field label="Derrotas para eliminar">
-                    <input type="number" className="input" value={form.swissLossesToEliminate} min={1} max={5}
-                      onChange={e => set('swissLossesToEliminate', e.target.value)} />
+                    <NumberInput value={form.swissLossesToEliminate} min={1} max={5} onChange={v => set('swissLossesToEliminate', v)} />
                   </Field>
                   <Field label="Partidos normales" optional>
                     <FormatSelect value={form.swissFormatRegular} onChange={v => set('swissFormatRegular', v)} />
