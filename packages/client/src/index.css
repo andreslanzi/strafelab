@@ -121,11 +121,22 @@ html:not(.dark) .text-brand-400  { color: #0099e6; /* brand-600  */ }
    color scheme. In dark mode the popup is black-on-black. Setting a light
    color-scheme on the input forces the browser to render the picker with a
    white background regardless of the OS preference.
+
+   The `color-scheme: light` makes the browser-rendered calendar icon dark
+   (suitable for a light popup) but invisible on our dark input background.
+   `filter: invert(1)` on the pseudo-element turns it white so it's visible.
 ────────────────────────────────────────────────────────────────────────────── */
 .dark input[type="datetime-local"],
 .dark input[type="date"],
 .dark input[type="time"] {
   color-scheme: light;
+}
+
+.dark input[type="datetime-local"]::-webkit-calendar-picker-indicator,
+.dark input[type="date"]::-webkit-calendar-picker-indicator,
+.dark input[type="time"]::-webkit-clock-picker-indicator,
+.dark input[type="time"]::-webkit-calendar-picker-indicator {
+  filter: invert(1);
 }
 
 /* ── Hide native number input spinners globally ──────────────────────────────

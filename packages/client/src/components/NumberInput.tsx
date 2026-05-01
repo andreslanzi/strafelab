@@ -17,6 +17,9 @@ interface NumberInputProps {
   className?: string
   disabled?: boolean
   id?: string
+  /** When true the field can be fully cleared (value becomes '') and the
+   *  chevron buttons start from `min ?? 0` when the field is empty. */
+  allowEmpty?: boolean
 }
 
 export function NumberInput({
@@ -29,18 +32,25 @@ export function NumberInput({
   className = '',
   disabled,
   id,
+  allowEmpty = false,
 }: NumberInputProps) {
-  const numVal = typeof value === 'number' ? value : (parseInt(String(value), 10) || 0)
+  const isEmpty  = String(value) === ''
+  const numVal   = isEmpty ? (min ?? 0) : (typeof value === 'number' ? value : (parseInt(String(value), 10) || 0))
 
   function increment() {
-    const next = numVal + step
+    const base = isEmpty ? (min ?? 0) : numVal
+    const next = base + step
     if (max !== undefined && next > max) return
     onChange(String(next))
   }
 
   function decrement() {
+    if (isEmpty) return
     const next = numVal - step
-    if (min !== undefined && next < min) return
+    if (min !== undefined && next < min) {
+      if (allowEmpty) { onChange(''); return }
+      return
+    }
     onChange(String(next))
   }
 
@@ -90,7 +100,7 @@ export function NumberInput({
           type="button"
           tabIndex={-1}
           onClick={decrement}
-          disabled={disabled || (min !== undefined && numVal <= min)}
+          disabled={disabled || (!allowEmpty && min !== undefined && numVal <= min) || (allowEmpty && isEmpty)}
           aria-label="Disminuir"
           className="
             flex-1 w-7 flex items-center justify-center

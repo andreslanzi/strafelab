@@ -16,7 +16,7 @@ interface UserPopoverProps {
 
 export function UserPopover({ steamId, steamUsername, steamAvatar, children, className }: UserPopoverProps) {
   const [open, setOpen] = useState(false)
-  const [pos, setPos] = useState({ x: 0, y: 0 })
+  const [pos, setPos] = useState({ x: 0, y: 0, flip: false })
   const triggerRef = useRef<HTMLSpanElement>(null)
   const popoverRef = useRef<HTMLDivElement>(null)
 
@@ -32,10 +32,22 @@ export function UserPopover({ steamId, steamUsername, steamAvatar, children, cla
     e.stopPropagation()
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
     const CARD_W = 232
-    const x = rect.left + CARD_W > window.innerWidth - 8
-      ? Math.max(8, rect.right - CARD_W)
+    const CARD_H = 250   // conservative max-height estimate
+    const GAP    = 8
+
+    // Horizontal: keep inside viewport
+    const x = rect.left + CARD_W > window.innerWidth - GAP
+      ? Math.max(GAP, rect.right - CARD_W)
       : rect.left
-    setPos({ x, y: rect.bottom + 8 })
+
+    // Vertical: open downward unless there isn't enough space, then flip up
+    const spaceBelow = window.innerHeight - rect.bottom - GAP
+    const flip = spaceBelow < CARD_H && rect.top > CARD_H
+    const y = flip
+      ? rect.top - GAP   // anchor point for "flip" mode — popover grows upward via translateY(-100%)
+      : rect.bottom + GAP
+
+    setPos({ x, y, flip })
     setOpen(v => !v)
   }
 
@@ -71,7 +83,14 @@ export function UserPopover({ steamId, steamUsername, steamAvatar, children, cla
       {open && createPortal(
         <div
           ref={popoverRef}
-          style={{ position: 'fixed', left: pos.x, top: pos.y, zIndex: 9999, width: 232 }}
+          style={{
+            position: 'fixed',
+            left: pos.x,
+            top: pos.y,
+            zIndex: 9999,
+            width: 232,
+            transform: pos.flip ? 'translateY(-100%)' : undefined,
+          }}
           className="bg-slate-900 border border-slate-700/80 rounded-xl shadow-2xl p-3 space-y-2.5"
         >
           {/* Header: avatar + names */}

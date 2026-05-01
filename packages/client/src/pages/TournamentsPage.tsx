@@ -49,6 +49,7 @@ type TournamentWithCounts = Tournament & {
   waitlistedCount: number
   prizePool: number
   entryFee: number
+  isRegistered: boolean
 }
 
 export function TournamentsPage() {
@@ -62,6 +63,10 @@ export function TournamentsPage() {
     refetchInterval: tab === 'upcoming' ? 30_000 : false,
     refetchIntervalInBackground: false,
   })
+
+  // Split: user's active tournaments vs everything else (only relevant on upcoming tab)
+  const myActive  = tab === 'upcoming' ? tournaments.filter(t => t.isRegistered) : []
+  const rest       = tab === 'upcoming' ? tournaments.filter(t => !t.isRegistered) : tournaments
 
   return (
     <div className="space-y-6">
@@ -100,10 +105,43 @@ export function TournamentsPage() {
           {tab === 'upcoming' ? 'No hay torneos próximos.' : 'No hay torneos finalizados.'}
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {tournaments.map(t => (
-            <TournamentCard key={t.id} tournament={t} />
-          ))}
+        <div className="space-y-8">
+
+          {/* ── Mis torneos activos ──────────────────────────────────────── */}
+          {myActive.length > 0 && (
+            <section>
+              <div className="flex items-center gap-2 mb-3">
+                <span className="block w-0.5 h-4 rounded-full bg-brand-500 shrink-0" />
+                <h2 className="text-xs font-bold uppercase tracking-widest text-brand-400">Mis torneos</h2>
+                <span className="ml-1 w-2 h-2 rounded-full bg-brand-400 animate-pulse" />
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {myActive.map(t => (
+                  <TournamentCard key={t.id} tournament={t} highlight />
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* ── Todos los torneos / historial ────────────────────────────── */}
+          {rest.length > 0 && (
+            <section>
+              {myActive.length > 0 && (
+                <div className="flex items-center gap-2 mb-3">
+                  <span className="block w-0.5 h-4 rounded-full bg-slate-600 shrink-0" />
+                  <h2 className="text-xs font-bold uppercase tracking-widest text-slate-500">
+                    {tab === 'upcoming' ? 'Otros torneos' : 'Historial'}
+                  </h2>
+                </div>
+              )}
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {rest.map(t => (
+                  <TournamentCard key={t.id} tournament={t} />
+                ))}
+              </div>
+            </section>
+          )}
+
         </div>
       )}
     </div>
@@ -135,8 +173,8 @@ function PrizeRow({ tournament: t, isCompleted }: { tournament: TournamentWithCo
   // Paid tournament: prize pool grows with registrations
   if (isPaid) {
     const pool = t.prizePool
-    const maxPool = t.entryFee * t.maxPlayers
-    const fillPct = maxPool > 0 ? Math.min(100, Math.round((pool / maxPool) * 100)) : 0
+    const maxPool = t.maxPlayers !== null ? t.entryFee * t.maxPlayers : null
+    const fillPct = maxPool !== null && maxPool > 0 ? Math.min(100, Math.round((pool / maxPool) * 100)) : null
 
     return (
       <div className="pt-1 space-y-1.5">
@@ -146,17 +184,21 @@ function PrizeRow({ tournament: t, isCompleted }: { tournament: TournamentWithCo
             {pool.toLocaleString()} <FaCoins className="w-3.5 h-3.5 shrink-0" />
           </span>
         </div>
-        {/* Progress bar filling toward max pool */}
-        <div className="h-1.5 rounded-full bg-slate-700/60 overflow-hidden">
-          <div
-            className="h-full rounded-full bg-gradient-to-r from-yellow-500 to-yellow-300 transition-all duration-500"
-            style={{ width: `${fillPct}%` }}
-          />
-        </div>
+        {/* Progress bar — only shown when there's a known max */}
+        {fillPct !== null && (
+          <div className="h-1.5 rounded-full bg-slate-700/60 overflow-hidden">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-yellow-500 to-yellow-300 transition-all duration-500"
+              style={{ width: `${fillPct}%` }}
+            />
+          </div>
+        )}
         {isOpen && !isCompleted && (
           <p className="text-[10px] text-yellow-500/80 flex items-center gap-1">
             <span className="inline-block w-1.5 h-1.5 rounded-full bg-yellow-400 animate-pulse shrink-0" />
-            Crece con cada inscripción · máx. {maxPool.toLocaleString()}
+            {maxPool !== null
+              ? `Crece con cada inscripción · máx. ${maxPool.toLocaleString()}`
+              : 'Crece con cada inscripción'}
           </p>
         )}
       </div>
@@ -176,12 +218,24 @@ function PrizeRow({ tournament: t, isCompleted }: { tournament: TournamentWithCo
   )
 }
 
-function TournamentCard({ tournament: t }: { tournament: TournamentWithCounts }) {
+function TournamentCard({ tournament: t, highlight = false }: { tournament: TournamentWithCounts; highlight?: boolean }) {
   const isCompleted = t.status === 'COMPLETED'
   return (
-    <Link to={`/tournaments/${t.id}`} className="card hover:border-brand-600 transition-colors block">
+    <Link
+      to={`/tournaments/${t.id}`}
+      className={`card hover:border-brand-500 transition-colors block relative overflow-hidden ${
+        highlight
+          ? 'border-brand-500/50 bg-brand-950/30 shadow-[0_0_24px_rgba(0,180,255,0.1)] hover:shadow-[0_0_32px_rgba(0,180,255,0.2)]'
+          : ''
+      }`}
+    >
+      {/* Subtle top accent line for highlighted cards */}
+      {highlight && (
+        <div className="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-transparent via-brand-500 to-transparent" />
+      )}
+
       <div className="flex items-start justify-between mb-2">
-        <h2 className="font-semibold text-slate-100 truncate">{t.name}</h2>
+        <h2 className={`font-semibold truncate ${highlight ? 'text-brand-100' : 'text-slate-100'}`}>{t.name}</h2>
         <span className={`text-xs px-2 py-0.5 rounded-full ml-2 shrink-0 ${STATUS_COLORS[t.status]}`}>
           {STATUS_LABELS[t.status]}
         </span>
@@ -201,7 +255,9 @@ function TournamentCard({ tournament: t }: { tournament: TournamentWithCounts })
         {!isCompleted && (
           <div className="flex justify-between">
             <span>Inscriptos</span>
-            <span className="text-slate-200">{t.confirmedCount}/{t.maxPlayers}</span>
+            <span className="text-slate-200">
+              {t.maxPlayers !== null ? `${t.confirmedCount}/${t.maxPlayers}` : t.confirmedCount}
+            </span>
           </div>
         )}
         {!isCompleted && t.waitlistedCount > 0 && (

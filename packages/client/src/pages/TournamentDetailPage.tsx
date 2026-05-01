@@ -149,7 +149,7 @@ export function TournamentDetailPage() {
   const isRegistered = !!tournament.myRegistration
   const isWaitlisted = tournament.myRegistration?.status === 'WAITLISTED'
   const isConfirmed = tournament.myRegistration?.status === 'CONFIRMED'
-  const isFull = tournament.confirmedCount >= tournament.maxPlayers
+  const isFull = tournament.maxPlayers !== null && tournament.confirmedCount >= tournament.maxPlayers
   const isPaid = tournament.entryFee > 0
   const canRegister = tournament.status === 'UPCOMING' || tournament.status === 'REGISTRATION_OPEN'
 
@@ -286,7 +286,9 @@ export function TournamentDetailPage() {
                     ? 'Torneo completo — sin cupos disponibles'
                     : isFull
                       ? 'Torneo lleno — podés anotarte a la lista de espera'
-                      : `${tournament.maxPlayers - tournament.confirmedCount} lugar(es) disponible(s)`}
+                      : tournament.maxPlayers === null
+                        ? 'Inscripciones abiertas — sin límite de cupos'
+                        : `${tournament.maxPlayers - tournament.confirmedCount} lugar(es) disponible(s)`}
                 </p>
                 <button
                   onClick={() => registerMutation.mutate()}
@@ -324,9 +326,11 @@ export function TournamentDetailPage() {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <div className="card text-center">
           <div className="text-xl font-bold text-brand-400">
-            {isPremade
-              ? `${tournament.confirmedCount}/${tournament.maxPlayers} eq.`
-              : `${tournament.confirmedCount}/${tournament.maxPlayers}`}
+            {tournament.maxPlayers !== null
+              ? isPremade
+                ? `${tournament.confirmedCount}/${tournament.maxPlayers} eq.`
+                : `${tournament.confirmedCount}/${tournament.maxPlayers}`
+              : `${tournament.confirmedCount}`}
           </div>
           <div className="text-xs text-slate-500 mt-0.5">{isPremade ? 'Equipos' : 'Inscriptos'}</div>
         </div>
@@ -849,7 +853,7 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
     format: tournament.format ?? 'DRAFT',
     type: tournament.type ?? 'GROUP_STAGE',
     minPlayers: tournament.minPlayers ?? 10,
-    maxPlayers: tournament.maxPlayers ?? 20,
+    maxPlayers: tournament.maxPlayers ?? '',
     coinsWinner: tournament.coinsWinner ?? 0,
     coinsRunnerUp: tournament.coinsRunnerUp ?? 0,
     formatGroupStage: tournament.formatGroupStage ?? '',
@@ -899,7 +903,7 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
       format: editForm.format,
       type: editForm.type,
       minPlayers: Number(editForm.minPlayers),
-      maxPlayers: Number(editForm.maxPlayers),
+      maxPlayers: editForm.maxPlayers !== '' ? Number(editForm.maxPlayers) : null,
       coinsWinner: Number(editForm.coinsWinner),
       coinsRunnerUp: Number(editForm.coinsRunnerUp),
       formatSemiFinal: editForm.formatSemiFinal,
@@ -955,7 +959,7 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
                 format: tournament.format ?? 'DRAFT',
                 type: tournament.type ?? 'GROUP_STAGE',
                 minPlayers: tournament.minPlayers ?? 10,
-                maxPlayers: tournament.maxPlayers ?? 20,
+                maxPlayers: tournament.maxPlayers ?? '',
                 coinsWinner: tournament.coinsWinner ?? 0,
                 coinsRunnerUp: tournament.coinsRunnerUp ?? 0,
                 formatGroupStage: tournament.formatGroupStage ?? '',
@@ -1083,11 +1087,14 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
             <div>
               <label className="block text-xs text-zinc-400 mb-1">
                 {isPremade ? 'Máx. equipos' : 'Máx. jugadores'}
+                <span className="ml-1 text-[10px] text-slate-500 uppercase tracking-wide">Opcional</span>
               </label>
               <NumberInput
                 value={editForm.maxPlayers}
                 min={2}
-                onChange={v => setEditForm(f => ({ ...f, maxPlayers: Number(v) }))}
+                allowEmpty
+                placeholder="Sin límite"
+                onChange={v => setEditForm(f => ({ ...f, maxPlayers: v }))}
               />
             </div>
 

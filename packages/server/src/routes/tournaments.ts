@@ -51,6 +51,15 @@ tournamentsRouter.get('/', optionalAuth, async (req: AuthRequest, res: Response)
       })
     : []
 
+  // Batch-fetch the current user's registrations so we can flag isRegistered on each card
+  const myRegs = req.userId && tournamentIds.length
+    ? await prisma.tournamentRegistration.findMany({
+        where: { userId: req.userId, tournamentId: { in: tournamentIds }, status: 'CONFIRMED' },
+        select: { tournamentId: true },
+      })
+    : []
+  const myTournamentIds = new Set(myRegs.map(r => r.tournamentId))
+
   const withCounts = await Promise.all(tournaments.map(async (t) => {
     const confirmedCount = await prisma.tournamentRegistration.count({
       where: { tournamentId: t.id, status: 'CONFIRMED' },
@@ -61,7 +70,7 @@ tournamentsRouter.get('/', optionalAuth, async (req: AuthRequest, res: Response)
     const tMedals = medals.filter(m => m.tournamentId === t.id)
     const winners = tMedals.filter(m => m.placement === 1).map(m => m.user)
     const runnerUp = tMedals.filter(m => m.placement === 2).map(m => m.user)
-    return { ...t, confirmedCount, waitlistedCount, winners, runnerUp }
+    return { ...t, confirmedCount, waitlistedCount, winners, runnerUp, isRegistered: myTournamentIds.has(t.id) }
   }))
 
   res.json(withCounts)
@@ -155,7 +164,7 @@ tournamentsRouter.post('/', requireAuth, async (req: AuthRequest, res: Response)
   const isSwiss = type === 'SWISS'
   const isPaid = Number(entryFee) > 0
 
-  if (!name || !type || !minPlayers || !maxPlayers) {
+  if (!name || !type || !minPlayers) {
     return res.status(400).json({ error: 'Missing required fields' })
   }
   if (!isPaid && (!coinsWinner && coinsWinner !== 0 || !coinsRunnerUp && coinsRunnerUp !== 0)) {
@@ -172,7 +181,7 @@ tournamentsRouter.post('/', requireAuth, async (req: AuthRequest, res: Response)
     const cPct = Number(creatorPct ?? 0)
     const chPct = Number(championPct ?? 0)
     const ruPct = Number(runnerUpPct ?? 0)
-    if (cPct + chPct + ruPct !== 100) return res.status(400).json({ error: 'Los porcentajes deben sumar 100.' })
+    if (cPct + chPct + ruPct !== 90) return res.status(400).json({ error: 'Los porcentajes deben sumar 90 (la plataforma retiene el 10% restante).' })
     if (cPct < 0 || chPct < 0 || ruPct < 0) return res.status(400).json({ error: 'Percentages cannot be negative' })
   }
 
@@ -202,7 +211,7 @@ tournamentsRouter.post('/', requireAuth, async (req: AuthRequest, res: Response)
         format: format || 'DRAFT',
         type: resolvedType,
         minPlayers,
-        maxPlayers,
+        maxPlayers: maxPlayers ? Number(maxPlayers) : null,
         coinsWinner: resolvedCoinsWinner,
         coinsRunnerUp: resolvedCoinsRunnerUp,
         entryFee: isPaid ? Number(entryFee) : 0,
@@ -390,7 +399,7 @@ tournamentsRouter.post('/:id/register', requireAuth, async (req: AuthRequest, re
       const confirmedCount = await tx.tournamentRegistration.count({
         where: { tournamentId: req.params.id, status: 'CONFIRMED' },
       })
-      const isFull = confirmedCount >= tournament.maxPlayers
+      const isFull = tournament.maxPlayers !== null && confirmedCount >= tournament.maxPlayers
 
       // Paid tournaments never go to waitlist — the entry fee must only be charged
       // when a confirmed spot is guaranteed.

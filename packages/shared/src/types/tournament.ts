@@ -16,7 +16,7 @@ export interface Tournament {
   format: TournamentFormat
   type: TournamentType
   minPlayers: number
-  maxPlayers: number
+  maxPlayers: number | null
   coinsWinner: number
   coinsRunnerUp: number
   entryFee: number
@@ -73,7 +73,7 @@ export interface CreateTournamentInput {
   format: TournamentFormat
   type: TournamentType
   minPlayers: number
-  maxPlayers: number
+  maxPlayers: number | null
   coinsWinner: number
   coinsRunnerUp: number
   registrationDeadline?: string

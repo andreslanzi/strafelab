@@ -79,12 +79,12 @@ export function TournamentNewPage() {
     format:                 'DRAFT' as TournamentFormat,
     type:                   'GROUP_STAGE' as TournamentType,
     minPlayers:             '10',
-    maxPlayers:             '20',
+    maxPlayers:             '',
     coinsWinner:            '1000',
     coinsRunnerUp:          '500',
     entryFee:               '0',
     creatorPct:             '10',
-    championPct:            '70',
+    championPct:            '60',
     runnerUpPct:            '20',
     registrationDeadline:   '',
     scheduledStartAt:       '',
@@ -114,7 +114,7 @@ export function TournamentNewPage() {
     mutationFn: () => api.post('/tournaments', {
       ...form,
       minPlayers:             num(form.minPlayers),
-      maxPlayers:             num(form.maxPlayers),
+      maxPlayers:             form.maxPlayers !== '' ? num(form.maxPlayers) : null,
       coinsWinner:            isPaid ? 0 : num(form.coinsWinner),
       coinsRunnerUp:          isPaid ? 0 : num(form.coinsRunnerUp),
       entryFee:               num(form.entryFee),
@@ -141,7 +141,7 @@ export function TournamentNewPage() {
       ...f,
       format:     newFormat,
       minPlayers: newFormat === 'PREMADE' ? '4' : newFormat === 'SOLO' ? '2' : '10',
-      maxPlayers: newFormat === 'PREMADE' ? '8' : newFormat === 'SOLO' ? '16' : '20',
+      maxPlayers: newFormat === 'PREMADE' ? '8' : newFormat === 'SOLO' ? '16' : '',
       type:       newFormat === 'SOLO' ? 'DIRECT_ELIMINATION' : f.type,
     }))
     if (createMutation.isError) createMutation.reset()
@@ -152,7 +152,6 @@ export function TournamentNewPage() {
       ...f,
       type:       newType,
       minPlayers: newType === 'SWISS' ? '8'  : f.minPlayers,
-      maxPlayers: newType === 'SWISS' ? '16' : f.maxPlayers,
     }))
     if (createMutation.isError) createMutation.reset()
   }
@@ -167,13 +166,13 @@ export function TournamentNewPage() {
     const e: FormErrors = {}
     if (s === 1) {
       if (!form.name.trim()) e.name = 'El nombre es obligatorio.'
-      if (num(form.maxPlayers) < num(form.minPlayers)) e.maxPlayers = `Debe ser ≥ al mínimo (${num(form.minPlayers)}).`
+      if (form.maxPlayers !== '' && num(form.maxPlayers) < num(form.minPlayers)) e.maxPlayers = `Debe ser ≥ al mínimo (${num(form.minPlayers)}).`
     }
     if (s === 2) {
       if (isPaid && (num(form.entryFee) < 1000 || num(form.entryFee) > 50000))
         e.entryFee = 'El fee debe estar entre 1,000 y 50,000 coins.'
-      if (isPaid && pctSum !== 100)
-        e.pcts = `Los % suman ${pctSum} — deben sumar 100.`
+      if (isPaid && pctSum !== 90)
+        e.pcts = `Los % suman ${pctSum} — deben sumar 90.`
     }
     if (s === 4) {
       if (form.checkInMinutesBefore > 0 && !form.scheduledStartAt)
@@ -350,9 +349,10 @@ export function TournamentNewPage() {
               <Field label={`Mín. ${playerLabel}`}>
                 <NumberInput value={form.minPlayers} min={2} onChange={v => set('minPlayers', v)} />
               </Field>
-              <Field id="field-maxPlayers" label={`Máx. ${playerLabel}`} error={errors.maxPlayers}>
+              <Field id="field-maxPlayers" label={`Máx. ${playerLabel}`} error={errors.maxPlayers} optional>
                 <NumberInput
-                  value={form.maxPlayers} min={num(form.minPlayers)}
+                  value={form.maxPlayers} min={num(form.minPlayers)} allowEmpty
+                  placeholder="Sin límite"
                   className={errors.maxPlayers ? 'border-red-500 focus:ring-red-500' : ''}
                   onChange={v => set('maxPlayers', v)} />
               </Field>
@@ -710,23 +710,23 @@ function PctSection({ creatorPct, championPct, runnerUpPct, pctSum, error, onCha
   const creator   = num(creatorPct)
   const champion  = num(championPct)
   const runnerUp  = num(runnerUpPct)
-  const remaining = 100 - pctSum
-  const complete  = pctSum === 100
+  const remaining = 90 - pctSum
+  const complete  = pctSum === 90
 
   return (
     <div id="field-pcts" className={`space-y-3 rounded-xl border p-3 transition-colors ${error ? 'border-red-500/50 bg-red-500/5' : 'border-brand-500/30 bg-brand-500/5'}`}>
       <div className="flex items-center justify-between">
         <p className="text-xs font-semibold text-slate-300">Distribución del prize pool</p>
         <span className={`text-xs font-bold px-2 py-0.5 rounded-full transition-colors ${complete ? 'bg-green-500/20 text-green-400' : 'bg-amber-500/20 text-amber-400'}`}>
-          {pctSum} / 100%
+          {pctSum} / 90%
         </span>
       </div>
 
       {/* Distribution bar */}
       <div className="flex h-2 rounded-full overflow-hidden bg-slate-800/80 gap-[1px]">
-        <div className="bg-blue-500   transition-all duration-300 ease-out" style={{ width: `${creator}%` }} />
-        <div className="bg-yellow-400 transition-all duration-300 ease-out" style={{ width: `${champion}%` }} />
-        <div className="bg-slate-400  transition-all duration-300 ease-out" style={{ width: `${runnerUp}%` }} />
+        <div className="bg-blue-500   transition-all duration-300 ease-out" style={{ width: `${(creator  / 90) * 100}%` }} />
+        <div className="bg-yellow-400 transition-all duration-300 ease-out" style={{ width: `${(champion / 90) * 100}%` }} />
+        <div className="bg-slate-400  transition-all duration-300 ease-out" style={{ width: `${(runnerUp / 90) * 100}%` }} />
         <div className="bg-slate-700/60 flex-1 transition-all duration-300" />
       </div>
 
@@ -740,13 +740,13 @@ function PctSection({ creatorPct, championPct, runnerUpPct, pctSum, error, onCha
               <input
                 type="number" inputMode="numeric"
                 className={`w-14 bg-transparent text-center text-2xl font-bold leading-none ${text} border-none outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none`}
-                value={vals[key]} min={0} max={100} placeholder="0"
+                value={vals[key]} min={0} max={90} placeholder="0"
                 onChange={e => onChange(key, e.target.value)}
               />
               <span className={`text-base font-semibold ${text} opacity-70`}>%</span>
             </div>
             <div className="w-full h-0.5 rounded-full bg-slate-800/80 overflow-hidden">
-              <div className={`h-full ${bar} transition-all duration-300 ease-out`} style={{ width: `${num(vals[key])}%` }} />
+              <div className={`h-full ${bar} transition-all duration-300 ease-out`} style={{ width: `${(num(vals[key]) / 90) * 100}%` }} />
             </div>
           </div>
         ))}
