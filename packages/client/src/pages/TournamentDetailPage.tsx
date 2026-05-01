@@ -60,12 +60,18 @@ export function TournamentDetailPage() {
         : {}
       return api.post(`/tournaments/${id}/register`, body)
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', id] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tournament', id] })
+      queryClient.invalidateQueries({ queryKey: ['me'] })
+    },
   })
 
   const unregisterMutation = useMutation({
     mutationFn: () => api.delete(`/tournaments/${id}/register`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', id] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tournament', id] })
+      queryClient.invalidateQueries({ queryKey: ['me'] })
+    },
   })
 
   const checkInMutation = useMutation({
