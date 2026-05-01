@@ -44,7 +44,12 @@ const STATUS_COLORS: Record<TournamentStatus, string> = {
   COMPLETED:         'bg-slate-800 text-slate-500',
 }
 
-type TournamentWithCounts = Tournament & { confirmedCount: number; waitlistedCount: number }
+type TournamentWithCounts = Tournament & {
+  confirmedCount: number
+  waitlistedCount: number
+  prizePool: number
+  entryFee: number
+}
 
 export function TournamentsPage() {
   const { user } = useAuth()
@@ -53,6 +58,9 @@ export function TournamentsPage() {
   const { data: tournaments = [], isLoading } = useQuery<TournamentWithCounts[]>({
     queryKey: ['tournaments', tab],
     queryFn: () => api.get(`/tournaments?tab=${tab}`).then(r => r.data),
+    // Refresh every 30 s while the tab is visible so prize pool stays live
+    refetchInterval: tab === 'upcoming' ? 30_000 : false,
+    refetchIntervalInBackground: false,
   })
 
   return (
@@ -120,6 +128,54 @@ function PlayerAvatarList({ players, label }: { players: { steamUsername: string
   )
 }
 
+function PrizeRow({ tournament: t, isCompleted }: { tournament: TournamentWithCounts; isCompleted: boolean }) {
+  const isPaid = t.entryFee > 0
+  const isOpen = t.status === 'REGISTRATION_OPEN'
+
+  // Paid tournament: prize pool grows with registrations
+  if (isPaid) {
+    const pool = t.prizePool
+    const maxPool = t.entryFee * t.maxPlayers
+    const fillPct = maxPool > 0 ? Math.min(100, Math.round((pool / maxPool) * 100)) : 0
+
+    return (
+      <div className="pt-1 space-y-1.5">
+        <div className="flex justify-between items-center">
+          <span className="text-slate-400">Prize pool</span>
+          <span className="text-yellow-400 font-bold flex items-center gap-1 text-sm">
+            {pool.toLocaleString()} <FaCoins className="w-3.5 h-3.5 shrink-0" />
+          </span>
+        </div>
+        {/* Progress bar filling toward max pool */}
+        <div className="h-1.5 rounded-full bg-slate-700/60 overflow-hidden">
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-yellow-500 to-yellow-300 transition-all duration-500"
+            style={{ width: `${fillPct}%` }}
+          />
+        </div>
+        {isOpen && !isCompleted && (
+          <p className="text-[10px] text-yellow-500/80 flex items-center gap-1">
+            <span className="inline-block w-1.5 h-1.5 rounded-full bg-yellow-400 animate-pulse shrink-0" />
+            Crece con cada inscripción · máx. {maxPool.toLocaleString()}
+          </p>
+        )}
+      </div>
+    )
+  }
+
+  // Free tournament: fixed prize shown simply
+  const prize = t.coinsWinner
+  if (prize === 0) return null
+  return (
+    <div className="flex justify-between items-center">
+      <span>Premio</span>
+      <span className="text-yellow-400 font-medium flex items-center gap-1">
+        {prize.toLocaleString()} <FaCoins className="w-3.5 h-3.5 shrink-0" />
+      </span>
+    </div>
+  )
+}
+
 function TournamentCard({ tournament: t }: { tournament: TournamentWithCounts }) {
   const isCompleted = t.status === 'COMPLETED'
   return (
@@ -154,12 +210,7 @@ function TournamentCard({ tournament: t }: { tournament: TournamentWithCounts })
             <span className="text-yellow-400">{t.waitlistedCount}</span>
           </div>
         )}
-        <div className="flex justify-between">
-          <span>Premio</span>
-          <span className="text-yellow-400 font-medium flex items-center gap-1">
-            {t.coinsWinner.toLocaleString()} <FaCoins className="w-3.5 h-3.5 shrink-0" />
-          </span>
-        </div>
+        <PrizeRow tournament={t} isCompleted={isCompleted} />
       </div>
 
       {isCompleted && t.winners && t.winners.length > 0 && (
