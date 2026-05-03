@@ -153,6 +153,7 @@ model Tournament {
   trophyImageUrl        String?
   format                TournamentFormat @default(DRAFT)
   type                  TournamentType
+  discordWebhookUrl     String?
   minPlayers            Int
   maxPlayers            Int?
   coinsWinner           Int

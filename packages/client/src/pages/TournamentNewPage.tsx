@@ -76,6 +76,7 @@ export function TournamentNewPage() {
     description:            '',
     rules:                  '',
     trophyImageUrl:         '',
+    discordWebhookUrl:      '',
     format:                 'DRAFT' as TournamentFormat,
     type:                   'GROUP_STAGE' as TournamentType,
     minPlayers:             '10',
@@ -451,6 +452,26 @@ export function TournamentNewPage() {
               <textarea className="input resize-none text-sm" rows={5}
                 placeholder={"1. Los mapas se jugarán en el hub oficial.\n2. Respetar los horarios asignados.\n3. ..."}
                 value={form.rules} onChange={e => set('rules', e.target.value)} />
+            </Field>
+
+            <Field label="Canal de Discord" optional>
+              <input
+                className="input text-sm font-mono"
+                placeholder="https://discord.com/api/webhooks/..."
+                value={form.discordWebhookUrl}
+                onChange={e => set('discordWebhookUrl', e.target.value)}
+              />
+              <p className="text-xs text-slate-500 mt-1">
+                Los eventos del torneo (inscripciones, resultados, campeones) se publicarán automáticamente en ese canal.{' '}
+                <a
+                  href="https://support.discord.com/hc/en-us/articles/228383668"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-brand-400 hover:underline"
+                >
+                  ¿Cómo crear un webhook?
+                </a>
+              </p>
             </Field>
 
           </div>

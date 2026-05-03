@@ -5,6 +5,13 @@ import { faceitService } from '../services/faceit.service'
 import { getSwissTeamStats, generateEliminationFromPool } from '../services/bracket.service'
 import { confirmTeam } from '../services/draft.service'
 import { getSocketServer } from '../socket'
+import {
+  notifyTournamentOpen,
+  notifyAlmostFull,
+  notifyTournamentComplete,
+  announceNewTournament,
+  type TournamentForNotify,
+} from '../services/discord.service'
 
 export const tournamentsRouter = Router()
 
@@ -284,6 +291,13 @@ tournamentsRouter.put('/:id', requireAuth, async (req: AuthRequest, res: Respons
     },
   })
 
+  // Discord: announce when registration opens
+  if (rest.status === 'REGISTRATION_OPEN' && tournament.status !== 'REGISTRATION_OPEN') {
+    const t: TournamentForNotify = { id: updated.id, name: updated.name, format: updated.format, type: updated.type, maxPlayers: updated.maxPlayers, entryFee: updated.entryFee, prizePool: updated.prizePool, discordWebhookUrl: updated.discordWebhookUrl }
+    void notifyTournamentOpen(t)
+    void announceNewTournament(t)
+  }
+
   res.json(updated)
 })
 
@@ -448,6 +462,17 @@ tournamentsRouter.post('/:id/register', requireAuth, async (req: AuthRequest, re
   } catch (err) {
     if (err instanceof ClientError) return res.status(400).json({ error: err.clientMessage })
     throw err
+  }
+
+  // Discord: notify when tournament is almost full (≥ 80 %)
+  if (registration.status === 'CONFIRMED' && tournament.maxPlayers !== null) {
+    const confirmedCount = await prisma.tournamentRegistration.count({
+      where: { tournamentId: req.params.id, status: 'CONFIRMED' },
+    })
+    if (confirmedCount / tournament.maxPlayers >= 0.8) {
+      const t: TournamentForNotify = { id: tournament.id, name: tournament.name, format: tournament.format, type: tournament.type, maxPlayers: tournament.maxPlayers, entryFee: tournament.entryFee, prizePool: tournament.prizePool, discordWebhookUrl: tournament.discordWebhookUrl }
+      void notifyAlmostFull(t, confirmedCount)
+    }
   }
 
   res.status(201).json(registration)
@@ -809,6 +834,14 @@ tournamentsRouter.post('/:id/close', requireAuth, async (req: AuthRequest, res: 
     prizePerWinner: perWinner,
     prizePerRunnerUp: perRunnerUp,
   })
+
+  // Discord: announce champion + prizes
+  {
+    const winnerNames = await prisma.user.findMany({ where: { id: { in: winnerUserIds } }, select: { steamUsername: true } }).then(us => us.map(u => u.steamUsername))
+    const runnerUpNames = await prisma.user.findMany({ where: { id: { in: runnerUpUserIds } }, select: { steamUsername: true } }).then(us => us.map(u => u.steamUsername))
+    const t: TournamentForNotify = { id: tournament.id, name: tournament.name, format: tournament.format, type: tournament.type, maxPlayers: tournament.maxPlayers, entryFee: tournament.entryFee, prizePool: tournament.prizePool, discordWebhookUrl: tournament.discordWebhookUrl }
+    void notifyTournamentComplete(t, winnerNames, runnerUpNames, perWinner * winnerUserIds.length + perRunnerUp * runnerUpUserIds.length)
+  }
 
   res.json({ ok: true })
 })

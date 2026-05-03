@@ -39,6 +39,7 @@ export interface Tournament {
   elimStyle: string              // always "SINGLE"
   status: TournamentStatus
   creatorId: string | null
+  discordWebhookUrl: string | null
   draftStartedAt: string | null
   startedAt: string | null
   completedAt: string | null

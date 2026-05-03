@@ -860,6 +860,7 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
     formatElimination: tournament.formatElimination ?? '',
     formatSemiFinal: tournament.formatSemiFinal ?? 'BO3',
     formatFinal: tournament.formatFinal ?? 'BO3',
+    discordWebhookUrl: tournament.discordWebhookUrl ?? '',
   })
 
   const openRegistrationMutation = useMutation({
@@ -910,6 +911,7 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
       formatFinal: editForm.formatFinal,
       formatGroupStage: editForm.formatGroupStage || null,
       formatElimination: editForm.formatElimination || null,
+      discordWebhookUrl: editForm.discordWebhookUrl.trim() || null,
     }
     editMutation.mutate(payload)
   }
@@ -966,6 +968,7 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
                 formatElimination: tournament.formatElimination ?? '',
                 formatSemiFinal: tournament.formatSemiFinal ?? 'BO3',
                 formatFinal: tournament.formatFinal ?? 'BO3',
+                discordWebhookUrl: tournament.discordWebhookUrl ?? '',
               })
               setEditOpen(v => !v)
             }}
@@ -1176,6 +1179,23 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
                 </select>
               </div>
             </div>
+          </div>
+
+          {/* Discord webhook */}
+          <div>
+            <label className="block text-xs text-zinc-400 mb-1">
+              Canal de Discord
+              <span className="ml-1 text-[10px] text-slate-500 uppercase tracking-wide">Opcional</span>
+            </label>
+            <input
+              className="input w-full text-sm font-mono"
+              placeholder="https://discord.com/api/webhooks/..."
+              value={editForm.discordWebhookUrl}
+              onChange={e => setEditForm(f => ({ ...f, discordWebhookUrl: e.target.value }))}
+            />
+            <p className="text-xs text-slate-500 mt-1">
+              Los eventos del torneo (inscripciones, resultados, campeones) se publicarán automáticamente en ese canal.
+            </p>
           </div>
 
           <button

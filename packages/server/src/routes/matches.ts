@@ -4,6 +4,7 @@ import { requireAuth, requireAdmin, optionalAuth, AuthRequest } from '../middlew
 import { getSocketServer } from '../socket'
 import { generatePlayoffMatches, tryGenerateNextSwissRound } from '../services/bracket.service'
 import { assertCanManage } from './tournaments'
+import { notifyMatchResult, type TournamentForNotify } from '../services/discord.service'
 
 export const matchesRouter = Router()
 
@@ -107,6 +108,19 @@ matchesRouter.put('/:id/result', requireAuth, async (req: AuthRequest, res: Resp
     matchId: match.id,
     winnerId: winnerId ?? '',
   })
+
+  // Discord: notify semifinal / final results
+  if (winnerId && updated && ['SEMI_FINAL', 'FINAL', 'GRAND_FINAL'].includes(match.phase)) {
+    const tournament = await prisma.tournament.findUnique({
+      where: { id: match.tournamentId },
+      select: { id: true, name: true, format: true, type: true, maxPlayers: true, entryFee: true, prizePool: true, discordWebhookUrl: true },
+    })
+    if (tournament) {
+      const score = `${mapsT1} – ${mapsT2}`
+      const t: TournamentForNotify = { ...tournament }
+      void notifyMatchResult(t, match.phase, updated.team1?.name ?? 'Team 1', score, updated.team2?.name ?? 'Team 2')
+    }
+  }
 
   res.json(updated)
 })
@@ -361,6 +375,21 @@ matchesRouter.post('/:id/faceit-result', requireAuth, async (req: AuthRequest, r
       playerStats: { orderBy: { kills: 'desc' } },
     },
   })
+
+  // Discord: notify semifinal / final results
+  if (winnerId && updated && ['SEMI_FINAL', 'FINAL', 'GRAND_FINAL'].includes(match.phase)) {
+    const tournament = await prisma.tournament.findUnique({
+      where: { id: match.tournamentId },
+      select: { id: true, name: true, format: true, type: true, maxPlayers: true, entryFee: true, prizePool: true, discordWebhookUrl: true },
+    })
+    if (tournament) {
+      const mT1 = mapResults.filter(r => r.rounds1 > r.rounds2).length
+      const mT2 = mapResults.filter(r => r.rounds2 > r.rounds1).length
+      const t: TournamentForNotify = { ...tournament }
+      void notifyMatchResult(t, match.phase, updated.team1?.name ?? 'Team 1', `${mT1} – ${mT2}`, updated.team2?.name ?? 'Team 2')
+    }
+  }
+
   res.json(updated)
 })
 

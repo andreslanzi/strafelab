@@ -5,6 +5,7 @@ import { getDraftState, makePick } from '../services/draft.service'
 import { getSocketServer } from '../socket'
 import { generateBracket, ZoneConfig } from '../services/bracket.service'
 import { assertCanManage } from './tournaments'
+import { notifyDraftStarted, notifyBracketGenerated, type TournamentForNotify } from '../services/discord.service'
 
 export const draftRouter = Router()
 
@@ -101,6 +102,12 @@ draftRouter.post('/:id/draft/start', requireAuth, async (req: AuthRequest, res: 
     tournamentId: req.params.id,
     status: 'DRAFT',
   })
+
+  // Discord: notify draft started
+  {
+    const t: TournamentForNotify = { id: tournament.id, name: tournament.name, format: tournament.format, type: tournament.type, maxPlayers: tournament.maxPlayers, entryFee: tournament.entryFee, prizePool: tournament.prizePool, discordWebhookUrl: tournament.discordWebhookUrl }
+    void notifyDraftStarted(t)
+  }
 
   res.json(state)
 })
@@ -308,6 +315,12 @@ draftRouter.post('/:id/draft/setup-and-generate', requireAuth, async (req: AuthR
       status: 'ONGOING',
     })
 
+    // Discord: bracket generated → tournament underway
+    {
+      const t: TournamentForNotify = { id: tournament.id, name: tournament.name, format: tournament.format, type: tournament.type, maxPlayers: tournament.maxPlayers, entryFee: tournament.entryFee, prizePool: tournament.prizePool, discordWebhookUrl: tournament.discordWebhookUrl }
+      void notifyBracketGenerated(t)
+    }
+
     const matches = await prisma.match.findMany({
       where: { tournamentId: req.params.id },
       include: { team1: true, team2: true, mapResults: true },
@@ -359,6 +372,12 @@ draftRouter.post('/:id/draft/generate-bracket', requireAuth, async (req: AuthReq
       tournamentId: req.params.id,
       status: 'ONGOING',
     })
+
+    // Discord: bracket generated → tournament underway
+    {
+      const t: TournamentForNotify = { id: tournament.id, name: tournament.name, format: tournament.format, type: tournament.type, maxPlayers: tournament.maxPlayers, entryFee: tournament.entryFee, prizePool: tournament.prizePool, discordWebhookUrl: tournament.discordWebhookUrl }
+      void notifyBracketGenerated(t)
+    }
 
     const matches = await prisma.match.findMany({
       where: { tournamentId: req.params.id },
