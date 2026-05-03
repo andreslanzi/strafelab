@@ -908,7 +908,7 @@ tournamentsRouter.delete('/:id', requireAuth, async (req: AuthRequest, res: Resp
     await tx.tournamentRegistration.deleteMany({ where: { tournamentId: tournament.id } })
     await tx.medal.deleteMany({ where: { tournamentId: tournament.id } })
     await tx.tournament.delete({ where: { id: tournament.id } })
-  })
+  }, { timeout: 30000 })
 
   res.json({ ok: true })
 })
