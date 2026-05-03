@@ -54,6 +54,11 @@ async function send(webhookUrl: string, payload: object): Promise<void> {
   }
 }
 
+/** Resolves the effective webhook URL: tournament-specific → global fallback → null */
+function resolveWebhook(t: TournamentForNotify): string | null {
+  return t.discordWebhookUrl ?? PLATFORM_WEBHOOK ?? null
+}
+
 function link(tournamentId: string) {
   return `${APP_URL}/tournaments/${tournamentId}`
 }
@@ -66,7 +71,8 @@ function footer() {
 
 /** Fires when a tournament opens for registration. */
 export async function notifyTournamentOpen(t: TournamentForNotify): Promise<void> {
-  if (!t.discordWebhookUrl) return
+  const url = resolveWebhook(t)
+  if (!url) return
   const cupos   = t.maxPlayers !== null ? `0 / ${t.maxPlayers}` : 'Sin límite de cupos'
   const prize   = t.entryFee > 0
     ? `Fee de entrada: **${t.entryFee.toLocaleString()} 🪙** · prize pool creciente`
@@ -74,7 +80,7 @@ export async function notifyTournamentOpen(t: TournamentForNotify): Promise<void
       ? `Premio fijo: **${t.prizePool.toLocaleString()} 🪙**`
       : 'Torneo gratuito'
 
-  await send(t.discordWebhookUrl, {
+  await send(url, {
     embeds: [{
       color:       0x00B4FF,
       title:       `🎮  ${t.name} — Inscripciones abiertas`,
@@ -88,10 +94,11 @@ export async function notifyTournamentOpen(t: TournamentForNotify): Promise<void
 
 /** Fires when confirmed registrations reach ≥ 80 % of maxPlayers. */
 export async function notifyAlmostFull(t: TournamentForNotify, confirmed: number): Promise<void> {
-  if (!t.discordWebhookUrl || t.maxPlayers === null) return
+  const url = resolveWebhook(t)
+  if (!url || t.maxPlayers === null) return
   const remaining = t.maxPlayers - confirmed
 
-  await send(t.discordWebhookUrl, {
+  await send(url, {
     embeds: [{
       color:       0xFF6B00,
       title:       `🔥  ${t.name} — ¡Casi lleno!`,
@@ -105,9 +112,10 @@ export async function notifyAlmostFull(t: TournamentForNotify, confirmed: number
 
 /** Fires when the snake draft starts (DRAFT format). */
 export async function notifyDraftStarted(t: TournamentForNotify): Promise<void> {
-  if (!t.discordWebhookUrl) return
+  const url = resolveWebhook(t)
+  if (!url) return
 
-  await send(t.discordWebhookUrl, {
+  await send(url, {
     embeds: [{
       color:       0xA855F7,
       title:       `🎯  ${t.name} — El draft comenzó`,
@@ -121,9 +129,10 @@ export async function notifyDraftStarted(t: TournamentForNotify): Promise<void> 
 
 /** Fires when the bracket is generated and the tournament goes ONGOING. */
 export async function notifyBracketGenerated(t: TournamentForNotify): Promise<void> {
-  if (!t.discordWebhookUrl) return
+  const url = resolveWebhook(t)
+  if (!url) return
 
-  await send(t.discordWebhookUrl, {
+  await send(url, {
     embeds: [{
       color:       0x22C55E,
       title:       `⚔️  ${t.name} — ¡El torneo comienza!`,
@@ -143,10 +152,11 @@ export async function notifyMatchResult(
   score: string,
   team2Name: string,
 ): Promise<void> {
-  if (!t.discordWebhookUrl) return
+  const url = resolveWebhook(t)
+  if (!url) return
   const phaseLabel = PHASE_LABELS[phase] ?? phase
 
-  await send(t.discordWebhookUrl, {
+  await send(url, {
     embeds: [{
       color:       0xF59E0B,
       title:       `🏟️  ${t.name} — ${phaseLabel}`,
@@ -165,10 +175,11 @@ export async function notifyTournamentComplete(
   runnerUp: string[],
   prizeCoins: number,
 ): Promise<void> {
-  if (!t.discordWebhookUrl) return
+  const url = resolveWebhook(t)
+  if (!url) return
   const prizeStr = prizeCoins > 0 ? `\n💰 **${prizeCoins.toLocaleString()} coins** distribuidos` : ''
 
-  await send(t.discordWebhookUrl, {
+  await send(url, {
     embeds: [{
       color:       0xFFD700,
       title:       `🏆  ${t.name} — FINALIZADO`,
