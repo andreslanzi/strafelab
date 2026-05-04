@@ -7,10 +7,12 @@ import { confirmTeam } from '../services/draft.service'
 import { getSocketServer } from '../socket'
 import {
   notifyTournamentOpen,
+  notifyTournamentAnnounced,
   notifyAlmostFull,
   notifyTournamentComplete,
   announceNewTournament,
   type TournamentForNotify,
+  type TournamentFullForNotify,
 } from '../services/discord.service'
 
 export const tournamentsRouter = Router()
@@ -265,6 +267,22 @@ tournamentsRouter.post('/', requireAuth, async (req: AuthRequest, res: Response)
 
     return t
   })
+
+  // Discord: full announcement on creation
+  {
+    const t: TournamentFullForNotify = {
+      id: tournament.id, name: tournament.name, format: tournament.format, type: tournament.type,
+      maxPlayers: tournament.maxPlayers, entryFee: tournament.entryFee, prizePool: tournament.prizePool,
+      discordWebhookUrl: tournament.discordWebhookUrl,
+      minPlayers: tournament.minPlayers, coinsWinner: tournament.coinsWinner, coinsRunnerUp: tournament.coinsRunnerUp,
+      description: tournament.description, rules: tournament.rules,
+      bannerImageUrl: tournament.bannerImageUrl, trophyImageUrl: tournament.trophyImageUrl,
+      formatGroupStage: tournament.formatGroupStage, formatElimination: tournament.formatElimination,
+      formatSemiFinal: tournament.formatSemiFinal, formatFinal: tournament.formatFinal,
+      registrationDeadline: tournament.registrationDeadline,
+    }
+    void notifyTournamentAnnounced(t)
+  }
 
   res.status(201).json(tournament)
 })

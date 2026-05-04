@@ -25,6 +25,22 @@ export type TournamentForNotify = {
   discordWebhookUrl: string | null
 }
 
+// ── Extended type for the full tournament announcement ──────────────────────
+export type TournamentFullForNotify = TournamentForNotify & {
+  minPlayers: number
+  coinsWinner: number
+  coinsRunnerUp: number
+  description: string | null
+  rules: string | null
+  bannerImageUrl: string | null
+  trophyImageUrl: string | null
+  formatGroupStage: string | null
+  formatElimination: string | null
+  formatSemiFinal: string
+  formatFinal: string
+  registrationDeadline: Date | null
+}
+
 // ── Labels ─────────────────────────────────────────────────────────────────
 const FORMAT_LABELS: Record<string, string> = {
   DRAFT:   'Draft',
@@ -189,6 +205,75 @@ export async function notifyTournamentComplete(
       timestamp:   new Date().toISOString(),
     }],
   })
+}
+
+// ── Full tournament announcement (fires on creation) ───────────────────────
+
+/** Fires when a tournament is created — rich embed with all tournament details. */
+export async function notifyTournamentAnnounced(t: TournamentFullForNotify): Promise<void> {
+  const url = resolveWebhook(t)
+  if (!url) return
+
+  // ── Prize / entry fee line ────────────────────────────────────────────────
+  const prizeField = t.entryFee > 0
+    ? `Fee de entrada: **${t.entryFee.toLocaleString()} 🪙** · prize pool creciente`
+    : t.prizePool > 0
+      ? `Premio fijo: **${t.prizePool.toLocaleString()} 🪙**`
+      : 'Torneo gratuito'
+
+  // ── Coins line ────────────────────────────────────────────────────────────
+  const coinsLine = (t.coinsWinner > 0 || t.coinsRunnerUp > 0)
+    ? `🥇 **${t.coinsWinner.toLocaleString()} coins** al campeón  ·  🥈 **${t.coinsRunnerUp.toLocaleString()} coins** al subcampeón`
+    : null
+
+  // ── Cupos ─────────────────────────────────────────────────────────────────
+  const cupos = t.maxPlayers !== null
+    ? `${t.minPlayers} – ${t.maxPlayers} jugadores`
+    : `Mínimo ${t.minPlayers} jugadores`
+
+  // ── Match formats ─────────────────────────────────────────────────────────
+  const formats: string[] = []
+  if (t.formatGroupStage)   formats.push(`Grupos: ${t.formatGroupStage}`)
+  if (t.formatElimination)  formats.push(`Eliminación: ${t.formatElimination}`)
+  formats.push(`Semifinal: ${t.formatSemiFinal}`, `Final: ${t.formatFinal}`)
+
+  // ── Registration deadline ─────────────────────────────────────────────────
+  const deadlineStr = t.registrationDeadline
+    ? `<t:${Math.floor(new Date(t.registrationDeadline).getTime() / 1000)}:F>`
+    : 'Sin fecha límite'
+
+  // ── Fields ────────────────────────────────────────────────────────────────
+  const fields: { name: string; value: string; inline?: boolean }[] = [
+    { name: '🎮 Formato',        value: `${FORMAT_LABELS[t.format] ?? t.format} · ${TYPE_LABELS[t.type] ?? t.type}`, inline: true },
+    { name: '👥 Cupos',          value: cupos,        inline: true },
+    { name: '💰 Premio',         value: prizeField,   inline: false },
+  ]
+  if (coinsLine) {
+    fields.push({ name: '🏅 Coins',  value: coinsLine, inline: false })
+  }
+  fields.push(
+    { name: '⚔️ Formatos de partidos', value: formats.join('  ·  '), inline: false },
+    { name: '📅 Cierre de inscripciones', value: deadlineStr, inline: true },
+  )
+  if (t.rules) {
+    const rulesText = t.rules.length > 900 ? t.rules.slice(0, 900) + '…' : t.rules
+    fields.push({ name: '📋 Reglas', value: rulesText, inline: false })
+  }
+
+  const embed: Record<string, any> = {
+    color:       0x00B4FF,
+    title:       `🏆  ${t.name}`,
+    url:         link(t.id),
+    description: t.description ?? undefined,
+    fields,
+    footer:      footer(),
+    timestamp:   new Date().toISOString(),
+  }
+
+  if (t.bannerImageUrl)  embed.image     = { url: t.bannerImageUrl }
+  if (t.trophyImageUrl)  embed.thumbnail = { url: t.trophyImageUrl }
+
+  await send(url, { embeds: [embed] })
 }
 
 // ── Global platform announcement ────────────────────────────────────────────
