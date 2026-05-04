@@ -71,6 +71,7 @@ function footer() {
 
 /** Fires when a tournament opens for registration (only if the tournament has its own webhook). */
 export async function notifyTournamentOpen(t: TournamentForNotify): Promise<void> {
+  console.log(`[discord] notifyTournamentOpen tournament=${t.id} webhookUrl=${t.discordWebhookUrl}`)
   const url = t.discordWebhookUrl  // no fallback — announceNewTournament covers the global channel
   if (!url) return
   const cupos   = t.maxPlayers !== null ? `0 / ${t.maxPlayers}` : 'Sin límite de cupos'
