@@ -127,6 +127,7 @@ model User {
   secondaryRole  PlayerRole?
   tradeUrl       String?
   lastFaceitSync DateTime?
+  matchmakingBannedUntil DateTime?  // cooldown after abandoning a match
   createdAt      DateTime    @default(now())
 
   registrations       TournamentRegistration[]
@@ -337,16 +338,17 @@ model QueueEntry {
 }
 
 model MatchmakingMatch {
-  id            String            @id @default(cuid())
-  mode          QueueMode
-  tier          MatchmakingTier
-  status        MatchmakingStatus @default(WAITING_ACCEPT)
-  entryFee      Int               @default(1000)
-  prizePool     Int
-  faceitMatchId String?
-  winnerTeam    Int?
-  createdAt     DateTime          @default(now())
-  completedAt   DateTime?
+  id              String            @id @default(cuid())
+  mode            QueueMode
+  tier            MatchmakingTier
+  status          MatchmakingStatus @default(WAITING_ACCEPT)
+  entryFee        Int               @default(1000)
+  prizePool       Int
+  faceitMatchId   String?
+  winnerTeam      Int?
+  faceitStartedAt DateTime?         // set when match_status_ongoing webhook arrives
+  createdAt       DateTime          @default(now())
+  completedAt     DateTime?
 
   participants     MatchmakingParticipant[]
   coinTransactions CoinTransaction[]

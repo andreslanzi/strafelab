@@ -181,14 +181,16 @@ const FACEIT_QUEUE_URLS: Record<string, string> = {
   PREMADE_5V5: 'https://www.faceit.com/en/club/b13db4cd-aeae-44d4-a2ec-5a873066a3cd/queue/b54265a1-ba70-47e5-a56f-8bbf9f37939c/chat',
 }
 
-function ActiveMatchView({ match, userId, onAbandon, isAbandoning }: {
-  match: any; userId: string; onAbandon: () => void; isAbandoning: boolean
+function ActiveMatchView({ match, userId, onAbandon, isAbandoning, abandonError }: {
+  match: any; userId: string; onAbandon: () => void; isAbandoning: boolean; abandonError?: string | null
 }) {
   const [confirmAbandon, setConfirmAbandon] = useState(false)
   const [reportCount, setReportCount] = useState(0)
   const [iReported, setIReported] = useState(false)
   const [isReporting, setIsReporting] = useState(false)
   const [dispute, setDispute] = useState(false)
+  // Track whether the FACEIT match has started (locks the abandon button)
+  const [faceitStarted, setFaceitStarted] = useState<boolean>(!!match.faceitStartedAt)
 
   const team1 = match.participants.filter((p: any) => p.team === 1)
   const team2 = match.participants.filter((p: any) => p.team === 2)
@@ -204,9 +206,16 @@ function ActiveMatchView({ match, userId, onAbandon, isAbandoning }: {
     socket.on('matchmaking:dispute', ({ matchId }: { matchId: string }) => {
       if (matchId === match.id) setDispute(true)
     })
+    socket.on('matchmaking:faceit_started', ({ matchId }: { matchId: string }) => {
+      if (matchId === match.id) {
+        setFaceitStarted(true)
+        setConfirmAbandon(false) // close confirm dialog if open
+      }
+    })
     return () => {
       socket.off('matchmaking:result_reported')
       socket.off('matchmaking:dispute')
+      socket.off('matchmaking:faceit_started')
     }
   }, [match.id])
 
@@ -255,7 +264,21 @@ function ActiveMatchView({ match, userId, onAbandon, isAbandoning }: {
 
       {match.status === 'IN_PROGRESS' && (
         <div className="border-t border-gray-200 dark:border-slate-700 pt-3 space-y-2">
-          {!confirmAbandon ? (
+          {abandonError && (
+            <p className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">
+              {abandonError}
+            </p>
+          )}
+          {faceitStarted ? (
+            /* Abandon locked: match is live on FACEIT */
+            <div className="flex items-center gap-2 px-3 py-2.5 rounded-lg bg-green-500/10 border border-green-500/30">
+              <span className="w-2 h-2 rounded-full bg-green-400 animate-pulse shrink-0" />
+              <div className="flex-1 min-w-0">
+                <p className="text-xs font-semibold text-green-600 dark:text-green-400">Partida en curso en FACEIT</p>
+                <p className="text-[11px] text-gray-500 dark:text-slate-500">El resultado se importará automáticamente al finalizar.</p>
+              </div>
+            </div>
+          ) : !confirmAbandon ? (
             <button onClick={() => setConfirmAbandon(true)} className="btn-secondary text-sm w-full border-red-800 text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20">
               Abandonar partida
             </button>
@@ -265,6 +288,7 @@ function ActiveMatchView({ match, userId, onAbandon, isAbandoning }: {
                 <p className="font-semibold text-red-600 dark:text-red-400">¿Seguro que querés abandonar?</p>
                 <p className="text-gray-600 dark:text-slate-400">El equipo rival recibe: <span className="text-yellow-600 dark:text-yellow-400 font-bold">{perOpponent.toLocaleString()} coins</span> por jugador.</p>
                 <p className="text-gray-500 dark:text-slate-500">Tus <span className="text-gray-700 dark:text-slate-300 font-medium">{match.entryFee?.toLocaleString()} coins</span> no serán reembolsadas.</p>
+                <p className="text-yellow-600 dark:text-yellow-500">⏱ Quedás bloqueado del matchmaking por 10 minutos.</p>
               </div>
               <div className="flex gap-2">
                 <button onClick={() => setConfirmAbandon(false)} className="flex-1 btn-secondary text-sm">Volver</button>
@@ -1160,6 +1184,41 @@ function MatchCompletedBanner({
   )
 }
 
+// ── Rival abandoned banner ────────────────────────────────────────────────────
+
+function RivalAbandonedBanner({ coinsAwarded, onDismiss }: { coinsAwarded: number; onDismiss: () => void }) {
+  return (
+    <div className="rounded-2xl border border-green-500/40 bg-gradient-to-br from-green-950/60 to-slate-900 overflow-hidden shadow-xl">
+      <div className="px-5 py-3 flex items-center justify-between bg-green-900/40">
+        <div className="flex items-center gap-3">
+          <span className="text-2xl">🏆</span>
+          <div>
+            <p className="font-bold text-lg leading-tight text-green-300">¡Victoria por abandono!</p>
+            <p className="text-xs text-slate-400">El rival abandonó la partida</p>
+          </div>
+        </div>
+        <button
+          onClick={onDismiss}
+          className="w-7 h-7 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-200 hover:bg-slate-700/60 transition-colors text-lg leading-none"
+          aria-label="Cerrar"
+        >
+          ×
+        </button>
+      </div>
+      <div className="px-5 py-4 flex items-center gap-4">
+        <div className="flex flex-col items-center min-w-[80px]">
+          <span className="text-xs text-slate-500 uppercase tracking-wide mb-0.5">Coins recibidos</span>
+          <span className="text-2xl font-bold tabular-nums text-green-400">+{coinsAwarded.toLocaleString()}</span>
+        </div>
+        <div className="w-px h-10 bg-slate-700/60 hidden sm:block" />
+        <p className="text-sm text-slate-400 flex-1">
+          Tu rival no se presentó o abandonó antes de que la partida comenzara en FACEIT. Las monedas ya están acreditadas en tu cuenta.
+        </p>
+      </div>
+    </div>
+  )
+}
+
 // ── History shortcut (replaced by /wallet page) ───────────────────────────────
 
 function HistoryShortcut() {
@@ -1196,7 +1255,8 @@ function AdminTestPanel() {
   const [result, setResult] = useState<string | null>(null)
 
   const expectedCount = mode === 'SOLO_1V1' ? 2 : 10
-  const needed = vsBot ? 1 : expectedCount
+  // vsBot: select between 1 and expectedCount-1 real users, bots fill the rest
+  const needed = vsBot ? expectedCount - 1 : expectedCount
 
   const { data: debugData, isLoading } = useQuery<{
     activeMatches: any[]
@@ -1270,13 +1330,15 @@ function AdminTestPanel() {
               <label className="flex items-center gap-1.5 cursor-pointer">
                 <input type="checkbox" checked={vsBot} onChange={e => { setVsBot(e.target.checked); setSelected([]) }} className="accent-yellow-400" />
                 <span className="text-xs text-gray-500 dark:text-slate-400">
-                  🤖 vs Bot {mode !== 'SOLO_1V1' ? `(selecciono 1, se rellena con ${expectedCount - 1} bots)` : '(solo yo)'}
+                  🤖 vs Bot {mode === 'SOLO_1V1' ? '(selecciono 1, el rival es bot)' : `(selecciono hasta ${expectedCount - 1} reales, bots llenan el resto)`}
                 </span>
               </label>
             </div>
             <div className="space-y-1 text-xs">
               <p className="text-gray-500 dark:text-slate-500">
-                {vsBot ? `Seleccioná vos mismo (1/1):` : `Seleccioná ${needed} jugadores (${selected.length}/${needed}):`}
+                {vsBot
+                  ? `Seleccioná los usuarios reales (${selected.length}/${needed} máx, mín 1 — bots llenan el resto):`
+                  : `Seleccioná ${needed} jugadores (${selected.length}/${needed}):`}
               </p>
               {isLoading && <p className="text-gray-400 dark:text-slate-600 py-2 text-center">Cargando usuarios...</p>}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 max-h-48 overflow-y-auto pr-1">
@@ -1300,10 +1362,14 @@ function AdminTestPanel() {
             </div>
             <button
               onClick={() => { setResult(null); forceMatchMutation.mutate() }}
-              disabled={selected.length !== needed || forceMatchMutation.isPending}
+              disabled={(vsBot ? selected.length < 1 : selected.length !== needed) || forceMatchMutation.isPending}
               className="btn-primary text-sm w-full disabled:opacity-50"
             >
-              {forceMatchMutation.isPending ? 'Creando...' : `⚡ Forzar Partida (${selected.length}/${needed})`}
+              {forceMatchMutation.isPending
+                ? 'Creando...'
+                : vsBot
+                  ? `⚡ Forzar Partida (${selected.length} real${selected.length !== 1 ? 'es' : ''} + ${expectedCount - selected.length} bot${expectedCount - selected.length !== 1 ? 's' : ''})`
+                  : `⚡ Forzar Partida (${selected.length}/${needed})`}
             </button>
           </div>
 
@@ -1376,6 +1442,7 @@ export function MatchmakingPage() {
   const [joinError, setJoinError] = useState<string | null>(null)
   const [joinPremadeTarget, setJoinPremadeTarget] = useState<LobbyPublic | null>(null)
   const [matchCompleted, setMatchCompleted] = useState<MatchCompletedInfo | null>(null)
+  const [rivalAbandoned, setRivalAbandoned] = useState<{ matchId: string; coinsAwarded: number } | null>(null)
   const [soundMuted, setSoundMutedState] = useState(isSoundMuted)
 
   const toggleSound = () => {
@@ -1425,12 +1492,17 @@ export function MatchmakingPage() {
     onSuccess: () => { setMatchFound(null); queryClient.invalidateQueries({ queryKey: ['matchmaking-status'] }) },
   })
 
+  const [abandonError, setAbandonError] = useState<string | null>(null)
   const abandonMutation = useMutation({
     mutationFn: (matchId: string) => api.post(`/matchmaking/matches/${matchId}/abandon`),
     onSuccess: () => {
+      setAbandonError(null)
       queryClient.invalidateQueries({ queryKey: ['matchmaking-status'] })
       queryClient.invalidateQueries({ queryKey: ['me'] })
       queryClient.invalidateQueries({ queryKey: ['coin-history'] })
+    },
+    onError: (e: any) => {
+      setAbandonError(e.response?.data?.error ?? 'No se pudo abandonar la partida')
     },
   })
 
@@ -1478,6 +1550,7 @@ export function MatchmakingPage() {
       setMatchFound(null)
       setAccepted(false)
       queryClient.invalidateQueries({ queryKey: ['matchmaking-status'] })
+      queryClient.invalidateQueries({ queryKey: ['me'] })
       if (reason === 'timeout') {
         setCancelledMsg(requeued
           ? { text: 'Tiempo agotado — tu lugar en el lobby se mantuvo.', type: 'info' }
@@ -1486,6 +1559,8 @@ export function MatchmakingPage() {
         setCancelledMsg(requeued
           ? { text: 'Un jugador rechazó la partida — seguís en el lobby.', type: 'info' }
           : { text: 'La partida fue rechazada por otro jugador.', type: 'warn' })
+      } else if (reason === 'player_abandoned') {
+        setCancelledMsg({ text: 'Abandonaste la partida. Coins de entrada no reembolsadas. Bloqueado 10 minutos.', type: 'warn' })
       }
     })
     socket.on('matchmaking:match_completed', (payload: { matchId: string; winnerTeam: 1 | 2; coinsWon: number; faceitMatchId?: string | null }) => {
@@ -1500,6 +1575,13 @@ export function MatchmakingPage() {
       queryClient.invalidateQueries({ queryKey: ['matchmaking-status'] })
       queryClient.invalidateQueries({ queryKey: ['matchmaking-history'] })
       queryClient.invalidateQueries({ queryKey: ['profile'] })
+      queryClient.invalidateQueries({ queryKey: ['me'] })
+      queryClient.invalidateQueries({ queryKey: ['coin-history'] })
+    })
+    socket.on('matchmaking:rival_abandoned', (payload: { matchId: string; coinsAwarded: number }) => {
+      sounds.win()
+      setRivalAbandoned(payload)
+      queryClient.invalidateQueries({ queryKey: ['matchmaking-status'] })
       queryClient.invalidateQueries({ queryKey: ['me'] })
       queryClient.invalidateQueries({ queryKey: ['coin-history'] })
     })
@@ -1524,6 +1606,7 @@ export function MatchmakingPage() {
       socket.off('matchmaking:match_start')
       socket.off('matchmaking:match_cancelled')
       socket.off('matchmaking:match_completed')
+      socket.off('matchmaking:rival_abandoned')
       socket.off('matchmaking:result_reported')
       socket.off('matchmaking:dispute')
       socket.off('lobby:update')
@@ -1650,13 +1733,22 @@ export function MatchmakingPage() {
         />
       )}
 
+      {/* Rival abandoned banner */}
+      {!hasActiveMatch && rivalAbandoned && (
+        <RivalAbandonedBanner
+          coinsAwarded={rivalAbandoned.coinsAwarded}
+          onDismiss={() => setRivalAbandoned(null)}
+        />
+      )}
+
       {/* Active match */}
       {activeMatch && (
         <ActiveMatchView
           match={activeMatch}
           userId={user.id}
-          onAbandon={() => abandonMutation.mutate(activeMatch.id)}
+          onAbandon={() => { setAbandonError(null); abandonMutation.mutate(activeMatch.id) }}
           isAbandoning={abandonMutation.isPending}
+          abandonError={abandonError}
         />
       )}
 

@@ -51,6 +51,13 @@ export async function validateEntry(
   })
   if (!user) return { ok: false, reason: 'Usuario no encontrado' }
 
+  // Cooldown check: user abandoned a match recently
+  if (user.matchmakingBannedUntil && user.matchmakingBannedUntil > new Date()) {
+    const secondsLeft = Math.ceil((user.matchmakingBannedUntil.getTime() - Date.now()) / 1000)
+    const minutesLeft = Math.ceil(secondsLeft / 60)
+    return { ok: false, reason: `Abandonaste una partida. Podés volver a jugar en ${minutesLeft} minuto${minutesLeft !== 1 ? 's' : ''}.` }
+  }
+
   if (user.coins < ENTRY_FEE)
     return { ok: false, reason: `Necesitás al menos ${ENTRY_FEE} monedas para entrar` }
 
@@ -375,6 +382,8 @@ export async function declineMatch(userId: string, matchId: string) {
   await cancelMatch(matchId, 'player_declined', true)
 }
 
+const ABANDON_COOLDOWN_MS = 10 * 60 * 1000 // 10 minutes
+
 export async function abandonMatch(userId: string, matchId: string): Promise<{ ok: boolean; error?: string }> {
   const match = await prisma.matchmakingMatch.findUnique({
     where: { id: matchId },
@@ -386,16 +395,42 @@ export async function abandonMatch(userId: string, matchId: string): Promise<{ o
   const participant = match.participants.find(p => p.userId === userId)
   if (!participant) return { ok: false, error: 'No sos parte de este partido' }
 
+  // Block abandon if the FACEIT match already started (webhook-based detection)
+  if (match.faceitStartedAt) {
+    return { ok: false, error: 'El partido ya comenzó en FACEIT — no podés abandonarlo desde la plataforma.' }
+  }
+
+  // Fallback: if we have a faceitMatchId, check the FACEIT API directly
+  if (match.faceitMatchId) {
+    try {
+      const details = await fetchFaceitMatchDetails(match.faceitMatchId)
+      if (details && !['cancelled', 'aborted', 'finished'].includes(details.status ?? '')) {
+        return { ok: false, error: 'El partido está activo en FACEIT — no podés abandonarlo desde la plataforma.' }
+      }
+    } catch {
+      // If FACEIT API fails, err on the side of caution and block
+      return { ok: false, error: 'No se pudo verificar el estado del partido en FACEIT. Intentá de nuevo.' }
+    }
+  }
+
   // Award full prize pool to the opposing team
   const opposingTeam = participant.team === 1 ? 2 : 1
   const opponents = match.participants.filter(p => p.team === opposingTeam)
   const perWinner = Math.floor(match.prizePool / opponents.length)
+  const bannedUntil = new Date(Date.now() + ABANDON_COOLDOWN_MS)
 
   await prisma.$transaction(async (tx) => {
+    // Status → COMPLETED (a winner was determined, not just cancelled)
     await tx.matchmakingMatch.update({
       where: { id: matchId },
-      data: { status: 'CANCELLED', winnerTeam: opposingTeam },
+      data: { status: 'COMPLETED', winnerTeam: opposingTeam, completedAt: new Date() },
     })
+    // Apply cooldown to the abandoner
+    await tx.user.update({
+      where: { id: userId },
+      data: { matchmakingBannedUntil: bannedUntil },
+    })
+    // Award opponents
     for (const opp of opponents) {
       const updated = await tx.user.update({
         where: { id: opp.userId },
@@ -412,11 +447,37 @@ export async function abandonMatch(userId: string, matchId: string): Promise<{ o
         },
       })
     }
+    // Log the abandon penalty transaction for the abandoner
+    const abandoner = await tx.user.findUnique({ where: { id: userId }, select: { coins: true } })
+    await tx.coinTransaction.create({
+      data: {
+        userId,
+        type: 'MATCH_ABANDON_PENALTY',
+        amount: 0, // entry fee was already deducted when match started
+        balance: abandoner?.coins ?? 0,
+        description: 'Abandono de partida — coins de entrada no reembolsadas',
+        matchId,
+      },
+    })
   })
 
   const io = getSocketServer()
-  for (const p of match.participants) {
-    io.to(`matchmaking:${p.userId}`).emit('matchmaking:match_cancelled', { reason: 'player_abandoned' })
+
+  // Notify the abandoner: match cancelled (they lost their entry fee)
+  io.to(`matchmaking:${userId}`).emit('matchmaking:match_cancelled', { reason: 'player_abandoned' })
+
+  // Notify opponents: they won by default, with coins
+  for (const opp of opponents) {
+    io.to(`matchmaking:${opp.userId}`).emit('matchmaking:rival_abandoned', {
+      matchId,
+      coinsAwarded: perWinner,
+    })
+  }
+
+  // Notify remaining same-team players (they also lose, just get the cancelled event)
+  const sameTeam = match.participants.filter(p => p.team === participant.team && p.userId !== userId)
+  for (const ally of sameTeam) {
+    io.to(`matchmaking:${ally.userId}`).emit('matchmaking:match_cancelled', { reason: 'player_abandoned' })
   }
 
   return { ok: true }
@@ -486,6 +547,11 @@ async function cancelMatch(matchId: string, reason: 'player_declined' | 'timeout
 
 export async function resolveFromFaceitWebhook(payload: any): Promise<boolean> {
   console.log('[FACEIT Webhook] Received:', JSON.stringify(payload, null, 2))
+
+  // Handle match started: lock the abandon button and store faceitMatchId
+  if (payload.event === 'match_status_ongoing') {
+    return handleFaceitMatchOngoing(payload)
+  }
 
   if (payload.event !== 'match_status_finished') {
     console.log('[FACEIT Webhook] Ignored event:', payload.event)
@@ -666,6 +732,75 @@ export async function resolveFromFaceitWebhook(payload: any): Promise<boolean> {
       coinsWon: p.team === winnerTeam ? perWinner : 0,
       faceitMatchId,
     })
+  }
+
+  return true
+}
+
+// ── FACEIT match started handler ──────────────────────────────────────────────
+
+async function handleFaceitMatchOngoing(payload: any): Promise<boolean> {
+  const faceitMatchId: string = payload.payload?.id
+  if (!faceitMatchId) return false
+
+  // Extract player IDs same as in resolveFromFaceitWebhook
+  const teamsRaw = payload.payload?.teams
+  let allFaceitPlayerIds: string[] = []
+
+  const extractId = (p: any): string => p.id ?? p.player_id ?? ''
+  if (Array.isArray(teamsRaw)) {
+    allFaceitPlayerIds = [
+      ...(teamsRaw[0]?.roster ?? []).map(extractId),
+      ...(teamsRaw[1]?.roster ?? []).map(extractId),
+    ].filter(Boolean)
+  } else if (teamsRaw && typeof teamsRaw === 'object') {
+    const keys = Object.keys(teamsRaw)
+    for (const k of keys) {
+      allFaceitPlayerIds.push(...(teamsRaw[k]?.roster ?? []).map(extractId).filter(Boolean))
+    }
+  }
+
+  console.log('[FACEIT Ongoing] faceitMatchId:', faceitMatchId, '— players:', allFaceitPlayerIds)
+
+  if (allFaceitPlayerIds.length === 0) return false
+
+  // Find matching DB users
+  const users = await prisma.user.findMany({
+    where: { faceitId: { in: allFaceitPlayerIds } },
+    select: { id: true },
+  })
+  const userIds = users.map(u => u.id)
+  if (userIds.length === 0) return false
+
+  // Find the IN_PROGRESS matchmaking match
+  const pending = await prisma.matchmakingMatch.findMany({
+    where: { status: 'IN_PROGRESS', faceitStartedAt: null },
+    include: { participants: { select: { userId: true } } },
+    orderBy: { createdAt: 'desc' },
+  })
+
+  const target = pending.find(m => {
+    const participantIds = m.participants.map(p => p.userId)
+    return userIds.every(id => participantIds.includes(id))
+  })
+
+  if (!target) {
+    console.log('[FACEIT Ongoing] No matching IN_PROGRESS match found')
+    return false
+  }
+
+  // Mark as started
+  await prisma.matchmakingMatch.update({
+    where: { id: target.id },
+    data: { faceitStartedAt: new Date(), faceitMatchId },
+  })
+
+  console.log('[FACEIT Ongoing] Marked match', target.id, 'as started — abandon button locked')
+
+  // Notify participants to hide the abandon button
+  const io = getSocketServer()
+  for (const p of target.participants) {
+    io.to(`matchmaking:${p.userId}`).emit('matchmaking:faceit_started', { matchId: target.id, faceitMatchId })
   }
 
   return true
