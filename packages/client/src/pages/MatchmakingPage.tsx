@@ -744,7 +744,7 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
   const handleSubmit = () => {
     if (isCustomFee && (!customFee || effectiveFee < 500))
       { setError('La entrada mínima es 500 coins'); return }
-    const maxFee = mode === 'PREMADE_5V5' ? 500000 : 20000
+    const maxFee = mode === 'PREMADE_5V5' ? 500000 : 50000
     if (isCustomFee && effectiveFee > maxFee)
       { setError(`La entrada máxima es ${maxFee.toLocaleString()} coins`); return }
     setError(null)
@@ -981,7 +981,7 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
 
           <button
             onClick={handleSubmit}
-            disabled={createMutation.isPending || (mode === 'PREMADE_5V5' && !faceitTeamId) || (isCustomFee && (effectiveFee < 500 || effectiveFee > (mode === 'PREMADE_5V5' ? 500000 : 20000)))}
+            disabled={createMutation.isPending || (mode === 'PREMADE_5V5' && !faceitTeamId) || (isCustomFee && (effectiveFee < 500 || effectiveFee > (mode === 'PREMADE_5V5' ? 500000 : 50000)))}
             className="btn-primary w-full py-3 text-base font-bold uppercase tracking-wide disabled:opacity-50"
             style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif' }}
           >
