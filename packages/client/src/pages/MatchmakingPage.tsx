@@ -71,7 +71,7 @@ function ParticipantRow({ p, isCaptain }: { p: MatchmakingParticipant; isCaptain
 
 function MatchFoundModal({
   matchId, team1, team2, prizePool, entryFee, acceptedCount, totalCount,
-  onAccept, onDecline, isPending,
+  onAccept, onDecline, isPending, alreadyAccepted,
 }: {
   matchId: string
   team1: MatchmakingParticipant[]
@@ -83,6 +83,7 @@ function MatchFoundModal({
   onAccept: () => void
   onDecline: () => void
   isPending: boolean
+  alreadyAccepted: boolean
 }) {
   const [timeLeft, setTimeLeft] = useState(Math.floor(ACCEPT_TIMEOUT_MS / 1000))
 
@@ -141,22 +142,32 @@ function MatchFoundModal({
           </div>
         </div>
 
-        <div className="flex gap-3 pt-2">
-          <button
-            onClick={onAccept}
-            disabled={isPending || timeLeft === 0}
-            className="flex-1 btn-primary text-base py-3 disabled:opacity-50"
-          >
-            {isPending ? 'Aceptando...' : 'Aceptar'}
-          </button>
-          <button
-            onClick={onDecline}
-            disabled={isPending}
-            className="px-6 btn-secondary border-red-700 text-red-400 hover:bg-red-900/20"
-          >
-            Rechazar
-          </button>
-        </div>
+        {alreadyAccepted ? (
+          <div className="flex items-center justify-center gap-3 pt-2 py-3 rounded-xl bg-green-900/20 border border-green-700/40">
+            <span className="text-green-400 text-lg">✓</span>
+            <div>
+              <p className="text-sm font-semibold text-green-300">Aceptaste — esperando a los demás</p>
+              <p className="text-xs text-slate-500">{totalCount - acceptedCount} jugador{totalCount - acceptedCount !== 1 ? 'es' : ''} sin confirmar</p>
+            </div>
+          </div>
+        ) : (
+          <div className="flex gap-3 pt-2">
+            <button
+              onClick={onAccept}
+              disabled={isPending || timeLeft === 0}
+              className="flex-1 btn-primary text-base py-3 disabled:opacity-50"
+            >
+              {isPending ? 'Aceptando...' : 'Aceptar'}
+            </button>
+            <button
+              onClick={onDecline}
+              disabled={isPending}
+              className="px-6 btn-secondary border-red-700 text-red-400 hover:bg-red-900/20"
+            >
+              Rechazar
+            </button>
+          </div>
+        )}
       </div>
     </div>
   )
@@ -1548,7 +1559,7 @@ export function MatchmakingPage() {
   return (
     <div className="space-y-6">
       {/* Match found modal */}
-      {matchFound && !accepted && (
+      {matchFound && (
         <MatchFoundModal
           matchId={matchFound.matchId}
           team1={matchFound.team1}
@@ -1560,6 +1571,7 @@ export function MatchmakingPage() {
           onAccept={() => acceptMutation.mutate(matchFound.matchId)}
           onDecline={() => declineMutation.mutate(matchFound.matchId)}
           isPending={acceptMutation.isPending || declineMutation.isPending}
+          alreadyAccepted={accepted}
         />
       )}
 
