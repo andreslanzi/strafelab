@@ -88,7 +88,7 @@ function link(tournamentId: string) {
 }
 
 function footer() {
-  return { text: 'DRxFT · drxft.app' }
+  return { text: 'Strafe Lab · strafe-lab.com' }
 }
 
 // ── Per-tournament notifications ────────────────────────────────────────────
