@@ -103,9 +103,9 @@ function TxRow({ tx }: { tx: CoinTx }) {
       </td>
 
       {/* Description + context */}
-      <td className="px-3 py-3 min-w-0">
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-sm text-gray-700 dark:text-slate-300 truncate max-w-[200px]" title={tx.description}>
+      <td className="px-3 py-3 min-w-0 max-w-[280px]">
+        <div className="flex items-start gap-2 flex-wrap">
+          <span className="text-sm text-gray-700 dark:text-slate-300 break-words leading-snug">
             {tx.description}
           </span>
           {isMatch && modeLabel && (
@@ -176,7 +176,7 @@ function TxCard({ tx }: { tx: CoinTx }) {
             </span>
           )}
         </div>
-        <p className="text-xs text-gray-600 dark:text-slate-400 truncate">{tx.description}</p>
+        <p className="text-xs text-gray-600 dark:text-slate-400 break-words leading-snug">{tx.description}</p>
         <div className="flex items-center gap-2 mt-1">
           <p className="text-[11px] text-gray-400 dark:text-slate-500">
             {formatDate(tx.createdAt)} {formatTime(tx.createdAt)}
