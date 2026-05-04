@@ -367,7 +367,8 @@ async function startMatchFromLobby(lobbyId: string) {
 
   const avgLevel = Math.round(members.reduce((s, m) => s + (m.user.faceitLevel ?? 5), 0) / members.length)
   const tier = getTier(avgLevel) ?? 'MID'
-  const prizePool = members.length * lobby.entryFee
+  const LOBBY_COMMISSION = 0.10
+  const prizePool = Math.floor(members.length * lobby.entryFee * (1 - LOBBY_COMMISSION))
 
   // Custom lobbies (non-quick-play): players already committed by joining the lobby,
   // so skip the WAITING_ACCEPT phase entirely — create match as IN_PROGRESS and

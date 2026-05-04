@@ -22,7 +22,7 @@ async function fetchFaceitMatchDetails(faceitMatchId: string): Promise<any | nul
 }
 
 const ENTRY_FEE = 1000
-const COMMISSION = 0
+const COMMISSION = 0.10
 const PLAYERS_PER_5V5 = 10
 const TIER_ELO_DIFF_LIMIT: Record<MatchmakingTier, number> = {
   LOW: 400,
