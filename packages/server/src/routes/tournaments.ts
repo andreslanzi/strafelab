@@ -11,6 +11,7 @@ import {
   notifyAlmostFull,
   notifyTournamentComplete,
   announceNewTournament,
+  createDiscordEvent,
   type TournamentForNotify,
   type TournamentFullForNotify,
 } from '../services/discord.service'
@@ -268,9 +269,9 @@ tournamentsRouter.post('/', requireAuth, async (req: AuthRequest, res: Response)
     return t
   })
 
-  // Discord: full announcement on creation
+  // Discord: full announcement + scheduled event on creation
   {
-    const t: TournamentFullForNotify = {
+    const t: TournamentFullForNotify & { scheduledStartAt: Date | null } = {
       id: tournament.id, name: tournament.name, format: tournament.format, type: tournament.type,
       maxPlayers: tournament.maxPlayers, entryFee: tournament.entryFee, prizePool: tournament.prizePool,
       discordWebhookUrl: tournament.discordWebhookUrl,
@@ -280,8 +281,10 @@ tournamentsRouter.post('/', requireAuth, async (req: AuthRequest, res: Response)
       formatGroupStage: tournament.formatGroupStage, formatElimination: tournament.formatElimination,
       formatSemiFinal: tournament.formatSemiFinal, formatFinal: tournament.formatFinal,
       registrationDeadline: tournament.registrationDeadline,
+      scheduledStartAt: tournament.scheduledStartAt,
     }
     void notifyTournamentAnnounced(t)
+    void createDiscordEvent(t)
   }
 
   res.status(201).json(tournament)

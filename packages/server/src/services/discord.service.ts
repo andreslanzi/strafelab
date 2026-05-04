@@ -10,8 +10,10 @@
  */
 import axios from 'axios'
 
-const APP_URL    = (process.env.APP_URL ?? 'https://drxft.app').replace(/\/$/, '')
+const APP_URL          = (process.env.APP_URL ?? 'https://drxft.app').replace(/\/$/, '')
 const PLATFORM_WEBHOOK = process.env.DISCORD_PLATFORM_WEBHOOK_URL
+const BOT_TOKEN        = process.env.DISCORD_BOT_TOKEN
+const GUILD_ID         = process.env.DISCORD_GUILD_ID
 
 // ── Minimal type so callers don't have to pass a full Prisma model ─────────
 export type TournamentForNotify = {
@@ -274,6 +276,82 @@ export async function notifyTournamentAnnounced(t: TournamentFullForNotify): Pro
   if (t.trophyImageUrl)  embed.thumbnail = { url: t.trophyImageUrl }
 
   await send(url, { embeds: [embed] })
+}
+
+// ── Global platform announcement ────────────────────────────────────────────
+
+// ── Discord Scheduled Event ─────────────────────────────────────────────────
+
+/**
+ * Creates a Discord Guild Scheduled Event for a tournament.
+ * Requires DISCORD_BOT_TOKEN and DISCORD_GUILD_ID env vars.
+ * Uses scheduledStartAt if available, falls back to registrationDeadline, then +7 days.
+ */
+export async function createDiscordEvent(t: TournamentFullForNotify & { scheduledStartAt?: Date | null }): Promise<void> {
+  if (!BOT_TOKEN || !GUILD_ID) return
+
+  // Determine event start time: tournament start → registration deadline → 7 days from now
+  const startTime = t.scheduledStartAt
+    ?? t.registrationDeadline
+    ?? new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+
+  // Must be in the future
+  if (new Date(startTime) <= new Date()) return
+
+  const endTime = new Date(new Date(startTime).getTime() + 3 * 60 * 60 * 1000) // +3h
+
+  const prizeStr = t.entryFee > 0
+    ? `Fee: ${t.entryFee.toLocaleString()} coins · prize pool creciente`
+    : t.prizePool > 0
+      ? `Premio: ${t.prizePool.toLocaleString()} coins`
+      : 'Torneo gratuito'
+
+  const cupos = t.maxPlayers !== null ? `Cupos: ${t.maxPlayers}` : 'Cupos ilimitados'
+
+  const descLines = [
+    `${FORMAT_LABELS[t.format] ?? t.format} · ${TYPE_LABELS[t.type] ?? t.type}`,
+    `${prizeStr} · ${cupos}`,
+  ]
+  if (t.description) descLines.push('', t.description)
+
+  const description = descLines.join('\n').slice(0, 1000) // Discord limit
+
+  try {
+    await axios.post(
+      `https://discord.com/api/v10/guilds/${GUILD_ID}/scheduled-events`,
+      {
+        name:                 t.name.slice(0, 100),
+        privacy_level:        2,           // GUILD_ONLY
+        scheduled_start_time: new Date(startTime).toISOString(),
+        scheduled_end_time:   endTime.toISOString(),
+        description,
+        entity_type:          3,           // EXTERNAL
+        entity_metadata:      { location: link(t.id) },
+        image:                t.bannerImageUrl ? await fetchImageAsBase64(t.bannerImageUrl) : undefined,
+      },
+      {
+        headers: {
+          Authorization:  `Bot ${BOT_TOKEN}`,
+          'Content-Type': 'application/json',
+        },
+        timeout: 8000,
+      }
+    )
+  } catch (err: any) {
+    console.error('[discord] createEvent error:', err?.response?.data ?? err?.message ?? err)
+  }
+}
+
+/** Fetches an image URL and returns a base64 data URI for Discord's image field. */
+async function fetchImageAsBase64(url: string): Promise<string | undefined> {
+  try {
+    const res = await axios.get(url, { responseType: 'arraybuffer', timeout: 5000 })
+    const mime = (res.headers['content-type'] as string) ?? 'image/png'
+    const b64  = Buffer.from(res.data).toString('base64')
+    return `data:${mime};base64,${b64}`
+  } catch {
+    return undefined
+  }
 }
 
 // ── Global platform announcement ────────────────────────────────────────────
