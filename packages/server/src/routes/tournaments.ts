@@ -239,6 +239,7 @@ tournamentsRouter.post('/', requireAuth, async (req: AuthRequest, res: Response)
         scheduledStartAt: scheduledStartAt ? new Date(scheduledStartAt) : null,
         checkInMinutesBefore: checkInMinutesBefore ? Number(checkInMinutesBefore) : null,
         checkInOpenAt,
+        discordWebhookUrl: (req.body.discordWebhookUrl as string)?.trim() || null,
         status: 'UPCOMING',
         creatorId: req.userId!,
       },
