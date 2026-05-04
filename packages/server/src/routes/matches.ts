@@ -109,16 +109,21 @@ matchesRouter.put('/:id/result', requireAuth, async (req: AuthRequest, res: Resp
     winnerId: winnerId ?? '',
   })
 
-  // Discord: notify semifinal / final results
-  if (winnerId && updated && ['SEMI_FINAL', 'FINAL', 'GRAND_FINAL'].includes(match.phase)) {
+  // Discord: notify match result.
+  // Own webhook → all phases; global-only → only semi/final to avoid noise.
+  if (winnerId && updated) {
     const tournament = await prisma.tournament.findUnique({
       where: { id: match.tournamentId },
       select: { id: true, name: true, format: true, type: true, maxPlayers: true, entryFee: true, prizePool: true, discordWebhookUrl: true },
     })
     if (tournament) {
-      const score = `${mapsT1} – ${mapsT2}`
-      const t: TournamentForNotify = { ...tournament }
-      void notifyMatchResult(t, match.phase, updated.team1?.name ?? 'Team 1', score, updated.team2?.name ?? 'Team 2')
+      const hasOwnWebhook = !!tournament.discordWebhookUrl
+      const importantPhases = ['SEMI_FINAL', 'FINAL', 'GRAND_FINAL']
+      if (hasOwnWebhook || importantPhases.includes(match.phase)) {
+        const score = `${mapsT1} – ${mapsT2}`
+        const t: TournamentForNotify = { ...tournament }
+        void notifyMatchResult(t, match.phase, updated.team1?.name ?? 'Team 1', score, updated.team2?.name ?? 'Team 2')
+      }
     }
   }
 
@@ -376,17 +381,22 @@ matchesRouter.post('/:id/faceit-result', requireAuth, async (req: AuthRequest, r
     },
   })
 
-  // Discord: notify semifinal / final results
-  if (winnerId && updated && ['SEMI_FINAL', 'FINAL', 'GRAND_FINAL'].includes(match.phase)) {
+  // Discord: notify match result.
+  // Own webhook → all phases; global-only → only semi/final to avoid noise.
+  if (winnerId && updated) {
     const tournament = await prisma.tournament.findUnique({
       where: { id: match.tournamentId },
       select: { id: true, name: true, format: true, type: true, maxPlayers: true, entryFee: true, prizePool: true, discordWebhookUrl: true },
     })
     if (tournament) {
-      const mT1 = mapResults.filter(r => r.rounds1 > r.rounds2).length
-      const mT2 = mapResults.filter(r => r.rounds2 > r.rounds1).length
-      const t: TournamentForNotify = { ...tournament }
-      void notifyMatchResult(t, match.phase, updated.team1?.name ?? 'Team 1', `${mT1} – ${mT2}`, updated.team2?.name ?? 'Team 2')
+      const hasOwnWebhook = !!tournament.discordWebhookUrl
+      const importantPhases = ['SEMI_FINAL', 'FINAL', 'GRAND_FINAL']
+      if (hasOwnWebhook || importantPhases.includes(match.phase)) {
+        const mT1 = mapResults.filter(r => r.rounds1 > r.rounds2).length
+        const mT2 = mapResults.filter(r => r.rounds2 > r.rounds1).length
+        const t: TournamentForNotify = { ...tournament }
+        void notifyMatchResult(t, match.phase, updated.team1?.name ?? 'Team 1', `${mT1} – ${mT2}`, updated.team2?.name ?? 'Team 2')
+      }
     }
   }
 

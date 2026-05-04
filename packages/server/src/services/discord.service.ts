@@ -56,6 +56,9 @@ const TYPE_LABELS: Record<string, string> = {
   SWISS:              'Swiss',
 }
 const PHASE_LABELS: Record<string, string> = {
+  GROUP:       'Fase de grupos',
+  SWISS:       'Swiss',
+  ELIMINATION: 'Eliminatorias',
   SEMI_FINAL:  'Semifinal',
   FINAL:       'Final',
   GRAND_FINAL: 'Gran Final',
@@ -168,7 +171,8 @@ export async function notifyBracketGenerated(t: TournamentForNotify): Promise<vo
   })
 }
 
-/** Fires on match result for SEMI_FINAL / FINAL / GRAND_FINAL phases. */
+/** Fires on match result. When the tournament has its own webhook all phases are posted;
+ *  when falling back to the global webhook only semi/final are sent to avoid noise. */
 export async function notifyMatchResult(
   t: TournamentForNotify,
   phase: string,
