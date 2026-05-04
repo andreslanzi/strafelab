@@ -134,29 +134,31 @@ matchmakingRouter.post('/lobbies', requireAuth, async (req: AuthRequest, res: Re
 
   if (!result.ok) return res.status(400).json({ error: result.error })
 
+  const lobby = result.lobby!
+
   // Discord: notify lobby created (only custom lobbies, not quickplay)
-  if (!result.lobby.isQuickPlay) {
+  if (!lobby.isQuickPlay) {
     const creator = await prisma.user.findUnique({
       where: { id: req.userId! },
       select: { steamUsername: true },
     })
     const l: LobbyForNotify = {
-      id:              result.lobby.id,
-      title:           result.lobby.title,
-      mode:            result.lobby.mode,
-      entryFee:        result.lobby.entryFee,
-      minLevel:        result.lobby.minLevel,
-      maxLevel:        result.lobby.maxLevel,
-      maxPlayers:      result.lobby.maxPlayers,
-      format:          result.lobby.format,
-      faceitTeamName:  result.lobby.faceitTeamName,
-      faceitTeamAvatar: result.lobby.faceitTeamAvatar,
-      creatorUsername: creator?.steamUsername ?? 'Jugador',
+      id:               lobby.id,
+      title:            lobby.title,
+      mode:             lobby.mode,
+      entryFee:         lobby.entryFee,
+      minLevel:         lobby.minLevel,
+      maxLevel:         lobby.maxLevel,
+      maxPlayers:       lobby.maxPlayers,
+      format:           lobby.format,
+      faceitTeamName:   lobby.faceitTeamName,
+      faceitTeamAvatar: lobby.faceitTeamAvatar,
+      creatorUsername:  creator?.steamUsername ?? 'Jugador',
     }
     void notifyLobbyCreated(l)
   }
 
-  res.status(201).json(result.lobby)
+  res.status(201).json(lobby)
 })
 
 // POST /api/matchmaking/lobbies/:id/join — join a lobby
