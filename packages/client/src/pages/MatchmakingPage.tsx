@@ -752,7 +752,7 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
   }
 
   const selectedMode = LOBBY_MODES.find(m => m.mode === mode)!
-  const prizePool = effectiveFee * 2
+  const prizePool = Math.floor(effectiveFee * 2 * 0.9)
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
@@ -882,7 +882,7 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
               <label className="label">Fee de entrada</label>
               <span className="text-[11px] text-yellow-500 font-semibold flex items-center gap-1">
                 <FaCoins className="w-3 h-3" />
-                El ganador se lleva el 100%
+                El ganador se lleva el 90%
               </span>
             </div>
 
@@ -931,18 +931,21 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
 
             {/* Prize pool summary */}
             {effectiveFee > 0 && (
-              <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-yellow-500/5 border border-yellow-500/15">
-                <span className="text-xs text-slate-400">Fee por lado: <span className="text-slate-300 font-semibold">{effectiveFee.toLocaleString()} coins</span></span>
-                <div className="flex items-center gap-1 text-xs font-bold text-yellow-300">
-                  <FaCoins className="w-3 h-3" />
-                  Pozo: {prizePool.toLocaleString()} coins
+              <div className="space-y-1">
+                <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-yellow-500/5 border border-yellow-500/15">
+                  <span className="text-xs text-slate-400">Fee por lado: <span className="text-slate-300 font-semibold">{effectiveFee.toLocaleString()} coins</span></span>
+                  <div className="flex items-center gap-1 text-xs font-bold text-yellow-300">
+                    <FaCoins className="w-3 h-3" />
+                    Pozo: {prizePool.toLocaleString()} coins
+                  </div>
                 </div>
+                <p className="text-[11px] text-slate-500 text-right">10% de comisión de plataforma ya descontado</p>
               </div>
             )}
 
             {isCustomFee && (
               <p className="text-[11px] text-slate-600 leading-snug">
-                Mínimo 500 · máximo 20,000 coins por lado
+                Mínimo 500 · máximo {mode === 'PREMADE_5V5' ? '500,000' : '50,000'} coins por lado
               </p>
             )}
           </div>
@@ -1710,7 +1713,7 @@ export function MatchmakingPage() {
 
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                       <span className="text-xs text-gray-500 dark:text-slate-400 flex items-center gap-1 flex-wrap">
-                        <FaCoins className="w-3 h-3 text-yellow-500" /> {qp.entryFee.toLocaleString()} entrada · <span className="text-green-600 dark:text-green-400 font-semibold">{(qp.entryFee * qp.maxPlayers).toLocaleString()}</span> al EQUIPO ganador
+                        <FaCoins className="w-3 h-3 text-yellow-500" /> {qp.entryFee.toLocaleString()} entrada · <span className="text-green-600 dark:text-green-400 font-semibold">{Math.floor(qp.entryFee * qp.maxPlayers * 0.9).toLocaleString()}</span> al EQUIPO ganador
                       </span>
                       <button
                         onClick={() => handleJoinLobby(qp.id)}
