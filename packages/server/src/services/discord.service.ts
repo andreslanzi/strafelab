@@ -409,16 +409,16 @@ export async function notifyLobbyCreated(lobby: LobbyForNotify): Promise<void> {
   const levelStr  = lobby.minLevel != null || lobby.maxLevel != null
     ? `Nivel ${lobby.minLevel ?? 1} – ${lobby.maxLevel ?? '∞'}`
     : 'Sin restricción de nivel'
+  const isPremade = lobby.mode === 'PREMADE_5V5'
   const feeStr    = lobby.entryFee > 0
-    ? `**${lobby.entryFee.toLocaleString()} 🪙** por jugador`
+    ? `**${lobby.entryFee.toLocaleString()} 🪙** por ${isPremade ? 'equipo' : 'jugador'}`
     : 'Entrada gratuita'
   const formatStr = lobby.format ? `  ·  ${lobby.format}` : ''
 
   const fields: { name: string; value: string; inline: boolean }[] = [
-    { name: '🕹️ Modo',      value: modeLabel,               inline: true },
-    { name: '👥 Jugadores', value: `hasta ${lobby.maxPlayers}`, inline: true },
-    { name: '💰 Entry fee', value: feeStr,                   inline: true },
-    { name: '🎯 Nivel',     value: levelStr,                 inline: true },
+    { name: '🕹️ Modo',      value: modeLabel, inline: true },
+    { name: '💰 Entry fee', value: feeStr,     inline: true },
+    { name: '🎯 Nivel',     value: levelStr,   inline: true },
   ]
 
   if (lobby.faceitTeamName) {
