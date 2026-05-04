@@ -135,29 +135,11 @@ draftRouter.post('/:id/draft/pick', requireAuth, async (req: AuthRequest, res: R
   const io = getSocketServer()
   const room = `tournament:${req.params.id}`
 
-  // Emit pick event
-  const pickedUser = state?.teams.flatMap(t => t.members).find(m => m.userId === targetUserId)
-  if (pickedUser) {
-    io.to(room).emit('draft:pick', {
-      teamId: state!.teams.find(t =>
-        t.members.some(m => m.userId === targetUserId)
-      )!.id,
-      user: pickedUser.user,
-      pickOrder: pickedUser.pickOrder,
-    })
-  }
-
-  if (state?.status === 'COMPLETE') {
-    io.to(room).emit('draft:complete', state.teams)
-  } else if (state) {
-    const nextTeamNumber = state.snakeOrder[state.currentPickIndex]
-    const nextTeam = state.teams.find(t => t.teamNumber === nextTeamNumber)
-    if (nextTeam) {
-      io.to(room).emit('draft:turn_change', {
-        teamId: nextTeam.id,
-        captainId: nextTeam.captainId,
-        pickIndex: state.currentPickIndex,
-      })
+  // Broadcast full state — avoids each client firing an HTTP refetch
+  if (state) {
+    io.to(room).emit('draft:state', state)
+    if (state.status === 'COMPLETE') {
+      io.to(room).emit('draft:complete', state.teams)
     }
   }
 

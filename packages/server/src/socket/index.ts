@@ -103,26 +103,13 @@ export function initSocket(httpServer: HttpServer) {
       const pickedMember = state.teams.flatMap(t => t.members).find(m => m.userId === userId)
       const pickedTeam = state.teams.find(t => t.members.some(m => m.userId === userId))
 
-      if (pickedMember && pickedTeam) {
-        io.to(`tournament:${tournamentId}`).emit('draft:pick', {
-          teamId: pickedTeam.id,
-          user: pickedMember.user,
-          pickOrder: pickedMember.pickOrder,
-        })
-      }
+      // Broadcast full state to all clients in the room — this replaces the
+      // draft:pick + draft:turn_change pattern which caused each client to fire
+      // an individual HTTP request to getDraftState (40 req per pick → 3200 for a full draft).
+      io.to(`tournament:${tournamentId}`).emit('draft:state', state)
 
       if (state.status === 'COMPLETE') {
         io.to(`tournament:${tournamentId}`).emit('draft:complete', state.teams)
-      } else {
-        const nextTeamNumber = state.snakeOrder[state.currentPickIndex]
-        const nextTeam = state.teams.find(t => t.teamNumber === nextTeamNumber)
-        if (nextTeam) {
-          io.to(`tournament:${tournamentId}`).emit('draft:turn_change', {
-            teamId: nextTeam.id,
-            captainId: nextTeam.captainId,
-            pickIndex: state.currentPickIndex,
-          })
-        }
       }
     })
   })

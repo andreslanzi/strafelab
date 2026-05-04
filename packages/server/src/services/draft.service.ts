@@ -36,6 +36,7 @@ export function getSnakeOrder(numTeams: number, picksPerTeam: number): number[] 
   return order
 }
 
+// medals are fetched in a single batch query — NOT included here to avoid N+1
 const PLAYER_SELECT = {
   id: true,
   steamId: true,
@@ -52,10 +53,6 @@ const PLAYER_SELECT = {
   hsPercent: true,
   adr: true,
   faceitStats: true,
-  medals: {
-    select: { id: true, tournamentName: true, placement: true, trophyImageUrl: true },
-    orderBy: { awardedAt: 'desc' as const },
-  },
 }
 
 export async function getDraftState(tournamentId: string): Promise<DraftState | null> {
@@ -91,6 +88,25 @@ export async function getDraftState(tournamentId: string): Promise<DraftState | 
     .filter(r => !pickedUserIds.includes(r.userId))
     .map(r => r.user)
 
+  // Batch-fetch all medals for all relevant users in ONE query (avoids N+1)
+  const allUserIds = [
+    ...captainIds,
+    ...pickedUserIds,
+    ...pickPool.map(p => p.id),
+  ]
+  const allMedals = allUserIds.length > 0
+    ? await prisma.medal.findMany({
+        where: { userId: { in: allUserIds } },
+        select: { id: true, userId: true, tournamentName: true, placement: true, trophyImageUrl: true },
+        orderBy: { awardedAt: 'desc' },
+      })
+    : []
+  const medalsByUserId = new Map<string, typeof allMedals>()
+  for (const medal of allMedals) {
+    if (!medalsByUserId.has(medal.userId)) medalsByUserId.set(medal.userId, [])
+    medalsByUserId.get(medal.userId)!.push(medal)
+  }
+
   const numTeams = teams.length
   const picksPerTeam = 4 // captain counts as 1, need 4 more
   const snakeOrder = numTeams > 0 ? getSnakeOrder(numTeams, picksPerTeam) : []
@@ -116,15 +132,15 @@ export async function getDraftState(tournamentId: string): Promise<DraftState | 
       teamNumber: t.teamNumber,
       captainId: t.captainId,
       zoneId: t.zoneId,
-      captain: t.captain,
+      captain: { ...t.captain, medals: medalsByUserId.get(t.captain.id) ?? [] },
       members: t.members.map(m => ({
         id: m.id,
         userId: m.userId,
         pickOrder: m.pickOrder,
-        user: m.user,
+        user: { ...m.user, medals: medalsByUserId.get(m.userId) ?? [] },
       })),
     })),
-    pickPool,
+    pickPool: pickPool.map(p => ({ ...p, medals: medalsByUserId.get(p.id) ?? [] })),
     snakeOrder,
     currentPickIndex,
     totalPicks,

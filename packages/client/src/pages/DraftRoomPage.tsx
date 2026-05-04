@@ -2518,14 +2518,9 @@ export function DraftRoomPage() {
         setCurrentTurnTeamId(nextTeam?.id ?? null)
       }
     })
-    socket.on('draft:pick', () => {
-      queryClient.invalidateQueries({ queryKey: ['draft-state', tournamentId] })
-    })
-    socket.on('draft:turn_change', ({ teamId }: { teamId: string }) => {
-      setCurrentTurnTeamId(teamId)
-    })
+    // draft:pick and draft:turn_change are superseded by draft:state which the server
+    // now broadcasts after every pick — no HTTP round-trip needed from any client.
     socket.on('draft:complete', () => {
-      queryClient.invalidateQueries({ queryKey: ['draft-state', tournamentId] })
       setCurrentTurnTeamId(null)
     })
     socket.on('draft:team_confirmed', ({ confirmedTeams }: { teamId: string; confirmedTeams: string[] }) => {
@@ -2544,8 +2539,6 @@ export function DraftRoomPage() {
 
     return () => {
       socket.off('draft:state')
-      socket.off('draft:pick')
-      socket.off('draft:turn_change')
       socket.off('draft:complete')
       socket.off('draft:team_confirmed')
       socket.off('tournament:status_change')
