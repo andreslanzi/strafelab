@@ -12,6 +12,7 @@ import {
 } from '@drxft/shared'
 import { FaceitLevelBadge } from '../components/FaceitBadge'
 import { NumberInput } from '../components/NumberInput'
+import { Spinner } from '../components/Spinner'
 import { SteamLoginButton } from '../components/SteamLoginButton'
 import { FaceitTeamPicker } from '../components/FaceitTeamPicker'
 import { FaCoins, FaLock, FaUserGroup, FaVolumeHigh, FaVolumeXmark } from 'react-icons/fa6'
@@ -1308,40 +1309,7 @@ function AdminTestPanel() {
           )}
 
           {/* Seed lobbies */}
-          <div className="space-y-2 border-t border-gray-100 dark:border-slate-800 pt-4">
-            <h3 className="text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wider">Lobbies de Prueba</h3>
-            <div className="flex gap-2 flex-wrap">
-              {[3, 5, 8].map(n => (
-                <button
-                  key={n}
-                  onClick={() => {
-                    api.post('/matchmaking/admin/seed-lobbies', { count: n })
-                      .then(() => {
-                        setResult(`✅ ${n} lobbies fake creados`)
-                        queryClient.invalidateQueries({ queryKey: ['lobbies'] })
-                      })
-                      .catch((e: any) => setResult(`❌ ${e.response?.data?.error ?? 'Error'}`))
-                  }}
-                  className="px-3 py-1 rounded text-xs font-semibold border border-gray-300 dark:border-slate-700 text-gray-500 dark:text-slate-400 hover:border-gray-400 dark:hover:border-slate-500 transition-colors"
-                >
-                  Seed {n} lobbies
-                </button>
-              ))}
-              <button
-                onClick={() => {
-                  api.delete('/matchmaking/admin/clear-lobbies')
-                    .then(() => {
-                      setResult('🗑️ Lobbies fake eliminados')
-                      queryClient.invalidateQueries({ queryKey: ['lobbies'] })
-                    })
-                    .catch(() => setResult('❌ Error al limpiar lobbies'))
-                }}
-                className="px-3 py-1 rounded text-xs font-semibold border border-red-300 dark:border-red-800/60 text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
-              >
-                Limpiar lobbies fake
-              </button>
-            </div>
-          </div>
+          <SeedLobbiesPanel queryClient={queryClient} setResult={setResult} />
 
           {result && (
             <p className={`text-xs px-3 py-2 rounded ${
@@ -1805,6 +1773,60 @@ export function MatchmakingPage() {
 
       {/* Admin test panel */}
       {user?.isAdmin && <AdminTestPanel />}
+    </div>
+  )
+}
+
+function SeedLobbiesPanel({ queryClient, setResult }: { queryClient: any; setResult: (r: string) => void }) {
+  const [loadingN, setLoadingN] = useState<number | null>(null)
+  const [clearing, setClearing] = useState(false)
+
+  return (
+    <div className="space-y-2 border-t border-gray-100 dark:border-slate-800 pt-4">
+      <h3 className="text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wider">Lobbies de Prueba</h3>
+      <div className="flex gap-2 flex-wrap">
+        {[3, 5, 8].map(n => (
+          <button
+            key={n}
+            disabled={loadingN !== null || clearing}
+            onClick={async () => {
+              setLoadingN(n)
+              try {
+                await api.post('/matchmaking/admin/seed-lobbies', { count: n })
+                setResult(`✅ ${n} lobbies fake creados`)
+                queryClient.invalidateQueries({ queryKey: ['lobbies'] })
+              } catch (e: any) {
+                setResult(`❌ ${e.response?.data?.error ?? 'Error'}`)
+              } finally {
+                setLoadingN(null)
+              }
+            }}
+            className="flex items-center gap-1.5 px-3 py-1 rounded text-xs font-semibold border border-gray-300 dark:border-slate-700 text-gray-500 dark:text-slate-400 hover:border-gray-400 dark:hover:border-slate-500 transition-colors disabled:opacity-50"
+          >
+            {loadingN === n && <Spinner size="xs" />}
+            Seed {n} lobbies
+          </button>
+        ))}
+        <button
+          disabled={loadingN !== null || clearing}
+          onClick={async () => {
+            setClearing(true)
+            try {
+              await api.delete('/matchmaking/admin/clear-lobbies')
+              setResult('🗑️ Lobbies fake eliminados')
+              queryClient.invalidateQueries({ queryKey: ['lobbies'] })
+            } catch {
+              setResult('❌ Error al limpiar lobbies')
+            } finally {
+              setClearing(false)
+            }
+          }}
+          className="flex items-center gap-1.5 px-3 py-1 rounded text-xs font-semibold border border-red-300 dark:border-red-800/60 text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors disabled:opacity-50"
+        >
+          {clearing && <Spinner size="xs" />}
+          {clearing ? 'Limpiando...' : 'Limpiar lobbies fake'}
+        </button>
+      </div>
     </div>
   )
 }

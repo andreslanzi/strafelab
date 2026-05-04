@@ -9,6 +9,7 @@ import type { Match, ZoneStanding, ZoneStandingsRow, DraftState } from '@drxft/s
 import { ROLE_LABELS, ROLE_COLORS, type PlayerRole } from '@drxft/shared'
 import { FaceitLevelBadge } from '../components/FaceitBadge'
 import { NumberInput } from '../components/NumberInput'
+import { Spinner } from '../components/Spinner'
 
 // ─── Tournament context banner ────────────────────────────────────────────────
 function TournamentBanner({ name, trophyImageUrl }: { name?: string; trophyImageUrl?: string | null }) {
@@ -1616,6 +1617,46 @@ function CompletedMyTeamPanel({
   )
 }
 
+function AdminConfirmButtons({ teamId, isConfirmed, onConfirmTeam, onUnconfirmTeam }: {
+  teamId: string
+  isConfirmed: boolean
+  onConfirmTeam: (id: string) => void
+  onUnconfirmTeam: (id: string) => void
+}) {
+  const [pending, setPending] = useState(false)
+
+  function handle(fn: (id: string) => void) {
+    setPending(true)
+    fn(teamId)
+    setTimeout(() => setPending(false), 1500) // socket response has no callback, reset after 1.5s
+  }
+
+  return (
+    <div className="flex gap-1.5">
+      {!isConfirmed && (
+        <button
+          disabled={pending}
+          onClick={() => handle(onConfirmTeam)}
+          className="flex-1 flex items-center justify-center gap-1.5 text-xs py-1.5 rounded-lg bg-slate-700 text-slate-300 hover:bg-brand-600 hover:text-white transition-colors font-medium disabled:opacity-50"
+        >
+          {pending && <Spinner size="xs" />}
+          {pending ? 'Confirmando...' : 'Confirmar manualmente'}
+        </button>
+      )}
+      {isConfirmed && (
+        <button
+          disabled={pending}
+          onClick={() => handle(onUnconfirmTeam)}
+          className="flex-1 flex items-center justify-center gap-1.5 text-xs py-1.5 rounded-lg bg-slate-700 text-slate-500 hover:bg-red-900/60 hover:text-red-400 transition-colors font-medium disabled:opacity-50"
+        >
+          {pending && <Spinner size="xs" />}
+          {pending ? 'Desconfirmando...' : 'Desconfirmar'}
+        </button>
+      )}
+    </div>
+  )
+}
+
 // ─── AdminTeamsOverview ───────────────────────────────────────────────────────
 
 function AdminTeamsOverview({
@@ -1868,24 +1909,12 @@ function AdminTeamsOverview({
               </div>
 
               {/* Admin confirm / unconfirm buttons */}
-              <div className="flex gap-1.5">
-                {!isConfirmed && (
-                  <button
-                    onClick={() => onConfirmTeam(team.id)}
-                    className="flex-1 text-xs py-1.5 rounded-lg bg-slate-700 text-slate-300 hover:bg-brand-600 hover:text-white transition-colors font-medium"
-                  >
-                    Confirmar manualmente
-                  </button>
-                )}
-                {isConfirmed && (
-                  <button
-                    onClick={() => onUnconfirmTeam(team.id)}
-                    className="flex-1 text-xs py-1.5 rounded-lg bg-slate-700 text-slate-500 hover:bg-red-900/60 hover:text-red-400 transition-colors font-medium"
-                  >
-                    Desconfirmar
-                  </button>
-                )}
-              </div>
+              <AdminConfirmButtons
+                teamId={team.id}
+                isConfirmed={isConfirmed}
+                onConfirmTeam={onConfirmTeam}
+                onUnconfirmTeam={onUnconfirmTeam}
+              />
             </div>
           )
         })}

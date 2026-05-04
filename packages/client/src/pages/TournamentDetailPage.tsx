@@ -11,6 +11,7 @@ import { socket } from '../lib/socket'
 import { ConfirmModal } from '../components/ConfirmModal'
 import { UserPopover } from '../components/UserPopover'
 import { NumberInput } from '../components/NumberInput'
+import { Spinner } from '../components/Spinner'
 
 const FORMAT_LABELS: Record<string, string> = { BO1: 'BO1', BO3: 'BO3', BO5: 'BO5' }
 
@@ -925,9 +926,11 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
         {tournament.status === 'UPCOMING' && (
           <button
             onClick={() => openRegistrationMutation.mutate()}
-            className="btn-secondary text-sm"
+            disabled={openRegistrationMutation.isPending}
+            className="btn-secondary text-sm disabled:opacity-50 flex items-center gap-2"
           >
-            Abrir inscripciones
+            {openRegistrationMutation.isPending && <Spinner size="xs" />}
+            {openRegistrationMutation.isPending ? 'Abriendo...' : 'Abrir inscripciones'}
           </button>
         )}
         {tournament.status === 'REGISTRATION_OPEN' && tournament.format !== 'SOLO' && (

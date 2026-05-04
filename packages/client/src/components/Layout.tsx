@@ -268,12 +268,19 @@ export function Layout() {
     return () => { document.body.style.overflow = '' }
   }, [mobileOpen])
 
+  const [loggingOut, setLoggingOut] = useState(false)
+
   async function handleLogout() {
+    setLoggingOut(true)
     setMenuOpen(false)
     setMobileOpen(false)
-    await axios.post('/auth/logout', {}, { withCredentials: true })
-    queryClient.setQueryData(['me'], null)
-    navigate('/')
+    try {
+      await axios.post('/auth/logout', {}, { withCredentials: true })
+      queryClient.setQueryData(['me'], null)
+      navigate('/')
+    } finally {
+      setLoggingOut(false)
+    }
   }
 
   const currentLocale = LOCALES.find(l => l.code === locale) ?? LOCALES[0]
@@ -407,12 +414,16 @@ export function Layout() {
 
                     <button
                       onClick={handleLogout}
-                      className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors"
+                      disabled={loggingOut}
+                      className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors disabled:opacity-50"
                     >
-                      <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" />
-                      </svg>
-                      {t.nav.logout}
+                      {loggingOut
+                        ? <span className="w-4 h-4 shrink-0 inline-block rounded-full border border-current border-t-transparent animate-spin opacity-70" />
+                        : <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" />
+                          </svg>
+                      }
+                      {loggingOut ? 'Cerrando...' : t.nav.logout}
                     </button>
                   </div>
                 )}
@@ -534,12 +545,16 @@ export function Layout() {
                 <div className="px-4 py-3">
                   <button
                     onClick={handleLogout}
-                    className="w-full flex items-center gap-2.5 px-3 py-3 rounded-xl text-sm text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors"
+                    disabled={loggingOut}
+                    className="w-full flex items-center gap-2.5 px-3 py-3 rounded-xl text-sm text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors disabled:opacity-50"
                   >
-                    <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" />
-                    </svg>
-                    {t.nav.logout}
+                    {loggingOut
+                      ? <span className="w-4 h-4 shrink-0 inline-block rounded-full border border-current border-t-transparent animate-spin opacity-70" />
+                      : <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" />
+                        </svg>
+                    }
+                    {loggingOut ? 'Cerrando...' : t.nav.logout}
                   </button>
                 </div>
               </>
