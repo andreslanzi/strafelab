@@ -550,8 +550,8 @@ matchmakingRouter.get('/admin/debug', requireAuth, async (req: AuthRequest, res:
       orderBy: { createdAt: 'desc' },
     }),
     prisma.user.findMany({
-      where: { faceitId: { not: null } },
       select: { id: true, steamUsername: true, faceitId: true, faceitNickname: true },
+      orderBy: { createdAt: 'asc' },
     }),
   ])
 
