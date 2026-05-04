@@ -283,13 +283,36 @@ function InLobbyView({ lobby, userId, onLeave, isLeaving }: {
   const isCreator = lobby.creatorId === userId
   const isFull = filledSlots >= totalSlots
 
-  return (
-    <div className="rounded-xl border border-brand-400/40 bg-gradient-to-r from-brand-50 to-white dark:from-brand-950/30 dark:to-slate-900 overflow-hidden">
-      {/* Compact header row — always visible */}
-      <div className="flex items-center gap-3 px-4 py-3">
-        {/* Status dot */}
-        <span className={`w-2 h-2 rounded-full shrink-0 ${isFull ? 'bg-yellow-400 animate-pulse' : 'bg-green-500 animate-pulse'}`} />
+  const avgLevel = filledSlots > 0
+    ? Math.round(lobby.members.reduce((sum, m) => sum + (m.user.faceitLevel ?? 5), 0) / filledSlots)
+    : null
 
+  return (
+    <div className="rounded-xl overflow-hidden border-2 border-brand-500/60 dark:border-brand-400/50 shadow-lg shadow-brand-500/10 dark:shadow-brand-400/10 bg-gradient-to-br from-brand-500/10 via-brand-400/5 to-transparent dark:from-brand-500/15 dark:via-brand-400/8 dark:to-slate-900">
+
+      {/* Top label strip */}
+      <div className="flex items-center gap-2 px-4 pt-2.5 pb-1">
+        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${isFull ? 'bg-yellow-400 animate-pulse' : 'bg-green-400 animate-pulse'}`} />
+        <span className="text-[10px] font-black uppercase tracking-widest text-brand-600 dark:text-brand-400">
+          {isCreator ? '🎮 Tu lobby' : '🎮 En lobby'}
+        </span>
+        {isFull && (
+          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-yellow-400/20 text-yellow-600 dark:text-yellow-300 border border-yellow-400/30 leading-none animate-pulse">
+            ¡LLENO!
+          </span>
+        )}
+        {avgLevel !== null && (
+          <span className="ml-auto flex items-center gap-1 text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+            <svg className="w-3 h-3 opacity-60" fill="currentColor" viewBox="0 0 20 20">
+              <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+            </svg>
+            Nivel prom. <span className="font-black text-brand-600 dark:text-brand-400">{avgLevel}</span>
+          </span>
+        )}
+      </div>
+
+      {/* Main header row */}
+      <div className="flex items-center gap-3 px-4 pb-3">
         {/* Lobby info */}
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
@@ -298,9 +321,9 @@ function InLobbyView({ lobby, userId, onLeave, isLeaving }: {
                 QUICK PLAY
               </span>
             )}
-            <span className="font-semibold text-gray-900 dark:text-slate-100 text-sm truncate">{lobby.title}</span>
+            <span className="font-bold text-gray-900 dark:text-white text-sm truncate">{lobby.title}</span>
           </div>
-          <p className="text-xs text-gray-500 dark:text-slate-400 truncate">
+          <p className="text-xs text-brand-600/70 dark:text-brand-300/70 truncate font-medium">
             {isFull
               ? '¡Lobby completo! Iniciando partida...'
               : lobby.mode === 'PREMADE_5V5'
@@ -314,25 +337,25 @@ function InLobbyView({ lobby, userId, onLeave, isLeaving }: {
         <div className="flex items-center -space-x-1.5 shrink-0">
           {lobby.members.slice(0, 5).map(m => (
             m.user.steamAvatar
-              ? <img key={m.userId} src={m.user.steamAvatar} className="w-7 h-7 rounded-full border-2 border-white dark:border-slate-800 shrink-0" alt="" />
-              : <div key={m.userId} className="w-7 h-7 rounded-full bg-gray-200 dark:bg-slate-700 border-2 border-white dark:border-slate-800 shrink-0" />
+              ? <img key={m.userId} src={m.user.steamAvatar} className="w-7 h-7 rounded-full border-2 border-white dark:border-brand-900 shrink-0" alt="" />
+              : <div key={m.userId} className="w-7 h-7 rounded-full bg-brand-100 dark:bg-brand-900 border-2 border-white dark:border-brand-900 shrink-0" />
           ))}
           {lobby.members.length > 5 && (
-            <div className="w-7 h-7 rounded-full bg-gray-200 dark:bg-slate-700 border-2 border-white dark:border-slate-800 flex items-center justify-center shrink-0">
-              <span className="text-[10px] font-bold text-gray-500 dark:text-slate-400">+{lobby.members.length - 5}</span>
+            <div className="w-7 h-7 rounded-full bg-brand-100 dark:bg-brand-900 border-2 border-white dark:border-brand-900 flex items-center justify-center shrink-0">
+              <span className="text-[10px] font-bold text-brand-600 dark:text-brand-400">+{lobby.members.length - 5}</span>
             </div>
           )}
         </div>
 
         {/* Slot counter */}
-        <span className="text-sm font-bold tabular-nums text-gray-700 dark:text-slate-300 shrink-0">
-          {filledSlots}{lobby.mode !== 'PREMADE_5V5' && <span className="font-normal text-gray-400 dark:text-slate-500">/{totalSlots}</span>}
+        <span className="text-sm font-black tabular-nums text-brand-600 dark:text-brand-300 shrink-0">
+          {filledSlots}{lobby.mode !== 'PREMADE_5V5' && <span className="font-normal text-brand-400/60 dark:text-brand-500/60">/{totalSlots}</span>}
         </span>
 
         {/* Expand toggle */}
         <button
           onClick={() => setExpanded(v => !v)}
-          className="shrink-0 p-1 rounded-lg text-gray-400 dark:text-slate-500 hover:text-gray-700 dark:hover:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors"
+          className="shrink-0 p-1 rounded-lg text-brand-400 dark:text-brand-500 hover:text-brand-600 dark:hover:text-brand-300 hover:bg-brand-100 dark:hover:bg-brand-900/40 transition-colors"
           title={expanded ? 'Colapsar' : 'Ver detalle'}
         >
           <svg className={`w-4 h-4 transition-transform ${expanded ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -344,7 +367,7 @@ function InLobbyView({ lobby, userId, onLeave, isLeaving }: {
         <button
           onClick={onLeave}
           disabled={isLeaving}
-          className="shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold border border-red-300 dark:border-red-800 text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 disabled:opacity-50 transition-colors"
+          className="shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold bg-red-500/10 border border-red-400/40 text-red-500 dark:text-red-400 hover:bg-red-500/20 disabled:opacity-50 transition-colors"
         >
           {isLeaving ? '...' : 'Salir'}
         </button>
@@ -352,9 +375,9 @@ function InLobbyView({ lobby, userId, onLeave, isLeaving }: {
 
       {/* Progress bar */}
       {lobby.mode !== 'PREMADE_5V5' && (
-        <div className="w-full bg-gray-200 dark:bg-slate-700/60 h-0.5">
+        <div className="w-full bg-brand-200/30 dark:bg-brand-900/40 h-1">
           <div
-            className="bg-brand-500 h-0.5 transition-all duration-500"
+            className={`h-1 transition-all duration-500 ${isFull ? 'bg-yellow-400' : 'bg-brand-500'}`}
             style={{ width: `${(filledSlots / totalSlots) * 100}%` }}
           />
         </div>
