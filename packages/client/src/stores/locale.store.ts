@@ -14,6 +14,6 @@ export const useLocaleStore = create<LocaleState>()(
       locale: 'es' as Locale,
       setLocale: (locale) => set({ locale }),
     }),
-    { name: 'drxft-locale' }
+    { name: 'strafelab-locale' }
   )
 )

@@ -83,7 +83,7 @@ function fakeFaceitTeamId(n: number) {
 const ROLES = ['IGL', 'LURKER', 'ENTRY', 'SUPPORT', 'AWPER'] as const
 type Role = typeof ROLES[number]
 
-/** Genera datos de un capitán (el usuario drxft que representa al equipo) */
+/** Genera datos de un capitán (el usuario Strafe Lab que representa al equipo) */
 function fakeCaptain(index: number) {
   const level = randInt(6, 10)
   const [eloMin, eloMax] = LEVEL_RANGES[level]

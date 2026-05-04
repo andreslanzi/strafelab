@@ -29,13 +29,13 @@ export const useThemeStore = create<ThemeState>()(
         applyTheme(theme)
       },
     }),
-    { name: 'drxft-theme' }
+    { name: 'strafelab-theme' }
   )
 )
 
 // Apply theme immediately on module load (before React renders)
 try {
-  const raw = localStorage.getItem('drxft-theme')
+  const raw = localStorage.getItem('strafelab-theme')
   const saved: Theme = raw ? (JSON.parse(raw)?.state?.theme ?? 'dark') : 'dark'
   applyTheme(saved)
 } catch {

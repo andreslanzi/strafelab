@@ -10,7 +10,7 @@
  */
 import axios from 'axios'
 
-const APP_URL               = (process.env.APP_URL ?? 'https://drxft.app').replace(/\/$/, '')
+const APP_URL               = (process.env.APP_URL ?? 'https://www.strafe-lab.com').replace(/\/$/, '')
 const PLATFORM_WEBHOOK      = process.env.DISCORD_PLATFORM_WEBHOOK_URL
 const MATCHMAKING_WEBHOOK   = process.env.DISCORD_MATCHMAKING_WEBHOOK_URL
 const BOT_TOKEN             = process.env.DISCORD_BOT_TOKEN

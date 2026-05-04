@@ -239,7 +239,7 @@ export function TournamentNewPage() {
                 className={`input ${errors.name ? 'border-red-500 focus:ring-red-500' : ''}`}
                 value={form.name}
                 onChange={e => set('name', e.target.value)}
-                placeholder="Ej: DRxFT Open #1"
+                placeholder="Ej: Strafe Lab Open #1"
                 autoFocus
               />
             </Field>

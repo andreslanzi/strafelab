@@ -684,7 +684,7 @@ function PremadeRegistration({
       />
 
       <p className="text-yellow-600 text-xs">
-        Solo los miembros del equipo con cuenta en drxft recibirán premios en caso de ganar.
+        Solo los miembros del equipo con cuenta en Strafe Lab recibirán premios en caso de ganar.
       </p>
 
       {error && <p className="text-red-400 text-sm">{error}</p>}
