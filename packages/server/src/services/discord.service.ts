@@ -10,10 +10,11 @@
  */
 import axios from 'axios'
 
-const APP_URL          = (process.env.APP_URL ?? 'https://drxft.app').replace(/\/$/, '')
-const PLATFORM_WEBHOOK = process.env.DISCORD_PLATFORM_WEBHOOK_URL
-const BOT_TOKEN        = process.env.DISCORD_BOT_TOKEN
-const GUILD_ID         = process.env.DISCORD_GUILD_ID
+const APP_URL               = (process.env.APP_URL ?? 'https://drxft.app').replace(/\/$/, '')
+const PLATFORM_WEBHOOK      = process.env.DISCORD_PLATFORM_WEBHOOK_URL
+const MATCHMAKING_WEBHOOK   = process.env.DISCORD_MATCHMAKING_WEBHOOK_URL
+const BOT_TOKEN             = process.env.DISCORD_BOT_TOKEN
+const GUILD_ID              = process.env.DISCORD_GUILD_ID
 
 // ── Minimal type so callers don't have to pass a full Prisma model ─────────
 export type TournamentForNotify = {
@@ -58,6 +59,11 @@ const PHASE_LABELS: Record<string, string> = {
   SEMI_FINAL:  'Semifinal',
   FINAL:       'Final',
   GRAND_FINAL: 'Gran Final',
+}
+const MODE_LABELS: Record<string, string> = {
+  SOLO_1V1:    '1v1 Solo',
+  SOLO_5V5:    '5v5 Solo',
+  PREMADE_5V5: '5v5 Premade',
 }
 
 // ── Core sender ─────────────────────────────────────────────────────────────
@@ -376,4 +382,60 @@ export async function announceNewTournament(t: TournamentForNotify): Promise<voi
       timestamp:   new Date().toISOString(),
     }],
   })
+}
+
+// ── Matchmaking lobby notifications ────────────────────────────────────────
+
+export type LobbyForNotify = {
+  id: string
+  title: string
+  mode: string
+  entryFee: number
+  minLevel: number | null
+  maxLevel: number | null
+  maxPlayers: number
+  format: string | null
+  faceitTeamName: string | null
+  faceitTeamAvatar: string | null
+  creatorUsername: string
+}
+
+/** Fires when a custom lobby is created. Uses DISCORD_MATCHMAKING_WEBHOOK_URL → fallback to PLATFORM_WEBHOOK. */
+export async function notifyLobbyCreated(lobby: LobbyForNotify): Promise<void> {
+  const url = MATCHMAKING_WEBHOOK ?? PLATFORM_WEBHOOK
+  if (!url) return
+
+  const modeLabel = MODE_LABELS[lobby.mode] ?? lobby.mode
+  const levelStr  = lobby.minLevel != null || lobby.maxLevel != null
+    ? `Nivel ${lobby.minLevel ?? 1} – ${lobby.maxLevel ?? '∞'}`
+    : 'Sin restricción de nivel'
+  const feeStr    = lobby.entryFee > 0
+    ? `**${lobby.entryFee.toLocaleString()} 🪙** por jugador`
+    : 'Entrada gratuita'
+  const formatStr = lobby.format ? `  ·  ${lobby.format}` : ''
+
+  const fields: { name: string; value: string; inline: boolean }[] = [
+    { name: '🕹️ Modo',      value: modeLabel,               inline: true },
+    { name: '👥 Jugadores', value: `hasta ${lobby.maxPlayers}`, inline: true },
+    { name: '💰 Entry fee', value: feeStr,                   inline: true },
+    { name: '🎯 Nivel',     value: levelStr,                 inline: true },
+  ]
+
+  if (lobby.faceitTeamName) {
+    fields.push({ name: '🏷️ Equipo', value: lobby.faceitTeamName, inline: true })
+  }
+
+  const embed: Record<string, any> = {
+    color:       0x5865F2,
+    title:       `🎮  ${lobby.title}${formatStr}`,
+    description: `**${lobby.creatorUsername}** abrió un lobby custom. ¡Unite antes de que se llene!`,
+    fields,
+    url:         `${APP_URL}/matchmaking`,
+    footer:      footer(),
+    timestamp:   new Date().toISOString(),
+  }
+
+  if (lobby.faceitTeamAvatar) embed.thumbnail = { url: lobby.faceitTeamAvatar }
+
+  await send(url, { embeds: [embed] })
 }

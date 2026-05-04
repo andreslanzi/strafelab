@@ -29,6 +29,7 @@ import {
 import { pollMatchmakingResults } from '../jobs/matchmakingPoll'
 import { ACCEPT_TIMEOUT_MS } from '@drxft/shared'
 import type { QueueMode } from '@drxft/shared'
+import { notifyLobbyCreated, type LobbyForNotify } from '../services/discord.service'
 
 export const matchmakingRouter = Router()
 
@@ -132,6 +133,29 @@ matchmakingRouter.post('/lobbies', requireAuth, async (req: AuthRequest, res: Re
   })
 
   if (!result.ok) return res.status(400).json({ error: result.error })
+
+  // Discord: notify lobby created (only custom lobbies, not quickplay)
+  if (!result.lobby.isQuickPlay) {
+    const creator = await prisma.user.findUnique({
+      where: { id: req.userId! },
+      select: { steamUsername: true },
+    })
+    const l: LobbyForNotify = {
+      id:              result.lobby.id,
+      title:           result.lobby.title,
+      mode:            result.lobby.mode,
+      entryFee:        result.lobby.entryFee,
+      minLevel:        result.lobby.minLevel,
+      maxLevel:        result.lobby.maxLevel,
+      maxPlayers:      result.lobby.maxPlayers,
+      format:          result.lobby.format,
+      faceitTeamName:  result.lobby.faceitTeamName,
+      faceitTeamAvatar: result.lobby.faceitTeamAvatar,
+      creatorUsername: creator?.steamUsername ?? 'Jugador',
+    }
+    void notifyLobbyCreated(l)
+  }
+
   res.status(201).json(result.lobby)
 })
 
