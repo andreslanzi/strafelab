@@ -286,11 +286,11 @@ export function LandingPage() {
           </p>
         </div>
 
-        {/* 0% commission callout */}
+        {/* FACEIT integration callout */}
         <div className="flex items-center justify-center gap-3 mb-8 px-4 py-3 rounded-xl border border-brand-500/30 bg-brand-500/5 dark:bg-brand-500/8">
-          <span className="w-2 h-2 rounded-full bg-brand-400 shrink-0 inline-block" />
+          <span className="w-2 h-2 rounded-full bg-brand-400 animate-pulse shrink-0 inline-block" />
           <span className="text-sm font-semibold text-brand-700 dark:text-brand-300">{t.prizes.no_commission}</span>
-          <span className="w-2 h-2 rounded-full bg-brand-400 shrink-0 inline-block" />
+          <span className="w-2 h-2 rounded-full bg-brand-400 animate-pulse shrink-0 inline-block" />
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">

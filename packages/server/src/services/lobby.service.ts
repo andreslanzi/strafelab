@@ -136,9 +136,16 @@ export async function createLobby(params: {
   // Validate user
   const user = await prisma.user.findUnique({
     where: { id: creatorId },
-    select: { coins: true, steamUsername: true },
+    select: { coins: true, steamUsername: true, matchmakingBannedUntil: true },
   })
   if (!user) return { ok: false, error: 'Usuario no encontrado' }
+
+  // Cooldown check — banned players cannot create lobbies
+  if (user.matchmakingBannedUntil && user.matchmakingBannedUntil > new Date()) {
+    const minutesLeft = Math.ceil((user.matchmakingBannedUntil.getTime() - Date.now()) / 60000)
+    return { ok: false, error: `Abandonaste una partida. Podés volver a jugar en ${minutesLeft} minuto${minutesLeft !== 1 ? 's' : ''}.` }
+  }
+
   if (user.coins < entryFee) return { ok: false, error: `Necesitás ${entryFee} coins para crear este lobby` }
 
   // Not already in a lobby
@@ -374,7 +381,8 @@ async function startMatchFromLobby(lobbyId: string) {
 
   const avgLevel = Math.round(members.reduce((s, m) => s + (m.user.faceitLevel ?? 5), 0) / members.length)
   const tier = getTier(avgLevel) ?? 'MID'
-  const LOBBY_COMMISSION = 0.10
+  // Quick play has no commission — 100 % goes to the winner
+  const LOBBY_COMMISSION = lobby.isQuickPlay ? 0 : 0.10
   const prizePool = Math.floor(members.length * lobby.entryFee * (1 - LOBBY_COMMISSION))
 
   // Custom lobbies (non-quick-play): players already committed by joining the lobby,

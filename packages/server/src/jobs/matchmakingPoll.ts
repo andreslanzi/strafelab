@@ -6,13 +6,18 @@ import { getModeLabel } from '../services/matchmaking.service'
 import type { QueueMode } from '@drxft/shared'
 
 const FACEIT_API = 'https://open.faceit.com/data/v4'
+const HUB_ID = 'b13db4cd-aeae-44d4-a2ec-5a873066a3cd'
 // All FACEIT IDs that belong to our platform (hub + individual queues).
 // The history endpoint may return organizer_id as hub ID *or* as queue ID depending on match type.
 const OUR_FACEIT_IDS = new Set([
-  'b13db4cd-aeae-44d4-a2ec-5a873066a3cd', // hub / club
+  HUB_ID,                                  // hub / club
   '301e2793-a607-41c4-8d5f-1f7a94497e88', // 1v1 queue
   '71b5a63d-5897-49e9-a08e-d800ac97fcb3', // 5v5 queue
 ])
+
+// In-memory miss counter for hub poll (resets on server restart — acceptable for a 5-minute window)
+const matchPollMisses = new Map<string, number>()
+const MAX_POLL_MISSES = 5
 
 function faceitHeaders() {
   return { Authorization: `Bearer ${process.env.FACEIT_API_KEY}` }
@@ -440,6 +445,143 @@ async function expireStaleMatches(): Promise<void> {
   }
 }
 
+// ── Hub ongoing match poll ────────────────────────────────────────────────────
+// Every minute: for each IN_PROGRESS match without a FACEIT link yet, check if
+// there is an ongoing match in our hub that contains all participants.
+// After MAX_POLL_MISSES consecutive misses (5 minutes) → cancel + refund everyone.
+
+async function getHubOngoingMatches(): Promise<any[]> {
+  try {
+    const { data } = await axios.get(`${FACEIT_API}/hubs/${HUB_ID}/matches`, {
+      params: { status: 'ongoing', limit: 20 },
+      headers: faceitHeaders(),
+      timeout: 10000,
+    })
+    return data?.items ?? []
+  } catch (err: any) {
+    console.error(`[MM Hub Poll] Failed to fetch hub ongoing matches:`, err?.response?.status, err?.message)
+    return []
+  }
+}
+
+async function pollForOngoingHubMatches(): Promise<void> {
+  const matches = await prisma.matchmakingMatch.findMany({
+    where: { status: 'IN_PROGRESS', faceitStartedAt: null },
+    include: {
+      participants: {
+        include: { user: { select: { id: true, faceitId: true } } },
+      },
+    },
+  })
+
+  if (matches.length === 0) return
+  console.log(`[MM Hub Poll] Checking ${matches.length} unlinked IN_PROGRESS match(es)...`)
+
+  // Fetch hub ongoing matches once and reuse across all local matches
+  const hubMatches = await getHubOngoingMatches()
+  console.log(`[MM Hub Poll] Hub has ${hubMatches.length} ongoing match(es)`)
+
+  const io = getSocketServer()
+
+  for (const match of matches) {
+    const participants = match.participants.filter(p => p.user.faceitId)
+
+    if (participants.length === 0) {
+      // Bot / test matches — no FACEIT IDs; increment miss counter as normal so they
+      // still auto-cancel after 5 minutes if somehow stuck in IN_PROGRESS.
+    }
+
+    const participantFaceitIds = participants.map(p => p.user.faceitId!)
+
+    // Try to match against hub ongoing matches
+    let foundFaceitMatchId: string | null = null
+    if (participantFaceitIds.length > 0) {
+      for (const hubMatch of hubMatches) {
+        const teamsRaw = hubMatch.teams ?? {}
+        const factionKeys = Object.keys(teamsRaw)
+        if (factionKeys.length < 2) continue
+
+        const allHubPlayers: string[] = []
+        for (const key of factionKeys) {
+          allHubPlayers.push(...extractPlayerIds(teamsRaw[key]))
+        }
+
+        const allFound = participantFaceitIds.every(id => allHubPlayers.includes(id))
+        if (!allFound) continue
+
+        foundFaceitMatchId = hubMatch.match_id as string
+        break
+      }
+    }
+
+    if (foundFaceitMatchId) {
+      matchPollMisses.delete(match.id)
+      console.log(`[MM Hub Poll] Match ${match.id} → FACEIT ${foundFaceitMatchId} (ongoing)`)
+
+      await prisma.matchmakingMatch.updateMany({
+        where: { id: match.id, status: 'IN_PROGRESS', faceitStartedAt: null },
+        data: { faceitStartedAt: new Date(), faceitMatchId: foundFaceitMatchId },
+      })
+
+      for (const p of match.participants) {
+        io.to(`matchmaking:${p.userId}`).emit('matchmaking:faceit_started', {
+          matchId: match.id,
+          faceitMatchId: foundFaceitMatchId,
+        })
+      }
+      continue
+    }
+
+    // No ongoing hub match found — increment miss counter
+    const misses = (matchPollMisses.get(match.id) ?? 0) + 1
+    matchPollMisses.set(match.id, misses)
+    console.log(`[MM Hub Poll] Match ${match.id} not found in hub — miss ${misses}/${MAX_POLL_MISSES}`)
+
+    if (misses >= MAX_POLL_MISSES) {
+      console.log(`[MM Hub Poll] Match ${match.id} exceeded miss limit — cancelling and refunding all players`)
+      matchPollMisses.delete(match.id)
+
+      let didCancel = false
+      await prisma.$transaction(async (tx) => {
+        const updated = await tx.matchmakingMatch.updateMany({
+          where: { id: match.id, status: 'IN_PROGRESS' },
+          data: { status: 'CANCELLED', completedAt: new Date() },
+        })
+        if (updated.count === 0) return // already resolved concurrently
+
+        didCancel = true
+        const modeLabel = getModeLabel(match.mode as QueueMode)
+        for (const p of match.participants.filter(p => p.coinsDeducted)) {
+          const updatedUser = await tx.user.update({
+            where: { id: p.userId },
+            data: { coins: { increment: match.entryFee } },
+          })
+          await tx.coinTransaction.create({
+            data: {
+              userId: p.userId,
+              type: 'MATCH_REFUND',
+              amount: match.entryFee,
+              balance: updatedUser.coins,
+              description: `Reembolso — partida ${modeLabel} cancelada (no iniciada en FACEIT en 5 min)`,
+              matchId: match.id,
+            },
+          })
+        }
+      })
+
+      if (didCancel) {
+        for (const p of match.participants) {
+          io.to(`matchmaking:${p.userId}`).emit('matchmaking:match_cancelled', {
+            reason: 'no_show',
+            requeued: false,
+          })
+        }
+        console.log(`[MM Hub Poll] Match ${match.id} cancelled and refunded ✓`)
+      }
+    }
+  }
+}
+
 export function startMatchmakingPollJob() {
   // General poll every 2 minutes (5v5, PREMADE)
   cron.schedule('*/2 * * * *', async () => {
@@ -468,5 +610,14 @@ export function startMatchmakingPollJob() {
     }
   })
 
-  console.log('[MM Poll] Scheduled — general every 2 min, 1v1 every 30 sec, expire every hour')
+  // Hub poll every 1 minute — detect ongoing FACEIT matches; cancel after 5 misses
+  cron.schedule('* * * * *', async () => {
+    try {
+      await pollForOngoingHubMatches()
+    } catch (err) {
+      console.error('[MM Hub Poll] Unhandled error:', err)
+    }
+  })
+
+  console.log('[MM Poll] Scheduled — general every 2 min, 1v1 every 30 sec, hub poll every 1 min, expire every hour')
 }

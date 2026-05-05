@@ -251,6 +251,19 @@ function ActiveMatchView({ match, userId, onAbandon, isAbandoning, abandonError 
       </div>
 
       <div className="border-t border-gray-200 dark:border-slate-700 pt-3 space-y-3">
+        {/* Critical pick warning */}
+        <div className="rounded-xl border-2 border-amber-500/60 bg-amber-500/10 px-4 py-3 space-y-1.5">
+          <p className="text-sm font-bold text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
+            ⚠️ Importante — leé antes de entrar al HUB
+          </p>
+          <p className="text-xs font-semibold text-gray-800 dark:text-slate-200 leading-snug">
+            Los capitanes <span className="text-amber-600 dark:text-amber-400">deben pickear exactamente a los jugadores de esta partida</span>. Si se pickea un jugador incorrecto, las coins <strong>no serán acreditadas</strong>.
+          </p>
+          <p className="text-xs text-gray-600 dark:text-slate-400 leading-snug">
+            Si te equivocaste al pickear: <span className="font-medium text-gray-700 dark:text-slate-300">no entres a la partida</span>, cancela desde el HUB (no hay ban en FACEIT) y esperá a que el sistema reinicie el proceso automáticamente.
+          </p>
+        </div>
+
         <div className="text-center">
           <p className="text-sm text-gray-600 dark:text-slate-400">Jugá en el HUB de FACEIT. El resultado se importará automáticamente.</p>
           <p className="text-xs text-gray-400 dark:text-slate-600 mt-1">Premio: <span className="text-green-600 dark:text-green-400 font-bold">{match.prizePool?.toLocaleString()} coins</span></p>
