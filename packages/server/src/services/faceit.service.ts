@@ -104,7 +104,7 @@ async function isHubMember(faceitId: string): Promise<boolean | null> {
   try {
     const limit = 100
     let offset = 0
-    const maxPages = 30 // up to 3000 members before giving up
+    const maxPages = 30
 
     while (offset < limit * maxPages) {
       const { data } = await axios.get(`${FACEIT_API}/hubs/${HUB_ID}/members`, {
@@ -113,11 +113,19 @@ async function isHubMember(faceitId: string): Promise<boolean | null> {
         timeout: 10000,
       })
       const items: any[] = data?.items ?? []
+      console.log(`[FACEIT Hub Check] player=${faceitId} offset=${offset} items=${items.length} first_user_id=${items[0]?.user_id ?? 'none'}`)
+
       if (items.length === 0) return false
 
-      const found = items.some((m: any) => (m.user_id ?? m.player_id) === faceitId)
-      if (found) return true
-      if (items.length < limit) return false // last page, player not found
+      const found = items.some((m: any) => m.user_id === faceitId)
+      if (found) {
+        console.log(`[FACEIT Hub Check] FOUND player=${faceitId} at offset=${offset}`)
+        return true
+      }
+      if (items.length < limit) {
+        console.log(`[FACEIT Hub Check] Last page reached, player=${faceitId} NOT found`)
+        return false
+      }
 
       offset += limit
     }
