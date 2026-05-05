@@ -144,6 +144,19 @@ authRouter.get('/me', requireAuth, async (req: AuthRequest, res: Response) => {
   })
 })
 
+// Check FACEIT hub membership in real-time and persist the result
+authRouter.post('/check-hub', requireAuth, async (req: AuthRequest, res: Response) => {
+  const user = await prisma.user.findUnique({ where: { id: req.userId }, select: { faceitId: true } })
+  if (!user) return res.status(404).json({ error: 'User not found' })
+  if (!user.faceitId) return res.json({ faceitHubMember: false })
+
+  const member = await faceitService.isHubMember(user.faceitId)
+  if (member !== null) {
+    await prisma.user.update({ where: { id: req.userId! }, data: { faceitHubMember: member } })
+  }
+  res.json({ faceitHubMember: member ?? false })
+})
+
 // Force re-sync FACEIT data and return the raw faceitStats keys for debugging
 authRouter.post('/sync-faceit', requireAuth, async (req: AuthRequest, res: Response) => {
   const user = await prisma.user.findUnique({ where: { id: req.userId } })

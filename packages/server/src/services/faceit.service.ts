@@ -2,6 +2,7 @@ import axios from 'axios'
 import { prisma } from '../lib/prisma'
 
 const FACEIT_API = 'https://open.faceit.com/data/v4'
+const HUB_ID = 'b13db4cd-aeae-44d4-a2ec-5a873066a3cd'
 
 function faceitHeaders() {
   return { Authorization: `Bearer ${process.env.FACEIT_API_KEY}` }
@@ -99,6 +100,20 @@ async function getTeamAvgElo(captainFaceitId: string, teamId: string): Promise<n
   }
 }
 
+async function isHubMember(faceitId: string): Promise<boolean | null> {
+  try {
+    await axios.get(`${FACEIT_API}/hubs/${HUB_ID}/members/${faceitId}`, {
+      headers: faceitHeaders(),
+    })
+    return true
+  } catch (err: any) {
+    if (err?.response?.status === 404) return false
+    // Any other error (rate limit, network) → don't change stored value
+    console.error(`[FACEIT Hub Check] Error for player ${faceitId}:`, err?.response?.status, err?.message)
+    return null
+  }
+}
+
 async function getPlayerRanking(faceitId: string, region: string): Promise<number | null> {
   try {
     // limit=1 → only the target player centered; `start` is their 0-indexed regional position
@@ -170,6 +185,8 @@ async function syncPlayer(steamId: string, userId: string, force = false): Promi
       // Stats endpoint may fail; continue with basic info
     }
 
+    const hubMember = await isHubMember(faceitId)
+
     await prisma.user.update({
       where: { id: userId },
       data: {
@@ -183,6 +200,7 @@ async function syncPlayer(steamId: string, userId: string, force = false): Promi
         hsPercent,
         adr,
         ...(faceitStats !== null && { faceitStats }),
+        ...(hubMember !== null && { faceitHubMember: hubMember }),
         lastFaceitSync: new Date(),
       },
     })
@@ -218,5 +236,6 @@ export const faceitService = {
   getTeamAvgElo,
   getTeamById,
   getPlayerByNickname,
+  isHubMember,
   forceSyncPlayer: (steamId: string, userId: string) => syncPlayer(steamId, userId, true),
 }

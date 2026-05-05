@@ -242,6 +242,14 @@ export function Layout() {
     if (user && !socket.connected) socket.connect()
   }, [user])
 
+  // When the hub banner is visible, check membership in real-time via FACEIT API
+  useEffect(() => {
+    if (!user || user.faceitHubMember) return
+    api.post('/auth/check-hub').then(res => {
+      if (res.data?.faceitHubMember) queryClient.invalidateQueries({ queryKey: ['me'] })
+    }).catch(() => {})
+  }, [user?.id])
+
   // Close desktop dropdown when clicking outside
   useEffect(() => {
     function handleClick(e: MouseEvent) {
