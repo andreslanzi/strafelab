@@ -102,13 +102,28 @@ async function getTeamAvgElo(captainFaceitId: string, teamId: string): Promise<n
 
 async function isHubMember(faceitId: string): Promise<boolean | null> {
   try {
-    await axios.get(`${FACEIT_API}/hubs/${HUB_ID}/members/${faceitId}`, {
-      headers: faceitHeaders(),
-    })
-    return true
+    const limit = 100
+    let offset = 0
+    const maxPages = 30 // up to 3000 members before giving up
+
+    while (offset < limit * maxPages) {
+      const { data } = await axios.get(`${FACEIT_API}/hubs/${HUB_ID}/members`, {
+        params: { type: 'all', offset, limit },
+        headers: faceitHeaders(),
+        timeout: 10000,
+      })
+      const items: any[] = data?.items ?? []
+      if (items.length === 0) return false
+
+      const found = items.some((m: any) => (m.user_id ?? m.player_id) === faceitId)
+      if (found) return true
+      if (items.length < limit) return false // last page, player not found
+
+      offset += limit
+    }
+
+    return false
   } catch (err: any) {
-    if (err?.response?.status === 404) return false
-    // Any other error (rate limit, network) → don't change stored value
     console.error(`[FACEIT Hub Check] Error for player ${faceitId}:`, err?.response?.status, err?.message)
     return null
   }
