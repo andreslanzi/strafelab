@@ -1071,6 +1071,71 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
 
 // ── Matchmaking ban banner ────────────────────────────────────────────────────
 
+// ── Queue expiry warning modal ────────────────────────────────────────────────
+
+function QueueExpiryWarning({
+  secondsLeft: initialSeconds,
+  onKeepAlive,
+  onLeave,
+}: {
+  secondsLeft: number
+  onKeepAlive: () => Promise<void>
+  onLeave: () => void
+}) {
+  const [secs, setSecs] = useState(initialSeconds)
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    setSecs(initialSeconds)
+  }, [initialSeconds])
+
+  useEffect(() => {
+    if (secs <= 0) return
+    const t = setInterval(() => setSecs(s => Math.max(0, s - 1)), 1000)
+    return () => clearInterval(t)
+  }, [])
+
+  const mins = Math.floor(secs / 60)
+  const displaySecs = secs % 60
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm px-4">
+      <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-2xl shadow-2xl max-w-sm w-full p-6 space-y-4 text-center">
+        <div className="text-4xl">⏳</div>
+        <div>
+          <h2 className="text-lg font-bold text-gray-900 dark:text-slate-100">¿Seguís buscando partida?</h2>
+          <p className="text-sm text-gray-500 dark:text-slate-400 mt-1">
+            Llevás un rato en la cola. Confirmá que seguís activo o te removemos automáticamente en{' '}
+            <span className="font-bold tabular-nums text-[#FF5500]">
+              {mins > 0 ? `${mins}m ` : ''}{String(displaySecs).padStart(2, '0')}s
+            </span>
+          </p>
+        </div>
+        <div className="flex flex-col gap-2">
+          <button
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true)
+              await onKeepAlive()
+              setBusy(false)
+            }}
+            className="btn-primary w-full disabled:opacity-60"
+          >
+            {busy ? 'Confirmando...' : 'Sí, seguir buscando'}
+          </button>
+          <button
+            disabled={busy}
+            onClick={onLeave}
+            className="btn-secondary w-full text-sm"
+          >
+            Salir de la cola
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function BanCountdownBanner({ bannedUntil }: { bannedUntil: string }) {
   const calcLeft = () => Math.max(0, Math.floor((new Date(bannedUntil).getTime() - Date.now()) / 1000))
   const [secondsLeft, setSecondsLeft] = useState(calcLeft)
@@ -1497,6 +1562,7 @@ export function MatchmakingPage() {
   const [matchCompleted, setMatchCompleted] = useState<MatchCompletedInfo | null>(null)
   const [rivalAbandoned, setRivalAbandoned] = useState<{ matchId: string; coinsAwarded: number; abandonerName: string } | null>(null)
   const [soundMuted, setSoundMutedState] = useState(isSoundMuted)
+  const [queueWarning, setQueueWarning] = useState<{ secondsLeft: number } | null>(null)
 
   const toggleSound = () => {
     const next = !soundMuted
@@ -1652,6 +1718,15 @@ export function MatchmakingPage() {
     socket.on('lobby:list_changed', () => {
       refetchLobbies()
     })
+    socket.on('matchmaking:queue_warning', ({ secondsLeft }: { secondsLeft: number }) => {
+      setQueueWarning({ secondsLeft })
+    })
+    socket.on('matchmaking:queue_expired', () => {
+      setQueueWarning(null)
+      queryClient.invalidateQueries({ queryKey: ['matchmaking-status'] })
+      queryClient.invalidateQueries({ queryKey: ['my-lobby'] })
+      setCancelledMsg({ text: 'Fuiste removido de la cola por inactividad. Volvé a buscar cuando quieras.', type: 'warn' })
+    })
 
     return () => {
       socket.off('matchmaking:match_found')
@@ -1665,6 +1740,8 @@ export function MatchmakingPage() {
       socket.off('lobby:update')
       socket.off('lobby:cancelled')
       socket.off('lobby:list_changed')
+      socket.off('matchmaking:queue_warning')
+      socket.off('matchmaking:queue_expired')
     }
   }, [queryClient, refetchLobbies])
 
@@ -1694,6 +1771,20 @@ export function MatchmakingPage() {
 
   return (
     <div className="space-y-6">
+      {/* Queue expiry warning modal */}
+      {queueWarning && (
+        <QueueExpiryWarning
+          secondsLeft={queueWarning.secondsLeft}
+          onKeepAlive={async () => {
+            await api.post('/matchmaking/queue/keepalive')
+            setQueueWarning(null)
+          }}
+          onLeave={() => {
+            setQueueWarning(null)
+          }}
+        />
+      )}
+
       {/* Match found modal */}
       {matchFound && (
         <MatchFoundModal

@@ -83,6 +83,15 @@ matchmakingRouter.delete('/queue/leave', requireAuth, async (req: AuthRequest, r
   res.json({ ok: true })
 })
 
+// POST /api/matchmaking/queue/keepalive — reset joinedAt to prevent expiry
+matchmakingRouter.post('/queue/keepalive', requireAuth, async (req: AuthRequest, res: Response) => {
+  const updated = await prisma.queueEntry.updateMany({
+    where: { userId: req.userId! },
+    data: { joinedAt: new Date() },
+  })
+  res.json({ ok: true, refreshed: updated.count > 0 })
+})
+
 // GET /api/matchmaking/queue/status
 matchmakingRouter.get('/queue/status', requireAuth, async (req: AuthRequest, res: Response) => {
   const status = await getQueueStatus(req.userId!)
