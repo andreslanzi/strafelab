@@ -251,7 +251,7 @@ function ActiveMatchView({ match, userId, onAbandon, isAbandoning, abandonError 
       </div>
 
       <div className="border-t border-gray-200 dark:border-slate-700 pt-3 space-y-3">
-        {/* Critical pick warning — SOLO_5V5 only (captains pick from pool; not needed in 1v1 or premade) */}
+        {/* Critical pick warning — SOLO_5V5 only (captains pick from pool; not applicable in 1v1 or premade) */}
         {match.mode === 'SOLO_5V5' && <div className="rounded-xl border-2 border-amber-500/60 bg-amber-500/10 px-4 py-3 space-y-1.5">
           <p className="text-sm font-bold text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
             ⚠️ Importante — leé antes de entrar al HUB
