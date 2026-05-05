@@ -253,6 +253,7 @@ tournamentsRouter.post('/', requireAuth, async (req: AuthRequest, res: Response)
         checkInOpenAt,
         discordWebhookUrl: (req.body.discordWebhookUrl as string)?.trim() || null,
         minFaceitLevel: req.body.minFaceitLevel != null ? Number(req.body.minFaceitLevel) || null : null,
+        maxFaceitLevel: req.body.maxFaceitLevel != null ? Number(req.body.maxFaceitLevel) || null : null,
         status: 'UPCOMING',
         creatorId: req.userId!,
       },
@@ -306,7 +307,7 @@ tournamentsRouter.put('/:id', requireAuth, async (req: AuthRequest, res: Respons
   const tournament = await prisma.tournament.findUnique({ where: { id: req.params.id } })
   if (!tournament) return res.status(404).json({ error: 'Tournament not found' })
 
-  const { scheduledStartAt, checkInMinutesBefore, minFaceitLevel: rawMinLevel, ...rest } = req.body
+  const { scheduledStartAt, checkInMinutesBefore, minFaceitLevel: rawMinLevel, maxFaceitLevel: rawMaxLevel, ...rest } = req.body
 
   // Recompute checkInOpenAt if either anchor field changes
   const newScheduledStartAt = scheduledStartAt !== undefined ? scheduledStartAt : tournament.scheduledStartAt?.toISOString()
@@ -320,6 +321,7 @@ tournamentsRouter.put('/:id', requireAuth, async (req: AuthRequest, res: Respons
       ...(scheduledStartAt !== undefined && { scheduledStartAt: scheduledStartAt ? new Date(scheduledStartAt) : null }),
       ...(checkInMinutesBefore !== undefined && { checkInMinutesBefore: checkInMinutesBefore ? Number(checkInMinutesBefore) : null }),
       ...(rawMinLevel !== undefined && { minFaceitLevel: rawMinLevel != null ? Number(rawMinLevel) || null : null }),
+      ...(rawMaxLevel !== undefined && { maxFaceitLevel: rawMaxLevel != null ? Number(rawMaxLevel) || null : null }),
       checkInOpenAt,
     },
   })
@@ -414,6 +416,8 @@ tournamentsRouter.post('/:id/register', requireAuth, async (req: AuthRequest, re
     return res.status(403).json({ error: `Necesitás al menos 250 partidas en FACEIT para inscribirte. Tenés ${registrantMatches}.` })
   if (tournament.minFaceitLevel && (registrant.faceitLevel ?? 0) < tournament.minFaceitLevel)
     return res.status(403).json({ error: `Este torneo requiere nivel FACEIT ${tournament.minFaceitLevel} o superior. Tu nivel actual es ${registrant.faceitLevel ?? 0}.` })
+  if (tournament.maxFaceitLevel && (registrant.faceitLevel ?? 0) > tournament.maxFaceitLevel)
+    return res.status(403).json({ error: `Este torneo es solo para jugadores hasta nivel FACEIT ${tournament.maxFaceitLevel}. Tu nivel actual es ${registrant.faceitLevel ?? 0}.` })
 
   const existing = await prisma.tournamentRegistration.findUnique({
     where: { userId_tournamentId: { userId: req.userId!, tournamentId: req.params.id } },

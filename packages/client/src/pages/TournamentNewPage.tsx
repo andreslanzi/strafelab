@@ -99,6 +99,7 @@ export function TournamentNewPage() {
     swissFormatRegular:     'BO1' as MatchFormat,
     swissFormatDeciding:    'BO3' as MatchFormat,
     minFaceitLevel:         '',
+    maxFaceitLevel:         '',
   })
 
   const toISO = (s: string) => s ? new Date(s).toISOString() : s
@@ -126,6 +127,7 @@ export function TournamentNewPage() {
       swissWinsToAdvance:     num(form.swissWinsToAdvance),
       swissLossesToEliminate: num(form.swissLossesToEliminate),
       minFaceitLevel:         form.minFaceitLevel !== '' ? num(form.minFaceitLevel) : null,
+      maxFaceitLevel:         form.maxFaceitLevel !== '' ? num(form.maxFaceitLevel) : null,
       registrationDeadline:   toISO(form.registrationDeadline),
       scheduledStartAt:       toISO(form.scheduledStartAt),
     }),
@@ -417,24 +419,29 @@ export function TournamentNewPage() {
               />
             )}
 
-            <Field label="Nivel FACEIT mínimo" optional>
-              <div className="flex items-center gap-3">
+            <div className="space-y-2">
+              <label className="label">
+                Filtro de nivel FACEIT{' '}
+                <span className="text-gray-400 dark:text-slate-500 font-normal text-xs">(opcional)</span>
+              </label>
+              <div className="flex items-center gap-2">
                 <NumberInput
                   value={form.minFaceitLevel}
-                  min={1} max={10} placeholder="Sin restricción"
-                  className="w-40"
+                  min={1} max={10} placeholder="Min"
+                  className="w-24 text-center"
                   onChange={v => set('minFaceitLevel', v)}
                 />
-                {form.minFaceitLevel !== '' && num(form.minFaceitLevel) >= 1 && (
-                  <span className="text-xs text-slate-400">
-                    Solo jugadores con nivel {form.minFaceitLevel}+ podrán inscribirse
-                  </span>
-                )}
+                <span className="text-slate-500">—</span>
+                <NumberInput
+                  value={form.maxFaceitLevel}
+                  min={1} max={10} placeholder="Max"
+                  className="w-24 text-center"
+                  onChange={v => set('maxFaceitLevel', v)}
+                />
+                <span className="text-xs text-slate-500">Nivel 1–10</span>
               </div>
-              <p className="text-xs text-slate-500 mt-1">
-                Dejá vacío para no restringir por nivel FACEIT.
-              </p>
-            </Field>
+              <p className="text-xs text-slate-500">Dejá vacío para no restringir por nivel FACEIT.</p>
+            </div>
 
           </div>
         )}

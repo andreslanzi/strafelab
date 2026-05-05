@@ -38,6 +38,7 @@ export interface Tournament {
   swissFormatDeciding: MatchFormat
   elimStyle: string              // always "SINGLE"
   minFaceitLevel: number | null
+  maxFaceitLevel: number | null
   status: TournamentStatus
   creatorId: string | null
   discordWebhookUrl: string | null

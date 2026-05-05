@@ -431,11 +431,15 @@ export function TournamentDetailPage() {
             <span>Final</span>
             <span className="text-slate-200">{FORMAT_LABELS[tournament.formatFinal]}</span>
           </div>
-          {tournament.minFaceitLevel && (
+          {(tournament.minFaceitLevel || tournament.maxFaceitLevel) && (
             <div className="flex justify-between pt-1 border-t border-slate-700">
-              <span>Nivel FACEIT mínimo</span>
-              <span className="inline-flex items-center gap-1 font-semibold text-orange-400">
-                Lv. {tournament.minFaceitLevel}+
+              <span>Nivel FACEIT</span>
+              <span className="font-semibold text-orange-400">
+                {tournament.minFaceitLevel && tournament.maxFaceitLevel
+                  ? `Lv. ${tournament.minFaceitLevel}–${tournament.maxFaceitLevel}`
+                  : tournament.minFaceitLevel
+                  ? `Lv. ${tournament.minFaceitLevel}+`
+                  : `Lv. ≤${tournament.maxFaceitLevel}`}
               </span>
             </div>
           )}
@@ -879,6 +883,7 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
     formatFinal: tournament.formatFinal ?? 'BO3',
     discordWebhookUrl: tournament.discordWebhookUrl ?? '',
     minFaceitLevel: tournament.minFaceitLevel ?? '',
+    maxFaceitLevel: tournament.maxFaceitLevel ?? '',
   })
 
   const openRegistrationMutation = useMutation({
@@ -931,6 +936,7 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
       formatElimination: editForm.formatElimination || null,
       discordWebhookUrl: editForm.discordWebhookUrl.trim() || null,
       minFaceitLevel: editForm.minFaceitLevel !== '' ? Number(editForm.minFaceitLevel) : null,
+      maxFaceitLevel: editForm.maxFaceitLevel !== '' ? Number(editForm.maxFaceitLevel) : null,
     }
     editMutation.mutate(payload)
   }
@@ -991,6 +997,7 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
                 formatFinal: tournament.formatFinal ?? 'BO3',
                 discordWebhookUrl: tournament.discordWebhookUrl ?? '',
                 minFaceitLevel: tournament.minFaceitLevel ?? '',
+                maxFaceitLevel: tournament.maxFaceitLevel ?? '',
               })
               setEditOpen(v => !v)
             }}
@@ -1206,18 +1213,26 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
           {/* Nivel FACEIT mínimo */}
           <div>
             <label className="block text-xs text-zinc-400 mb-1">
-              Nivel FACEIT mínimo
+              Filtro de nivel FACEIT
               <span className="ml-1 text-[10px] text-slate-500 uppercase tracking-wide">Opcional</span>
             </label>
-            <NumberInput
-              value={editForm.minFaceitLevel}
-              min={1} max={10} placeholder="Sin restricción"
-              className="w-40"
-              onChange={v => setEditForm(f => ({ ...f, minFaceitLevel: v }))}
-            />
-            <p className="text-xs text-slate-500 mt-1">
-              Solo jugadores con este nivel o superior podrán inscribirse. Dejá vacío para no restringir.
-            </p>
+            <div className="flex items-center gap-2">
+              <NumberInput
+                value={editForm.minFaceitLevel}
+                min={1} max={10} placeholder="Min"
+                className="w-24 text-center"
+                onChange={v => setEditForm(f => ({ ...f, minFaceitLevel: v }))}
+              />
+              <span className="text-slate-500">—</span>
+              <NumberInput
+                value={editForm.maxFaceitLevel}
+                min={1} max={10} placeholder="Max"
+                className="w-24 text-center"
+                onChange={v => setEditForm(f => ({ ...f, maxFaceitLevel: v }))}
+              />
+              <span className="text-xs text-slate-500">Nivel 1–10</span>
+            </div>
+            <p className="text-xs text-slate-500 mt-1">Dejá vacío para no restringir por nivel FACEIT.</p>
           </div>
 
           {/* Discord webhook */}
