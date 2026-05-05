@@ -76,6 +76,20 @@ export function RoleSelector({ onSaved, forceShowSave }: { onSaved?: () => void;
 
   return (
     <div className="space-y-4">
+      {/* Selection hint */}
+      <div className="flex items-center gap-3 text-xs text-gray-500 dark:text-slate-400">
+        <span className="flex items-center gap-1">
+          <span className="inline-block w-2.5 h-2.5 rounded-full bg-brand-500" />
+          1er click → <strong className="text-gray-700 dark:text-slate-300">Primario</strong>
+        </span>
+        <span className="text-gray-300 dark:text-slate-600">·</span>
+        <span className="flex items-center gap-1">
+          <span className="inline-block w-2.5 h-2.5 rounded-full bg-brand-300/60" />
+          2do click → <strong className="text-gray-700 dark:text-slate-300">Secundario</strong>
+        </span>
+        <span className="text-gray-300 dark:text-slate-600">·</span>
+        <span>Click en uno seleccionado para deseleccionarlo</span>
+      </div>
       {/* Cards grid */}
       <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
         {PLAYER_ROLES.map(role => {
@@ -165,7 +179,7 @@ export function RoleOnboardingModal({ onClose }: { onClose?: () => void } = {}) 
             <div>
               <h2 className="text-xl font-bold text-gray-900 dark:text-slate-100">¿Cuál es tu rol?</h2>
               <p className="text-sm text-gray-500 dark:text-slate-400 mt-1">
-                Elegí tu rol principal y secundario para armar equipos balanceados. Podés cambiarlo cuando quieras desde tu perfil.
+                Elegí <span className="font-semibold text-gray-700 dark:text-slate-300">hasta 2 roles</span>: el primero que clickeás es tu <span className="font-semibold text-gray-700 dark:text-slate-300">rol primario</span>, el segundo tu <span className="font-semibold text-gray-700 dark:text-slate-300">secundario</span>. Ayuda a armar equipos balanceados. Podés cambiarlo cuando quieras desde tu perfil.
               </p>
             </div>
             {onClose && (

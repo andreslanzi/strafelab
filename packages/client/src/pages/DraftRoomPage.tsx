@@ -1402,7 +1402,7 @@ function CompletedMyTeamPanel({
           </li>
           <li className="flex gap-2">
             <span className="shrink-0 w-5 h-5 rounded-full bg-brand-600 text-white text-[10px] font-bold flex items-center justify-center">2</span>
-            <span>Creá el equipo en FACEIT con <strong className="text-slate-100">exactamente el mismo nombre</strong> que aparece a la derecha.</span>
+            <span>Creá el equipo en FACEIT con <strong className="text-slate-100">cualquier nombre</strong> e invitá a los 5 miembros. Verificamos por los IDs de jugador, no por el nombre.</span>
           </li>
           <li className="flex gap-2">
             <span className="shrink-0 w-5 h-5 rounded-full bg-brand-600 text-white text-[10px] font-bold flex items-center justify-center">3</span>
@@ -1420,8 +1420,9 @@ function CompletedMyTeamPanel({
         {/* Team name header */}
         <div className="flex items-center gap-2 pb-2 border-b border-slate-700/50">
           <div className="flex-1">
-            <p className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">Nombre de tu equipo en FACEIT</p>
+            <p className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">Tu equipo</p>
             <p className="text-lg font-bold text-slate-100 mt-0.5">Team {team.captain.steamUsername}</p>
+            <p className="text-[11px] text-slate-500 mt-0.5">El nombre en FACEIT puede ser cualquiera — verificamos por IDs de jugador.</p>
           </div>
           {isConfirmed && (
             <span className="text-sm font-bold text-green-400 flex items-center gap-1.5">
