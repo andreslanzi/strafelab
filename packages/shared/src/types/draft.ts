@@ -60,7 +60,7 @@ export interface ServerToClientEvents {
   'matchmaking:finish_requested': (data: { matchId: string; requestCount: number; totalPlayers: number }) => void
   'matchmaking:result_reported': (data: { matchId: string; reportCount: number; totalTeams: number }) => void
   'matchmaking:dispute': (data: { matchId: string }) => void
-  'matchmaking:rival_abandoned': (data: { matchId: string; coinsAwarded: number }) => void
+  'matchmaking:rival_abandoned': (data: { matchId: string; coinsAwarded: number; abandonerName: string }) => void
   'matchmaking:faceit_started': (data: { matchId: string; faceitMatchId: string }) => void
   // Tournament check-in
   'tournament:checkin_removed': (data: { tournamentId: string; tournamentName: string; reason: string }) => void

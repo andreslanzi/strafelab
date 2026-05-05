@@ -466,11 +466,18 @@ export async function abandonMatch(userId: string, matchId: string): Promise<{ o
   // Notify the abandoner
   io.to(`matchmaking:${userId}`).emit('matchmaking:match_cancelled', { reason: 'player_abandoned' })
 
-  // Notify all other 9 players with the refund amount
+  // Fetch abandoner's username for the notification
+  const abandoner = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { steamUsername: true },
+  })
+
+  // Notify all other 9 players with the refund amount and abandoner's name
   for (const other of others) {
     io.to(`matchmaking:${other.userId}`).emit('matchmaking:rival_abandoned', {
       matchId,
       coinsAwarded: refundAmount,
+      abandonerName: abandoner?.steamUsername ?? 'Un jugador',
     })
   }
 

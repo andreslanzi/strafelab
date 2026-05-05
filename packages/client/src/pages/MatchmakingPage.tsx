@@ -1219,33 +1219,40 @@ function MatchCompletedBanner({
 
 // ── Rival abandoned banner ────────────────────────────────────────────────────
 
-function RivalAbandonedBanner({ coinsAwarded, onDismiss }: { coinsAwarded: number; onDismiss: () => void }) {
+function RivalAbandonedBanner({ coinsAwarded, abandonerName, onDismiss }: {
+  coinsAwarded: number
+  abandonerName: string
+  onDismiss: () => void
+}) {
   return (
-    <div className="rounded-2xl border border-brand-500/40 bg-gradient-to-br from-brand-950/60 to-slate-900 overflow-hidden shadow-xl">
-      <div className="px-5 py-3 flex items-center justify-between bg-brand-900/30">
+    <div className="rounded-2xl border border-yellow-500/30 bg-gradient-to-br from-yellow-950/30 to-slate-900 overflow-hidden shadow-xl">
+      <div className="px-5 py-3 flex items-center justify-between bg-yellow-900/20">
         <div className="flex items-center gap-3">
-          <span className="text-2xl">↩️</span>
+          <span className="text-2xl shrink-0">⚠️</span>
           <div>
-            <p className="font-bold text-lg leading-tight text-brand-300">Partida cancelada — reembolso</p>
-            <p className="text-xs text-slate-400">Un jugador abandonó antes de que comenzara</p>
+            <p className="font-bold text-base leading-tight text-yellow-300">Partida cancelada</p>
+            <p className="text-xs text-slate-400 mt-0.5">
+              <span className="font-semibold text-slate-200">{abandonerName}</span> abandonó la partida
+            </p>
           </div>
         </div>
         <button
           onClick={onDismiss}
-          className="w-7 h-7 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-200 hover:bg-slate-700/60 transition-colors text-lg leading-none"
+          className="w-7 h-7 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-200 hover:bg-slate-700/60 transition-colors text-lg leading-none shrink-0"
           aria-label="Cerrar"
         >
           ×
         </button>
       </div>
       <div className="px-5 py-4 flex items-center gap-4">
-        <div className="flex flex-col items-center min-w-[80px]">
+        <div className="flex flex-col items-center min-w-[80px] shrink-0">
           <span className="text-xs text-slate-500 uppercase tracking-wide mb-0.5">Reembolso</span>
           <span className="text-2xl font-bold tabular-nums text-green-400">+{coinsAwarded.toLocaleString()}</span>
         </div>
-        <div className="w-px h-10 bg-slate-700/60 hidden sm:block" />
+        <div className="w-px h-10 bg-slate-700/60 hidden sm:block shrink-0" />
         <p className="text-sm text-slate-400 flex-1">
-          Tu entrada fue reembolsada. El jugador que abandonó pierde sus coins y queda bloqueado 10 minutos.
+          Tu entrada de <span className="text-slate-200 font-semibold">{coinsAwarded.toLocaleString()} coins</span> fue reintegrada a tu cuenta.{' '}
+          <span className="text-yellow-500/80">{abandonerName} pierde su entrada y queda bloqueado 10 minutos.</span>
         </p>
       </div>
     </div>
@@ -1475,7 +1482,7 @@ export function MatchmakingPage() {
   const [joinError, setJoinError] = useState<string | null>(null)
   const [joinPremadeTarget, setJoinPremadeTarget] = useState<LobbyPublic | null>(null)
   const [matchCompleted, setMatchCompleted] = useState<MatchCompletedInfo | null>(null)
-  const [rivalAbandoned, setRivalAbandoned] = useState<{ matchId: string; coinsAwarded: number } | null>(null)
+  const [rivalAbandoned, setRivalAbandoned] = useState<{ matchId: string; coinsAwarded: number; abandonerName: string } | null>(null)
   const [soundMuted, setSoundMutedState] = useState(isSoundMuted)
 
   const toggleSound = () => {
@@ -1611,8 +1618,8 @@ export function MatchmakingPage() {
       queryClient.invalidateQueries({ queryKey: ['me'] })
       queryClient.invalidateQueries({ queryKey: ['coin-history'] })
     })
-    socket.on('matchmaking:rival_abandoned', (payload: { matchId: string; coinsAwarded: number }) => {
-      sounds.win()
+    socket.on('matchmaking:rival_abandoned', (payload: { matchId: string; coinsAwarded: number; abandonerName: string }) => {
+      sounds.cancelled()
       setRivalAbandoned(payload)
       queryClient.invalidateQueries({ queryKey: ['matchmaking-status'] })
       queryClient.invalidateQueries({ queryKey: ['me'] })
@@ -1775,6 +1782,7 @@ export function MatchmakingPage() {
       {!hasActiveMatch && rivalAbandoned && (
         <RivalAbandonedBanner
           coinsAwarded={rivalAbandoned.coinsAwarded}
+          abandonerName={rivalAbandoned.abandonerName}
           onDismiss={() => setRivalAbandoned(null)}
         />
       )}
