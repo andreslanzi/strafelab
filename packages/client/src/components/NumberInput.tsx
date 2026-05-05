@@ -62,7 +62,15 @@ export function NumberInput({
         type="number"
         inputMode="numeric"
         value={value}
-        onChange={e => onChange(e.target.value)}
+        onChange={e => {
+          const raw = e.target.value
+          if (raw === '') { onChange(''); return }
+          const n = parseInt(raw, 10)
+          if (isNaN(n)) return
+          if (min !== undefined && n < min) { onChange(String(min)); return }
+          if (max !== undefined && n > max) { onChange(String(max)); return }
+          onChange(String(n))
+        }}
         min={min}
         max={max}
         step={step}
