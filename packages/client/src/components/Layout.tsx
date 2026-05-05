@@ -659,7 +659,9 @@ export function Layout() {
               rel="noopener noreferrer"
               className="flex items-center gap-1.5 text-xs text-gray-400 dark:text-slate-500 hover:text-[#FF5500] transition-colors font-medium"
             >
-              <span className="w-3.5 h-3.5 shrink-0 rounded-sm bg-[#FF5500] flex items-center justify-center text-white font-black leading-none" style={{ fontSize: '9px' }}>F</span>
+              <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 shrink-0 fill-current" xmlns="http://www.w3.org/2000/svg">
+                <path d="M23.999 2.705a.167.167 0 0 0-.312-.1 1141.27 1141.27 0 0 0-6.053 9.375H.218c-.221 0-.301.282-.11.352 7.227 2.73 17.667 6.836 23.5 9.134.15.06.39-.08.39-.18z"/>
+              </svg>
               Faceit
             </a>
           </div>
