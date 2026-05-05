@@ -1720,6 +1720,7 @@ export function MatchmakingPage() {
       }
     })
     socket.on('lobby:inactivity_warning', ({ secondsLeft }: { secondsLeft: number }) => {
+      sounds.warning()
       setLobbyWarning({ secondsLeft })
     })
     // Global list refresh — fires when any lobby is created, joined, cancelled or expired
@@ -1999,7 +2000,6 @@ export function MatchmakingPage() {
                       <span className="text-xs text-gray-500 dark:text-slate-400 flex items-center gap-1 flex-wrap">
                         <FaCoins className="w-3 h-3 text-yellow-500" /> {qp.entryFee.toLocaleString()} entrada · el {qp.mode === 'SOLO_1V1' ? 'ganador' : 'equipo ganador'} se lleva{' '}
                         <span className="text-green-600 dark:text-green-400 font-semibold">{(qp.entryFee * qp.maxPlayers).toLocaleString()} coins</span>
-                        <span className="text-green-600 dark:text-green-400 font-semibold">(100%)</span>
                       </span>
                       <button
                         onClick={() => handleJoinLobby(qp.id)}

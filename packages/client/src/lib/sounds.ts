@@ -124,6 +124,16 @@ export const sounds = {
     note(1319, t + 0.62, 0.20, 0.22, 'sine')
   },
 
+  /** Three urgent pulses — inactivity warning, action required */
+  warning() {
+    if (isSoundMuted()) return
+    const ac = getCtx(); if (!ac) return
+    const t = ac.currentTime
+    note(520, t,        0.12, 0.40, 'square')
+    note(520, t + 0.20, 0.12, 0.40, 'square')
+    note(520, t + 0.40, 0.18, 0.50, 'square')
+  },
+
   /** Two dull descending tones — match or lobby cancelled */
   cancelled() {
     if (isSoundMuted()) return
