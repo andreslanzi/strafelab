@@ -8,6 +8,14 @@ import { notifyMatchResult, type TournamentForNotify } from '../services/discord
 
 export const matchesRouter = Router()
 
+/** Builds a human-readable score string from map round results.
+ *  BO1 → "13–2"
+ *  BO3/BO5 → "13–2  ·  7–13  ·  13–11"
+ */
+function buildRoundScore(mapResults: { rounds1: number; rounds2: number }[]): string {
+  return mapResults.map(r => `${r.rounds1}–${r.rounds2}`).join('  ·  ')
+}
+
 // GET /api/matches (with tournamentId query)
 matchesRouter.get('/', optionalAuth, async (req: AuthRequest, res: Response) => {
   const { tournamentId } = req.query
@@ -120,7 +128,7 @@ matchesRouter.put('/:id/result', requireAuth, async (req: AuthRequest, res: Resp
       const hasOwnWebhook = !!tournament.discordWebhookUrl
       const importantPhases = ['SEMI_FINAL', 'FINAL', 'GRAND_FINAL']
       if (hasOwnWebhook || importantPhases.includes(match.phase)) {
-        const score = `${mapsT1} – ${mapsT2}`
+        const score = buildRoundScore(mapResults)
         const t: TournamentForNotify = { ...tournament }
         void notifyMatchResult(t, match.phase, updated.team1?.name ?? 'Team 1', score, updated.team2?.name ?? 'Team 2')
       }
@@ -392,10 +400,8 @@ matchesRouter.post('/:id/faceit-result', requireAuth, async (req: AuthRequest, r
       const hasOwnWebhook = !!tournament.discordWebhookUrl
       const importantPhases = ['SEMI_FINAL', 'FINAL', 'GRAND_FINAL']
       if (hasOwnWebhook || importantPhases.includes(match.phase)) {
-        const mT1 = mapResults.filter(r => r.rounds1 > r.rounds2).length
-        const mT2 = mapResults.filter(r => r.rounds2 > r.rounds1).length
         const t: TournamentForNotify = { ...tournament }
-        void notifyMatchResult(t, match.phase, updated.team1?.name ?? 'Team 1', `${mT1} – ${mT2}`, updated.team2?.name ?? 'Team 2')
+        void notifyMatchResult(t, match.phase, updated.team1?.name ?? 'Team 1', buildRoundScore(mapResults), updated.team2?.name ?? 'Team 2')
       }
     }
   }

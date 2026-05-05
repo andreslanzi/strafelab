@@ -300,11 +300,12 @@ export async function resolveFromFaceitWebhookForTournament(payload: any): Promi
       const importantPhases = ['SEMI_FINAL', 'FINAL', 'GRAND_FINAL']
       if (hasOwnWebhook || importantPhases.includes(targetMatch.phase)) {
         const t: TournamentForNotify = { ...tournament }
+        const roundScore = mapResults.map(r => `${r.rounds1}–${r.rounds2}`).join('  ·  ')
         void notifyMatchResult(
           t,
           targetMatch.phase,
           targetMatch.team1.name ?? 'Team 1',
-          `${mapsT1} – ${mapsT2}`,
+          roundScore,
           targetMatch.team2.name ?? 'Team 2',
         )
       }
