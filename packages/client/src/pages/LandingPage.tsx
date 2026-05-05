@@ -101,10 +101,19 @@ function FeaturedTournamentBanner() {
     ? t.coinsWinner.toLocaleString()
     : null
 
+  const formatDate = (iso: string) =>
+    new Date(iso).toLocaleDateString('es-AR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })
+
   const statusLabel =
-    t.status === 'REGISTRATION_OPEN' ? 'Inscripciones abiertas' :
-    t.status === 'UPCOMING'         ? 'Próximamente' :
-    t.status === 'ONGOING'          ? 'En curso' : null
+    t.status === 'REGISTRATION_OPEN'
+      ? 'Inscripciones abiertas'
+      : t.status === 'ONGOING'
+      ? 'En curso'
+      : t.registrationDeadline
+      ? `Cierra el ${formatDate(t.registrationDeadline)}`
+      : t.scheduledStartAt
+      ? `Inicia el ${formatDate(t.scheduledStartAt)}`
+      : 'Próximamente'
 
   return (
     <Link
