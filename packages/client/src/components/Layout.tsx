@@ -297,7 +297,7 @@ export function Layout() {
       {user && !user.primaryRole && <RoleOnboardingModal />}
       {user && <CheckInToast />}
 
-      {user && user.faceitId && !user.faceitHubMember && (
+      {user && !user.faceitHubMember && (
         <a
           href={HUB_URL}
           target="_blank"
