@@ -156,6 +156,7 @@ model Tournament {
   format                TournamentFormat @default(DRAFT)
   type                  TournamentType
   discordWebhookUrl     String?
+  waitlistPromotedAt    DateTime?
   minPlayers            Int
   maxPlayers            Int?
   coinsWinner           Int

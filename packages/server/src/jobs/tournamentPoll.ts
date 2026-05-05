@@ -382,6 +382,92 @@ export async function pollTournamentMatches(): Promise<void> {
   }
 }
 
+// ── Waitlist promotion after check-in closes ─────────────────────────────────
+// Check-in closes 15 min before scheduledStartAt.
+// This job runs every minute and promotes WAITLISTED players to fill slots
+// left by CONFIRMED players who never checked in.
+// Guard: waitlistPromotedAt prevents running more than once per tournament.
+
+const CHECKIN_CLOSE_BUFFER_MS = 15 * 60 * 1000
+
+async function promoteWaitlistedAfterCheckIn(): Promise<void> {
+  const now = new Date()
+
+  // Find REGISTRATION_OPEN tournaments whose check-in window just closed
+  const tournaments = await prisma.tournament.findMany({
+    where: {
+      status: 'REGISTRATION_OPEN',
+      checkInOpenAt: { not: null },
+      // check-in closes at scheduledStartAt - 15 min
+      scheduledStartAt: { lte: new Date(now.getTime() + CHECKIN_CLOSE_BUFFER_MS) },
+      waitlistPromotedAt: null,
+    },
+  })
+
+  if (tournaments.length === 0) return
+
+  for (const t of tournaments) {
+    const checkInCloseAt = new Date(new Date(t.scheduledStartAt!).getTime() - CHECKIN_CLOSE_BUFFER_MS)
+    if (now < checkInCloseAt) continue // not yet closed
+
+    console.log(`[Waitlist Promote] Processing tournament ${t.id} (${t.name})`)
+
+    // Count confirmed players who did NOT check in → vacant slots
+    const vacantSlots = await prisma.tournamentRegistration.count({
+      where: { tournamentId: t.id, status: 'CONFIRMED', checkedIn: false },
+    })
+
+    // Always mark as processed, even if nothing to promote
+    if (vacantSlots === 0) {
+      await prisma.tournament.update({ where: { id: t.id }, data: { waitlistPromotedAt: now } })
+      console.log(`[Waitlist Promote] No vacant slots for ${t.id}`)
+      continue
+    }
+
+    // Get next N waitlisted players (oldest first)
+    const waitlisted = await prisma.tournamentRegistration.findMany({
+      where: { tournamentId: t.id, status: 'WAITLISTED' },
+      orderBy: { registeredAt: 'asc' },
+      take: vacantSlots,
+      select: { id: true, userId: true },
+    })
+
+    if (waitlisted.length === 0) {
+      await prisma.tournament.update({ where: { id: t.id }, data: { waitlistPromotedAt: now } })
+      console.log(`[Waitlist Promote] No waitlisted players for ${t.id}`)
+      continue
+    }
+
+    await prisma.$transaction([
+      // Promote + auto check-in (window is closing, no time to do it manually)
+      prisma.tournamentRegistration.updateMany({
+        where: { id: { in: waitlisted.map(w => w.id) } },
+        data: { status: 'CONFIRMED', checkedIn: true, checkedInAt: now },
+      }),
+      prisma.tournament.update({
+        where: { id: t.id },
+        data: { waitlistPromotedAt: now },
+      }),
+    ])
+
+    console.log(`[Waitlist Promote] Promoted ${waitlisted.length}/${vacantSlots} waitlisted players for ${t.id} ✓`)
+
+    const io = getSocketServer()
+    io.to(`tournament:${t.id}`).emit('tournament:waitlist_promoted', {
+      tournamentId: t.id,
+      promotedCount: waitlisted.length,
+      vacantSlots,
+    })
+
+    for (const w of waitlisted) {
+      io.to(`matchmaking:${w.userId}`).emit('tournament:you_were_promoted', {
+        tournamentId: t.id,
+        tournamentName: t.name,
+      })
+    }
+  }
+}
+
 export function startTournamentPollJob() {
   cron.schedule('*/2 * * * *', async () => {
     try {
@@ -390,5 +476,15 @@ export function startTournamentPollJob() {
       console.error('[Tournament Poll] Unhandled error:', err)
     }
   })
-  console.log('[Tournament Poll] Scheduled — running every 2 minutes')
+
+  // Every minute: promote waitlisted after check-in closes
+  cron.schedule('* * * * *', async () => {
+    try {
+      await promoteWaitlistedAfterCheckIn()
+    } catch (err) {
+      console.error('[Waitlist Promote] Unhandled error:', err)
+    }
+  })
+
+  console.log('[Tournament Poll] Scheduled — matches every 2 min, waitlist promotion every 1 min')
 }

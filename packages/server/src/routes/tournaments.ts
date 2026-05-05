@@ -147,11 +147,20 @@ tournamentsRouter.get('/:id', optionalAuth, async (req: AuthRequest, res: Respon
   res.json({ ...tournament, confirmedCount, waitlistedCount, myRegistration, registrations, winners, runnerUp })
 })
 
-// Helper: compute checkInOpenAt from scheduledStartAt + checkInMinutesBefore
+// Check-in always closes 15 min before scheduledStartAt to give time for waitlist promotion.
+// The open time adds that buffer so the window the user configured is preserved.
+// e.g. "30 min before" → opens 45 min before start, closes 15 min before start = 30 min window.
+const CHECKIN_CLOSE_BUFFER_MIN = 15
+
 function computeCheckInOpenAt(scheduledStartAt: string | null | undefined, checkInMinutesBefore: number | null | undefined): Date | null {
   if (!scheduledStartAt || !checkInMinutesBefore) return null
   const start = new Date(scheduledStartAt)
-  return new Date(start.getTime() - checkInMinutesBefore * 60 * 1000)
+  return new Date(start.getTime() - (checkInMinutesBefore + CHECKIN_CLOSE_BUFFER_MIN) * 60 * 1000)
+}
+
+function computeCheckInCloseAt(scheduledStartAt: Date | string | null | undefined): Date | null {
+  if (!scheduledStartAt) return null
+  return new Date(new Date(scheduledStartAt).getTime() - CHECKIN_CLOSE_BUFFER_MIN * 60 * 1000)
 }
 
 // POST /api/tournaments — create [ADMIN or ORGANIZER]
@@ -1204,10 +1213,11 @@ tournamentsRouter.post('/:id/checkin', requireAuth, async (req: AuthRequest, res
   }
 
   const now = new Date()
+  const checkInCloseAt = computeCheckInCloseAt(tournament.scheduledStartAt)
   if (now < tournament.checkInOpenAt) {
     return res.status(400).json({ error: 'El check-in aún no está abierto' })
   }
-  if (now >= tournament.scheduledStartAt) {
+  if (checkInCloseAt && now >= checkInCloseAt) {
     return res.status(400).json({ error: 'El check-in ya cerró' })
   }
 

@@ -506,11 +506,17 @@ export function TournamentNewPage() {
                 <option value={90}>90 min antes</option>
                 <option value={120}>120 min antes</option>
               </select>
-              {form.checkInMinutesBefore > 0 && form.scheduledStartAt && (
-                <p className="text-xs text-yellow-400 mt-1">
-                  ⏰ Abre el {new Date(new Date(form.scheduledStartAt).getTime() - form.checkInMinutesBefore * 60000).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })}
-                </p>
-              )}
+              {form.checkInMinutesBefore > 0 && form.scheduledStartAt && (() => {
+                const fmt = (d: Date) => d.toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
+                const start = new Date(form.scheduledStartAt)
+                const opensAt = new Date(start.getTime() - (form.checkInMinutesBefore + 15) * 60000)
+                const closesAt = new Date(start.getTime() - 15 * 60000)
+                return (
+                  <p className="text-xs text-yellow-400 mt-1">
+                    ⏰ Abre el {fmt(opensAt)} · Cierra el {fmt(closesAt)}
+                  </p>
+                )
+              })()}
             </Field>
 
             <SectionLabel>Formatos de partido</SectionLabel>

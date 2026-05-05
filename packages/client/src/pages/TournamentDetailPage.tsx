@@ -157,7 +157,8 @@ export function TournamentDetailPage() {
   // Check-in state — `now` is a reactive state that ticks every 30s (see useEffect above)
   const checkInOpenAt = tournament.checkInOpenAt ? new Date(tournament.checkInOpenAt) : null
   const scheduledStartAt = tournament.scheduledStartAt ? new Date(tournament.scheduledStartAt) : null
-  const isCheckInWindowOpen = !!(checkInOpenAt && scheduledStartAt && now >= checkInOpenAt && now < scheduledStartAt)
+  const checkInCloseAt = scheduledStartAt ? new Date(scheduledStartAt.getTime() - 15 * 60 * 1000) : null
+  const isCheckInWindowOpen = !!(checkInOpenAt && checkInCloseAt && now >= checkInOpenAt && now < checkInCloseAt)
   const isCheckInUpcoming = !!(checkInOpenAt && now < checkInOpenAt)
   const alreadyCheckedIn = !!tournament.myRegistration?.checkedIn
 
@@ -484,8 +485,8 @@ export function TournamentDetailPage() {
                 {!isCheckInWindowOpen && !isCheckInUpcoming && <span className="text-xs px-2 py-0.5 rounded-full bg-slate-700 text-slate-500">Cerrado</span>}
               </h2>
               <div className="text-xs text-slate-400 mt-1 space-y-0.5">
-                <p>Abre: <span className="text-slate-300">{new Date(tournament.checkInOpenAt).toLocaleString('es-AR', { dateStyle: 'medium', timeStyle: 'short' })}</span></p>
-                <p>Cierra: <span className="text-slate-300">{new Date(tournament.scheduledStartAt).toLocaleString('es-AR', { dateStyle: 'medium', timeStyle: 'short' })}</span></p>
+                <p>Abre: <span className="text-slate-300">{new Date(tournament.checkInOpenAt).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })}</span></p>
+                <p>Cierra: <span className="text-slate-300">{new Date(new Date(tournament.scheduledStartAt).getTime() - 15 * 60 * 1000).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })}</span></p>
               </div>
             </div>
 
