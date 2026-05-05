@@ -1223,7 +1223,7 @@ function DraftPlayerSlot({
   player: DraftPoolPlayer
   isCaptain?: boolean
 }) {
-  const isTopRanked = player.faceitRanking != null && player.faceitRanking <= 1000
+  const isTopRanked = player.faceitRanking != null && player.faceitRanking > 1 && player.faceitRanking <= 1000
 
   return (
     <div className={`flex items-center gap-2 p-1.5 rounded-md ${isCaptain ? 'bg-brand-900/30' : 'bg-slate-800/50'}`}>
@@ -2192,7 +2192,7 @@ function LiveDraftRoom({
               </p>
             )}
             {filteredPool.map(player => {
-              const isTopRanked = player.faceitRanking != null && player.faceitRanking <= 1000
+              const isTopRanked = player.faceitRanking != null && player.faceitRanking > 1 && player.faceitRanking <= 1000
               const fstats = player.faceitStats as Record<string, string | number> | null
 
               // K/R: direct key (seed users) OR compute from extended stats (real FACEIT users)

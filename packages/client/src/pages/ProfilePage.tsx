@@ -525,7 +525,7 @@ export function ProfilePage() {
             <div className="grid grid-cols-4 sm:grid-cols-7 gap-2">
               <CoreStat label="Nivel" value={profile.faceitLevel ?? '—'} color={levelColor ?? undefined} />
               <CoreStat label="ELO" value={profile.faceitElo?.toLocaleString() ?? '—'} color={levelColor ?? undefined} />
-              <CoreStat label="Rank SA" value={profile.faceitRanking ? `#${profile.faceitRanking.toLocaleString()}` : '—'} />
+              <CoreStat label="Rank SA" value={profile.faceitRanking && profile.faceitRanking > 1 ? `#${profile.faceitRanking.toLocaleString()}` : '—'} />
               <CoreStat label="K/D" value={profile.kd?.toFixed(2) ?? '—'} />
               <CoreStat label="Victorias" value={profile.winRate ? `${profile.winRate}%` : '—'} />
               <CoreStat label="HS%" value={profile.hsPercent ? `${profile.hsPercent}%` : '—'} />
