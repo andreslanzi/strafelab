@@ -102,9 +102,9 @@ async function getTeamAvgElo(captainFaceitId: string, teamId: string): Promise<n
 
 async function isHubMember(faceitId: string): Promise<boolean | null> {
   try {
-    const limit = 100
+    const limit = 50
     let offset = 0
-    const maxPages = 30
+    const maxPages = 20 // up to 1000 members (offset max is 1000)
 
     while (offset < limit * maxPages) {
       const { data } = await axios.get(`${FACEIT_API}/hubs/${HUB_ID}/members`, {
@@ -112,27 +112,22 @@ async function isHubMember(faceitId: string): Promise<boolean | null> {
         headers: faceitHeaders(),
         timeout: 10000,
       })
+
       const items: any[] = data?.items ?? []
-      console.log(`[FACEIT Hub Check] player=${faceitId} offset=${offset} items=${items.length} first_user_id=${items[0]?.user_id ?? 'none'}`)
+      console.log(`[FACEIT Hub Check] player=${faceitId} offset=${offset} returned=${items.length} sample=${JSON.stringify(items[0] ?? null)}`)
 
       if (items.length === 0) return false
 
       const found = items.some((m: any) => m.user_id === faceitId)
-      if (found) {
-        console.log(`[FACEIT Hub Check] FOUND player=${faceitId} at offset=${offset}`)
-        return true
-      }
-      if (items.length < limit) {
-        console.log(`[FACEIT Hub Check] Last page reached, player=${faceitId} NOT found`)
-        return false
-      }
+      if (found) return true
+      if (items.length < limit) return false
 
       offset += limit
     }
 
     return false
   } catch (err: any) {
-    console.error(`[FACEIT Hub Check] Error for player ${faceitId}:`, err?.response?.status, err?.message)
+    console.error(`[FACEIT Hub Check] Error for player ${faceitId}:`, err?.response?.status, err?.response?.data ?? err?.message)
     return null
   }
 }
