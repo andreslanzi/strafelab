@@ -5,6 +5,7 @@ import { useAuth } from '../hooks/useAuth'
 import { useT } from '../hooks/useT'
 import { SteamLoginButton } from '../components/SteamLoginButton'
 import { api } from '../lib/api'
+import { FaCoins, FaUsers, FaTrophy } from 'react-icons/fa6'
 
 // Minimum displayed values — shown until real data exceeds them
 const STAT_FLOORS = { players: 28, mapsPlayed: 121 }
@@ -76,6 +77,115 @@ function AnimatedStat({ target, label }: { target: number | null; label: string 
   )
 }
 
+// ── Featured tournament banner ────────────────────────────────────────────────
+// Change this ID to promote a different tournament. Set to null to hide.
+const FEATURED_TOURNAMENT_ID = 'cmoszlme400028923ldogebd7'
+
+function FeaturedTournamentBanner() {
+  const { data: t, isLoading } = useQuery({
+    queryKey: ['featured-tournament', FEATURED_TOURNAMENT_ID],
+    queryFn: () => api.get(`/tournaments/${FEATURED_TOURNAMENT_ID}`).then(r => r.data),
+    staleTime: 2 * 60 * 1000,
+    retry: false,
+  })
+
+  if (isLoading || !t) return null
+
+  // Don't show completed tournaments
+  if (t.status === 'COMPLETED') return null
+
+  const spotsLeft = t.maxPlayers != null ? t.maxPlayers - (t.confirmedCount ?? 0) : null
+  const prizeDisplay = t.prizePool > 0
+    ? t.prizePool.toLocaleString()
+    : t.coinsWinner > 0
+    ? t.coinsWinner.toLocaleString()
+    : null
+
+  const statusLabel =
+    t.status === 'REGISTRATION_OPEN' ? 'Inscripciones abiertas' :
+    t.status === 'UPCOMING'         ? 'Próximamente' :
+    t.status === 'ONGOING'          ? 'En curso' : null
+
+  return (
+    <Link
+      to={`/tournaments/${t.id}`}
+      className="group relative block rounded-2xl overflow-hidden border border-white/10 hover:border-brand-500/50 transition-all duration-300 hover:shadow-[0_0_40px_rgba(0,180,255,0.15)] mb-2"
+    >
+      {/* Background image */}
+      {t.bannerImageUrl ? (
+        <img
+          src={t.bannerImageUrl}
+          alt={t.name}
+          className="absolute inset-0 w-full h-full object-cover object-center transition-transform duration-700 group-hover:scale-105"
+          draggable={false}
+        />
+      ) : (
+        <div className="absolute inset-0 bg-gradient-to-br from-brand-900 to-slate-900" />
+      )}
+
+      {/* Overlay gradient — stronger on bottom for readability */}
+      <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-black/20" />
+
+      {/* "TORNEO DESTACADO" pill top-left */}
+      <div className="absolute top-3 left-3 flex items-center gap-1.5 bg-brand-500 text-white text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-full shadow-lg">
+        <FaTrophy className="w-2.5 h-2.5" />
+        Torneo destacado
+      </div>
+
+      {/* Status pill top-right */}
+      {statusLabel && (
+        <div className={`absolute top-3 right-3 text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-full shadow-lg ${
+          t.status === 'REGISTRATION_OPEN' ? 'bg-green-500/90 text-white' :
+          t.status === 'ONGOING'           ? 'bg-orange-500/90 text-white' :
+                                             'bg-slate-700/80 text-slate-200'
+        }`}>
+          {statusLabel}
+        </div>
+      )}
+
+      {/* Content */}
+      <div className="relative z-10 flex flex-col sm:flex-row items-end sm:items-center justify-between gap-4 px-5 py-5 sm:px-6 sm:py-6 min-h-[140px]">
+        <div className="space-y-1.5">
+          <p className="text-xs text-brand-300 font-semibold uppercase tracking-widest">
+            {t.format === 'SOLO' ? 'Solo' : t.format === 'PREMADE' ? 'Premade' : 'Draft'}
+          </p>
+          <h3
+            className="text-2xl sm:text-3xl font-bold text-white leading-tight"
+            style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif' }}
+          >
+            {t.name}
+          </h3>
+          <div className="flex flex-wrap items-center gap-3 text-sm">
+            {prizeDisplay && (
+              <span className="flex items-center gap-1 text-yellow-400 font-semibold">
+                <FaCoins className="w-3.5 h-3.5" />
+                {prizeDisplay} coins
+              </span>
+            )}
+            {spotsLeft !== null && spotsLeft > 0 && (
+              <span className="flex items-center gap-1 text-slate-300">
+                <FaUsers className="w-3.5 h-3.5" />
+                {spotsLeft} cupos disponibles
+              </span>
+            )}
+            {t.entryFee > 0 && (
+              <span className="text-slate-400 text-xs">
+                Fee: {t.entryFee.toLocaleString()} coins
+              </span>
+            )}
+          </div>
+        </div>
+
+        <span className="shrink-0 inline-flex items-center gap-2 bg-brand-500 hover:bg-brand-400 text-white text-sm font-bold uppercase tracking-wider px-5 py-2.5 rounded-xl shadow-lg transition-colors duration-200 group-hover:scale-105 transform">
+          {t.status === 'REGISTRATION_OPEN' ? 'Inscribirme →' : 'Ver torneo →'}
+        </span>
+      </div>
+    </Link>
+  )
+}
+
+// ── Landing page ──────────────────────────────────────────────────────────────
+
 export function LandingPage() {
   const { user } = useAuth()
   const t = useT()
@@ -106,6 +216,9 @@ export function LandingPage() {
         </span>
         <span className="text-sm font-bold text-[#5865F2] shrink-0 group-hover:translate-x-1.5 transition-transform duration-300">→</span>
       </a>
+
+      {/* ── FEATURED TOURNAMENT ── */}
+      {FEATURED_TOURNAMENT_ID && <FeaturedTournamentBanner />}
 
       {/* ── HERO ── */}
       <section className="relative flex flex-col items-center text-center gap-8 pt-16 pb-24 overflow-hidden -mx-3 sm:-mx-4 px-3 sm:px-4">
