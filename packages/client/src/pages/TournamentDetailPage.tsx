@@ -431,6 +431,14 @@ export function TournamentDetailPage() {
             <span>Final</span>
             <span className="text-slate-200">{FORMAT_LABELS[tournament.formatFinal]}</span>
           </div>
+          {tournament.minFaceitLevel && (
+            <div className="flex justify-between pt-1 border-t border-slate-700">
+              <span>Nivel FACEIT mínimo</span>
+              <span className="inline-flex items-center gap-1 font-semibold text-orange-400">
+                Lv. {tournament.minFaceitLevel}+
+              </span>
+            </div>
+          )}
           {tournament.registrationDeadline && (
             <div className="flex justify-between pt-1 border-t border-slate-700">
               <span>Cierre de inscripción</span>
@@ -870,6 +878,7 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
     formatSemiFinal: tournament.formatSemiFinal ?? 'BO3',
     formatFinal: tournament.formatFinal ?? 'BO3',
     discordWebhookUrl: tournament.discordWebhookUrl ?? '',
+    minFaceitLevel: tournament.minFaceitLevel ?? '',
   })
 
   const openRegistrationMutation = useMutation({
@@ -921,6 +930,7 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
       formatGroupStage: editForm.formatGroupStage || null,
       formatElimination: editForm.formatElimination || null,
       discordWebhookUrl: editForm.discordWebhookUrl.trim() || null,
+      minFaceitLevel: editForm.minFaceitLevel !== '' ? Number(editForm.minFaceitLevel) : null,
     }
     editMutation.mutate(payload)
   }
@@ -980,6 +990,7 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
                 formatSemiFinal: tournament.formatSemiFinal ?? 'BO3',
                 formatFinal: tournament.formatFinal ?? 'BO3',
                 discordWebhookUrl: tournament.discordWebhookUrl ?? '',
+                minFaceitLevel: tournament.minFaceitLevel ?? '',
               })
               setEditOpen(v => !v)
             }}
@@ -1190,6 +1201,23 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
                 </select>
               </div>
             </div>
+          </div>
+
+          {/* Nivel FACEIT mínimo */}
+          <div>
+            <label className="block text-xs text-zinc-400 mb-1">
+              Nivel FACEIT mínimo
+              <span className="ml-1 text-[10px] text-slate-500 uppercase tracking-wide">Opcional</span>
+            </label>
+            <NumberInput
+              value={editForm.minFaceitLevel}
+              min={1} max={10} placeholder="Sin restricción"
+              className="w-40"
+              onChange={v => setEditForm(f => ({ ...f, minFaceitLevel: v }))}
+            />
+            <p className="text-xs text-slate-500 mt-1">
+              Solo jugadores con este nivel o superior podrán inscribirse. Dejá vacío para no restringir.
+            </p>
           </div>
 
           {/* Discord webhook */}

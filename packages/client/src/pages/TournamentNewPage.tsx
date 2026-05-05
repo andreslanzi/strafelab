@@ -98,6 +98,7 @@ export function TournamentNewPage() {
     swissLossesToEliminate: '3',
     swissFormatRegular:     'BO1' as MatchFormat,
     swissFormatDeciding:    'BO3' as MatchFormat,
+    minFaceitLevel:         '',
   })
 
   const toISO = (s: string) => s ? new Date(s).toISOString() : s
@@ -124,6 +125,7 @@ export function TournamentNewPage() {
       runnerUpPct:            num(form.runnerUpPct),
       swissWinsToAdvance:     num(form.swissWinsToAdvance),
       swissLossesToEliminate: num(form.swissLossesToEliminate),
+      minFaceitLevel:         form.minFaceitLevel !== '' ? num(form.minFaceitLevel) : null,
       registrationDeadline:   toISO(form.registrationDeadline),
       scheduledStartAt:       toISO(form.scheduledStartAt),
     }),
@@ -414,6 +416,25 @@ export function TournamentNewPage() {
                 onChange={handlePctChange}
               />
             )}
+
+            <Field label="Nivel FACEIT mínimo" optional>
+              <div className="flex items-center gap-3">
+                <NumberInput
+                  value={form.minFaceitLevel}
+                  min={1} max={10} placeholder="Sin restricción"
+                  className="w-40"
+                  onChange={v => set('minFaceitLevel', v)}
+                />
+                {form.minFaceitLevel !== '' && num(form.minFaceitLevel) >= 1 && (
+                  <span className="text-xs text-slate-400">
+                    Solo jugadores con nivel {form.minFaceitLevel}+ podrán inscribirse
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-slate-500 mt-1">
+                Dejá vacío para no restringir por nivel FACEIT.
+              </p>
+            </Field>
 
           </div>
         )}

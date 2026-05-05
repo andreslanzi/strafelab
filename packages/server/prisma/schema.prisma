@@ -183,6 +183,7 @@ model Tournament {
   swissFormatRegular         MatchFormat      @default(BO1)
   swissFormatDeciding        MatchFormat      @default(BO3)
   elimStyle                  String           @default("SINGLE") // always "SINGLE"
+  minFaceitLevel             Int?             // minimum FACEIT level to register (null = no restriction)
   status                     TournamentStatus @default(UPCOMING)
   creatorId             String?
   draftStartedAt        DateTime?
