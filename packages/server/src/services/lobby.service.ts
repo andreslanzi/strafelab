@@ -549,6 +549,65 @@ export async function addPremadeTeamMembers(lobbyId: string, faceitPlayerIds: st
   return added
 }
 
+// ── Lobby member keepalive ────────────────────────────────────────────────────
+
+export async function lobbyKeepalive(userId: string): Promise<void> {
+  await prisma.lobbyMember.updateMany({
+    where: { userId, lobby: { status: 'OPEN' } },
+    data: { lastSeenAt: new Date() },
+  })
+}
+
+// ── Kick inactive lobby members ───────────────────────────────────────────────
+
+const LOBBY_MEMBER_EXPIRY_MS = 30 * 60 * 1000 // 30 min without keepalive → kick
+
+export async function kickInactiveLobbyMembers(): Promise<void> {
+  const cutoff = new Date(Date.now() - LOBBY_MEMBER_EXPIRY_MS)
+  const io = getSocketServer()
+
+  const staleMembers = await prisma.lobbyMember.findMany({
+    where: { lastSeenAt: { lt: cutoff }, lobby: { status: 'OPEN' } },
+    include: { lobby: { select: { id: true, isQuickPlay: true, creatorId: true, entryFee: true } } },
+  })
+
+  if (staleMembers.length === 0) return
+
+  for (const member of staleMembers) {
+    const lobbyId = member.lobbyId
+    const userId = member.userId
+
+    await prisma.lobbyMember.deleteMany({ where: { lobbyId, userId } })
+    console.log(`[Lobby] Kicked inactive member ${userId} from lobby ${lobbyId}`)
+
+    // Notify the kicked user
+    io.to(`matchmaking:${userId}`).emit('lobby:cancelled', { lobbyId, reason: 'inactivity' })
+
+    // Check remaining members
+    const remaining = await prisma.lobbyMember.count({ where: { lobbyId } })
+
+    if (remaining === 0 && !member.lobby.isQuickPlay) {
+      // Empty custom lobby → cancel it
+      await prisma.lobby.update({ where: { id: lobbyId }, data: { status: 'CANCELLED' } })
+    } else if (!member.lobby.isQuickPlay && member.lobby.creatorId === userId) {
+      // Creator of custom lobby left → cancel and notify remaining
+      const others = await prisma.lobbyMember.findMany({ where: { lobbyId }, select: { userId: true } })
+      await prisma.lobby.update({ where: { id: lobbyId }, data: { status: 'CANCELLED' } })
+      for (const o of others) {
+        io.to(`matchmaking:${o.userId}`).emit('lobby:cancelled', { lobbyId, reason: 'creator_left' })
+      }
+    } else {
+      // Broadcast updated lobby to remaining members
+      const updatedLobby = await getLobby(lobbyId)
+      if (updatedLobby) emitLobbyUpdate(updatedLobby)
+    }
+
+    emitLobbyListChanged()
+  }
+
+  await ensureQuickPlayLobby()
+}
+
 // ── Expire stale lobbies ──────────────────────────────────────────────────────
 
 export async function expireStaleLobbies() {

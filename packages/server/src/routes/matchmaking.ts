@@ -25,6 +25,7 @@ import {
   getUserActiveLobby,
   addPremadeTeamMembers,
   seedFakeLobbies,
+  lobbyKeepalive,
 } from '../services/lobby.service'
 import { pollMatchmakingResults } from '../jobs/matchmakingPoll'
 import { ACCEPT_TIMEOUT_MS } from '@drxft/shared'
@@ -96,6 +97,12 @@ matchmakingRouter.post('/queue/keepalive', requireAuth, async (req: AuthRequest,
 matchmakingRouter.get('/queue/status', requireAuth, async (req: AuthRequest, res: Response) => {
   const status = await getQueueStatus(req.userId!)
   res.json(status)
+})
+
+// POST /api/matchmaking/lobbies/me/keepalive — reset lastSeenAt to prevent inactivity kick
+matchmakingRouter.post('/lobbies/me/keepalive', requireAuth, async (req: AuthRequest, res: Response) => {
+  await lobbyKeepalive(req.userId!)
+  res.json({ ok: true })
 })
 
 // ── Lobby routes ──────────────────────────────────────────────────────────────

@@ -405,6 +405,7 @@ model LobbyMember {
   lobbyId          String
   userId           String
   joinedAt         DateTime @default(now())
+  lastSeenAt       DateTime @default(now())
   faceitTeamId     String?  // rival team ID when joining a PREMADE lobby
   faceitTeamName   String?  // rival team name
   faceitTeamAvatar String?  // rival team avatar URL

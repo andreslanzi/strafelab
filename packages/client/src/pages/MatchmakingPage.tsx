@@ -1745,6 +1745,15 @@ export function MatchmakingPage() {
     }
   }, [queryClient, refetchLobbies])
 
+  // Lobby keepalive — ping every 2 min while in an open lobby to avoid inactivity kick
+  useEffect(() => {
+    if (!myLobby) return
+    const ping = () => api.post('/matchmaking/lobbies/me/keepalive').catch(() => {})
+    ping() // immediate on join
+    const t = setInterval(ping, 2 * 60 * 1000)
+    return () => clearInterval(t)
+  }, [myLobby?.id])
+
   if (!user) {
     return (
       <div className="text-center py-16">
