@@ -136,15 +136,17 @@ export async function createLobby(params: {
   // Validate user
   const user = await prisma.user.findUnique({
     where: { id: creatorId },
-    select: { coins: true, steamUsername: true, matchmakingBannedUntil: true, faceitHubMember: true, faceitMatchesPlayed: true },
+    select: { coins: true, steamUsername: true, matchmakingBannedUntil: true, faceitHubMember: true, faceitMatchesPlayed: true, faceitStats: true },
   })
   if (!user) return { ok: false, error: 'Usuario no encontrado' }
 
   if (!user.faceitHubMember)
     return { ok: false, error: 'Primero uníte al HUB oficial de FACEIT para poder jugar.' }
 
-  if ((user.faceitMatchesPlayed ?? 0) < 250)
-    return { ok: false, error: `Necesitás al menos 250 partidas en FACEIT para jugar. Tenés ${user.faceitMatchesPlayed ?? 0}.` }
+  const creatorMatchesPlayed = user.faceitMatchesPlayed
+    ?? (user.faceitStats ? parseInt(String((user.faceitStats as Record<string, unknown>)['Matches'] ?? '0')) || 0 : 0)
+  if (creatorMatchesPlayed < 250)
+    return { ok: false, error: `Necesitás al menos 250 partidas en FACEIT para jugar. Tenés ${creatorMatchesPlayed}.` }
 
   // Cooldown check — banned players cannot create lobbies
   if (user.matchmakingBannedUntil && user.matchmakingBannedUntil > new Date()) {
@@ -263,15 +265,17 @@ export async function joinLobby(
 
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { faceitLevel: true, coins: true, matchmakingBannedUntil: true, faceitHubMember: true, faceitMatchesPlayed: true },
+    select: { faceitLevel: true, coins: true, matchmakingBannedUntil: true, faceitHubMember: true, faceitMatchesPlayed: true, faceitStats: true },
   })
   if (!user) return { ok: false, error: 'Usuario no encontrado' }
 
   if (!user.faceitHubMember)
     return { ok: false, error: 'Primero uníte al HUB oficial de FACEIT para poder jugar.' }
 
-  if ((user.faceitMatchesPlayed ?? 0) < 250)
-    return { ok: false, error: `Necesitás al menos 250 partidas en FACEIT para jugar. Tenés ${user.faceitMatchesPlayed ?? 0}.` }
+  const joinerMatchesPlayed = user.faceitMatchesPlayed
+    ?? (user.faceitStats ? parseInt(String((user.faceitStats as Record<string, unknown>)['Matches'] ?? '0')) || 0 : 0)
+  if (joinerMatchesPlayed < 250)
+    return { ok: false, error: `Necesitás al menos 250 partidas en FACEIT para jugar. Tenés ${joinerMatchesPlayed}.` }
 
   // Cooldown check — same as validateEntry for queue
   if (user.matchmakingBannedUntil && user.matchmakingBannedUntil > new Date()) {

@@ -324,18 +324,28 @@ export function Layout() {
         </a>
       )}
 
-      {user && user.faceitHubMember && (user.faceitMatchesPlayed ?? 0) < 250 && (
-        <div className="flex items-center justify-center gap-2 px-4 py-2.5 bg-[#FF5500]/10 border-b border-[#FF5500]/40 text-sm">
-          <span className="text-[#FF5500] font-bold shrink-0">⚠</span>
-          <span className="text-gray-800 dark:text-slate-200 font-medium">
-            Necesitás al menos{' '}
-            <span className="font-bold text-[#FF5500]">250 partidas en FACEIT</span>
-            {' '}para jugar — llevás{' '}
-            <span className="font-bold text-[#FF5500]">{user.faceitMatchesPlayed ?? 0}</span>
-            {' '}de 250.
-          </span>
-        </div>
-      )}
+      {user && user.faceitHubMember && (() => {
+        const matchesPlayed = user.faceitMatchesPlayed
+          ?? (user.faceitStats ? parseInt(String((user.faceitStats as Record<string, unknown>)['Matches'] ?? '0')) || 0 : 0)
+        return matchesPlayed < 250 ? (
+          <div className="flex items-center justify-center gap-2 px-4 py-2.5 bg-[#FF5500]/10 border-b border-[#FF5500]/40 text-sm">
+            <span className="text-[#FF5500] font-bold shrink-0">⚠</span>
+            <span className="text-gray-800 dark:text-slate-200 font-medium">
+              Necesitás al menos{' '}
+              <span className="font-bold text-[#FF5500]">250 partidas en FACEIT</span>
+              {' '}para jugar — llevás{' '}
+              <span className="font-bold text-[#FF5500]">{matchesPlayed}</span>
+              {' '}de 250.
+            </span>
+            <span
+              className="ml-1 shrink-0 cursor-help text-gray-400 dark:text-slate-500 border border-gray-300 dark:border-slate-600 rounded-full w-4 h-4 flex items-center justify-center text-[10px] font-bold leading-none"
+              title="Este requisito existe para evitar smurfs y cuentas nuevas en la plataforma. Solo aceptamos jugadores con historial verificable en FACEIT."
+            >
+              ?
+            </span>
+          </div>
+        ) : null
+      })()}
 
       <header className="border-b border-gray-200 dark:border-slate-800/80 bg-white dark:bg-slate-950 sticky top-0 z-50">
         <div className="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between">

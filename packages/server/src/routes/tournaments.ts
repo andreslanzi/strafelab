@@ -404,12 +404,14 @@ tournamentsRouter.post('/:id/register', requireAuth, async (req: AuthRequest, re
 
   const registrant = await prisma.user.findUnique({
     where: { id: req.userId! },
-    select: { faceitHubMember: true, faceitMatchesPlayed: true, faceitLevel: true },
+    select: { faceitHubMember: true, faceitMatchesPlayed: true, faceitLevel: true, faceitStats: true },
   })
   if (!registrant?.faceitHubMember)
     return res.status(403).json({ error: 'Primero uníte al HUB oficial de FACEIT para poder inscribirte.' })
-  if ((registrant.faceitMatchesPlayed ?? 0) < 250)
-    return res.status(403).json({ error: `Necesitás al menos 250 partidas en FACEIT para inscribirte. Tenés ${registrant.faceitMatchesPlayed ?? 0}.` })
+  const registrantMatches = registrant.faceitMatchesPlayed
+    ?? (registrant.faceitStats ? parseInt(String((registrant.faceitStats as Record<string, unknown>)['Matches'] ?? '0')) || 0 : 0)
+  if (registrantMatches < 250)
+    return res.status(403).json({ error: `Necesitás al menos 250 partidas en FACEIT para inscribirte. Tenés ${registrantMatches}.` })
   if (tournament.minFaceitLevel && (registrant.faceitLevel ?? 0) < tournament.minFaceitLevel)
     return res.status(403).json({ error: `Este torneo requiere nivel FACEIT ${tournament.minFaceitLevel} o superior. Tu nivel actual es ${registrant.faceitLevel ?? 0}.` })
 

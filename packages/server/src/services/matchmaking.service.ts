@@ -54,8 +54,10 @@ export async function validateEntry(
   if (!user.faceitHubMember)
     return { ok: false, reason: 'Primero uníte al HUB oficial de FACEIT para poder jugar.' }
 
-  if ((user.faceitMatchesPlayed ?? 0) < 250)
-    return { ok: false, reason: `Necesitás al menos 250 partidas en FACEIT para jugar. Tenés ${user.faceitMatchesPlayed ?? 0}.` }
+  const matchesPlayed = user.faceitMatchesPlayed
+    ?? (user.faceitStats ? parseInt(String((user.faceitStats as Record<string, unknown>)['Matches'] ?? '0')) || 0 : 0)
+  if (matchesPlayed < 250)
+    return { ok: false, reason: `Necesitás al menos 250 partidas en FACEIT para jugar. Tenés ${matchesPlayed}.` }
 
   // Cooldown check: user abandoned a match recently
   if (user.matchmakingBannedUntil && user.matchmakingBannedUntil > new Date()) {
