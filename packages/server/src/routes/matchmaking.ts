@@ -88,6 +88,9 @@ matchmakingRouter.post('/lobbies', requireAuth, async (req: AuthRequest, res: Re
     return res.status(400).json({ error: 'Modo inválido' })
   if (mode === 'PREMADE_5V5' && !faceitTeamId?.trim())
     return res.status(400).json({ error: 'Debés seleccionar un equipo de FACEIT para el modo Premade' })
+  const MAX_ENTRY_FEE = mode === 'PREMADE_5V5' ? 100000 : 20000
+  if (entryFee !== undefined && (entryFee < 0 || entryFee > MAX_ENTRY_FEE))
+    return res.status(400).json({ error: `La entrada máxima para este modo es ${MAX_ENTRY_FEE.toLocaleString()} coins` })
 
   const result = await createLobby({
     creatorId: req.userId!,

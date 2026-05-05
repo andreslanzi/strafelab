@@ -833,10 +833,11 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
     onError: (e: any) => setError(e.response?.data?.error ?? 'Error al crear el lobby'),
   })
 
+  const maxFee = mode === 'PREMADE_5V5' ? 100000 : 20000
+
   const handleSubmit = () => {
     if (isCustomFee && (!customFee || effectiveFee < 500))
       { setError('La entrada mínima es 500 coins'); return }
-    const maxFee = mode === 'PREMADE_5V5' ? 500000 : 50000
     if (isCustomFee && effectiveFee > maxFee)
       { setError(`La entrada máxima es ${maxFee.toLocaleString()} coins`); return }
     setError(null)
@@ -1009,7 +1010,7 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
                 <NumberInput
                   value={customFee}
                   min={500}
-                  max={20000}
+                  max={maxFee}
                   step={100}
                   placeholder="Ej: 2500"
                   className="flex-1"
@@ -1037,7 +1038,7 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
 
             {isCustomFee && (
               <p className="text-[11px] text-slate-600 leading-snug">
-                Mínimo 500 · máximo {mode === 'PREMADE_5V5' ? '500,000' : '50,000'} coins por lado
+                Mínimo 500 · máximo {maxFee.toLocaleString()} coins por lado
               </p>
             )}
           </div>
