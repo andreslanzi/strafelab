@@ -560,8 +560,8 @@ export async function lobbyKeepalive(userId: string): Promise<void> {
 
 // ── Kick inactive lobby members ───────────────────────────────────────────────
 
-const LOBBY_MEMBER_EXPIRY_MS = 30 * 60 * 1000 // 30 min without keepalive → kick
-const LOBBY_MEMBER_WARNING_MS = 25 * 60 * 1000 // 25 min without keepalive → warn
+const LOBBY_MEMBER_EXPIRY_MS = 4 * 60 * 1000  // TEST: 4 min → kick  (prod: 30 min)
+const LOBBY_MEMBER_WARNING_MS = 3 * 60 * 1000  // TEST: 3 min → warn  (prod: 25 min)
 
 export async function kickInactiveLobbyMembers(): Promise<void> {
   const now = Date.now()

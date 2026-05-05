@@ -15,7 +15,7 @@ export function startLobbyJob() {
   // Run immediately on startup
   run()
 
-  // Then every 5 minutes
-  setInterval(run, 5 * 60 * 1000)
+  // TEST: every 20 seconds (prod: every 5 min)
+  setInterval(run, 20 * 1000)
   console.log('[LobbyJob] Started')
 }

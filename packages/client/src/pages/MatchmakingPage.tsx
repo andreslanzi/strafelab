@@ -1747,7 +1747,7 @@ export function MatchmakingPage() {
     if (!myLobby) return
     const ping = () => api.post('/matchmaking/lobbies/me/keepalive').catch(() => {})
     ping() // immediate on join
-    const t = setInterval(ping, 2 * 60 * 1000)
+    const t = setInterval(ping, 10 * 60 * 1000) // TEST: 10 min (prod: 2 min)
     return () => clearInterval(t)
   }, [myLobby?.id])
 
