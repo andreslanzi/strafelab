@@ -33,6 +33,7 @@ export interface UserProfile {
   winRate: number | null
   hsPercent: number | null
   adr: number | null
+  faceitMatchesPlayed: number | null
   faceitStats: Record<string, string | number> | null
   coins: number
   canOrganize: boolean

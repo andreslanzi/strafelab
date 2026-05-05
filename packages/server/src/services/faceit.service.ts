@@ -184,6 +184,7 @@ async function syncPlayer(steamId: string, userId: string, force = false): Promi
     let winRate: number | null = null
     let hsPercent: number | null = null
     let adr: number | null = null
+    let faceitMatchesPlayed: number | null = null
     let faceitStats: Record<string, string | number> | null = null
 
     try {
@@ -195,6 +196,7 @@ async function syncPlayer(steamId: string, userId: string, force = false): Promi
       winRate = parseFloat(lifetime?.['Win Rate %'] ?? '0') || null
       hsPercent = parseFloat(lifetime?.['Average Headshots %'] ?? '0') || null
       adr = parseFloat(lifetime?.['ADR'] ?? '0') || null
+      faceitMatchesPlayed = parseInt(lifetime?.['Matches'] ?? '0') || null
       // Save the full lifetime stats object for rich profile display
       if (lifetime && typeof lifetime === 'object') {
         faceitStats = lifetime as Record<string, string | number>
@@ -218,6 +220,7 @@ async function syncPlayer(steamId: string, userId: string, force = false): Promi
         hsPercent,
         adr,
         ...(faceitStats !== null && { faceitStats }),
+        ...(faceitMatchesPlayed !== null && { faceitMatchesPlayed }),
         ...(hubMember !== null && { faceitHubMember: hubMember }),
         lastFaceitSync: new Date(),
       },
