@@ -607,11 +607,19 @@ function LobbyCard({ lobby, onJoin, isJoining, disabled }: {
           )}
         </div>
       ) : lobby.members.length > 0 ? (
-        <div className="flex items-center gap-1 flex-wrap">
+        <div className="flex items-center gap-1.5 flex-wrap">
           {lobby.members.slice(0, 8).map(m => (
-            m.user.steamAvatar
-              ? <img key={m.userId} src={m.user.steamAvatar} className="w-6 h-6 rounded-full border border-gray-200 dark:border-slate-700" alt={m.user.steamUsername} title={m.user.steamUsername} />
-              : <div key={m.userId} className="w-6 h-6 rounded-full bg-gray-200 dark:bg-slate-700 border border-gray-200 dark:border-slate-700" />
+            <div key={m.userId} className="relative" title={m.user.steamUsername ?? undefined}>
+              {m.user.steamAvatar
+                ? <img src={m.user.steamAvatar} className="w-6 h-6 rounded-full border border-gray-200 dark:border-slate-700" alt={m.user.steamUsername ?? ''} />
+                : <div className="w-6 h-6 rounded-full bg-gray-200 dark:bg-slate-700 border border-gray-200 dark:border-slate-700" />
+              }
+              {m.user.faceitLevel && (
+                <div className="absolute -bottom-1 -right-1 pointer-events-none">
+                  <FaceitLevelBadge level={m.user.faceitLevel} size="xs" />
+                </div>
+              )}
+            </div>
           ))}
           {lobby.members.length > 8 && (
             <span className="text-xs text-gray-400 dark:text-slate-500">+{lobby.members.length - 8}</span>
@@ -1162,6 +1170,58 @@ function BanCountdownBanner({ bannedUntil }: { bannedUntil: string }) {
             {mins > 0 ? `${mins}m ` : ''}{String(secs).padStart(2, '0')}s
           </span>
         </p>
+      </div>
+    </div>
+  )
+}
+
+// ── Auto-dismiss info/warn banner ────────────────────────────────────────────
+
+const BANNER_DURATION = 20 // seconds
+
+function AutoDismissBanner({
+  type,
+  text,
+  onDismiss,
+}: {
+  type: 'info' | 'warn' | 'error'
+  text: string
+  onDismiss: () => void
+}) {
+  const [countdown, setCountdown] = useState(BANNER_DURATION)
+
+  useEffect(() => {
+    setCountdown(BANNER_DURATION)
+    const iv = setInterval(() => {
+      setCountdown(prev => {
+        if (prev <= 1) { onDismiss(); return BANNER_DURATION }
+        return prev - 1
+      })
+    }, 1000)
+    return () => clearInterval(iv)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [text])
+
+  const pct = (countdown / BANNER_DURATION) * 100
+
+  const colorCls =
+    type === 'info'
+      ? 'border-brand-400/40 bg-brand-50 dark:bg-brand-950/30 text-brand-700 dark:text-brand-300'
+      : type === 'warn'
+      ? 'border-yellow-400/40 bg-yellow-50 dark:bg-yellow-900/20 text-yellow-700 dark:text-yellow-400'
+      : 'border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/10 text-red-600 dark:text-red-400'
+
+  return (
+    <div className={`relative flex items-center justify-between gap-3 px-4 py-3 rounded-xl border text-sm overflow-hidden ${colorCls}`}>
+      {/* shrinking progress bar along the bottom */}
+      <div
+        className="absolute bottom-0 left-0 h-0.5 bg-current opacity-30 transition-[width] duration-1000 ease-linear"
+        style={{ width: `${pct}%` }}
+      />
+      <span className="flex-1">{text}</span>
+      <div className="flex items-center gap-2 shrink-0 opacity-60">
+        <span className="text-xs tabular-nums font-mono">{countdown}s</span>
+        <button onClick={onDismiss} className="hover:opacity-100 text-lg leading-none">×</button>
       </div>
     </div>
   )
@@ -1748,7 +1808,7 @@ export function MatchmakingPage() {
     if (!myLobby) return
     const ping = () => api.post('/matchmaking/lobbies/me/keepalive').catch(() => {})
     ping() // immediate on join
-    const t = setInterval(ping, 10 * 60 * 1000) // TEST: 10 min (prod: 2 min)
+    const t = setInterval(ping, 2 * 60 * 1000) // every 2 min — resets lastSeenAt while user is active
     return () => clearInterval(t)
   }, [myLobby?.id])
 
@@ -1871,14 +1931,11 @@ export function MatchmakingPage() {
 
       {/* Cancelled match notice */}
       {cancelledMsg && (
-        <div className={`flex items-start justify-between gap-3 px-4 py-3 rounded-xl border text-sm ${
-          cancelledMsg.type === 'info'
-            ? 'border-brand-400/40 bg-brand-50 dark:bg-brand-950/30 text-brand-700 dark:text-brand-300'
-            : 'border-yellow-400/40 bg-yellow-50 dark:bg-yellow-900/20 text-yellow-700 dark:text-yellow-400'
-        }`}>
-          <span>{cancelledMsg.text}</span>
-          <button onClick={() => setCancelledMsg(null)} className="shrink-0 opacity-60 hover:opacity-100 text-lg leading-none">×</button>
-        </div>
+        <AutoDismissBanner
+          type={cancelledMsg.type}
+          text={cancelledMsg.text}
+          onDismiss={() => setCancelledMsg(null)}
+        />
       )}
 
       {/* Post-match summary banner */}
@@ -1944,10 +2001,11 @@ export function MatchmakingPage() {
 
           {/* Join error */}
           {joinError && (
-            <div className="card border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/10 text-red-600 dark:text-red-400 text-sm py-3 flex items-center justify-between gap-3">
-              <span>{joinError}</span>
-              <button onClick={() => setJoinError(null)} className="opacity-60 hover:opacity-100 text-lg leading-none">×</button>
-            </div>
+            <AutoDismissBanner
+              type="error"
+              text={joinError}
+              onDismiss={() => setJoinError(null)}
+            />
           )}
 
           {/* Quick Play — one card per mode */}
@@ -1983,11 +2041,19 @@ export function MatchmakingPage() {
                       />
                     </div>
 
-                    <div className="flex items-center gap-1 flex-wrap">
+                    <div className="flex items-center gap-2 flex-wrap">
                       {qp.members.map(m => (
-                        m.user.steamAvatar
-                          ? <img key={m.userId} src={m.user.steamAvatar} className="w-8 h-8 rounded-full border-2 border-white dark:border-slate-800" alt={m.user.steamUsername} title={m.user.steamUsername} />
-                          : <div key={m.userId} className="w-8 h-8 rounded-full bg-gray-200 dark:bg-slate-700 border-2 border-white dark:border-slate-800" />
+                        <div key={m.userId} className="relative" title={m.user.steamUsername ?? undefined}>
+                          {m.user.steamAvatar
+                            ? <img src={m.user.steamAvatar} className="w-8 h-8 rounded-full border-2 border-white dark:border-slate-800" alt={m.user.steamUsername ?? ''} />
+                            : <div className="w-8 h-8 rounded-full bg-gray-200 dark:bg-slate-700 border-2 border-white dark:border-slate-800" />
+                          }
+                          {m.user.faceitLevel && (
+                            <div className="absolute -bottom-1.5 -right-1.5 pointer-events-none">
+                              <FaceitLevelBadge level={m.user.faceitLevel} size="xs" />
+                            </div>
+                          )}
+                        </div>
                       ))}
                       {Array.from({ length: qp.maxPlayers - qp.members.length }).map((_, i) => (
                         <div key={`qs-${i}`} className="w-8 h-8 rounded-full border-2 border-dashed border-gray-300 dark:border-slate-600 flex items-center justify-center">
