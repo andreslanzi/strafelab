@@ -657,9 +657,9 @@ export function Layout() {
               href="https://www.faceit.com/en/hub/b13db4cd-aeae-44d4-a2ec-5a873066a3cd/overview"
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center gap-1.5 text-xs text-gray-400 dark:text-slate-500 hover:text-[#FF5500] transition-colors font-medium"
+              className="flex items-center gap-1.5 text-xs text-gray-400 dark:text-slate-500 hover:text-[#FF5500] transition-colors font-medium group"
             >
-              <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 shrink-0 fill-current" xmlns="http://www.w3.org/2000/svg">
+              <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 shrink-0 fill-[#FF5500] opacity-70 group-hover:opacity-100 transition-opacity" xmlns="http://www.w3.org/2000/svg">
                 <path d="M23.999 2.705a.167.167 0 0 0-.312-.1 1141.27 1141.27 0 0 0-6.053 9.375H.218c-.221 0-.301.282-.11.352 7.227 2.73 17.667 6.836 23.5 9.134.15.06.39-.08.39-.18z"/>
               </svg>
               Faceit
