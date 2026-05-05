@@ -507,7 +507,14 @@ export function TournamentDetailPage() {
               )
             )}
             {isConfirmed && isCheckInUpcoming && !alreadyCheckedIn && (
-              <p className="text-xs text-slate-500">El check-in abre en {Math.ceil((checkInOpenAt!.getTime() - now.getTime()) / 60000)} min.</p>
+              <p className="text-xs text-slate-500">El check-in abre en {(() => {
+                const totalMin = Math.ceil((checkInOpenAt!.getTime() - now.getTime()) / 60000)
+                if (totalMin <= 120) return `${totalMin} min.`
+                const d = Math.floor(totalMin / 1440)
+                const h = Math.floor((totalMin % 1440) / 60)
+                const m = totalMin % 60
+                return [d > 0 && `${d}d`, `${String(h).padStart(2,'0')}h`, `${String(m).padStart(2,'0')}m`].filter(Boolean).join(' ')
+              })()}</p>
             )}
           </div>
 
