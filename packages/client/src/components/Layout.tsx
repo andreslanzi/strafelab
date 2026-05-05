@@ -245,7 +245,7 @@ export function Layout() {
   // When the hub banner is visible, check membership in real-time via FACEIT API
   useEffect(() => {
     if (!user || user.faceitHubMember) return
-    api.post('/auth/check-hub').then(res => {
+    axios.post('/auth/check-hub', {}, { withCredentials: true }).then(res => {
       if (res.data?.faceitHubMember) queryClient.invalidateQueries({ queryKey: ['me'] })
     }).catch(() => {})
   }, [user?.id])
