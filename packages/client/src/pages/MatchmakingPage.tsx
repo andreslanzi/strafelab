@@ -251,8 +251,8 @@ function ActiveMatchView({ match, userId, onAbandon, isAbandoning, abandonError 
       </div>
 
       <div className="border-t border-gray-200 dark:border-slate-700 pt-3 space-y-3">
-        {/* Critical pick warning */}
-        <div className="rounded-xl border-2 border-amber-500/60 bg-amber-500/10 px-4 py-3 space-y-1.5">
+        {/* Critical pick warning — 5v5 only (captains pick players; not applicable in 1v1) */}
+        {match.mode !== 'SOLO_1V1' && <div className="rounded-xl border-2 border-amber-500/60 bg-amber-500/10 px-4 py-3 space-y-1.5">
           <p className="text-sm font-bold text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
             ⚠️ Importante — leé antes de entrar al HUB
           </p>
@@ -262,7 +262,7 @@ function ActiveMatchView({ match, userId, onAbandon, isAbandoning, abandonError 
           <p className="text-xs text-gray-600 dark:text-slate-400 leading-snug">
             Si te equivocaste al pickear: <span className="font-medium text-gray-700 dark:text-slate-300">no entres a la partida</span>, cancela desde el HUB (no hay ban en FACEIT) y esperá a que el sistema reinicie el proceso automáticamente.
           </p>
-        </div>
+        </div>}
 
         <div className="text-center">
           <p className="text-sm text-gray-600 dark:text-slate-400">Jugá en el HUB de FACEIT. El resultado se importará automáticamente.</p>
