@@ -413,49 +413,49 @@ export async function abandonMatch(userId: string, matchId: string): Promise<{ o
     }
   }
 
-  // Award full prize pool to the opposing team
-  const opposingTeam = participant.team === 1 ? 2 : 1
-  const opponents = match.participants.filter(p => p.team === opposingTeam)
-  const perWinner = Math.floor(match.prizePool / opponents.length)
+  // Refund the 9 non-abandoning players their entry fee.
+  // The abandoner's entry fee stays with the platform as a penalty.
+  const others = match.participants.filter(p => p.userId !== userId)
+  const refundAmount = match.entryFee
   const bannedUntil = new Date(Date.now() + ABANDON_COOLDOWN_MS)
 
   await prisma.$transaction(async (tx) => {
-    // Status → COMPLETED (a winner was determined, not just cancelled)
+    // Status → CANCELLED (no game was actually played)
     await tx.matchmakingMatch.update({
       where: { id: matchId },
-      data: { status: 'COMPLETED', winnerTeam: opposingTeam, completedAt: new Date() },
+      data: { status: 'CANCELLED', completedAt: new Date() },
     })
     // Apply cooldown to the abandoner
     await tx.user.update({
       where: { id: userId },
       data: { matchmakingBannedUntil: bannedUntil },
     })
-    // Award opponents
-    for (const opp of opponents) {
+    // Refund all other 9 players
+    for (const other of others) {
       const updated = await tx.user.update({
-        where: { id: opp.userId },
-        data: { coins: { increment: perWinner } },
+        where: { id: other.userId },
+        data: { coins: { increment: refundAmount } },
       })
       await tx.coinTransaction.create({
         data: {
-          userId: opp.userId,
-          type: 'MATCH_WIN',
-          amount: perWinner,
-          balance: updated.coins,
-          description: 'Victoria por abandono del rival',
+          userId:      other.userId,
+          type:        'MATCH_REFUND',
+          amount:      refundAmount,
+          balance:     updated.coins,
+          description: 'Reembolso — un jugador abandonó la partida',
           matchId,
         },
       })
     }
-    // Log the abandon penalty transaction for the abandoner
+    // Log the penalty for the abandoner (entry fee forfeited)
     const abandoner = await tx.user.findUnique({ where: { id: userId }, select: { coins: true } })
     await tx.coinTransaction.create({
       data: {
         userId,
-        type: 'MATCH_ABANDON_PENALTY',
-        amount: 0, // entry fee was already deducted when match started
-        balance: abandoner?.coins ?? 0,
-        description: 'Abandono de partida — coins de entrada no reembolsadas',
+        type:        'MATCH_ABANDON_PENALTY',
+        amount:      0,
+        balance:     abandoner?.coins ?? 0,
+        description: 'Abandono de partida — entrada no reembolsada',
         matchId,
       },
     })
@@ -463,21 +463,15 @@ export async function abandonMatch(userId: string, matchId: string): Promise<{ o
 
   const io = getSocketServer()
 
-  // Notify the abandoner: match cancelled (they lost their entry fee)
+  // Notify the abandoner
   io.to(`matchmaking:${userId}`).emit('matchmaking:match_cancelled', { reason: 'player_abandoned' })
 
-  // Notify opponents: they won by default, with coins
-  for (const opp of opponents) {
-    io.to(`matchmaking:${opp.userId}`).emit('matchmaking:rival_abandoned', {
+  // Notify all other 9 players with the refund amount
+  for (const other of others) {
+    io.to(`matchmaking:${other.userId}`).emit('matchmaking:rival_abandoned', {
       matchId,
-      coinsAwarded: perWinner,
+      coinsAwarded: refundAmount,
     })
-  }
-
-  // Notify remaining same-team players (they also lose, just get the cancelled event)
-  const sameTeam = match.participants.filter(p => p.team === participant.team && p.userId !== userId)
-  for (const ally of sameTeam) {
-    io.to(`matchmaking:${ally.userId}`).emit('matchmaking:match_cancelled', { reason: 'player_abandoned' })
   }
 
   return { ok: true }

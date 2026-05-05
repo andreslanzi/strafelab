@@ -286,8 +286,8 @@ function ActiveMatchView({ match, userId, onAbandon, isAbandoning, abandonError 
             <div className="space-y-3">
               <div className="rounded-lg border border-red-800 bg-red-50 dark:bg-red-900/10 p-3 space-y-1.5 text-xs">
                 <p className="font-semibold text-red-600 dark:text-red-400">¿Seguro que querés abandonar?</p>
-                <p className="text-gray-600 dark:text-slate-400">El equipo rival recibe: <span className="text-yellow-600 dark:text-yellow-400 font-bold">{perOpponent.toLocaleString()} coins</span> por jugador.</p>
-                <p className="text-gray-500 dark:text-slate-500">Tus <span className="text-gray-700 dark:text-slate-300 font-medium">{match.entryFee?.toLocaleString()} coins</span> no serán reembolsadas.</p>
+                <p className="text-gray-600 dark:text-slate-400">Los otros <span className="text-gray-700 dark:text-slate-300 font-medium">9 jugadores</span> recibirán su entrada de <span className="text-yellow-600 dark:text-yellow-400 font-bold">{match.entryFee?.toLocaleString()} coins</span> de vuelta.</p>
+                <p className="text-gray-500 dark:text-slate-500">Tus <span className="text-red-600 dark:text-red-400 font-medium">{match.entryFee?.toLocaleString()} coins</span> quedan en la plataforma como penalidad.</p>
                 <p className="text-yellow-600 dark:text-yellow-500">⏱ Quedás bloqueado del matchmaking por 10 minutos.</p>
               </div>
               <div className="flex gap-2">
@@ -1056,6 +1056,39 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
   )
 }
 
+// ── Matchmaking ban banner ────────────────────────────────────────────────────
+
+function BanCountdownBanner({ bannedUntil }: { bannedUntil: string }) {
+  const calcLeft = () => Math.max(0, Math.floor((new Date(bannedUntil).getTime() - Date.now()) / 1000))
+  const [secondsLeft, setSecondsLeft] = useState(calcLeft)
+
+  useEffect(() => {
+    if (secondsLeft <= 0) return
+    const t = setInterval(() => setSecondsLeft(calcLeft), 1000)
+    return () => clearInterval(t)
+  }, [bannedUntil])
+
+  const mins = Math.floor(secondsLeft / 60)
+  const secs = secondsLeft % 60
+
+  if (secondsLeft <= 0) return null
+
+  return (
+    <div className="flex items-center gap-3 px-4 py-3 rounded-xl border border-red-500/40 bg-red-500/10 text-sm">
+      <span className="text-xl shrink-0">🚫</span>
+      <div className="flex-1">
+        <p className="font-semibold text-red-400">Bloqueado por abandono</p>
+        <p className="text-xs text-slate-400 mt-0.5">
+          Podés volver a jugar en{' '}
+          <span className="font-bold tabular-nums text-red-300">
+            {mins > 0 ? `${mins}m ` : ''}{String(secs).padStart(2, '0')}s
+          </span>
+        </p>
+      </div>
+    </div>
+  )
+}
+
 // ── Post-match completed banner ───────────────────────────────────────────────
 
 type MatchCompletedInfo = {
@@ -1188,13 +1221,13 @@ function MatchCompletedBanner({
 
 function RivalAbandonedBanner({ coinsAwarded, onDismiss }: { coinsAwarded: number; onDismiss: () => void }) {
   return (
-    <div className="rounded-2xl border border-green-500/40 bg-gradient-to-br from-green-950/60 to-slate-900 overflow-hidden shadow-xl">
-      <div className="px-5 py-3 flex items-center justify-between bg-green-900/40">
+    <div className="rounded-2xl border border-brand-500/40 bg-gradient-to-br from-brand-950/60 to-slate-900 overflow-hidden shadow-xl">
+      <div className="px-5 py-3 flex items-center justify-between bg-brand-900/30">
         <div className="flex items-center gap-3">
-          <span className="text-2xl">🏆</span>
+          <span className="text-2xl">↩️</span>
           <div>
-            <p className="font-bold text-lg leading-tight text-green-300">¡Victoria por abandono!</p>
-            <p className="text-xs text-slate-400">El rival abandonó la partida</p>
+            <p className="font-bold text-lg leading-tight text-brand-300">Partida cancelada — reembolso</p>
+            <p className="text-xs text-slate-400">Un jugador abandonó antes de que comenzara</p>
           </div>
         </div>
         <button
@@ -1207,12 +1240,12 @@ function RivalAbandonedBanner({ coinsAwarded, onDismiss }: { coinsAwarded: numbe
       </div>
       <div className="px-5 py-4 flex items-center gap-4">
         <div className="flex flex-col items-center min-w-[80px]">
-          <span className="text-xs text-slate-500 uppercase tracking-wide mb-0.5">Coins recibidos</span>
+          <span className="text-xs text-slate-500 uppercase tracking-wide mb-0.5">Reembolso</span>
           <span className="text-2xl font-bold tabular-nums text-green-400">+{coinsAwarded.toLocaleString()}</span>
         </div>
         <div className="w-px h-10 bg-slate-700/60 hidden sm:block" />
         <p className="text-sm text-slate-400 flex-1">
-          Tu rival no se presentó o abandonó antes de que la partida comenzara en FACEIT. Las monedas ya están acreditadas en tu cuenta.
+          Tu entrada fue reembolsada. El jugador que abandonó pierde sus coins y queda bloqueado 10 minutos.
         </p>
       </div>
     </div>
@@ -1680,6 +1713,11 @@ export function MatchmakingPage() {
             refetchLobbies()
           }}
         />
+      )}
+
+      {/* Ban banner — permanent, no close button, auto-disappears when timer hits 0 */}
+      {user.matchmakingBannedUntil && new Date(user.matchmakingBannedUntil) > new Date() && (
+        <BanCountdownBanner bannedUntil={user.matchmakingBannedUntil} />
       )}
 
       {/* Header */}

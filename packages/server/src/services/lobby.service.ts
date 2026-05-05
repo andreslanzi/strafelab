@@ -250,9 +250,16 @@ export async function joinLobby(
 
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { faceitLevel: true, coins: true },
+    select: { faceitLevel: true, coins: true, matchmakingBannedUntil: true },
   })
   if (!user) return { ok: false, error: 'Usuario no encontrado' }
+
+  // Cooldown check — same as validateEntry for queue
+  if (user.matchmakingBannedUntil && user.matchmakingBannedUntil > new Date()) {
+    const minutesLeft = Math.ceil((user.matchmakingBannedUntil.getTime() - Date.now()) / 60000)
+    return { ok: false, error: `Abandonaste una partida. Podés volver a jugar en ${minutesLeft} minuto${minutesLeft !== 1 ? 's' : ''}.` }
+  }
+
   if (user.coins < lobby.entryFee)
     return { ok: false, error: `Necesitás al menos ${lobby.entryFee} coins para unirte` }
   if (lobby.minLevel && (user.faceitLevel ?? 0) < lobby.minLevel)

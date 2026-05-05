@@ -39,6 +39,7 @@ export interface UserProfile {
   primaryRole: PlayerRole | null
   secondaryRole: PlayerRole | null
   tradeUrl: string | null
+  matchmakingBannedUntil: string | null
   createdAt: string
   medals: Medal[]
 }
