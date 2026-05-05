@@ -659,8 +659,8 @@ export function Layout() {
               rel="noopener noreferrer"
               className="flex items-center gap-1.5 text-xs text-gray-400 dark:text-slate-500 hover:text-[#FF5500] transition-colors font-medium"
             >
-              <img src="/faceit-logo.png" alt="FACEIT" className="h-3 w-auto dark:brightness-0 dark:invert opacity-60 hover:opacity-100 transition-opacity" />
-              Hub oficial
+              <span className="w-3.5 h-3.5 shrink-0 rounded-sm bg-[#FF5500] flex items-center justify-center text-white font-black leading-none" style={{ fontSize: '9px' }}>F</span>
+              Faceit
             </a>
           </div>
           <span className="text-xs text-gray-400 dark:text-slate-700 tracking-wide font-medium">
