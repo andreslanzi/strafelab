@@ -277,7 +277,7 @@ export async function joinLobby(
   if (joinerMatchesPlayed < 250)
     return { ok: false, error: `Necesitás al menos 250 partidas en FACEIT para jugar. Tenés ${joinerMatchesPlayed}.` }
 
-  // Cooldown check — same as validateEntry for queue
+  // Cooldown check: user abandoned a match recently
   if (user.matchmakingBannedUntil && user.matchmakingBannedUntil > new Date()) {
     const minutesLeft = Math.ceil((user.matchmakingBannedUntil.getTime() - Date.now()) / 60000)
     return { ok: false, error: `Abandonaste una partida. Podés volver a jugar en ${minutesLeft} minuto${minutesLeft !== 1 ? 's' : ''}.` }
@@ -561,13 +561,28 @@ export async function lobbyKeepalive(userId: string): Promise<void> {
 // ── Kick inactive lobby members ───────────────────────────────────────────────
 
 const LOBBY_MEMBER_EXPIRY_MS = 30 * 60 * 1000 // 30 min without keepalive → kick
+const LOBBY_MEMBER_WARNING_MS = 25 * 60 * 1000 // 25 min without keepalive → warn
 
 export async function kickInactiveLobbyMembers(): Promise<void> {
-  const cutoff = new Date(Date.now() - LOBBY_MEMBER_EXPIRY_MS)
+  const now = Date.now()
+  const expiryCutoff = new Date(now - LOBBY_MEMBER_EXPIRY_MS)
+  const warnCutoff   = new Date(now - LOBBY_MEMBER_WARNING_MS)
   const io = getSocketServer()
 
+  // ── 1. Warn members approaching inactivity limit ──────────────────────────
+  const aboutToExpire = await prisma.lobbyMember.findMany({
+    where: { lastSeenAt: { lt: warnCutoff, gt: expiryCutoff }, lobby: { status: 'OPEN' } },
+    select: { userId: true, lastSeenAt: true },
+  })
+
+  for (const member of aboutToExpire) {
+    const secondsLeft = Math.ceil((member.lastSeenAt.getTime() + LOBBY_MEMBER_EXPIRY_MS - now) / 1000)
+    io.to(`matchmaking:${member.userId}`).emit('lobby:inactivity_warning', { secondsLeft })
+  }
+
+  // ── 2. Kick members past the expiry limit ────────────────────────────────
   const staleMembers = await prisma.lobbyMember.findMany({
-    where: { lastSeenAt: { lt: cutoff }, lobby: { status: 'OPEN' } },
+    where: { lastSeenAt: { lte: expiryCutoff }, lobby: { status: 'OPEN' } },
     include: { lobby: { select: { id: true, isQuickPlay: true, creatorId: true, entryFee: true } } },
   })
 

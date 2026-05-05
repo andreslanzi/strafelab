@@ -103,6 +103,4 @@ export interface MatchmakingSocketEvents {
   'matchmaking:match_start': { matchId: string }
   'matchmaking:match_cancelled': { reason: 'player_declined' | 'timeout' | 'player_abandoned'; requeued?: boolean }
   'matchmaking:match_completed': { matchId: string; winnerTeam: 1 | 2; coinsWon: number; faceitMatchId?: string | null }
-  'matchmaking:queue_warning': { secondsLeft: number }
-  'matchmaking:queue_expired': Record<string, never>
 }

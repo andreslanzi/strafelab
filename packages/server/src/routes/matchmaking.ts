@@ -5,12 +5,9 @@ import { prisma } from '../lib/prisma'
 import { requireAuth, AuthRequest } from '../middleware/auth'
 import { getSocketServer } from '../socket'
 import {
-  validateEntry,
-  tryMatch,
   acceptMatch,
   declineMatch,
   abandonMatch,
-  getQueueStatus,
   resolveFromFaceitWebhook,
   getTier,
   getModeLabel,
@@ -35,74 +32,29 @@ import { resolveFromFaceitWebhookForTournament } from '../services/tournamentFac
 
 export const matchmakingRouter = Router()
 
-const VALID_MODES: QueueMode[] = ['SOLO_1V1', 'SOLO_5V5', 'PREMADE_5V5']
-
-// POST /api/matchmaking/queue/join
-matchmakingRouter.post('/queue/join', requireAuth, async (req: AuthRequest, res: Response) => {
-  const { mode, faceitTeamId } = req.body as { mode: QueueMode; faceitTeamId?: string }
-
-  if (!VALID_MODES.includes(mode))
-    return res.status(400).json({ error: 'Modo de cola inválido' })
-
-  if (mode === 'PREMADE_5V5' && !faceitTeamId?.trim())
-    return res.status(400).json({ error: 'Debés especificar el ID de tu equipo de FACEIT para el modo premade' })
-
-  // Reject if the player is already queued in a different mode — they must leave first
-  const existingEntry = await prisma.queueEntry.findUnique({ where: { userId: req.userId! } })
-  if (existingEntry && existingEntry.mode !== mode) {
-    return res.status(400).json({ error: 'Ya estás en cola con otro modo. Salí de la cola antes de cambiar de modo.' })
-  }
-
-  const validation = await validateEntry(req.userId!, mode)
-  if (!validation.ok) return res.status(400).json({ error: validation.reason })
-
-  const { tier } = validation
-
-  await prisma.queueEntry.upsert({
-    where: { userId: req.userId! },
-    update: { mode, tier, joinedAt: new Date(), faceitTeamId: faceitTeamId ?? null },
-    create: { userId: req.userId!, mode, tier, faceitTeamId: faceitTeamId ?? null },
-  })
-
-  // Notify user they're in queue
-  const io = getSocketServer()
-  const status = await getQueueStatus(req.userId!)
-  io.to(`matchmaking:${req.userId}`).emit('matchmaking:queue_update', {
-    position: (status as any).position ?? 1,
-    totalInQueue: (status as any).total ?? 1,
-  })
-
-  // Try to form a match
-  await tryMatch(mode, tier)
-
-  res.json({ ok: true, tier })
-})
-
-// DELETE /api/matchmaking/queue/leave
-matchmakingRouter.delete('/queue/leave', requireAuth, async (req: AuthRequest, res: Response) => {
-  await prisma.queueEntry.deleteMany({ where: { userId: req.userId! } })
-  res.json({ ok: true })
-})
-
-// POST /api/matchmaking/queue/keepalive — reset joinedAt to prevent expiry
-matchmakingRouter.post('/queue/keepalive', requireAuth, async (req: AuthRequest, res: Response) => {
-  const updated = await prisma.queueEntry.updateMany({
-    where: { userId: req.userId! },
-    data: { joinedAt: new Date() },
-  })
-  res.json({ ok: true, refreshed: updated.count > 0 })
-})
-
-// GET /api/matchmaking/queue/status
-matchmakingRouter.get('/queue/status', requireAuth, async (req: AuthRequest, res: Response) => {
-  const status = await getQueueStatus(req.userId!)
-  res.json(status)
-})
-
 // POST /api/matchmaking/lobbies/me/keepalive — reset lastSeenAt to prevent inactivity kick
 matchmakingRouter.post('/lobbies/me/keepalive', requireAuth, async (req: AuthRequest, res: Response) => {
   await lobbyKeepalive(req.userId!)
   res.json({ ok: true })
+})
+
+// GET /api/matchmaking/status — check if user has an active match (waiting or in-progress)
+matchmakingRouter.get('/status', requireAuth, async (req: AuthRequest, res: Response) => {
+  const activeParticipant = await prisma.matchmakingParticipant.findFirst({
+    where: { userId: req.userId!, match: { status: { in: ['WAITING_ACCEPT', 'IN_PROGRESS'] } } },
+    include: {
+      match: {
+        include: {
+          participants: {
+            include: {
+              user: { select: { id: true, steamUsername: true, steamAvatar: true, faceitNickname: true, faceitLevel: true, faceitElo: true, primaryRole: true } },
+            },
+          },
+        },
+      },
+    },
+  })
+  res.json({ activeMatch: activeParticipant?.match ?? null })
 })
 
 // ── Lobby routes ──────────────────────────────────────────────────────────────

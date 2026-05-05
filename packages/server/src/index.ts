@@ -19,7 +19,6 @@ import { statsRouter } from './routes/stats'
 import { prisma } from './lib/prisma'
 import { startFaceitSyncJob } from './jobs/faceitSync'
 import { startMatchmakingPollJob } from './jobs/matchmakingPoll'
-import { startMatchmakingQueueJob } from './jobs/matchmakingQueue'
 import { startCheckInPurgeJob } from './jobs/checkInPurge'
 import { startLobbyJob } from './jobs/lobbyJob'
 import { startTournamentPollJob } from './jobs/tournamentPoll'
@@ -107,7 +106,6 @@ initSocket(httpServer)
 // Cron jobs
 startFaceitSyncJob()
 startMatchmakingPollJob()
-startMatchmakingQueueJob()
 startCheckInPurgeJob()
 startLobbyJob()
 startTournamentPollJob()
@@ -153,11 +151,6 @@ async function cleanupStuckMatches() {
         }
 
         await tx.matchmakingMatch.update({ where: { id: match.id }, data: { status: 'CANCELLED' } })
-
-        // Remove lingering queue entries so players can re-join matchmaking
-        await tx.queueEntry.deleteMany({
-          where: { userId: { in: match.participants.map(p => p.userId) } },
-        })
       })
       console.log(`[startup:cleanup] Cancelled match ${match.id}, refunded ${match.participants.filter(p => p.coinsDeducted).length} player(s)`)
     } catch (err) {

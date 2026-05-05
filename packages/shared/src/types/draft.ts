@@ -62,8 +62,6 @@ export interface ServerToClientEvents {
   'matchmaking:dispute': (data: { matchId: string }) => void
   'matchmaking:rival_abandoned': (data: { matchId: string; coinsAwarded: number; abandonerName: string }) => void
   'matchmaking:faceit_started': (data: { matchId: string; faceitMatchId: string }) => void
-  'matchmaking:queue_warning': (data: { secondsLeft: number }) => void
-  'matchmaking:queue_expired': (data: Record<string, never>) => void
   // Tournament check-in / waitlist
   'tournament:checkin_removed': (data: { tournamentId: string; tournamentName: string; reason: string }) => void
   'tournament:checkin_open': (data: { tournamentId: string; tournamentName: string }) => void
@@ -72,6 +70,7 @@ export interface ServerToClientEvents {
   // Lobby events
   'lobby:update': (data: { lobby: LobbyPublic }) => void
   'lobby:cancelled': (data: { lobbyId: string; reason: string }) => void
+  'lobby:inactivity_warning': (data: { secondsLeft: number }) => void
   'lobby:list_changed': () => void
 }
 

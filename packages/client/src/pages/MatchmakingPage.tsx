@@ -1069,11 +1069,9 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
   )
 }
 
-// ── Matchmaking ban banner ────────────────────────────────────────────────────
+// ── Lobby inactivity warning modal ───────────────────────────────────────────
 
-// ── Queue expiry warning modal ────────────────────────────────────────────────
-
-function QueueExpiryWarning({
+function LobbyInactivityWarning({
   secondsLeft: initialSeconds,
   onKeepAlive,
   onLeave,
@@ -1103,9 +1101,9 @@ function QueueExpiryWarning({
       <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-2xl shadow-2xl max-w-sm w-full p-6 space-y-4 text-center">
         <div className="text-4xl">⏳</div>
         <div>
-          <h2 className="text-lg font-bold text-gray-900 dark:text-slate-100">¿Seguís buscando partida?</h2>
+          <h2 className="text-lg font-bold text-gray-900 dark:text-slate-100">¿Seguís en el lobby?</h2>
           <p className="text-sm text-gray-500 dark:text-slate-400 mt-1">
-            Llevás un rato en la cola. Confirmá que seguís activo o te removemos automáticamente en{' '}
+            Llevás un rato inactivo. Confirmá que seguís presente o te removemos automáticamente en{' '}
             <span className="font-bold tabular-nums text-[#FF5500]">
               {mins > 0 ? `${mins}m ` : ''}{String(displaySecs).padStart(2, '0')}s
             </span>
@@ -1121,20 +1119,22 @@ function QueueExpiryWarning({
             }}
             className="btn-primary w-full disabled:opacity-60"
           >
-            {busy ? 'Confirmando...' : 'Sí, seguir buscando'}
+            {busy ? 'Confirmando...' : 'Sí, seguir esperando'}
           </button>
           <button
             disabled={busy}
             onClick={onLeave}
             className="btn-secondary w-full text-sm"
           >
-            Salir de la cola
+            Salir del lobby
           </button>
         </div>
       </div>
     </div>
   )
 }
+
+// ── Matchmaking ban banner ────────────────────────────────────────────────────
 
 function BanCountdownBanner({ bannedUntil }: { bannedUntil: string }) {
   const calcLeft = () => Math.max(0, Math.floor((new Date(bannedUntil).getTime() - Date.now()) / 1000))
@@ -1556,13 +1556,13 @@ export function MatchmakingPage() {
   const [acceptedCount, setAcceptedCount] = useState(0)
   const [accepted, setAccepted] = useState(false)
   const [cancelledMsg, setCancelledMsg] = useState<{ text: string; type: 'info' | 'warn' } | null>(null)
+  const [lobbyWarning, setLobbyWarning] = useState<{ secondsLeft: number } | null>(null)
   const [joiningLobbyId, setJoiningLobbyId] = useState<string | null>(null)
   const [joinError, setJoinError] = useState<string | null>(null)
   const [joinPremadeTarget, setJoinPremadeTarget] = useState<LobbyPublic | null>(null)
   const [matchCompleted, setMatchCompleted] = useState<MatchCompletedInfo | null>(null)
   const [rivalAbandoned, setRivalAbandoned] = useState<{ matchId: string; coinsAwarded: number; abandonerName: string } | null>(null)
   const [soundMuted, setSoundMutedState] = useState(isSoundMuted)
-  const [queueWarning, setQueueWarning] = useState<{ secondsLeft: number } | null>(null)
 
   const toggleSound = () => {
     const next = !soundMuted
@@ -1589,7 +1589,7 @@ export function MatchmakingPage() {
   // Active match (in match or waiting accept)
   const { data: matchStatus } = useQuery({
     queryKey: ['matchmaking-status'],
-    queryFn: () => api.get('/matchmaking/queue/status').then(r => r.data),
+    queryFn: () => api.get('/matchmaking/status').then(r => r.data),
     refetchInterval: 5000,
     enabled: !!user,
   })
@@ -1708,26 +1708,24 @@ export function MatchmakingPage() {
       queryClient.setQueryData(['my-lobby'], lobby)
       refetchLobbies()
     })
-    socket.on('lobby:cancelled', () => {
+    socket.on('lobby:cancelled', ({ reason }: { lobbyId: string; reason: string }) => {
       sounds.cancelled()
+      setLobbyWarning(null)
       queryClient.setQueryData(['my-lobby'], null)
       refetchLobbies()
-      setCancelledMsg({ text: 'El lobby fue cancelado.', type: 'warn' })
+      if (reason === 'inactivity') {
+        setCancelledMsg({ text: 'Fuiste removido del lobby por inactividad. Volvé a unirte cuando quieras.', type: 'warn' })
+      } else {
+        setCancelledMsg({ text: 'El lobby fue cancelado.', type: 'warn' })
+      }
+    })
+    socket.on('lobby:inactivity_warning', ({ secondsLeft }: { secondsLeft: number }) => {
+      setLobbyWarning({ secondsLeft })
     })
     // Global list refresh — fires when any lobby is created, joined, cancelled or expired
     socket.on('lobby:list_changed', () => {
       refetchLobbies()
     })
-    socket.on('matchmaking:queue_warning', ({ secondsLeft }: { secondsLeft: number }) => {
-      setQueueWarning({ secondsLeft })
-    })
-    socket.on('matchmaking:queue_expired', () => {
-      setQueueWarning(null)
-      queryClient.invalidateQueries({ queryKey: ['matchmaking-status'] })
-      queryClient.invalidateQueries({ queryKey: ['my-lobby'] })
-      setCancelledMsg({ text: 'Fuiste removido de la cola por inactividad. Volvé a buscar cuando quieras.', type: 'warn' })
-    })
-
     return () => {
       socket.off('matchmaking:match_found')
       socket.off('matchmaking:accept_update')
@@ -1739,9 +1737,8 @@ export function MatchmakingPage() {
       socket.off('matchmaking:dispute')
       socket.off('lobby:update')
       socket.off('lobby:cancelled')
+      socket.off('lobby:inactivity_warning')
       socket.off('lobby:list_changed')
-      socket.off('matchmaking:queue_warning')
-      socket.off('matchmaking:queue_expired')
     }
   }, [queryClient, refetchLobbies])
 
@@ -1780,16 +1777,17 @@ export function MatchmakingPage() {
 
   return (
     <div className="space-y-6">
-      {/* Queue expiry warning modal */}
-      {queueWarning && (
-        <QueueExpiryWarning
-          secondsLeft={queueWarning.secondsLeft}
+      {/* Lobby inactivity warning modal */}
+      {lobbyWarning && myLobby && (
+        <LobbyInactivityWarning
+          secondsLeft={lobbyWarning.secondsLeft}
           onKeepAlive={async () => {
-            await api.post('/matchmaking/queue/keepalive')
-            setQueueWarning(null)
+            await api.post('/matchmaking/lobbies/me/keepalive').catch(() => {})
+            setLobbyWarning(null)
           }}
           onLeave={() => {
-            setQueueWarning(null)
+            setLobbyWarning(null)
+            leaveMutation.mutate(myLobby.id)
           }}
         />
       )}

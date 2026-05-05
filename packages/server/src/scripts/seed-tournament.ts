@@ -160,7 +160,6 @@ async function main() {
     await prisma.coinTransaction.deleteMany({ where: { userId: { in: ids } } })
     await prisma.payment.deleteMany({ where: { userId: { in: ids } } })
     await prisma.matchmakingParticipant.deleteMany({ where: { userId: { in: ids } } })
-    await prisma.queueEntry.deleteMany({ where: { userId: { in: ids } } })
     await prisma.medal.deleteMany({ where: { userId: { in: ids } } })
     await prisma.lobbyMember.deleteMany({ where: { userId: { in: ids } } })
     await prisma.marketplaceOrder.deleteMany({ where: { userId: { in: ids } } })

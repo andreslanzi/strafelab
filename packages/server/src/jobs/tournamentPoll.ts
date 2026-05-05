@@ -468,60 +468,6 @@ async function promoteWaitlistedAfterCheckIn(): Promise<void> {
   }
 }
 
-// ── Stale queue entry cleanup ─────────────────────────────────────────────────
-// Players who joined the matchmaking queue more than 30 minutes ago without
-// finding a match are considered stale. At 25 minutes we emit a warning so
-// the user can confirm they're still active (keepalive resets joinedAt).
-// At 30 minutes the entry is deleted and the player is notified.
-
-const QUEUE_EXPIRY_MS   = 2 * 60 * 1000   // TEST: 2 min → kick  (prod: 30 min)
-const QUEUE_WARNING_MS  = 1 * 60 * 1000   // TEST: 1 min → warn  (prod: 25 min)
-
-async function purgeStaleQueueEntries(): Promise<void> {
-  const io = getSocketServer()
-  const now = Date.now()
-
-  const warnCutoff   = new Date(now - QUEUE_WARNING_MS)
-  const expiryCutoff = new Date(now - QUEUE_EXPIRY_MS)
-
-  // Debug: log all current queue entries
-  const allEntries = await prisma.queueEntry.findMany({ select: { userId: true, joinedAt: true } })
-  console.log(`[Queue Purge] tick — ${allEntries.length} entries in queue, now=${new Date(now).toISOString()}, warnCutoff=${warnCutoff.toISOString()}, expiryCutoff=${expiryCutoff.toISOString()}`)
-  for (const e of allEntries) {
-    const ageMs = now - e.joinedAt.getTime()
-    console.log(`  user=${e.userId} joinedAt=${e.joinedAt.toISOString()} ageMs=${ageMs}`)
-  }
-
-  // ── 1. Warn players approaching expiry ────────────────────────────────────
-  const aboutToExpire = await prisma.queueEntry.findMany({
-    where: { joinedAt: { lte: warnCutoff, gt: expiryCutoff } },
-    select: { userId: true, joinedAt: true },
-  })
-
-  console.log(`[Queue Purge] ${aboutToExpire.length} entries in warning range, ${allEntries.filter(e => e.joinedAt <= expiryCutoff).length} ready to expire`)
-
-  for (const entry of aboutToExpire) {
-    const secondsLeft = Math.ceil((entry.joinedAt.getTime() + QUEUE_EXPIRY_MS - now) / 1000)
-    console.log(`[Queue Purge] Emitting queue_warning to matchmaking:${entry.userId} secondsLeft=${secondsLeft}`)
-    io.to(`matchmaking:${entry.userId}`).emit('matchmaking:queue_warning', { secondsLeft })
-  }
-
-  // ── 2. Expire entries older than limit ────────────────────────────────────
-  const stale = await prisma.queueEntry.findMany({
-    where: { joinedAt: { lte: expiryCutoff } },
-    select: { userId: true },
-  })
-
-  if (stale.length === 0) return
-
-  await prisma.queueEntry.deleteMany({ where: { joinedAt: { lte: expiryCutoff } } })
-
-  for (const entry of stale) {
-    console.log(`[Queue Purge] Expired + emitting queue_expired to matchmaking:${entry.userId}`)
-    io.to(`matchmaking:${entry.userId}`).emit('matchmaking:queue_expired', {})
-  }
-}
-
 export function startTournamentPollJob() {
   cron.schedule('*/2 * * * *', async () => {
     try {
@@ -531,19 +477,14 @@ export function startTournamentPollJob() {
     }
   })
 
-  // Every minute: promote waitlisted after check-in closes + purge stale queue entries
+  // Every minute: promote waitlisted players after check-in closes
   cron.schedule('* * * * *', async () => {
     try {
       await promoteWaitlistedAfterCheckIn()
     } catch (err) {
       console.error('[Waitlist Promote] Unhandled error:', err)
     }
-    try {
-      await purgeStaleQueueEntries()
-    } catch (err) {
-      console.error('[Queue Purge] Unhandled error:', err)
-    }
   })
 
-  console.log('[Tournament Poll] Scheduled — matches every 2 min, waitlist promotion + queue purge every 1 min')
+  console.log('[Tournament Poll] Scheduled — matches every 2 min, waitlist promotion every 1 min')
 }

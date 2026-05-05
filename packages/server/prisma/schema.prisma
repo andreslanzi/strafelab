@@ -138,7 +138,6 @@ model User {
   teamMemberships     TeamMember[]
   medals              Medal[]
   playerMatchStats    PlayerMatchStat[]
-  queueEntry          QueueEntry?
   matchParticipations MatchmakingParticipant[]
   payments            Payment[]
   coinTransactions    CoinTransaction[]
@@ -330,17 +329,6 @@ model Medal {
 }
 
 // ── Matchmaking models ────────────────────────────────────────────────────────
-
-model QueueEntry {
-  id           String          @id @default(cuid())
-  userId       String          @unique
-  faceitTeamId String?
-  mode         QueueMode
-  tier         MatchmakingTier
-  joinedAt     DateTime        @default(now())
-
-  user User @relation(fields: [userId], references: [id])
-}
 
 model MatchmakingMatch {
   id              String            @id @default(cuid())
