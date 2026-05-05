@@ -481,23 +481,32 @@ async function purgeStaleQueueEntries(): Promise<void> {
   const io = getSocketServer()
   const now = Date.now()
 
-  // ── 1. Warn players approaching expiry (between 25-30 min old) ────────────
-  const warnCutoff = new Date(now - QUEUE_WARNING_MS)
+  const warnCutoff   = new Date(now - QUEUE_WARNING_MS)
   const expiryCutoff = new Date(now - QUEUE_EXPIRY_MS)
 
+  // Debug: log all current queue entries
+  const allEntries = await prisma.queueEntry.findMany({ select: { userId: true, joinedAt: true } })
+  console.log(`[Queue Purge] tick — ${allEntries.length} entries in queue, now=${new Date(now).toISOString()}, warnCutoff=${warnCutoff.toISOString()}, expiryCutoff=${expiryCutoff.toISOString()}`)
+  for (const e of allEntries) {
+    const ageMs = now - e.joinedAt.getTime()
+    console.log(`  user=${e.userId} joinedAt=${e.joinedAt.toISOString()} ageMs=${ageMs}`)
+  }
+
+  // ── 1. Warn players approaching expiry ────────────────────────────────────
   const aboutToExpire = await prisma.queueEntry.findMany({
-    where: {
-      joinedAt: { lte: warnCutoff, gt: expiryCutoff },
-    },
+    where: { joinedAt: { lte: warnCutoff, gt: expiryCutoff } },
     select: { userId: true, joinedAt: true },
   })
 
+  console.log(`[Queue Purge] ${aboutToExpire.length} entries in warning range, ${allEntries.filter(e => e.joinedAt <= expiryCutoff).length} ready to expire`)
+
   for (const entry of aboutToExpire) {
     const secondsLeft = Math.ceil((entry.joinedAt.getTime() + QUEUE_EXPIRY_MS - now) / 1000)
+    console.log(`[Queue Purge] Emitting queue_warning to matchmaking:${entry.userId} secondsLeft=${secondsLeft}`)
     io.to(`matchmaking:${entry.userId}`).emit('matchmaking:queue_warning', { secondsLeft })
   }
 
-  // ── 2. Expire entries older than 30 min ───────────────────────────────────
+  // ── 2. Expire entries older than limit ────────────────────────────────────
   const stale = await prisma.queueEntry.findMany({
     where: { joinedAt: { lte: expiryCutoff } },
     select: { userId: true },
@@ -505,13 +514,11 @@ async function purgeStaleQueueEntries(): Promise<void> {
 
   if (stale.length === 0) return
 
-  await prisma.queueEntry.deleteMany({
-    where: { joinedAt: { lte: expiryCutoff } },
-  })
+  await prisma.queueEntry.deleteMany({ where: { joinedAt: { lte: expiryCutoff } } })
 
   for (const entry of stale) {
+    console.log(`[Queue Purge] Expired + emitting queue_expired to matchmaking:${entry.userId}`)
     io.to(`matchmaking:${entry.userId}`).emit('matchmaking:queue_expired', {})
-    console.log(`[Queue Purge] Removed stale entry for user ${entry.userId}`)
   }
 }
 
