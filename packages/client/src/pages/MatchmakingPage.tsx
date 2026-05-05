@@ -1997,7 +1997,9 @@ export function MatchmakingPage() {
 
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                       <span className="text-xs text-gray-500 dark:text-slate-400 flex items-center gap-1 flex-wrap">
-                        <FaCoins className="w-3 h-3 text-yellow-500" /> {qp.entryFee.toLocaleString()} entrada · <span className="text-green-600 dark:text-green-400 font-semibold">{Math.floor(qp.entryFee * qp.maxPlayers * 0.9).toLocaleString()}</span> al EQUIPO ganador
+                        <FaCoins className="w-3 h-3 text-yellow-500" /> {qp.entryFee.toLocaleString()} entrada · el {qp.mode === 'SOLO_1V1' ? 'ganador' : 'equipo ganador'} se lleva{' '}
+                        <span className="text-green-600 dark:text-green-400 font-semibold">{(qp.entryFee * qp.maxPlayers).toLocaleString()} coins</span>
+                        <span className="text-green-600 dark:text-green-400 font-semibold">(100%)</span>
                       </span>
                       <button
                         onClick={() => handleJoinLobby(qp.id)}
