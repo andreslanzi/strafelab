@@ -116,7 +116,7 @@ function FeaturedTournamentBanner() {
         <img
           src={t.bannerImageUrl}
           alt={t.name}
-          className="absolute inset-0 w-full h-full object-cover object-center transition-transform duration-700 group-hover:scale-105"
+          className="absolute inset-0 w-full h-full object-cover object-[center_40%] transition-transform duration-700 group-hover:scale-[1.03]"
           draggable={false}
         />
       ) : (
@@ -144,7 +144,7 @@ function FeaturedTournamentBanner() {
       )}
 
       {/* Content */}
-      <div className="relative z-10 flex flex-col sm:flex-row items-end sm:items-center justify-between gap-4 px-5 py-5 sm:px-6 sm:py-6 min-h-[140px]">
+      <div className="relative z-10 flex flex-col sm:flex-row items-end sm:items-center justify-between gap-4 px-5 py-6 sm:px-8 sm:py-8 min-h-[200px]">
         <div className="space-y-1.5">
           <p className="text-xs text-brand-300 font-semibold uppercase tracking-widest">
             {t.format === 'SOLO' ? 'Solo' : t.format === 'PREMADE' ? 'Premade' : 'Draft'}
