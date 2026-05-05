@@ -108,7 +108,7 @@ async function isHubMember(faceitId: string): Promise<boolean | null> {
 
     while (offset < limit * maxPages) {
       const { data } = await axios.get(`${FACEIT_API}/hubs/${HUB_ID}/members`, {
-        params: { type: 'all', offset, limit },
+        params: { offset, limit },
         headers: faceitHeaders(),
         timeout: 10000,
       })
