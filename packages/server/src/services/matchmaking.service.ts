@@ -51,6 +51,9 @@ export async function validateEntry(
   })
   if (!user) return { ok: false, reason: 'Usuario no encontrado' }
 
+  if (!user.faceitHubMember)
+    return { ok: false, reason: 'Primero uníte al HUB oficial de FACEIT para poder jugar.' }
+
   // Cooldown check: user abandoned a match recently
   if (user.matchmakingBannedUntil && user.matchmakingBannedUntil > new Date()) {
     const secondsLeft = Math.ceil((user.matchmakingBannedUntil.getTime() - Date.now()) / 1000)

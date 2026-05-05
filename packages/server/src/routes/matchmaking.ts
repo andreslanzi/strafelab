@@ -447,6 +447,16 @@ matchmakingRouter.post('/webhook/faceit', async (req, res: Response) => {
   }
 
   try {
+    // Hub membership — mark user as joined
+    if (req.body?.event === 'hub_user_joined') {
+      const faceitId = req.body?.payload?.id ?? req.body?.payload?.player_id
+      if (faceitId) {
+        await prisma.user.updateMany({ where: { faceitId }, data: { faceitHubMember: true } })
+        console.log('[FACEIT Webhook] hub_user_joined — faceitId:', faceitId)
+      }
+      return res.json({ ok: true, resolved: true })
+    }
+
     // Try matchmaking lobbies first; if not found, try tournament matches
     let resolved = await resolveFromFaceitWebhook(req.body)
     console.log('[FACEIT Webhook Route] Matchmaking resolved:', resolved)

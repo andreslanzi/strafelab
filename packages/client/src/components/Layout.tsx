@@ -290,10 +290,31 @@ export function Layout() {
     { to: '/marketplace', label: 'Marketplace' },
   ]
 
+  const HUB_URL = 'https://www.faceit.com/en/hub/b13db4cd-aeae-44d4-a2ec-5a873066a3cd/overview'
+
   return (
     <div className="min-h-screen flex flex-col">
       {user && !user.primaryRole && <RoleOnboardingModal />}
       {user && <CheckInToast />}
+
+      {user && user.faceitId && !user.faceitHubMember && (
+        <a
+          href={HUB_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex items-center justify-center gap-2 px-4 py-2.5 bg-[#FF5500]/10 border-b border-[#FF5500]/40 text-sm hover:bg-[#FF5500]/15 transition-colors"
+        >
+          <span className="text-[#FF5500] font-bold shrink-0">⚠</span>
+          <span className="text-gray-800 dark:text-slate-200 font-medium">
+            Para jugar, primero uníte al{' '}
+            <span className="font-bold text-[#FF5500]">HUB oficial de FACEIT</span>
+            {' '}— todos los matches se procesan ahí.
+          </span>
+          <span className="ml-1 text-[#FF5500] font-semibold shrink-0 underline underline-offset-2">
+            Unirme →
+          </span>
+        </a>
+      )}
 
       <header className="border-b border-gray-200 dark:border-slate-800/80 bg-white dark:bg-slate-950 sticky top-0 z-50">
         <div className="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between">

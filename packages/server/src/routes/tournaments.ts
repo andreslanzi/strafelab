@@ -391,6 +391,13 @@ tournamentsRouter.post('/:id/register', requireAuth, async (req: AuthRequest, re
     return res.status(400).json({ error: 'Registration is closed for this tournament' })
   }
 
+  const registrant = await prisma.user.findUnique({
+    where: { id: req.userId! },
+    select: { faceitHubMember: true },
+  })
+  if (!registrant?.faceitHubMember)
+    return res.status(403).json({ error: 'Primero uníte al HUB oficial de FACEIT para poder inscribirte.' })
+
   const existing = await prisma.tournamentRegistration.findUnique({
     where: { userId_tournamentId: { userId: req.userId!, tournamentId: req.params.id } },
   })

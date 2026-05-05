@@ -1,0 +1,1 @@
+ALTER TABLE "User" ADD COLUMN "faceitHubMember" BOOLEAN NOT NULL DEFAULT false;

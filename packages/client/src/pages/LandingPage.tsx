@@ -9,6 +9,17 @@ import { api } from '../lib/api'
 // Minimum displayed values — shown until real data exceeds them
 const STAT_FLOORS = { players: 28, mapsPlayed: 121 }
 
+function FaceitLogo({ height = 28, className }: { height?: number; className?: string }) {
+  return (
+    <img
+      src="/faceit-logo.png"
+      alt="FACEIT"
+      style={{ height, width: 'auto', display: 'inline-block' }}
+      className={`dark:brightness-0 dark:invert ${className ?? ''}`}
+    />
+  )
+}
+
 function formatStat(n: number): string {
   if (n >= 1000) return n.toLocaleString('es-AR') + '+'
   return String(n)
@@ -194,12 +205,51 @@ export function LandingPage() {
           </div>
 
           {/* Trust signals */}
-          <div className="flex flex-wrap gap-x-5 gap-y-2 justify-center text-[11px] text-gray-400 dark:text-slate-600">
-            <span>{t.hero.trust_1}</span>
+          <div className="flex flex-wrap gap-x-5 gap-y-2 justify-center items-center text-[11px] text-gray-400 dark:text-slate-600">
+            <FaceitLogo height={16} />
             <span className="text-gray-300 dark:text-slate-700">·</span>
             <span>{t.hero.trust_2}</span>
             <span className="text-gray-300 dark:text-slate-700">·</span>
             <span>{t.hero.trust_3}</span>
+          </div>
+        </div>
+      </section>
+
+      {/* ── FACEIT INTEGRATION STRIP ── */}
+      <section className="py-10 border-t border-gray-200 dark:border-slate-800/60">
+        <div
+          className="rounded-2xl border border-[#FF5500]/25 dark:border-[#FF5500]/20 overflow-hidden"
+          style={{ background: 'linear-gradient(135deg, rgba(255,85,0,0.04) 0%, transparent 60%)' }}
+        >
+          <div className="flex flex-col md:flex-row items-center gap-6 px-6 py-6 md:px-10 md:py-8">
+            {/* Logo + headline */}
+            <div className="flex flex-col items-center md:items-start gap-3 md:min-w-[200px]">
+              <FaceitLogo height={40} />
+              <p className="text-[11px] uppercase tracking-[0.2em] text-gray-400 dark:text-slate-500 font-semibold">
+                Plataforma oficial integrada
+              </p>
+            </div>
+
+            {/* Divider — vertical on md+ */}
+            <div className="hidden md:block w-px self-stretch bg-[#FF5500]/15" />
+            <div className="md:hidden w-full h-px bg-[#FF5500]/15" />
+
+            {/* Features grid */}
+            <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-4">
+              {[
+                { icon: '🔗', title: 'Jugadores verificados', desc: 'Solo cuentas FACEIT reales. ELO, nivel y stats sincronizados.' },
+                { icon: '⚡', title: 'Resultados automáticos', desc: 'El marcador se importa directo de tu sala de FACEIT. Sin reportes manuales.' },
+                { icon: '🎯', title: 'Rangos reales', desc: 'Matchmaking por nivel FACEIT. Partidas justas, siempre.' },
+              ].map(f => (
+                <div key={f.title} className="flex items-start gap-3">
+                  <span className="text-xl shrink-0 mt-0.5">{f.icon}</span>
+                  <div>
+                    <p className="text-sm font-bold text-gray-800 dark:text-slate-100 leading-snug">{f.title}</p>
+                    <p className="text-xs text-gray-500 dark:text-slate-400 mt-0.5 leading-snug">{f.desc}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </section>
@@ -287,10 +337,9 @@ export function LandingPage() {
         </div>
 
         {/* FACEIT integration callout */}
-        <div className="flex items-center justify-center gap-3 mb-8 px-4 py-3 rounded-xl border border-brand-500/30 bg-brand-500/5 dark:bg-brand-500/8">
-          <span className="w-2 h-2 rounded-full bg-brand-400 animate-pulse shrink-0 inline-block" />
-          <span className="text-sm font-semibold text-brand-700 dark:text-brand-300">{t.prizes.no_commission}</span>
-          <span className="w-2 h-2 rounded-full bg-brand-400 animate-pulse shrink-0 inline-block" />
+        <div className="flex items-center justify-center gap-4 mb-8 px-4 py-3 rounded-xl border border-[#FF5500]/30 bg-[#FF5500]/5">
+          <FaceitLogo height={20} />
+          <span className="text-sm font-semibold text-gray-700 dark:text-slate-200">{t.prizes.no_commission}</span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
@@ -440,9 +489,12 @@ export function LandingPage() {
       {/* ── REQUISITOS ── */}
       <section className="py-10 border-t border-gray-200 dark:border-slate-800/60">
         <div className="card dark:border-slate-700 dark:bg-slate-800/40">
-          <h3 className="font-semibold text-gray-700 dark:text-slate-200 mb-4 text-sm uppercase tracking-wide">
-            {t.req.title}
-          </h3>
+          <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
+            <h3 className="font-semibold text-gray-700 dark:text-slate-200 text-sm uppercase tracking-wide">
+              {t.req.title}
+            </h3>
+            <FaceitLogo height={18} />
+          </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
             {[t.req.r1, t.req.r2, t.req.r3].map(req => (
               <div key={req} className="flex items-start gap-2.5">

@@ -40,6 +40,7 @@ export interface UserProfile {
   secondaryRole: PlayerRole | null
   tradeUrl: string | null
   matchmakingBannedUntil: string | null
+  faceitHubMember: boolean
   createdAt: string
   medals: Medal[]
 }
