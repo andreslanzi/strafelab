@@ -37,6 +37,8 @@ export function TournamentDetailPage() {
 
   // Alert modal (check-in removed notification)
   const [alertModal, setAlertModal] = useState<{ open: boolean; message: string }>({ open: false, message: '' })
+  const [showRegistrantsModal, setShowRegistrantsModal] = useState(false)
+  const [showPremadeRegModal, setShowPremadeRegModal] = useState(false)
 
   // Live clock so check-in window opens/closes automatically without requiring a page reload
   const [now, setNow] = useState(() => new Date())
@@ -64,6 +66,7 @@ export function TournamentDetailPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tournament', id] })
       queryClient.invalidateQueries({ queryKey: ['me'] })
+      setShowPremadeRegModal(false)
     },
   })
 
@@ -166,7 +169,7 @@ export function TournamentDetailPage() {
   const bracketLabel = BRACKET_LABELS[tournament.type] ?? tournament.type
 
   return (
-    <div className="space-y-6 max-w-3xl">
+    <div className="space-y-6 max-w-5xl">
       {/* Banner image */}
       {tournament.bannerImageUrl && (
         <div className="rounded-xl overflow-hidden border border-slate-700/60">
@@ -226,434 +229,465 @@ export function TournamentDetailPage() {
         </div>
       )}
 
-      {/* Registration — pinned near the top so users can always see / act on it */}
+      {/* Registration CTA — bare, no card wrapper */}
       {canRegister && user && (
-        <div className="card space-y-3">
+        <div className="flex items-center gap-4 flex-wrap">
           {isRegistered ? (
-            <div className="flex items-center justify-between">
-              <div>
-                {isWaitlisted ? (
-                  <p className="text-yellow-400 text-sm">Estás en lista de espera</p>
-                ) : (
-                  <>
-                    <p className="text-green-400 text-sm">Inscripto ✓</p>
-                    {isPremade && tournament.myRegistration?.faceitTeamName && (
-                      <p className="text-slate-400 text-xs mt-0.5">
-                        Equipo: {tournament.myRegistration.faceitTeamName}
-                      </p>
-                    )}
-                  </>
+            <>
+              <span className="text-sm font-medium flex items-center gap-2">
+                {isWaitlisted
+                  ? <span className="text-yellow-400">⏳ En lista de espera</span>
+                  : <span className="text-green-400">✓ Inscripto</span>}
+                {isPremade && tournament.myRegistration?.faceitTeamName && (
+                  <span className="text-slate-500 text-xs">— {tournament.myRegistration.faceitTeamName}</span>
                 )}
-              </div>
-              <div className="flex flex-col items-end gap-1">
-                <button
-                  onClick={() => unregisterMutation.mutate()}
-                  disabled={unregisterMutation.isPending}
-                  className="btn-secondary text-sm"
-                >
-                  {unregisterMutation.isPending ? '...' : 'Desinscribirse'}
-                </button>
-                {unregisterMutation.isError && (
-                  <p className="text-xs text-red-400 text-right max-w-[220px]">
-                    {(unregisterMutation.error as any)?.response?.data?.error ?? 'No se pudo desinscribir. Intentá de nuevo.'}
-                  </p>
-                )}
-              </div>
-            </div>
-          ) : isPremade ? (
-            <PremadeRegistration
-              isFull={isFull}
-              faceitTeams={faceitTeams}
-              loadingTeams={loadingTeams}
-              selectedTeamId={selectedTeamId}
-              onSelectTeam={(id, name, avatar) => { setSelectedTeamId(id); setSelectedTeamName(name); setSelectedTeamAvatar(avatar) }}
-              onRegister={() => registerMutation.mutate()}
-              isPending={registerMutation.isPending}
-              error={registerMutation.isError ? (registerMutation.error as any)?.response?.data?.error : null}
-            />
-          ) : (
-            <div className="space-y-2">
-              {isPaid && (
-                <div className="flex items-start gap-2 px-3 py-2 rounded-lg bg-yellow-500/10 border border-yellow-500/30 text-xs text-yellow-300">
-                  <FaCoins className="w-3.5 h-3.5 shrink-0 mt-0.5 text-yellow-400" />
-                  <span>
-                    Este torneo tiene un fee de entrada de <strong>{tournament.entryFee.toLocaleString()} coins</strong>.
-                    Podés desinscribirte y recuperar tu fee mientras el torneo esté en inscripción abierta.
-                  </span>
-                </div>
-              )}
-              <div className="flex items-center justify-between gap-3">
-                <p className="text-slate-300 text-sm">
-                  {isFull && isPaid
-                    ? 'Torneo completo — sin cupos disponibles'
-                    : isFull
-                      ? 'Torneo lleno — podés anotarte a la lista de espera'
-                      : tournament.maxPlayers === null
-                        ? 'Inscripciones abiertas — sin límite de cupos'
-                        : `${tournament.maxPlayers - tournament.confirmedCount} lugar(es) disponible(s)`}
+              </span>
+              <button
+                onClick={() => unregisterMutation.mutate()}
+                disabled={unregisterMutation.isPending}
+                className="text-sm px-4 py-2 rounded-lg border border-amber-500/40 text-amber-400 hover:bg-amber-900/20 transition-colors disabled:opacity-50"
+              >
+                {unregisterMutation.isPending ? '...' : 'Desinscribirse'}
+              </button>
+              {unregisterMutation.isError && (
+                <p className="text-xs text-red-400">
+                  {(unregisterMutation.error as any)?.response?.data?.error ?? 'No se pudo desinscribir. Intentá de nuevo.'}
                 </p>
-                <button
-                  onClick={() => registerMutation.mutate()}
-                  disabled={registerMutation.isPending || (isFull && isPaid)}
-                  className="btn-primary text-sm shrink-0"
-                >
-                  {registerMutation.isPending
-                    ? '...'
-                    : isFull
-                      ? (isPaid ? 'Sin cupos' : 'Anotarme a espera')
-                      : isPaid
-                        ? `Inscribirme · ${tournament.entryFee.toLocaleString()} 🪙`
-                        : 'Inscribirme'}
-                </button>
-              </div>
+              )}
+            </>
+          ) : isPremade ? (
+            <button onClick={() => setShowPremadeRegModal(true)} className="btn-primary text-sm">
+              Inscribir equipo →
+            </button>
+          ) : (
+            <>
+              <span className="text-sm text-slate-400">
+                {isFull && isPaid
+                  ? 'Sin cupos disponibles'
+                  : isFull
+                    ? 'Podés anotarte a la lista de espera'
+                    : tournament.maxPlayers === null
+                      ? 'Inscripciones abiertas'
+                      : `${tournament.maxPlayers - tournament.confirmedCount} lugar(es) disponible(s)`}
+              </span>
+              <button
+                onClick={() => registerMutation.mutate()}
+                disabled={registerMutation.isPending || (isFull && isPaid)}
+                className="btn-primary text-sm shrink-0 disabled:opacity-50"
+              >
+                {registerMutation.isPending
+                  ? '...'
+                  : isFull
+                    ? (isPaid ? 'Sin cupos' : 'Anotarme a espera')
+                    : isPaid
+                      ? `Inscribirme · ${tournament.entryFee.toLocaleString()} 🪙`
+                      : 'Inscribirme'}
+              </button>
+              {isPaid && !isFull && (
+                <span className="text-xs text-yellow-500 flex items-center gap-1">
+                  <FaCoins className="w-3 h-3" /> Fee reembolsable mientras las inscripciones estén abiertas
+                </span>
+              )}
               {registerMutation.isError && (
-                <p className="text-xs text-red-400 flex items-center gap-1">
+                <p className="text-xs text-red-400 w-full">
                   ⚠ {(registerMutation.error as any)?.response?.data?.error ?? 'Error al inscribirse. Intentá de nuevo.'}
                 </p>
               )}
-            </div>
+            </>
           )}
         </div>
       )}
 
       {!user && canRegister && (
-        <div className="card text-center">
-          <SteamLoginButton className="btn-primary">
-            Iniciar sesión con Steam para inscribirse
-          </SteamLoginButton>
-        </div>
+        <SteamLoginButton className="btn-primary text-sm">
+          Iniciar sesión para inscribirse
+        </SteamLoginButton>
       )}
 
-      {/* Stats Grid */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <div className="card text-center">
-          <div className="text-xl font-bold text-brand-400">
-            {tournament.maxPlayers !== null
-              ? isPremade
-                ? `${tournament.confirmedCount}/${tournament.maxPlayers} eq.`
-                : `${tournament.confirmedCount}/${tournament.maxPlayers}`
-              : `${tournament.confirmedCount}`}
-          </div>
-          <div className="text-xs text-slate-500 mt-0.5">{isPremade ? 'Equipos' : 'Inscriptos'}</div>
-        </div>
-        <div className="card text-center">
-          <div className="text-xl font-bold text-brand-400">{tournament.waitlistedCount || '—'}</div>
-          <div className="text-xs text-slate-500 mt-0.5">Lista espera</div>
-        </div>
-        {tournament.entryFee > 0 ? (
-          <>
-            <div className="card text-center col-span-2 md:col-span-1">
-              <div className="text-xl font-bold text-yellow-400 flex items-center justify-center gap-1.5">
-                {tournament.entryFee.toLocaleString()} <FaCoins className="w-4 h-4 shrink-0" />
+      {/* Two-column layout: main content | description + rules */}
+      <div className="grid grid-cols-1 lg:grid-cols-[1fr_300px] gap-6 items-start">
+
+        {/* ── Left: stats + event cards ── */}
+        <div className="space-y-5">
+
+          {/* Stats Grid */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <button
+              type="button"
+              onClick={() => tournament.registrations?.length > 0 && setShowRegistrantsModal(true)}
+              className={`card text-center w-full group transition-all duration-150 ${
+                tournament.registrations?.length > 0
+                  ? 'cursor-pointer hover:border-brand-500/50 hover:bg-brand-500/5'
+                  : 'cursor-default'
+              }`}
+            >
+              <div className="text-xl font-bold text-brand-400">
+                {tournament.maxPlayers !== null
+                  ? isPremade
+                    ? `${tournament.confirmedCount}/${tournament.maxPlayers} eq.`
+                    : `${tournament.confirmedCount}/${tournament.maxPlayers}`
+                  : `${tournament.confirmedCount}`}
               </div>
-              <div className="text-xs text-slate-500 mt-0.5">Fee de entrada</div>
-            </div>
-            <div className="card text-center col-span-2 md:col-span-1 border-brand-500/30 bg-brand-500/5">
-              <div className="text-xl font-bold text-brand-300 flex items-center justify-center gap-1.5">
-                {tournament.prizePool.toLocaleString()} <FaCoins className="w-4 h-4 text-yellow-400 shrink-0" />
-              </div>
-              <div className="text-xs text-slate-500 mt-0.5">Prize pool acumulado</div>
-            </div>
-          </>
-        ) : (
-          <>
+              <div className="text-xs text-slate-500 mt-0.5">{isPremade ? 'Equipos' : 'Inscriptos'}</div>
+              {tournament.registrations?.length > 0 && (
+                <div className="text-[10px] text-brand-400 opacity-0 group-hover:opacity-100 transition-opacity mt-1">Ver lista →</div>
+              )}
+            </button>
             <div className="card text-center">
-              <div className="text-xl font-bold text-brand-400 flex items-center justify-center gap-1.5">
-                {tournament.coinsWinner.toLocaleString()} <FaCoins className="w-4 h-4 text-yellow-400 shrink-0" />
-              </div>
-              <div className="text-xs text-slate-500 mt-0.5">Premio 1°</div>
+              <div className="text-xl font-bold text-brand-400">{tournament.waitlistedCount || '—'}</div>
+              <div className="text-xs text-slate-500 mt-0.5">Lista espera</div>
             </div>
-            <div className="card text-center">
-              <div className="text-xl font-bold text-brand-400 flex items-center justify-center gap-1.5">
-                {tournament.coinsRunnerUp.toLocaleString()} <FaCoins className="w-4 h-4 text-yellow-400 shrink-0" />
-              </div>
-              <div className="text-xs text-slate-500 mt-0.5">Premio 2°</div>
-            </div>
-          </>
-        )}
-      </div>
-
-      {/* Prize pool breakdown (paid tournaments) */}
-      {tournament.entryFee > 0 && (
-        <div className="card space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="font-semibold text-slate-200 flex items-center gap-2">
-              <FaCoins className="w-4 h-4 text-yellow-400" /> Prize Pool
-            </h2>
-            <span className="text-lg font-bold text-yellow-400">
-              {tournament.prizePool.toLocaleString()} coins
-            </span>
-          </div>
-          <p className="text-xs text-slate-500">
-            El prize pool crece con cada jugador inscripto ({tournament.entryFee.toLocaleString()} coins de fee × jugadores).
-            Se distribuye al finalizar el torneo.
-          </p>
-          <div className="grid grid-cols-3 gap-2 text-center">
-            {[
-              { label: '🏆 Campeón', pct: tournament.championPct, color: 'text-yellow-400' },
-              { label: '🥈 Subcampeón', pct: tournament.runnerUpPct, color: 'text-slate-300' },
-              { label: '🎯 Organizador', pct: tournament.creatorPct, color: 'text-brand-400' },
-            ].map(row => (
-              <div key={row.label} className="bg-slate-800/60 rounded-lg px-2 py-2.5 space-y-1">
-                <p className="text-xs text-slate-400">{row.label}</p>
-                <p className={`text-base font-bold ${row.color}`}>{row.pct}%</p>
-                <p className="text-xs text-slate-500">
-                  ~{Math.floor(tournament.prizePool * row.pct / 100).toLocaleString()} <FaCoins className="inline w-2.5 h-2.5 text-yellow-500" />
-                </p>
-              </div>
-            ))}
-          </div>
-          <p className="text-xs text-slate-600 text-center">La plataforma retiene el 10% restante.</p>
-        </div>
-      )}
-
-      {/* Format — visible early so players know what to expect */}
-      <div className="card space-y-3">
-        <h2 className="font-semibold text-slate-200">Formato</h2>
-        <div className="space-y-2 text-sm text-slate-400">
-          {tournament.formatGroupStage && (
-            <div className="flex justify-between">
-              <span>Fase de grupos</span>
-              <span className="text-slate-200">{FORMAT_LABELS[tournament.formatGroupStage]}</span>
-            </div>
-          )}
-          {tournament.formatElimination && (
-            <div className="flex justify-between">
-              <span>Rondas eliminatorias</span>
-              <span className="text-slate-200">{FORMAT_LABELS[tournament.formatElimination]}</span>
-            </div>
-          )}
-          <div className="flex justify-between">
-            <span>Semifinales</span>
-            <span className="text-slate-200">{FORMAT_LABELS[tournament.formatSemiFinal]}</span>
-          </div>
-          <div className="flex justify-between">
-            <span>Final</span>
-            <span className="text-slate-200">{FORMAT_LABELS[tournament.formatFinal]}</span>
-          </div>
-          {(tournament.minFaceitLevel || tournament.maxFaceitLevel) && (
-            <div className="flex justify-between pt-1 border-t border-slate-700">
-              <span>Nivel FACEIT</span>
-              <span className="font-semibold text-orange-400">
-                {tournament.minFaceitLevel && tournament.maxFaceitLevel
-                  ? `Lv. ${tournament.minFaceitLevel}–${tournament.maxFaceitLevel}`
-                  : tournament.minFaceitLevel
-                  ? `Lv. ${tournament.minFaceitLevel}+`
-                  : `Lv. ≤${tournament.maxFaceitLevel}`}
-              </span>
-            </div>
-          )}
-          {tournament.registrationDeadline && (
-            <div className="flex justify-between pt-1 border-t border-slate-700">
-              <span>Cierre de inscripción</span>
-              <span className="text-slate-200">
-                {new Date(tournament.registrationDeadline).toLocaleString('es-AR', {
-                  dateStyle: 'medium', timeStyle: 'short',
-                })}
-              </span>
-            </div>
-          )}
-          {tournament.scheduledStartAt && (
-            <div className="flex justify-between pt-1 border-t border-slate-700">
-              <span>Inicio programado</span>
-              <span className="text-slate-200">
-                {new Date(tournament.scheduledStartAt).toLocaleString('es-AR', {
-                  dateStyle: 'medium', timeStyle: 'short',
-                })}
-              </span>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Trophy showcase */}
-      {tournament.trophyImageUrl && (
-        <div className="card flex items-center gap-5 border border-yellow-500/20 bg-yellow-500/5 dark:bg-yellow-500/5">
-          <img
-            src={tournament.trophyImageUrl}
-            alt="Trofeo"
-            className="w-20 h-20 object-contain shrink-0 drop-shadow-[0_0_12px_rgba(234,179,8,0.4)]"
-          />
-          <div>
-            <div className="text-sm font-semibold text-yellow-300">Trofeo del Campeón</div>
-            <div className="text-xs text-slate-400 mt-1 leading-relaxed">
-              El ganador recibirá este trofeo como medalla permanente en su perfil.
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Check-in banner */}
-      {tournament.checkInOpenAt && tournament.scheduledStartAt && (
-        <div className={`card space-y-3 border ${
-          isCheckInWindowOpen ? 'border-yellow-600/50 bg-yellow-900/10' : 'border-slate-700/50'
-        }`}>
-          <div className="flex items-center justify-between flex-wrap gap-2">
-            <div>
-              <h2 className="font-semibold text-slate-200 flex items-center gap-2">
-                Check-in
-                {isCheckInWindowOpen && <span className="text-xs px-2 py-0.5 rounded-full bg-yellow-500/20 text-yellow-400 border border-yellow-600/30 animate-pulse">Abierto</span>}
-                {isCheckInUpcoming && <span className="text-xs px-2 py-0.5 rounded-full bg-slate-700 text-slate-400">Próximamente</span>}
-                {!isCheckInWindowOpen && !isCheckInUpcoming && <span className="text-xs px-2 py-0.5 rounded-full bg-slate-700 text-slate-500">Cerrado</span>}
-              </h2>
-              <div className="text-xs text-slate-400 mt-1 space-y-0.5">
-                <p>Abre: <span className="text-slate-300">{new Date(tournament.checkInOpenAt).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })}</span></p>
-                <p>Cierra: <span className="text-slate-300">{new Date(new Date(tournament.scheduledStartAt).getTime() - 15 * 60 * 1000).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })}</span></p>
-              </div>
-            </div>
-
-            {/* Player check-in button */}
-            {isConfirmed && isCheckInWindowOpen && (
-              alreadyCheckedIn ? (
-                <div className="flex items-center gap-2 text-green-400 text-sm font-semibold">
-                  <span className="w-2 h-2 rounded-full bg-green-400 inline-block" /> Check-in realizado
+            {tournament.entryFee > 0 ? (
+              <>
+                <div className="card text-center col-span-2 md:col-span-1">
+                  <div className="text-xl font-bold text-yellow-400 flex items-center justify-center gap-1.5">
+                    {tournament.entryFee.toLocaleString()} <FaCoins className="w-4 h-4 shrink-0" />
+                  </div>
+                  <div className="text-xs text-slate-500 mt-0.5">Fee de entrada</div>
                 </div>
-              ) : (
-                <button
-                  onClick={() => checkInMutation.mutate()}
-                  disabled={checkInMutation.isPending}
-                  className="px-5 py-2 rounded-lg text-sm font-bold uppercase tracking-wide bg-green-600 hover:bg-green-500 text-white transition-colors disabled:opacity-50"
-                >
-                  {checkInMutation.isPending ? 'Confirmando...' : 'Check-in ✓'}
-                </button>
-              )
-            )}
-            {isConfirmed && isCheckInUpcoming && !alreadyCheckedIn && (
-              <p className="text-xs text-slate-500">El check-in abre en {(() => {
-                const totalMin = Math.ceil((checkInOpenAt!.getTime() - now.getTime()) / 60000)
-                if (totalMin <= 120) return `${totalMin} min.`
-                const d = Math.floor(totalMin / 1440)
-                const h = Math.floor((totalMin % 1440) / 60)
-                const m = totalMin % 60
-                return [d > 0 && `${d}d`, `${String(h).padStart(2,'0')}h`, `${String(m).padStart(2,'0')}m`].filter(Boolean).join(' ')
-              })()}</p>
+                <div className="card text-center col-span-2 md:col-span-1 border-brand-500/30 bg-brand-500/5">
+                  <div className="text-xl font-bold text-brand-300 flex items-center justify-center gap-1.5">
+                    {tournament.prizePool.toLocaleString()} <FaCoins className="w-4 h-4 text-yellow-400 shrink-0" />
+                  </div>
+                  <div className="text-xs text-slate-500 mt-0.5">Prize pool acumulado</div>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="card text-center">
+                  <div className="text-xl font-bold text-brand-400 flex items-center justify-center gap-1.5">
+                    {tournament.coinsWinner.toLocaleString()} <FaCoins className="w-4 h-4 text-yellow-400 shrink-0" />
+                  </div>
+                  <div className="text-xs text-slate-500 mt-0.5">Premio 1°</div>
+                </div>
+                <div className="card text-center">
+                  <div className="text-xl font-bold text-brand-400 flex items-center justify-center gap-1.5">
+                    {tournament.coinsRunnerUp.toLocaleString()} <FaCoins className="w-4 h-4 text-yellow-400 shrink-0" />
+                  </div>
+                  <div className="text-xs text-slate-500 mt-0.5">Premio 2°</div>
+                </div>
+              </>
             )}
           </div>
 
-          {/* Warning for players who haven't checked in and window is open */}
-          {isConfirmed && isCheckInWindowOpen && !alreadyCheckedIn && (
-            <p className="text-xs text-yellow-400 border-t border-yellow-700/30 pt-2">
-              Si no confirmás tu asistencia antes de las{' '}
-              <strong>{new Date(tournament.scheduledStartAt).toLocaleTimeString('es-AR', { timeStyle: 'short' })}</strong>,
-              serás removido automáticamente del torneo.
-            </p>
+          {/* Prize pool breakdown (paid tournaments) */}
+          {tournament.entryFee > 0 && (
+            <div className="card space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="font-semibold text-slate-200 flex items-center gap-2">
+                  <FaCoins className="w-4 h-4 text-yellow-400" /> Prize Pool
+                </h2>
+                <span className="text-lg font-bold text-yellow-400">
+                  {tournament.prizePool.toLocaleString()} coins
+                </span>
+              </div>
+              <p className="text-xs text-slate-500">
+                El prize pool crece con cada jugador inscripto ({tournament.entryFee.toLocaleString()} coins de fee × jugadores).
+                Se distribuye al finalizar el torneo.
+              </p>
+              <div className="grid grid-cols-3 gap-2 text-center">
+                {[
+                  { label: '🏆 Campeón', pct: tournament.championPct, color: 'text-yellow-400' },
+                  { label: '🥈 Subcampeón', pct: tournament.runnerUpPct, color: 'text-slate-300' },
+                  { label: '🎯 Organizador', pct: tournament.creatorPct, color: 'text-brand-400' },
+                ].map(row => (
+                  <div key={row.label} className="bg-slate-800/60 rounded-lg px-2 py-2.5 space-y-1">
+                    <p className="text-xs text-slate-400">{row.label}</p>
+                    <p className={`text-base font-bold ${row.color}`}>{row.pct}%</p>
+                    <p className="text-xs text-slate-500">
+                      ~{Math.floor(tournament.prizePool * row.pct / 100).toLocaleString()} <FaCoins className="inline w-2.5 h-2.5 text-yellow-500" />
+                    </p>
+                  </div>
+                ))}
+              </div>
+              <p className="text-xs text-slate-600 text-center">La plataforma retiene el 10% restante.</p>
+            </div>
           )}
 
-          {/* Admin/organizer: check-in status panel */}
-          {canManage && checkInStatus && (
-            <div className="border-t border-slate-700/50 pt-3 space-y-2">
-              <div className="flex items-center gap-3 text-xs flex-wrap">
-                <span className="text-green-400 font-semibold">{checkInStatus.checkedInCount} confirmados</span>
-                <span className="text-red-400 font-semibold">{checkInStatus.pendingCount} sin check-in</span>
-                <button onClick={() => refetchCheckIn()} className="text-slate-500 hover:text-slate-300 text-[10px] underline">Actualizar</button>
-                {checkInStatus.pendingCount > 0 && (
-                  <button
-                    onClick={() => bulkCheckInMutation.mutate()}
-                    disabled={bulkCheckInMutation.isPending}
-                    className="ml-auto flex items-center gap-1 px-2.5 py-1 rounded-md bg-yellow-900/40 border border-yellow-700/50 text-yellow-300 hover:bg-yellow-900/60 transition-colors disabled:opacity-50 text-[10px] font-semibold"
-                    title="Testing: marcar todos como checked-in"
-                  >
-                    🧪 {bulkCheckInMutation.isPending ? 'Forzando...' : `Forzar check-in (${checkInStatus.pendingCount})`}
-                  </button>
+          {/* Format */}
+          <div className="card space-y-3">
+            <h2 className="font-semibold text-slate-200">Formato</h2>
+            <div className="space-y-2 text-sm text-slate-400">
+              {tournament.formatGroupStage && (
+                <div className="flex justify-between">
+                  <span>Fase de grupos</span>
+                  <span className="text-slate-200">{FORMAT_LABELS[tournament.formatGroupStage]}</span>
+                </div>
+              )}
+              {tournament.formatElimination && (
+                <div className="flex justify-between">
+                  <span>Rondas eliminatorias</span>
+                  <span className="text-slate-200">{FORMAT_LABELS[tournament.formatElimination]}</span>
+                </div>
+              )}
+              <div className="flex justify-between">
+                <span>Semifinales</span>
+                <span className="text-slate-200">{FORMAT_LABELS[tournament.formatSemiFinal]}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Final</span>
+                <span className="text-slate-200">{FORMAT_LABELS[tournament.formatFinal]}</span>
+              </div>
+              {(tournament.minFaceitLevel || tournament.maxFaceitLevel) && (
+                <div className="flex justify-between pt-1 border-t border-slate-700">
+                  <span>Nivel FACEIT</span>
+                  <span className="font-semibold text-orange-400">
+                    {tournament.minFaceitLevel && tournament.maxFaceitLevel
+                      ? `Lv. ${tournament.minFaceitLevel}–${tournament.maxFaceitLevel}`
+                      : tournament.minFaceitLevel
+                      ? `Lv. ${tournament.minFaceitLevel}+`
+                      : `Lv. ≤${tournament.maxFaceitLevel}`}
+                  </span>
+                </div>
+              )}
+              {tournament.registrationDeadline && (
+                <div className="flex justify-between pt-1 border-t border-slate-700">
+                  <span>Cierre de inscripción</span>
+                  <span className="text-slate-200">
+                    {new Date(tournament.registrationDeadline).toLocaleString('es-AR', {
+                      dateStyle: 'medium', timeStyle: 'short',
+                    })}
+                  </span>
+                </div>
+              )}
+              {tournament.scheduledStartAt && (
+                <div className="flex justify-between pt-1 border-t border-slate-700">
+                  <span>Inicio programado</span>
+                  <span className="text-slate-200">
+                    {new Date(tournament.scheduledStartAt).toLocaleString('es-AR', {
+                      dateStyle: 'medium', timeStyle: 'short',
+                    })}
+                  </span>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Trophy showcase */}
+          {tournament.trophyImageUrl && (
+            <div className="card flex items-center gap-5 border border-yellow-500/20 bg-yellow-500/5 dark:bg-yellow-500/5">
+              <img
+                src={tournament.trophyImageUrl}
+                alt="Trofeo"
+                className="w-20 h-20 object-contain shrink-0 drop-shadow-[0_0_12px_rgba(234,179,8,0.4)]"
+              />
+              <div>
+                <div className="text-sm font-semibold text-yellow-300">Trofeo del Campeón</div>
+                <div className="text-xs text-slate-400 mt-1 leading-relaxed">
+                  El ganador recibirá este trofeo como medalla permanente en su perfil.
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Check-in banner */}
+          {tournament.checkInOpenAt && tournament.scheduledStartAt && (
+            <div className={`card space-y-3 border ${
+              isCheckInWindowOpen ? 'border-yellow-600/50 bg-yellow-900/10' : 'border-slate-700/50'
+            }`}>
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <div>
+                  <h2 className="font-semibold text-slate-200 flex items-center gap-2">
+                    Check-in
+                    {isCheckInWindowOpen && <span className="text-xs px-2 py-0.5 rounded-full bg-yellow-500/20 text-yellow-400 border border-yellow-600/30 animate-pulse">Abierto</span>}
+                    {isCheckInUpcoming && <span className="text-xs px-2 py-0.5 rounded-full bg-slate-700 text-slate-400">Próximamente</span>}
+                    {!isCheckInWindowOpen && !isCheckInUpcoming && <span className="text-xs px-2 py-0.5 rounded-full bg-slate-700 text-slate-500">Cerrado</span>}
+                  </h2>
+                  <div className="text-xs text-slate-400 mt-1 space-y-0.5">
+                    <p>Abre: <span className="text-slate-300">{new Date(tournament.checkInOpenAt).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })}</span></p>
+                    <p>Cierra: <span className="text-slate-300">{new Date(new Date(tournament.scheduledStartAt).getTime() - 15 * 60 * 1000).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })}</span></p>
+                  </div>
+                </div>
+                {isConfirmed && isCheckInWindowOpen && (
+                  alreadyCheckedIn ? (
+                    <div className="flex items-center gap-2 text-green-400 text-sm font-semibold">
+                      <span className="w-2 h-2 rounded-full bg-green-400 inline-block" /> Check-in realizado
+                    </div>
+                  ) : (
+                    <button
+                      onClick={() => checkInMutation.mutate()}
+                      disabled={checkInMutation.isPending}
+                      className="px-5 py-2 rounded-lg text-sm font-bold uppercase tracking-wide bg-green-600 hover:bg-green-500 text-white transition-colors disabled:opacity-50"
+                    >
+                      {checkInMutation.isPending ? 'Confirmando...' : 'Check-in ✓'}
+                    </button>
+                  )
                 )}
-                {bulkCheckInMutation.isSuccess && (
-                  <span className="text-[10px] text-green-400">✓ {(bulkCheckInMutation.data as any)?.data?.updated ?? ''} check-ins forzados</span>
+                {isConfirmed && isCheckInUpcoming && !alreadyCheckedIn && (
+                  <p className="text-xs text-slate-500">El check-in abre en {(() => {
+                    const totalMin = Math.ceil((checkInOpenAt!.getTime() - now.getTime()) / 60000)
+                    if (totalMin <= 120) return `${totalMin} min.`
+                    const d = Math.floor(totalMin / 1440)
+                    const h = Math.floor((totalMin % 1440) / 60)
+                    const m = totalMin % 60
+                    return [d > 0 && `${d}d`, `${String(h).padStart(2,'0')}h`, `${String(m).padStart(2,'0')}m`].filter(Boolean).join(' ')
+                  })()}</p>
                 )}
               </div>
-              {checkInStatus.pending.length > 0 && (
-                <div className="space-y-1">
-                  <p className="text-[10px] text-slate-500 uppercase tracking-wider">Sin check-in:</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {checkInStatus.pending.map((r: any) => (
-                      <UserPopover key={r.id} steamId={r.user.steamId} steamUsername={r.user.steamUsername} steamAvatar={r.user.steamAvatar}>
-                        <div className="flex items-center gap-1 text-xs bg-red-900/20 border border-red-800/30 rounded px-2 py-0.5 hover:border-red-700/50 transition-colors">
-                          {r.user.steamAvatar && <img src={r.user.steamAvatar} className="w-4 h-4 rounded-full" alt="" />}
-                          <span className="text-red-300">{r.user.steamUsername}</span>
+              {isConfirmed && isCheckInWindowOpen && !alreadyCheckedIn && (
+                <p className="text-xs text-yellow-400 border-t border-yellow-700/30 pt-2">
+                  Si no confirmás tu asistencia antes de las{' '}
+                  <strong>{new Date(tournament.scheduledStartAt).toLocaleTimeString('es-AR', { timeStyle: 'short' })}</strong>,
+                  serás removido automáticamente del torneo.
+                </p>
+              )}
+              {canManage && checkInStatus && (
+                <div className="border-t border-slate-700/50 pt-3 space-y-2">
+                  <div className="flex items-center gap-3 text-xs flex-wrap">
+                    <span className="text-green-400 font-semibold">{checkInStatus.checkedInCount} confirmados</span>
+                    <span className="text-red-400 font-semibold">{checkInStatus.pendingCount} sin check-in</span>
+                    <button onClick={() => refetchCheckIn()} className="text-slate-500 hover:text-slate-300 text-[10px] underline">Actualizar</button>
+                    {checkInStatus.pendingCount > 0 && (
+                      <button
+                        onClick={() => bulkCheckInMutation.mutate()}
+                        disabled={bulkCheckInMutation.isPending}
+                        className="ml-auto flex items-center gap-1 px-2.5 py-1 rounded-md bg-yellow-900/40 border border-yellow-700/50 text-yellow-300 hover:bg-yellow-900/60 transition-colors disabled:opacity-50 text-[10px] font-semibold"
+                        title="Testing: marcar todos como checked-in"
+                      >
+                        🧪 {bulkCheckInMutation.isPending ? 'Forzando...' : `Forzar check-in (${checkInStatus.pendingCount})`}
+                      </button>
+                    )}
+                    {bulkCheckInMutation.isSuccess && (
+                      <span className="text-[10px] text-green-400">✓ {(bulkCheckInMutation.data as any)?.data?.updated ?? ''} check-ins forzados</span>
+                    )}
+                  </div>
+                  {checkInStatus.pending.length > 0 && (
+                    <div className="space-y-1">
+                      <p className="text-[10px] text-slate-500 uppercase tracking-wider">Sin check-in:</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {checkInStatus.pending.map((r: any) => (
+                          <UserPopover key={r.id} steamId={r.user.steamId} steamUsername={r.user.steamUsername} steamAvatar={r.user.steamAvatar}>
+                            <div className="flex items-center gap-1 text-xs bg-red-900/20 border border-red-800/30 rounded px-2 py-0.5 hover:border-red-700/50 transition-colors">
+                              {r.user.steamAvatar && <img src={r.user.steamAvatar} className="w-4 h-4 rounded-full" alt="" />}
+                              <span className="text-red-300">{r.user.steamUsername}</span>
+                            </div>
+                          </UserPopover>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Champion banner */}
+          {tournament.status === 'COMPLETED' && tournament.winners?.length > 0 && (
+            <div className="card overflow-hidden border-yellow-600/30 bg-gradient-to-br from-yellow-900/20 to-transparent">
+              <div className="flex items-center gap-5">
+                {tournament.trophyImageUrl && (
+                  <img src={tournament.trophyImageUrl} alt="Trofeo" className="w-24 h-24 object-contain shrink-0 drop-shadow-xl" />
+                )}
+                <div className="flex-1 min-w-0">
+                  <p className="text-xs font-semibold uppercase tracking-widest text-yellow-500/80 mb-1">Campeón</p>
+                  <div className="flex flex-wrap gap-2">
+                    {tournament.winners.map((w: any) => (
+                      <UserPopover key={w.steamUsername} steamId={w.steamId} steamUsername={w.steamUsername} steamAvatar={w.steamAvatar}>
+                        <div className="flex items-center gap-1.5 hover:opacity-80 transition-opacity">
+                          {w.steamAvatar && <img src={w.steamAvatar} className="w-6 h-6 rounded-full ring-1 ring-yellow-600/40" alt="" />}
+                          <span className="text-sm font-semibold text-yellow-300">{w.steamUsername}</span>
                         </div>
                       </UserPopover>
                     ))}
                   </div>
+                  {tournament.runnerUp?.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <span className="text-[10px] text-slate-500 uppercase tracking-wider self-center">Subcampeón</span>
+                      {tournament.runnerUp.map((u: any) => (
+                        <UserPopover key={u.steamUsername} steamId={u.steamId} steamUsername={u.steamUsername} steamAvatar={u.steamAvatar}>
+                          <div className="flex items-center gap-1 hover:opacity-80 transition-opacity">
+                            {u.steamAvatar && <img src={u.steamAvatar} className="w-4 h-4 rounded-full opacity-70" alt="" />}
+                            <span className="text-xs text-slate-400">{u.steamUsername}</span>
+                          </div>
+                        </UserPopover>
+                      ))}
+                    </div>
+                  )}
                 </div>
-              )}
+              </div>
             </div>
           )}
-        </div>
+
+        </div>{/* end left column */}
+
+        {/* ── Right column: description + rules ── */}
+        {(tournament.description || tournament.rules) && (
+          <div className="space-y-4 lg:sticky lg:top-6">
+            {tournament.description && (
+              <div className="card space-y-2">
+                <h2 className="font-semibold text-slate-200 text-sm">Descripción</h2>
+                <p className="text-sm text-slate-400 leading-relaxed whitespace-pre-wrap">{tournament.description}</p>
+              </div>
+            )}
+            {tournament.rules && (
+              <div className="card space-y-2">
+                <h2 className="font-semibold text-slate-200 text-sm">Reglas</h2>
+                <p className="text-sm text-slate-400 leading-relaxed whitespace-pre-wrap">{tournament.rules}</p>
+              </div>
+            )}
+          </div>
+        )}
+
+      </div>{/* end two-column grid */}
+
+      {/* Admin/organizer panel */}
+      {canManage && (
+        <AdminPanel tournamentId={id!} tournament={tournament} isGlobalAdmin={!!user?.isAdmin} />
       )}
 
-      {/* Champion banner — only when completed */}
-      {tournament.status === 'COMPLETED' && tournament.winners?.length > 0 && (
-        <div className="card overflow-hidden border-yellow-600/30 bg-gradient-to-br from-yellow-900/20 to-transparent">
-          <div className="flex items-center gap-5">
-            {tournament.trophyImageUrl && (
-              <img
-                src={tournament.trophyImageUrl}
-                alt="Trofeo"
-                className="w-24 h-24 object-contain shrink-0 drop-shadow-xl"
-              />
-            )}
-            <div className="flex-1 min-w-0">
-              <p className="text-xs font-semibold uppercase tracking-widest text-yellow-500/80 mb-1">Campeón</p>
-              <div className="flex flex-wrap gap-2">
-                {tournament.winners.map((w: any) => (
-                  <UserPopover key={w.steamUsername} steamId={w.steamId} steamUsername={w.steamUsername} steamAvatar={w.steamAvatar}>
-                    <div className="flex items-center gap-1.5 hover:opacity-80 transition-opacity">
-                      {w.steamAvatar && (
-                        <img src={w.steamAvatar} className="w-6 h-6 rounded-full ring-1 ring-yellow-600/40" alt="" />
-                      )}
-                      <span className="text-sm font-semibold text-yellow-300">{w.steamUsername}</span>
-                    </div>
-                  </UserPopover>
-                ))}
+      {/* Registrants modal */}
+      {showRegistrantsModal && tournament.registrations?.length > 0 && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4" onClick={() => setShowRegistrantsModal(false)}>
+          <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-2xl shadow-2xl w-full max-w-2xl max-h-[80vh] flex flex-col" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 dark:border-slate-800 shrink-0">
+              <h2 className="text-lg font-bold text-gray-900 dark:text-slate-100">
+                {isPremade ? 'Equipos inscriptos' : 'Inscriptos'} ({tournament.registrations.length})
+              </h2>
+              <button
+                onClick={() => setShowRegistrantsModal(false)}
+                className="w-8 h-8 flex items-center justify-center rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors text-xl"
+              >
+                ×
+              </button>
+            </div>
+            <div className="overflow-y-auto p-5 bracket-scroll">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {tournament.registrations.map((reg: RegistrationWithUser) =>
+                  isPremade
+                    ? <PremadeTeamCard key={reg.id} reg={reg} tournamentId={id!} isAdmin={canManage} />
+                    : <DraftPlayerCard key={reg.id} reg={reg} tournamentId={id!} isAdmin={canManage} />
+                )}
               </div>
-              {tournament.runnerUp?.length > 0 && (
-                <div className="mt-2 flex flex-wrap gap-2">
-                  <span className="text-[10px] text-slate-500 uppercase tracking-wider self-center">Subcampeón</span>
-                  {tournament.runnerUp.map((u: any) => (
-                    <UserPopover key={u.steamUsername} steamId={u.steamId} steamUsername={u.steamUsername} steamAvatar={u.steamAvatar}>
-                      <div className="flex items-center gap-1 hover:opacity-80 transition-opacity">
-                        {u.steamAvatar && (
-                          <img src={u.steamAvatar} className="w-4 h-4 rounded-full opacity-70" alt="" />
-                        )}
-                        <span className="text-xs text-slate-400">{u.steamUsername}</span>
-                      </div>
-                    </UserPopover>
-                  ))}
-                </div>
-              )}
             </div>
           </div>
         </div>
       )}
 
-      {/* Description */}
-      {tournament.description && (
-        <div className="card space-y-2">
-          <h2 className="font-semibold text-slate-200">Descripción</h2>
-          <p className="text-sm text-slate-400 leading-relaxed whitespace-pre-wrap">{tournament.description}</p>
+      {/* PREMADE register modal */}
+      {showPremadeRegModal && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4" onClick={() => setShowPremadeRegModal(false)}>
+          <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-2xl shadow-2xl w-full max-w-md p-6 space-y-4" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-bold text-gray-900 dark:text-slate-100">Inscribir equipo</h2>
+              <button
+                onClick={() => setShowPremadeRegModal(false)}
+                className="w-8 h-8 flex items-center justify-center rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors text-xl"
+              >
+                ×
+              </button>
+            </div>
+            <PremadeRegistration
+              isFull={isFull}
+              faceitTeams={faceitTeams}
+              loadingTeams={loadingTeams}
+              selectedTeamId={selectedTeamId}
+              onSelectTeam={(tid, name, avatar) => { setSelectedTeamId(tid); setSelectedTeamName(name); setSelectedTeamAvatar(avatar) }}
+              onRegister={() => registerMutation.mutate()}
+              isPending={registerMutation.isPending}
+              error={registerMutation.isError ? (registerMutation.error as any)?.response?.data?.error : null}
+            />
+          </div>
         </div>
-      )}
-
-      {/* Rules */}
-      {tournament.rules && (
-        <div className="card space-y-2">
-          <h2 className="font-semibold text-slate-200">Reglas</h2>
-          <p className="text-sm text-slate-400 leading-relaxed whitespace-pre-wrap">{tournament.rules}</p>
-        </div>
-      )}
-
-      {/* Lista de inscriptos */}
-      {tournament.registrations && tournament.registrations.length > 0 && (
-        <RegisteredPlayersList
-          registrations={tournament.registrations}
-          isPremade={isPremade}
-          tournamentId={id!}
-          isAdmin={canManage}
-        />
-      )}
-
-      {/* Admin/organizer panel */}
-      {canManage && (
-        <AdminPanel tournamentId={id!} tournament={tournament} isGlobalAdmin={!!user?.isAdmin} />
       )}
 
       {/* Alert modal — check-in removed notification */}
