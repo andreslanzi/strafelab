@@ -512,11 +512,14 @@ function InLobbyView({ lobby, userId, onLeave, isLeaving }: {
 
 // ── Lobby Card ────────────────────────────────────────────────────────────────
 
-function LobbyCard({ lobby, onJoin, isJoining, disabled }: {
+function LobbyCard({ lobby, onJoin, isJoining, disabled, onLeave, isLeaving, isMine }: {
   lobby: LobbyPublic
   onJoin: () => void
   isJoining: boolean
   disabled: boolean
+  onLeave?: () => void
+  isLeaving?: boolean
+  isMine?: boolean
 }) {
   const filledSlots = lobby.members.length
   const totalSlots = lobby.maxPlayers
@@ -645,13 +648,23 @@ function LobbyCard({ lobby, onJoin, isJoining, disabled }: {
         )}
       </div>
 
-      <button
-        onClick={onJoin}
-        disabled={isFull || disabled || isJoining}
-        className="btn-primary text-sm py-2 disabled:opacity-50 mt-auto"
-      >
-        {isJoining ? 'Uniéndote...' : isFull ? 'Lleno' : 'Unirse'}
-      </button>
+      {isMine && onLeave ? (
+        <button
+          onClick={onLeave}
+          disabled={isLeaving}
+          className="btn-secondary text-sm py-2 disabled:opacity-50 mt-auto text-red-600 dark:text-red-400 border-red-300 dark:border-red-700 hover:bg-red-50 dark:hover:bg-red-900/20"
+        >
+          {isLeaving ? 'Saliendo...' : 'Salir del lobby'}
+        </button>
+      ) : (
+        <button
+          onClick={onJoin}
+          disabled={isFull || disabled || isJoining}
+          className="btn-primary text-sm py-2 disabled:opacity-50 mt-auto"
+        >
+          {isJoining ? 'Uniéndote...' : isFull ? 'Lleno' : 'Unirse'}
+        </button>
+      )}
     </div>
   )
 }
@@ -2067,13 +2080,23 @@ export function MatchmakingPage() {
                         <FaCoins className="w-3 h-3 text-yellow-500" /> {qp.entryFee.toLocaleString()} entrada · el {qp.mode === 'SOLO_1V1' ? 'ganador' : 'equipo ganador'} se lleva{' '}
                         <span className="text-green-600 dark:text-green-400 font-semibold">{(qp.entryFee * qp.maxPlayers).toLocaleString()} coins</span>
                       </span>
-                      <button
-                        onClick={() => handleJoinLobby(qp.id)}
-                        disabled={cantJoin || joiningLobbyId === qp.id || (user.coins ?? 0) < qp.entryFee}
-                        className="btn-primary text-sm px-6 disabled:opacity-50 w-full sm:w-auto"
-                      >
-                        {joiningLobbyId === qp.id ? 'Uniéndote...' : 'Entrar →'}
-                      </button>
+                      {myLobby?.id === qp.id ? (
+                        <button
+                          onClick={() => leaveMutation.mutate(qp.id)}
+                          disabled={leaveMutation.isPending}
+                          className="btn-secondary text-sm px-6 disabled:opacity-50 w-full sm:w-auto text-red-600 dark:text-red-400 border-red-300 dark:border-red-700 hover:bg-red-50 dark:hover:bg-red-900/20"
+                        >
+                          {leaveMutation.isPending ? 'Saliendo...' : 'Salir del lobby'}
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() => handleJoinLobby(qp.id)}
+                          disabled={cantJoin || joiningLobbyId === qp.id || (user.coins ?? 0) < qp.entryFee}
+                          className="btn-primary text-sm px-6 disabled:opacity-50 w-full sm:w-auto"
+                        >
+                          {joiningLobbyId === qp.id ? 'Uniéndote...' : 'Entrar →'}
+                        </button>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -2116,6 +2139,9 @@ export function MatchmakingPage() {
                     }}
                     isJoining={joiningLobbyId === lobby.id}
                     disabled={cantJoin || (user.coins ?? 0) < lobby.entryFee}
+                    isMine={myLobby?.id === lobby.id}
+                    onLeave={() => leaveMutation.mutate(lobby.id)}
+                    isLeaving={leaveMutation.isPending && myLobby?.id === lobby.id}
                   />
                 ))}
               </div>
