@@ -474,8 +474,8 @@ async function promoteWaitlistedAfterCheckIn(): Promise<void> {
 // the user can confirm they're still active (keepalive resets joinedAt).
 // At 30 minutes the entry is deleted and the player is notified.
 
-const QUEUE_EXPIRY_MS   = 30 * 60 * 1000  // 30 min → kick
-const QUEUE_WARNING_MS  = 25 * 60 * 1000  // 25 min → warn (5 min before kick)
+const QUEUE_EXPIRY_MS   = 2 * 60 * 1000   // TEST: 2 min → kick  (prod: 30 min)
+const QUEUE_WARNING_MS  = 1 * 60 * 1000   // TEST: 1 min → warn  (prod: 25 min)
 
 async function purgeStaleQueueEntries(): Promise<void> {
   const io = getSocketServer()
