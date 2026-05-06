@@ -1483,78 +1483,85 @@ const FACEIT_CLUB_QUEUES = [
   { name: '5v5 Premade BO3',   id: 'b067d6ba-02d2-4b48-8235-8cb687262e53' },
 ]
 
-async function faceitQueueFetch(queueId: string, open?: boolean): Promise<{ ok: boolean; open: boolean | null }> {
-  const res = await fetch(`https://www.faceit.com/api/queue/v1/queue/${queueId}`, {
-    method: open !== undefined ? 'PUT' : 'GET',
-    credentials: 'include',
-    headers: open !== undefined ? { 'Content-Type': 'application/json' } : undefined,
-    body: open !== undefined ? JSON.stringify({ open }) : undefined,
-  })
-  if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText}`)
-  const data = await res.json()
-  return { ok: true, open: data?.open ?? null }
-}
-
 function FaceitQueuePanel() {
-  const [statuses, setStatuses]   = useState<Record<string, boolean | null>>({})
-  const [loading,  setLoading]    = useState<Record<string, boolean>>({})
-  const [results,  setResults]    = useState<Record<string, string>>({})
-  const [corsWarn, setCorsWarn]   = useState(false)
+  const [token,    setToken]    = useState('')
+  const [statuses, setStatuses] = useState<Record<string, boolean | null>>({})
+  const [loading,  setLoading]  = useState<Record<string, boolean>>({})
+  const [results,  setResults]  = useState<Record<string, string>>({})
 
-  // Fetch current status for all queues on mount
-  useEffect(() => {
-    FACEIT_CLUB_QUEUES.forEach(q => {
-      faceitQueueFetch(q.id)
-        .then(({ open }) => setStatuses(prev => ({ ...prev, [q.id]: open })))
-        .catch(() => setCorsWarn(true))
-    })
-  }, [])
+  const fetchStatuses = async (tok: string) => {
+    for (const q of FACEIT_CLUB_QUEUES) {
+      try {
+        const res = await api.get(`/matchmaking/admin/faceit-queue/${q.id}`, {
+          headers: { 'x-faceit-token': tok },
+        })
+        setStatuses(prev => ({ ...prev, [q.id]: res.data?.open ?? null }))
+      } catch {
+        setStatuses(prev => ({ ...prev, [q.id]: null }))
+      }
+    }
+  }
 
   const toggle = async (queueId: string, open: boolean) => {
+    if (!token.trim()) return
     setLoading(prev => ({ ...prev, [queueId]: true }))
     setResults(prev => ({ ...prev, [queueId]: '' }))
     try {
-      const { open: newState } = await faceitQueueFetch(queueId, open)
+      const res = await api.put(`/matchmaking/admin/faceit-queue/${queueId}`, { open, token: token.trim() })
+      const newState = res.data?.open ?? open
       setStatuses(prev => ({ ...prev, [queueId]: newState }))
       setResults(prev => ({ ...prev, [queueId]: open ? '✅ Abierta' : '🔒 Cerrada' }))
-      setCorsWarn(false)
     } catch (e: any) {
-      const msg = e.message ?? 'Error'
-      setResults(prev => ({ ...prev, [queueId]: `❌ ${msg}` }))
-      if (msg.toLowerCase().includes('cors') || msg.toLowerCase().includes('failed to fetch')) {
-        setCorsWarn(true)
-      }
+      const msg = e.response?.data?.error ?? e.message ?? 'Error'
+      const faceitStatus = e.response?.data?.faceitStatus
+      setResults(prev => ({
+        ...prev,
+        [queueId]: `❌ ${faceitStatus ? `${faceitStatus} — ` : ''}${msg}`,
+      }))
     } finally {
       setLoading(prev => ({ ...prev, [queueId]: false }))
     }
   }
 
+  const hasToken = token.trim().length > 0
+
   return (
     <div className="space-y-3 border-t border-gray-100 dark:border-slate-800 pt-4">
-      <div className="flex items-center justify-between">
-        <h3 className="text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wider">
-          🎯 Control de Queues FACEIT
-        </h3>
-        <span className="text-[10px] text-slate-500">
-          Requiere sesión activa en{' '}
-          <a href="https://www.faceit.com" target="_blank" rel="noopener noreferrer"
-            className="text-brand-400 hover:underline">faceit.com</a>
-          {' '}en este browser
-        </span>
+      <h3 className="text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wider">
+        🎯 Control de Queues FACEIT
+      </h3>
+
+      {/* Token input */}
+      <div className="space-y-1.5">
+        <div className="flex gap-2">
+          <input
+            type="password"
+            value={token}
+            onChange={e => setToken(e.target.value)}
+            placeholder="Bearer token de FACEIT (F12 → Network → Authorization)"
+            className="flex-1 px-3 py-1.5 text-xs font-mono rounded border border-slate-600 bg-slate-800 text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-brand-500"
+          />
+          <button
+            disabled={!hasToken}
+            onClick={() => fetchStatuses(token.trim())}
+            className="px-3 py-1.5 text-[11px] font-bold rounded border border-slate-600 text-slate-300 hover:border-brand-500 hover:text-brand-300 disabled:opacity-40 transition-colors"
+          >
+            Actualizar
+          </button>
+        </div>
+        <p className="text-[10px] text-slate-500">
+          Abrí <strong>faceit.com</strong> → F12 → Network → hacé click en Abrir/Cerrar una queue → buscá el PUT
+          a <code className="bg-slate-800 px-1 rounded">/api/queue/v1/queue/…</code> →
+          copiá el valor del header <code className="bg-slate-800 px-1 rounded">Authorization</code> (sin el "Bearer ").
+        </p>
       </div>
 
-      {corsWarn && (
-        <div className="text-[11px] text-amber-400 bg-amber-900/20 border border-amber-700/40 rounded-lg px-3 py-2">
-          ⚠ Error de CORS — FACEIT bloquea la llamada desde este dominio. Probá abriendo la consola del browser
-          (F12 → Network) para ver el detalle. Si el error es CORS, necesitamos un proxy.
-        </div>
-      )}
-
+      {/* Queue rows */}
       <div className="space-y-1.5">
         {FACEIT_CLUB_QUEUES.map(q => {
-          const isOpen  = statuses[q.id]
+          const isOpen    = statuses[q.id]
           const isLoading = loading[q.id]
-          const result  = results[q.id]
+          const result    = results[q.id]
           return (
             <div key={q.id}
               className="flex items-center justify-between gap-3 px-3 py-2 rounded-lg bg-slate-800/40 border border-slate-700/30"
@@ -1563,16 +1570,16 @@ function FaceitQueuePanel() {
               <div className="flex items-center gap-2 min-w-0">
                 <div className={`w-2 h-2 rounded-full shrink-0 transition-colors ${
                   isOpen === true  ? 'bg-green-400 shadow-[0_0_4px_#4ade80]' :
-                  isOpen === false ? 'bg-red-400'   :
-                  'bg-slate-600 animate-pulse'
+                  isOpen === false ? 'bg-red-400' :
+                  'bg-slate-600'
                 }`} />
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-slate-200 leading-tight">{q.name}</p>
-                  <p className="text-[10px] text-slate-500 font-mono truncate">{q.id}</p>
+                  <p className="text-[10px] text-slate-500 font-mono">{q.id}</p>
                 </div>
               </div>
 
-              {/* Right: result label + buttons */}
+              {/* Right: result + buttons */}
               <div className="flex items-center gap-1.5 shrink-0">
                 {result && (
                   <span className={`text-[10px] font-mono ${
@@ -1582,7 +1589,7 @@ function FaceitQueuePanel() {
                   </span>
                 )}
                 <button
-                  disabled={isLoading}
+                  disabled={isLoading || !hasToken}
                   onClick={() => toggle(q.id, true)}
                   title={`Abrir queue: ${q.name}`}
                   className="px-2.5 py-1 text-[11px] font-bold rounded border transition-colors disabled:opacity-40
@@ -1591,7 +1598,7 @@ function FaceitQueuePanel() {
                   {isLoading ? '…' : 'Abrir'}
                 </button>
                 <button
-                  disabled={isLoading}
+                  disabled={isLoading || !hasToken}
                   onClick={() => toggle(q.id, false)}
                   title={`Cerrar queue: ${q.name}`}
                   className="px-2.5 py-1 text-[11px] font-bold rounded border transition-colors disabled:opacity-40

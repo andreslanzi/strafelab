@@ -724,6 +724,54 @@ matchmakingRouter.post('/admin/force-match', requireAuth, async (req: AuthReques
   })
 })
 
+// PUT /api/matchmaking/admin/faceit-queue/:queueId — proxy open/close a FACEIT club queue
+// The browser can't call faceit.com directly due to CORS. We proxy the request server-side
+// using the admin's FACEIT Bearer token (extracted once from DevTools and sent here).
+// body: { open: boolean, token: string }
+matchmakingRouter.put('/admin/faceit-queue/:queueId', requireAuth, async (req: AuthRequest, res: Response) => {
+  if (!req.isAdmin) return res.status(403).json({ error: 'Forbidden' })
+
+  const { queueId } = req.params
+  const { open, token } = req.body as { open: boolean; token: string }
+
+  if (typeof open !== 'boolean') return res.status(400).json({ error: 'open must be boolean' })
+  if (!token?.trim()) return res.status(400).json({ error: 'token requerido' })
+
+  try {
+    const response = await axios.put(
+      `https://www.faceit.com/api/queue/v1/queue/${queueId}`,
+      { open },
+      { headers: { Authorization: `Bearer ${token.trim()}`, 'Content-Type': 'application/json' } }
+    )
+    res.json(response.data)
+  } catch (err: any) {
+    const status = err?.response?.status ?? 502
+    const message = err?.response?.data?.message ?? err?.message ?? 'FACEIT request failed'
+    res.status(status).json({ error: message, faceitStatus: status })
+  }
+})
+
+// GET /api/matchmaking/admin/faceit-queue/:queueId — get current open/closed state
+matchmakingRouter.get('/admin/faceit-queue/:queueId', requireAuth, async (req: AuthRequest, res: Response) => {
+  if (!req.isAdmin) return res.status(403).json({ error: 'Forbidden' })
+
+  const { queueId } = req.params
+  const token = req.headers['x-faceit-token'] as string | undefined
+
+  if (!token?.trim()) return res.status(400).json({ error: 'x-faceit-token header requerido' })
+
+  try {
+    const response = await axios.get(
+      `https://www.faceit.com/api/queue/v1/queue/${queueId}`,
+      { headers: { Authorization: `Bearer ${token.trim()}` } }
+    )
+    res.json(response.data)
+  } catch (err: any) {
+    const status = err?.response?.status ?? 502
+    res.status(status).json({ error: err?.response?.data?.message ?? err?.message })
+  }
+})
+
 // GET /api/matchmaking/coins/history — coin transaction history for current user
 matchmakingRouter.get('/coins/history', requireAuth, async (req: AuthRequest, res: Response) => {
   const transactions = await prisma.coinTransaction.findMany({
