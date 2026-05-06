@@ -32,6 +32,17 @@ import { resolveFromFaceitWebhookForTournament } from '../services/tournamentFac
 
 export const matchmakingRouter = Router()
 
+// ── In-memory queue reports (resets on server restart, that's fine) ───────────
+type QueueReport = {
+  id: string
+  queue: string
+  comment: string | null
+  reporter: string
+  reporterSteamId: string
+  createdAt: string
+}
+const queueReports: QueueReport[] = []
+
 // POST /api/matchmaking/lobbies/me/keepalive — reset lastSeenAt to prevent inactivity kick
 matchmakingRouter.post('/lobbies/me/keepalive', requireAuth, async (req: AuthRequest, res: Response) => {
   await lobbyKeepalive(req.userId!)
@@ -722,6 +733,74 @@ matchmakingRouter.post('/admin/force-match', requireAuth, async (req: AuthReques
     team1: team1.map(u => u.steamUsername),
     team2: team2.map(u => u.steamUsername),
   })
+})
+
+// POST /api/matchmaking/report-queue — any logged-in user reports a blocked queue
+matchmakingRouter.post('/report-queue', requireAuth, async (req: AuthRequest, res: Response) => {
+  const { queue, comment } = req.body as { queue: string; comment?: string | null }
+  if (!queue?.trim()) return res.status(400).json({ error: 'queue requerido' })
+
+  const user = await prisma.user.findUnique({
+    where: { id: req.userId },
+    select: { steamUsername: true, steamId: true },
+  })
+  if (!user) return res.status(404).json({ error: 'User not found' })
+
+  // Rate-limit: max 1 report per user per 5 minutes
+  const recent = queueReports.filter(
+    r => r.reporterSteamId === user.steamId &&
+      Date.now() - new Date(r.createdAt).getTime() < 5 * 60 * 1000
+  )
+  if (recent.length > 0) {
+    return res.status(429).json({ error: 'Ya enviaste un reporte en los últimos 5 minutos.' })
+  }
+
+  const report: QueueReport = {
+    id: crypto.randomUUID(),
+    queue: queue.trim(),
+    comment: comment?.trim() || null,
+    reporter: user.steamUsername,
+    reporterSteamId: user.steamId,
+    createdAt: new Date().toISOString(),
+  }
+  queueReports.unshift(report)
+  // Keep only last 50
+  if (queueReports.length > 50) queueReports.splice(50)
+
+  // Notify admin via Discord platform webhook
+  const webhookUrl = process.env.DISCORD_PLATFORM_WEBHOOK_URL
+  if (webhookUrl) {
+    const appUrl = process.env.APP_URL ?? 'https://strafe-lab.com'
+    axios.post(webhookUrl, {
+      embeds: [{
+        title: '🚨 Queue bloqueada reportada',
+        color: 0xFF3B3B,
+        fields: [
+          { name: 'Queue', value: report.queue, inline: true },
+          { name: 'Reportado por', value: report.reporter, inline: true },
+          ...(report.comment ? [{ name: 'Comentario', value: report.comment, inline: false }] : []),
+        ],
+        footer: { text: `Ir al panel admin → ${appUrl}/matchmaking` },
+        timestamp: report.createdAt,
+      }],
+    }).catch(() => { /* fire and forget */ })
+  }
+
+  res.json({ ok: true })
+})
+
+// GET /api/matchmaking/admin/queue-reports — list recent reports
+matchmakingRouter.get('/admin/queue-reports', requireAuth, async (req: AuthRequest, res: Response) => {
+  if (!req.isAdmin) return res.status(403).json({ error: 'Forbidden' })
+  res.json(queueReports)
+})
+
+// DELETE /api/matchmaking/admin/queue-reports/:id — dismiss a report
+matchmakingRouter.delete('/admin/queue-reports/:id', requireAuth, async (req: AuthRequest, res: Response) => {
+  if (!req.isAdmin) return res.status(403).json({ error: 'Forbidden' })
+  const idx = queueReports.findIndex(r => r.id === req.params.id)
+  if (idx !== -1) queueReports.splice(idx, 1)
+  res.json({ ok: true })
 })
 
 // Shared headers for FACEIT internal API calls

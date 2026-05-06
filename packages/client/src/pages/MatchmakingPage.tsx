@@ -1473,6 +1473,99 @@ function HistoryShortcut() {
 
 // ── Admin Test Panel ──────────────────────────────────────────────────────────
 
+// ── Report Blocked Queue ─────────────────────────────────────────────────────
+
+const REPORT_QUEUES = [
+  '1v1 Solo',
+  '5v5 Solo BO1',
+  '5v5 Premade BO1-A',
+  '5v5 Premade BO1-B',
+  '5v5 Premade BO3',
+  '5v5 Premade BO5',
+]
+
+function ReportQueueModal({ onClose }: { onClose: () => void }) {
+  const [queue,   setQueue]   = useState(REPORT_QUEUES[0])
+  const [comment, setComment] = useState('')
+  const [sent,    setSent]    = useState(false)
+
+  const mutation = useMutation({
+    mutationFn: () => api.post('/matchmaking/report-queue', { queue, comment: comment.trim() || null }),
+    onSuccess: () => setSent(true),
+  })
+
+  if (sent) {
+    return (
+      <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+        <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-2xl shadow-2xl w-full max-w-sm p-6 text-center space-y-3">
+          <p className="text-3xl">✅</p>
+          <p className="font-semibold text-gray-900 dark:text-slate-100">Reporte enviado</p>
+          <p className="text-sm text-gray-500 dark:text-slate-400">
+            El admin fue notificado. Intentá de nuevo en unos minutos.
+          </p>
+          <button onClick={onClose} className="btn-primary w-full">Cerrar</button>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4" onClick={onClose}>
+      <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-2xl shadow-2xl w-full max-w-sm p-6 space-y-4" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center justify-between">
+          <h2 className="font-bold text-gray-900 dark:text-slate-100">🚨 Reportar queue bloqueada</h2>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 dark:hover:text-slate-200 text-xl leading-none">×</button>
+        </div>
+
+        <p className="text-sm text-gray-500 dark:text-slate-400">
+          Si hay un jugador inactivo trabando la queue, reportalo y el admin puede cerrara y reabrirla para sacarlo.
+        </p>
+
+        <div className="space-y-3">
+          <div>
+            <label className="text-xs font-semibold text-gray-600 dark:text-slate-400 uppercase tracking-wide block mb-1">
+              ¿Cuál queue está bloqueada?
+            </label>
+            <select
+              value={queue}
+              onChange={e => setQueue(e.target.value)}
+              className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+            >
+              {REPORT_QUEUES.map(q => <option key={q} value={q}>{q}</option>)}
+            </select>
+          </div>
+
+          <div>
+            <label className="text-xs font-semibold text-gray-600 dark:text-slate-400 uppercase tracking-wide block mb-1">
+              Comentario <span className="text-gray-400 font-normal normal-case">(opcional)</span>
+            </label>
+            <textarea
+              value={comment}
+              onChange={e => setComment(e.target.value)}
+              maxLength={200}
+              rows={2}
+              placeholder="Ej: llevamos 10 min esperando, somos 9/10..."
+              className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-brand-500 placeholder:text-gray-400 dark:placeholder:text-slate-500"
+            />
+          </div>
+        </div>
+
+        {mutation.isError && (
+          <p className="text-xs text-red-400">{(mutation.error as any)?.response?.data?.error ?? 'Error al enviar'}</p>
+        )}
+
+        <button
+          onClick={() => mutation.mutate()}
+          disabled={mutation.isPending}
+          className="btn-primary w-full disabled:opacity-50"
+        >
+          {mutation.isPending ? 'Enviando...' : 'Enviar reporte'}
+        </button>
+      </div>
+    </div>
+  )
+}
+
 // ── FACEIT Queue Control ──────────────────────────────────────────────────────
 
 // Default queue list — real API queue IDs (not IHL IDs).
@@ -1674,6 +1767,73 @@ function FaceitQueuePanel() {
   )
 }
 
+// ── Queue Reports Panel (admin) ───────────────────────────────────────────────
+
+type QueueReport = {
+  id: string
+  queue: string
+  comment: string | null
+  reporter: string
+  reporterSteamId: string
+  createdAt: string
+}
+
+function QueueReportsPanel() {
+  const { data: reports = [], refetch } = useQuery<QueueReport[]>({
+    queryKey: ['admin-queue-reports'],
+    queryFn: () => api.get('/matchmaking/admin/queue-reports').then(r => r.data),
+    refetchInterval: 30_000,
+  })
+
+  const dismissMutation = useMutation({
+    mutationFn: (id: string) => api.delete(`/matchmaking/admin/queue-reports/${id}`),
+    onSuccess: () => refetch(),
+  })
+
+  if (reports.length === 0) return (
+    <div className="border-t border-gray-100 dark:border-slate-800 pt-4">
+      <h3 className="text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-1">
+        🚨 Reportes de Queue
+      </h3>
+      <p className="text-[11px] text-slate-500">Sin reportes recientes.</p>
+    </div>
+  )
+
+  return (
+    <div className="border-t border-gray-100 dark:border-slate-800 pt-4 space-y-2">
+      <div className="flex items-center gap-2">
+        <h3 className="text-xs font-semibold text-red-400 uppercase tracking-wider">
+          🚨 Reportes de Queue
+        </h3>
+        <span className="text-[10px] font-bold bg-red-500 text-white rounded-full px-1.5 py-0.5 leading-none">
+          {reports.length}
+        </span>
+      </div>
+      <div className="space-y-1.5">
+        {reports.map(r => (
+          <div key={r.id} className="flex items-start justify-between gap-3 px-3 py-2 rounded-lg bg-red-900/10 border border-red-800/30">
+            <div className="min-w-0 space-y-0.5">
+              <p className="text-sm font-semibold text-red-300">{r.queue}</p>
+              {r.comment && <p className="text-xs text-slate-400 italic">"{r.comment}"</p>}
+              <p className="text-[10px] text-slate-500">
+                por <span className="text-slate-300">{r.reporter}</span>
+                {' · '}{new Date(r.createdAt).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}
+              </p>
+            </div>
+            <button
+              onClick={() => dismissMutation.mutate(r.id)}
+              disabled={dismissMutation.isPending}
+              className="shrink-0 text-[10px] text-slate-500 hover:text-slate-300 transition-colors px-2 py-1 rounded border border-slate-700 hover:border-slate-500"
+            >
+              ✓ Visto
+            </button>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 function AdminTestPanel() {
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
@@ -1841,6 +2001,9 @@ function AdminTestPanel() {
             </div>
           )}
 
+          {/* Queue reports */}
+          <QueueReportsPanel />
+
           {/* Seed lobbies */}
           <SeedLobbiesPanel queryClient={queryClient} setResult={setResult} />
 
@@ -1877,6 +2040,7 @@ export function MatchmakingPage() {
   const [matchCompleted, setMatchCompleted] = useState<MatchCompletedInfo | null>(null)
   const [rivalAbandoned, setRivalAbandoned] = useState<{ matchId: string; coinsAwarded: number; abandonerName: string } | null>(null)
   const [soundMuted, setSoundMutedState] = useState(isSoundMuted)
+  const [showReportModal, setShowReportModal] = useState(false)
 
   const toggleSound = () => {
     const next = !soundMuted
@@ -2171,6 +2335,13 @@ export function MatchmakingPage() {
               : <FaVolumeHigh className="w-4 h-4" />
             }
           </button>
+          <button
+            onClick={() => setShowReportModal(true)}
+            title="Reportar queue bloqueada"
+            className="px-3 py-2 rounded-lg border border-red-300 dark:border-red-800/60 text-red-500 dark:text-red-400 bg-white dark:bg-slate-900/60 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors text-xs font-semibold flex items-center gap-1.5"
+          >
+            🚨 <span className="hidden sm:inline">Queue bloqueada</span>
+          </button>
           {!hasActiveMatch && !inLobby && (
             <button
               onClick={() => setShowCreateModal(true)}
@@ -2397,6 +2568,9 @@ export function MatchmakingPage() {
 
       {/* Admin test panel */}
       {user?.isAdmin && <AdminTestPanel />}
+
+      {/* Report modal */}
+      {showReportModal && <ReportQueueModal onClose={() => setShowReportModal(false)} />}
     </div>
   )
 }
