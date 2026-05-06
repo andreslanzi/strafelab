@@ -724,24 +724,35 @@ matchmakingRouter.post('/admin/force-match', requireAuth, async (req: AuthReques
   })
 })
 
+// Shared headers for FACEIT internal API calls
+function faceitInternalHeaders(cookieString: string) {
+  return {
+    'Cookie': cookieString,
+    'Content-Type': 'application/json',
+    'origin': 'https://www.faceit.com',
+    'referer': 'https://www.faceit.com/',
+    'faceit-referer': 'web-next',
+  }
+}
+
 // PUT /api/matchmaking/admin/faceit-queue/:queueId — proxy open/close a FACEIT club queue
-// The browser can't call faceit.com directly due to CORS. We proxy the request server-side
-// using the admin's FACEIT Bearer token (extracted once from DevTools and sent here).
-// body: { open: boolean, token: string }
+// FACEIT's internal API authenticates via cookies (__Host-AuthSession etc.), not a Bearer token.
+// The admin extracts the cookie string from DevTools and sends it here; we forward it to FACEIT.
+// body: { open: boolean, cookieString: string }
 matchmakingRouter.put('/admin/faceit-queue/:queueId', requireAuth, async (req: AuthRequest, res: Response) => {
   if (!req.isAdmin) return res.status(403).json({ error: 'Forbidden' })
 
   const { queueId } = req.params
-  const { open, token } = req.body as { open: boolean; token: string }
+  const { open, cookieString } = req.body as { open: boolean; cookieString: string }
 
   if (typeof open !== 'boolean') return res.status(400).json({ error: 'open must be boolean' })
-  if (!token?.trim()) return res.status(400).json({ error: 'token requerido' })
+  if (!cookieString?.trim()) return res.status(400).json({ error: 'cookieString requerido' })
 
   try {
     const response = await axios.put(
       `https://www.faceit.com/api/queue/v1/queue/${queueId}`,
       { open },
-      { headers: { Authorization: `Bearer ${token.trim()}`, 'Content-Type': 'application/json' } }
+      { headers: faceitInternalHeaders(cookieString.trim()) }
     )
     res.json(response.data)
   } catch (err: any) {
@@ -756,14 +767,14 @@ matchmakingRouter.get('/admin/faceit-queue/:queueId', requireAuth, async (req: A
   if (!req.isAdmin) return res.status(403).json({ error: 'Forbidden' })
 
   const { queueId } = req.params
-  const token = req.headers['x-faceit-token'] as string | undefined
+  const cookieString = req.headers['x-faceit-cookie'] as string | undefined
 
-  if (!token?.trim()) return res.status(400).json({ error: 'x-faceit-token header requerido' })
+  if (!cookieString?.trim()) return res.status(400).json({ error: 'x-faceit-cookie header requerido' })
 
   try {
     const response = await axios.get(
       `https://www.faceit.com/api/queue/v1/queue/${queueId}`,
-      { headers: { Authorization: `Bearer ${token.trim()}` } }
+      { headers: faceitInternalHeaders(cookieString.trim()) }
     )
     res.json(response.data)
   } catch (err: any) {

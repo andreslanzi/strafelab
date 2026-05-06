@@ -1484,16 +1484,16 @@ const FACEIT_CLUB_QUEUES = [
 ]
 
 function FaceitQueuePanel() {
-  const [token,    setToken]    = useState('')
+  const [cookie,   setCookie]   = useState('')
   const [statuses, setStatuses] = useState<Record<string, boolean | null>>({})
   const [loading,  setLoading]  = useState<Record<string, boolean>>({})
   const [results,  setResults]  = useState<Record<string, string>>({})
 
-  const fetchStatuses = async (tok: string) => {
+  const fetchStatuses = async (ck: string) => {
     for (const q of FACEIT_CLUB_QUEUES) {
       try {
         const res = await api.get(`/matchmaking/admin/faceit-queue/${q.id}`, {
-          headers: { 'x-faceit-token': tok },
+          headers: { 'x-faceit-cookie': ck },
         })
         setStatuses(prev => ({ ...prev, [q.id]: res.data?.open ?? null }))
       } catch {
@@ -1503,11 +1503,11 @@ function FaceitQueuePanel() {
   }
 
   const toggle = async (queueId: string, open: boolean) => {
-    if (!token.trim()) return
+    if (!cookie.trim()) return
     setLoading(prev => ({ ...prev, [queueId]: true }))
     setResults(prev => ({ ...prev, [queueId]: '' }))
     try {
-      const res = await api.put(`/matchmaking/admin/faceit-queue/${queueId}`, { open, token: token.trim() })
+      const res = await api.put(`/matchmaking/admin/faceit-queue/${queueId}`, { open, cookieString: cookie.trim() })
       const newState = res.data?.open ?? open
       setStatuses(prev => ({ ...prev, [queueId]: newState }))
       setResults(prev => ({ ...prev, [queueId]: open ? '✅ Abierta' : '🔒 Cerrada' }))
@@ -1523,7 +1523,7 @@ function FaceitQueuePanel() {
     }
   }
 
-  const hasToken = token.trim().length > 0
+  const hasCookie = cookie.trim().length > 0
 
   return (
     <div className="space-y-3 border-t border-gray-100 dark:border-slate-800 pt-4">
@@ -1531,29 +1531,43 @@ function FaceitQueuePanel() {
         🎯 Control de Queues FACEIT
       </h3>
 
-      {/* Token input */}
+      {/* Cookie input */}
       <div className="space-y-1.5">
         <div className="flex gap-2">
           <input
             type="password"
-            value={token}
-            onChange={e => setToken(e.target.value)}
-            placeholder="Bearer token de FACEIT (F12 → Network → Authorization)"
+            value={cookie}
+            onChange={e => setCookie(e.target.value)}
+            placeholder="Cookie string de FACEIT (ver instrucciones abajo)"
             className="flex-1 px-3 py-1.5 text-xs font-mono rounded border border-slate-600 bg-slate-800 text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-brand-500"
           />
           <button
-            disabled={!hasToken}
-            onClick={() => fetchStatuses(token.trim())}
+            disabled={!hasCookie}
+            onClick={() => fetchStatuses(cookie.trim())}
             className="px-3 py-1.5 text-[11px] font-bold rounded border border-slate-600 text-slate-300 hover:border-brand-500 hover:text-brand-300 disabled:opacity-40 transition-colors"
           >
             Actualizar
           </button>
         </div>
-        <p className="text-[10px] text-slate-500">
-          Abrí <strong>faceit.com</strong> → F12 → Network → hacé click en Abrir/Cerrar una queue → buscá el PUT
-          a <code className="bg-slate-800 px-1 rounded">/api/queue/v1/queue/…</code> →
-          copiá el valor del header <code className="bg-slate-800 px-1 rounded">Authorization</code> (sin el "Bearer ").
-        </p>
+        <div className="text-[10px] text-slate-500 space-y-0.5">
+          <p>
+            <strong className="text-slate-400">Cómo obtener el cookie string:</strong>
+          </p>
+          <p>
+            1. Abrí <strong>faceit.com</strong> → F12 → pestaña <strong>Network</strong>
+          </p>
+          <p>
+            2. Hacé cualquier acción en la queue (abrir/cerrar desde FACEIT) → buscá el PUT
+            a <code className="bg-slate-800 px-1 rounded">/api/queue/v1/queue/…</code>
+          </p>
+          <p>
+            3. En <strong>Request Headers</strong> → copiá el valor completo del header{' '}
+            <code className="bg-slate-800 px-1 rounded">cookie</code> y pegalo acá.
+          </p>
+          <p className="text-amber-500/80">
+            ⚠ No compartás este valor — contiene tu sesión de FACEIT. Solo vive en memoria, no se guarda.
+          </p>
+        </div>
       </div>
 
       {/* Queue rows */}
@@ -1589,7 +1603,7 @@ function FaceitQueuePanel() {
                   </span>
                 )}
                 <button
-                  disabled={isLoading || !hasToken}
+                  disabled={isLoading || !hasCookie}
                   onClick={() => toggle(q.id, true)}
                   title={`Abrir queue: ${q.name}`}
                   className="px-2.5 py-1 text-[11px] font-bold rounded border transition-colors disabled:opacity-40
@@ -1598,7 +1612,7 @@ function FaceitQueuePanel() {
                   {isLoading ? '…' : 'Abrir'}
                 </button>
                 <button
-                  disabled={isLoading || !hasToken}
+                  disabled={isLoading || !hasCookie}
                   onClick={() => toggle(q.id, false)}
                   title={`Cerrar queue: ${q.name}`}
                   className="px-2.5 py-1 text-[11px] font-bold rounded border transition-colors disabled:opacity-40
