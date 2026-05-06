@@ -237,15 +237,33 @@ function ActiveMatchView({ match, userId, onAbandon, isAbandoning, abandonError,
 
   return (
     <div className="card space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <h2 className="font-semibold text-gray-900 dark:text-slate-200">Partido en curso</h2>
-        <span className={`text-xs px-2 py-0.5 rounded-full border ${
-          match.status === 'WAITING_ACCEPT'
-            ? 'text-yellow-600 dark:text-yellow-400 border-yellow-500/30 bg-yellow-500/10'
-            : 'text-green-600 dark:text-green-400 border-green-500/30 bg-green-500/10'
-        }`}>
-          {match.status === 'WAITING_ACCEPT' ? 'Esperando aceptación' : 'En juego'}
-        </span>
+        <div className="flex items-center gap-2 shrink-0">
+          <span className={`text-xs px-2 py-0.5 rounded-full border ${
+            match.status === 'WAITING_ACCEPT'
+              ? 'text-yellow-600 dark:text-yellow-400 border-yellow-500/30 bg-yellow-500/10'
+              : 'text-green-600 dark:text-green-400 border-green-500/30 bg-green-500/10'
+          }`}>
+            {match.status === 'WAITING_ACCEPT' ? 'Esperando aceptación' : 'En juego'}
+          </span>
+          <div className="relative group">
+            <button
+              onClick={onReportQueue}
+              className="flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-red-600 hover:bg-red-500 text-white transition-colors shadow-sm"
+            >
+              🚨 Queue bloqueada
+            </button>
+            {/* Tooltip */}
+            <div className="absolute right-0 top-full mt-2 w-64 z-20 hidden group-hover:block pointer-events-none">
+              <div className="bg-slate-800 border border-slate-600 rounded-xl shadow-xl px-3 py-2.5 text-[11px] text-slate-300 leading-relaxed">
+                <p className="font-semibold text-white mb-1">¿Cuándo reportar?</p>
+                <p>Si hay un jugador inactivo dentro de la queue que impide que la partida empiece, usá este botón para avisarle al admin.</p>
+                <p className="mt-1 text-slate-400">El admin puede cerrar y reabrir la queue para sacarlo automáticamente.</p>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div className="space-y-1.5">
@@ -281,12 +299,6 @@ function ActiveMatchView({ match, userId, onAbandon, isAbandoning, abandonError,
             Ir al HUB de FACEIT
           </a>
         )}
-        <button
-          onClick={onReportQueue}
-          className="w-full text-xs text-red-400 hover:text-red-300 transition-colors py-1 flex items-center justify-center gap-1.5"
-        >
-          🚨 Reportar queue bloqueada
-        </button>
       </div>
 
       {match.status === 'IN_PROGRESS' && (
@@ -1481,17 +1493,15 @@ function HistoryShortcut() {
 
 // ── Report Blocked Queue ─────────────────────────────────────────────────────
 
-const REPORT_QUEUES = [
-  '1v1 Solo',
-  '5v5 Solo BO1',
-  '5v5 Premade BO1-A',
-  '5v5 Premade BO1-B',
-  '5v5 Premade BO3',
-  '5v5 Premade BO5',
-]
+const QUEUES_BY_MODE: Record<string, string[]> = {
+  SOLO_1V1:    ['1v1 Solo'],
+  SOLO_5V5:    ['5v5 Solo BO1'],
+  PREMADE_5V5: ['5v5 Premade BO1-A', '5v5 Premade BO1-B', '5v5 Premade BO3', '5v5 Premade BO5'],
+}
 
-function ReportQueueModal({ onClose }: { onClose: () => void }) {
-  const [queue,   setQueue]   = useState(REPORT_QUEUES[0])
+function ReportQueueModal({ onClose, matchMode }: { onClose: () => void; matchMode?: string }) {
+  const queues = (matchMode && QUEUES_BY_MODE[matchMode]) ?? Object.values(QUEUES_BY_MODE).flat()
+  const [queue,   setQueue]   = useState(queues[0])
   const [comment, setComment] = useState('')
   const [sent,    setSent]    = useState(false)
 
@@ -1530,15 +1540,21 @@ function ReportQueueModal({ onClose }: { onClose: () => void }) {
         <div className="space-y-3">
           <div>
             <label className="text-xs font-semibold text-gray-600 dark:text-slate-400 uppercase tracking-wide block mb-1">
-              ¿Cuál queue está bloqueada?
+              Queue afectada
             </label>
-            <select
-              value={queue}
-              onChange={e => setQueue(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
-            >
-              {REPORT_QUEUES.map(q => <option key={q} value={q}>{q}</option>)}
-            </select>
+            {queues.length === 1 ? (
+              <div className="px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800/60 text-gray-700 dark:text-slate-300 text-sm font-medium">
+                {queue}
+              </div>
+            ) : (
+              <select
+                value={queue}
+                onChange={e => setQueue(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+              >
+                {queues.map(q => <option key={q} value={q}>{q}</option>)}
+              </select>
+            )}
           </div>
 
           <div>
@@ -2046,7 +2062,7 @@ export function MatchmakingPage() {
   const [matchCompleted, setMatchCompleted] = useState<MatchCompletedInfo | null>(null)
   const [rivalAbandoned, setRivalAbandoned] = useState<{ matchId: string; coinsAwarded: number; abandonerName: string } | null>(null)
   const [soundMuted, setSoundMutedState] = useState(isSoundMuted)
-  const [showReportModal, setShowReportModal] = useState(false)
+  const [reportMode, setReportMode] = useState<string | undefined>(undefined)
 
   const toggleSound = () => {
     const next = !soundMuted
@@ -2388,7 +2404,7 @@ export function MatchmakingPage() {
           onAbandon={() => { setAbandonError(null); abandonMutation.mutate(activeMatch.id) }}
           isAbandoning={abandonMutation.isPending}
           abandonError={abandonError}
-          onReportQueue={() => setShowReportModal(true)}
+          onReportQueue={() => setReportMode(activeMatch.mode)}
         />
       )}
 
@@ -2570,7 +2586,9 @@ export function MatchmakingPage() {
       {user?.isAdmin && <AdminTestPanel />}
 
       {/* Report modal */}
-      {showReportModal && <ReportQueueModal onClose={() => setShowReportModal(false)} />}
+      {reportMode !== undefined && (
+        <ReportQueueModal matchMode={reportMode} onClose={() => setReportMode(undefined)} />
+      )}
     </div>
   )
 }
