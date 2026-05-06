@@ -189,6 +189,64 @@ const FACEIT_QUEUE_URLS: Record<string, string> = {
   PREMADE_5V5: 'https://www.faceit.com/en/club/b13db4cd-aeae-44d4-a2ec-5a873066a3cd/queue/b54265a1-ba70-47e5-a56f-8bbf9f37939c/chat',
 }
 
+function AbandonConfirmModal({ match, onConfirm, onCancel, isAbandoning, abandonError }: {
+  match: any; onConfirm: () => void; onCancel: () => void; isAbandoning: boolean; abandonError?: string | null
+}) {
+  const totalPlayers = match.mode === 'SOLO_1V1' ? 2 : 10
+  const otherPlayers = totalPlayers - 1
+  return (
+    <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+      <div className="bg-white dark:bg-slate-900 border border-red-800/60 rounded-2xl shadow-2xl w-full max-w-sm p-6 space-y-4">
+        <div className="flex items-start gap-3">
+          <div className="w-10 h-10 rounded-full bg-red-500/15 flex items-center justify-center shrink-0">
+            <span className="text-xl">⚠️</span>
+          </div>
+          <div>
+            <h2 className="font-bold text-gray-900 dark:text-slate-100">¿Seguro que querés abandonar?</h2>
+            <p className="text-xs text-gray-500 dark:text-slate-400 mt-0.5">Esta acción no se puede deshacer.</p>
+          </div>
+        </div>
+
+        <div className="space-y-2 text-sm">
+          <p className="text-gray-600 dark:text-slate-300">
+            {otherPlayers === 1
+              ? <>Tu rival recibirá su entrada de <span className="text-yellow-600 dark:text-yellow-400 font-bold">{match.entryFee?.toLocaleString()} coins</span> de vuelta.</>
+              : <>Los otros <span className="font-semibold text-gray-800 dark:text-slate-200">{otherPlayers} jugadores</span> recibirán su entrada de <span className="text-yellow-600 dark:text-yellow-400 font-bold">{match.entryFee?.toLocaleString()} coins</span> de vuelta.</>
+            }
+          </p>
+          <p className="text-gray-500 dark:text-slate-400">
+            Tus <span className="text-red-500 dark:text-red-400 font-semibold">{match.entryFee?.toLocaleString()} coins</span> quedan en la plataforma como penalidad.
+          </p>
+          <p className="text-yellow-600 dark:text-yellow-500 text-xs font-medium">⏱ Quedás bloqueado del matchmaking por 10 minutos.</p>
+        </div>
+
+        {abandonError && (
+          <p className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">
+            {abandonError}
+          </p>
+        )}
+
+        <div className="flex gap-2 pt-1">
+          <button
+            onClick={onCancel}
+            disabled={isAbandoning}
+            className="flex-1 btn-secondary text-sm"
+          >
+            Volver
+          </button>
+          <button
+            onClick={onConfirm}
+            disabled={isAbandoning}
+            className="flex-1 py-2 px-4 rounded-lg text-sm font-semibold bg-red-600 hover:bg-red-500 text-white transition-colors disabled:opacity-50"
+          >
+            {isAbandoning ? 'Abandonando...' : 'Sí, abandonar'}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function ActiveMatchView({ match, userId, onAbandon, isAbandoning, abandonError, onReportQueue }: {
   match: any; userId: string; onAbandon: () => void; isAbandoning: boolean; abandonError?: string | null; onReportQueue: () => void
 }) {
@@ -278,12 +336,6 @@ function ActiveMatchView({ match, userId, onAbandon, isAbandoning, abandonError,
         </div>
 
         {/* ── Action bar — 3 columns ── */}
-        {match.status === 'IN_PROGRESS' && abandonError && (
-          <p className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">
-            {abandonError}
-          </p>
-        )}
-
         {match.status === 'IN_PROGRESS' && faceitStarted ? (
           <div className="flex items-center gap-2 px-3 py-2.5 rounded-lg bg-green-500/10 border border-green-500/30">
             <span className="w-2 h-2 rounded-full bg-green-400 animate-pulse shrink-0" />
@@ -292,15 +344,10 @@ function ActiveMatchView({ match, userId, onAbandon, isAbandoning, abandonError,
               <p className="text-[11px] text-gray-500 dark:text-slate-500">El resultado se importará automáticamente al finalizar.</p>
             </div>
           </div>
-        ) : !confirmAbandon ? (
+        ) : (
           <div className="grid grid-cols-[2fr_1fr_1fr] gap-2">
             {faceitUrl ? (
-              <a
-                href={faceitUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn-primary text-sm text-center py-2.5"
-              >
+              <a href={faceitUrl} target="_blank" rel="noopener noreferrer" className="btn-primary text-sm text-center py-2.5">
                 Ir al HUB de FACEIT
               </a>
             ) : <div />}
@@ -327,34 +374,19 @@ function ActiveMatchView({ match, userId, onAbandon, isAbandoning, abandonError,
               </div>
             </div>
           </div>
-        ) : (
-          <div className="space-y-3">
-            {(() => {
-              const totalPlayers = match.mode === 'SOLO_1V1' ? 2 : 10
-              const otherPlayers = totalPlayers - 1
-              return (
-                <div className="rounded-lg border border-red-800 bg-red-50 dark:bg-red-900/10 p-3 space-y-1.5 text-xs">
-                  <p className="font-semibold text-red-600 dark:text-red-400">¿Seguro que querés abandonar?</p>
-                  <p className="text-gray-600 dark:text-slate-400">
-                    {otherPlayers === 1
-                      ? <>Tu rival recibirá su entrada de <span className="text-yellow-600 dark:text-yellow-400 font-bold">{match.entryFee?.toLocaleString()} coins</span> de vuelta.</>
-                      : <>Los otros <span className="text-gray-700 dark:text-slate-300 font-medium">{otherPlayers} jugadores</span> recibirán su entrada de <span className="text-yellow-600 dark:text-yellow-400 font-bold">{match.entryFee?.toLocaleString()} coins</span> de vuelta.</>
-                    }
-                  </p>
-                  <p className="text-gray-500 dark:text-slate-500">Tus <span className="text-red-600 dark:text-red-400 font-medium">{match.entryFee?.toLocaleString()} coins</span> quedan en la plataforma como penalidad.</p>
-                  <p className="text-yellow-600 dark:text-yellow-500">⏱ Quedás bloqueado del matchmaking por 10 minutos.</p>
-                </div>
-              )
-            })()}
-            <div className="flex gap-2">
-              <button onClick={() => setConfirmAbandon(false)} className="flex-1 btn-secondary text-sm">Volver</button>
-              <button onClick={onAbandon} disabled={isAbandoning} className="flex-1 btn-secondary text-sm border-red-700 text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 disabled:opacity-50">
-                {isAbandoning ? 'Abandonando...' : 'Sí, abandonar'}
-              </button>
-            </div>
-          </div>
         )}
       </div>
+
+      {/* Abandon confirm modal */}
+      {confirmAbandon && (
+        <AbandonConfirmModal
+          match={match}
+          onConfirm={onAbandon}
+          onCancel={() => setConfirmAbandon(false)}
+          isAbandoning={isAbandoning}
+          abandonError={abandonError}
+        />
+      )}
     </div>
   )
 }
