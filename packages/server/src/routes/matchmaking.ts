@@ -767,8 +767,8 @@ matchmakingRouter.post('/report-queue', requireAuth, async (req: AuthRequest, re
   // Keep only last 50
   if (queueReports.length > 50) queueReports.splice(50)
 
-  // Notify admin via Discord platform webhook
-  const webhookUrl = process.env.DISCORD_PLATFORM_WEBHOOK_URL
+  // Notify admin via dedicated support Discord webhook
+  const webhookUrl = process.env.DISCORD_SUPPORT_WEBHOOK_URL ?? process.env.DISCORD_PLATFORM_WEBHOOK_URL
   if (webhookUrl) {
     const appUrl = process.env.APP_URL ?? 'https://strafe-lab.com'
     axios.post(webhookUrl, {

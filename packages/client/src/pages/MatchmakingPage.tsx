@@ -189,8 +189,8 @@ const FACEIT_QUEUE_URLS: Record<string, string> = {
   PREMADE_5V5: 'https://www.faceit.com/en/club/b13db4cd-aeae-44d4-a2ec-5a873066a3cd/queue/b54265a1-ba70-47e5-a56f-8bbf9f37939c/chat',
 }
 
-function ActiveMatchView({ match, userId, onAbandon, isAbandoning, abandonError }: {
-  match: any; userId: string; onAbandon: () => void; isAbandoning: boolean; abandonError?: string | null
+function ActiveMatchView({ match, userId, onAbandon, isAbandoning, abandonError, onReportQueue }: {
+  match: any; userId: string; onAbandon: () => void; isAbandoning: boolean; abandonError?: string | null; onReportQueue: () => void
 }) {
   const [confirmAbandon, setConfirmAbandon] = useState(false)
   const [reportCount, setReportCount] = useState(0)
@@ -281,6 +281,12 @@ function ActiveMatchView({ match, userId, onAbandon, isAbandoning, abandonError 
             Ir al HUB de FACEIT
           </a>
         )}
+        <button
+          onClick={onReportQueue}
+          className="w-full text-xs text-red-400 hover:text-red-300 transition-colors py-1 flex items-center justify-center gap-1.5"
+        >
+          🚨 Reportar queue bloqueada
+        </button>
       </div>
 
       {match.status === 'IN_PROGRESS' && (
@@ -2335,13 +2341,6 @@ export function MatchmakingPage() {
               : <FaVolumeHigh className="w-4 h-4" />
             }
           </button>
-          <button
-            onClick={() => setShowReportModal(true)}
-            title="Reportar queue bloqueada"
-            className="px-3 py-2 rounded-lg border border-red-300 dark:border-red-800/60 text-red-500 dark:text-red-400 bg-white dark:bg-slate-900/60 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors text-xs font-semibold flex items-center gap-1.5"
-          >
-            🚨 <span className="hidden sm:inline">Queue bloqueada</span>
-          </button>
           {!hasActiveMatch && !inLobby && (
             <button
               onClick={() => setShowCreateModal(true)}
@@ -2389,6 +2388,7 @@ export function MatchmakingPage() {
           onAbandon={() => { setAbandonError(null); abandonMutation.mutate(activeMatch.id) }}
           isAbandoning={abandonMutation.isPending}
           abandonError={abandonError}
+          onReportQueue={() => setShowReportModal(true)}
         />
       )}
 
