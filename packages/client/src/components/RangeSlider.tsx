@@ -1,8 +1,12 @@
 /**
  * RangeSlider — dual-handle range slider.
- * Two overlapping <input type="range"> elements share the same track.
- * The filled segment between handles is drawn as an absolutely-positioned div.
+ *
+ * Uses a single div track with pointer-capture instead of two overlapping
+ * <input type="range"> elements (which block each other's click areas).
+ * Supports mouse and touch via the Pointer Events API.
  */
+
+import { useRef, useCallback } from 'react'
 
 interface RangeSliderProps {
   min: number
@@ -13,84 +17,86 @@ interface RangeSliderProps {
 }
 
 export function RangeSlider({ min, max, value: [lo, hi], onChange, step = 1 }: RangeSliderProps) {
-  const range  = max - min || 1
-  const pctLo  = ((lo - min) / range) * 100
-  const pctHi  = ((hi - min) / range) * 100
+  const trackRef   = useRef<HTMLDivElement>(null)
+  const dragging   = useRef<'lo' | 'hi' | null>(null)
 
-  // When handles overlap put the lower one on top so the user can drag left
-  const loZ = lo === hi ? 'z-20' : 'z-10'
-  const hiZ = lo === hi ? 'z-10' : 'z-20'
+  const range = max - min || 1
+  const pct   = (v: number) => ((v - min) / range) * 100
 
-  const base = `
-    absolute inset-0 w-full h-full m-0 p-0
-    appearance-none bg-transparent cursor-pointer
-    [&::-webkit-slider-runnable-track]:opacity-0
-    [&::-webkit-slider-runnable-track]:h-px
-    [&::-moz-range-track]:opacity-0
-    [&::-moz-range-track]:h-px
-    [&::-webkit-slider-thumb]:appearance-none
-    [&::-webkit-slider-thumb]:w-[18px]
-    [&::-webkit-slider-thumb]:h-[18px]
-    [&::-webkit-slider-thumb]:rounded-full
-    [&::-webkit-slider-thumb]:bg-white
-    [&::-webkit-slider-thumb]:border-[2.5px]
-    [&::-webkit-slider-thumb]:border-slate-400
-    dark:[&::-webkit-slider-thumb]:bg-slate-200
-    dark:[&::-webkit-slider-thumb]:border-slate-500
-    [&::-webkit-slider-thumb]:shadow
-    [&::-webkit-slider-thumb]:transition-transform
-    [&::-webkit-slider-thumb]:duration-100
-    [&::-webkit-slider-thumb]:hover:scale-110
-    [&::-webkit-slider-thumb]:active:scale-110
-    [&::-moz-range-thumb]:w-[18px]
-    [&::-moz-range-thumb]:h-[18px]
-    [&::-moz-range-thumb]:rounded-full
-    [&::-moz-range-thumb]:bg-white
-    [&::-moz-range-thumb]:border-[2.5px]
-    [&::-moz-range-thumb]:border-slate-400
-    [&::-moz-range-thumb]:shadow
+  const valueFromClientX = useCallback((clientX: number): number => {
+    if (!trackRef.current) return lo
+    const rect  = trackRef.current.getBoundingClientRect()
+    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width))
+    const raw   = min + ratio * range
+    return Math.round(raw / step) * step
+  }, [min, range, step, lo])
+
+  const onPointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    const v = valueFromClientX(e.clientX)
+    // Pick the closer handle; on a tie prefer 'lo' so it can be dragged right
+    dragging.current = Math.abs(v - lo) <= Math.abs(v - hi) ? 'lo' : 'hi'
+    // Apply immediately so the handle jumps to where you clicked
+    if (dragging.current === 'lo') onChange([Math.min(v, hi), hi])
+    else                           onChange([lo, Math.max(v, lo)])
+    e.currentTarget.setPointerCapture(e.pointerId)
+  }, [lo, hi, onChange, valueFromClientX])
+
+  const onPointerMove = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    if (!dragging.current) return
+    const v = valueFromClientX(e.clientX)
+    if (dragging.current === 'lo') onChange([Math.min(v, hi), hi])
+    else                           onChange([lo, Math.max(v, lo)])
+  }, [lo, hi, onChange, valueFromClientX])
+
+  const onPointerUp = useCallback(() => { dragging.current = null }, [])
+
+  const thumbCls = `
+    absolute top-1/2 -translate-y-1/2 -translate-x-1/2
+    w-[18px] h-[18px] rounded-full pointer-events-none
+    bg-white dark:bg-slate-200
+    border-[2.5px] border-slate-400 dark:border-slate-500
+    shadow transition-transform duration-75
   `
 
   return (
     <div className="w-full select-none">
-      {/* Track container — height matches thumb so click area is correct */}
-      <div className="relative flex items-center h-5">
-        {/* Grey base track */}
-        <div className="absolute inset-x-0 h-[4px] rounded-full bg-slate-200 dark:bg-slate-600" />
+      {/* Track — all pointer events handled here */}
+      <div
+        ref={trackRef}
+        className="relative flex items-center h-5 cursor-pointer"
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+      >
+        {/* Grey base */}
+        <div className="absolute inset-x-0 h-[4px] rounded-full bg-slate-200 dark:bg-slate-600 pointer-events-none" />
 
         {/* Blue filled segment */}
         <div
-          className="absolute h-[4px] rounded-full bg-blue-500"
-          style={{ left: `${pctLo}%`, right: `${100 - pctHi}%` }}
+          className="absolute h-[4px] rounded-full bg-blue-500 pointer-events-none"
+          style={{ left: `${pct(lo)}%`, right: `${100 - pct(hi)}%` }}
         />
 
-        {/* Low handle */}
-        <input
-          type="range" min={min} max={max} step={step} value={lo}
-          onChange={e => onChange([Math.min(Number(e.target.value), hi), hi])}
-          className={`${base} ${loZ}`}
-        />
+        {/* Lo thumb */}
+        <div className={thumbCls} style={{ left: `${pct(lo)}%` }} />
 
-        {/* High handle */}
-        <input
-          type="range" min={min} max={max} step={step} value={hi}
-          onChange={e => onChange([lo, Math.max(Number(e.target.value), lo)])}
-          className={`${base} ${hiZ}`}
-        />
+        {/* Hi thumb */}
+        <div className={thumbCls} style={{ left: `${pct(hi)}%` }} />
       </div>
 
-      {/* Numeric labels under each handle */}
-      <div className="relative mt-1.5 h-4">
+      {/* Labels */}
+      <div className="relative mt-2 h-4">
         <span
           className="absolute -translate-x-1/2 text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums pointer-events-none"
-          style={{ left: `${pctLo}%` }}
+          style={{ left: `${pct(lo)}%` }}
         >
           {lo}
         </span>
         {hi !== lo && (
           <span
             className="absolute -translate-x-1/2 text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums pointer-events-none"
-            style={{ left: `${pctHi}%` }}
+            style={{ left: `${pct(hi)}%` }}
           >
             {hi}
           </span>
