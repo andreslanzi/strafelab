@@ -6,14 +6,7 @@ import { getModeLabel } from '../services/matchmaking.service'
 import type { QueueMode } from '@drxft/shared'
 
 const FACEIT_API = 'https://open.faceit.com/data/v4'
-const HUB_ID = 'b13db4cd-aeae-44d4-a2ec-5a873066a3cd'
-// All FACEIT IDs that belong to our platform (hub + individual queues).
-// The history endpoint may return organizer_id as hub ID *or* as queue ID depending on match type.
-const OUR_FACEIT_IDS = new Set([
-  HUB_ID,                                  // hub / club
-  '301e2793-a607-41c4-8d5f-1f7a94497e88', // 1v1 queue
-  '71b5a63d-5897-49e9-a08e-d800ac97fcb3', // 5v5 queue
-])
+import { FACEIT_CLUB_ID, OUR_FACEIT_IDS } from '../config/faceit.config'
 
 // In-memory miss counter for hub poll (resets on server restart — acceptable for a 5-minute window)
 const matchPollMisses = new Map<string, number>()
@@ -452,7 +445,7 @@ async function expireStaleMatches(): Promise<void> {
 
 async function getHubOngoingMatches(): Promise<any[]> {
   try {
-    const { data } = await axios.get(`${FACEIT_API}/hubs/${HUB_ID}/matches`, {
+    const { data } = await axios.get(`${FACEIT_API}/hubs/${FACEIT_CLUB_ID}/matches`, {
       params: { status: 'ongoing', limit: 20 },
       headers: faceitHeaders(),
       timeout: 10000,

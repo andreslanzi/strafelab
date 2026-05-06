@@ -18,13 +18,7 @@ import { tryGenerateNextSwissRound } from '../services/bracket.service'
 import { tryAdvanceBracket, tryGeneratePlayoffs } from '../routes/matches'
 
 const FACEIT_API = 'https://open.faceit.com/data/v4'
-
-// All FACEIT IDs that belong to our platform (hub + individual queues).
-const OUR_FACEIT_IDS = new Set([
-  'b13db4cd-aeae-44d4-a2ec-5a873066a3cd', // hub / club
-  '301e2793-a607-41c4-8d5f-1f7a94497e88', // 1v1 queue
-  '71b5a63d-5897-49e9-a08e-d800ac97fcb3', // 5v5 queue
-])
+import { OUR_FACEIT_IDS } from '../config/faceit.config'
 
 function faceitHeaders() {
   return { Authorization: `Bearer ${process.env.FACEIT_API_KEY}` }
