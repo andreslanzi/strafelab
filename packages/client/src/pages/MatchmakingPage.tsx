@@ -323,12 +323,24 @@ function ActiveMatchView({ match, userId, onAbandon, isAbandoning, abandonError,
             </button>
           ) : (
             <div className="space-y-3">
-              <div className="rounded-lg border border-red-800 bg-red-50 dark:bg-red-900/10 p-3 space-y-1.5 text-xs">
-                <p className="font-semibold text-red-600 dark:text-red-400">¿Seguro que querés abandonar?</p>
-                <p className="text-gray-600 dark:text-slate-400">Los otros <span className="text-gray-700 dark:text-slate-300 font-medium">9 jugadores</span> recibirán su entrada de <span className="text-yellow-600 dark:text-yellow-400 font-bold">{match.entryFee?.toLocaleString()} coins</span> de vuelta.</p>
-                <p className="text-gray-500 dark:text-slate-500">Tus <span className="text-red-600 dark:text-red-400 font-medium">{match.entryFee?.toLocaleString()} coins</span> quedan en la plataforma como penalidad.</p>
-                <p className="text-yellow-600 dark:text-yellow-500">⏱ Quedás bloqueado del matchmaking por 10 minutos.</p>
-              </div>
+              {(() => {
+                const totalPlayers = match.mode === 'SOLO_1V1' ? 2 : 10
+                const otherPlayers = totalPlayers - 1
+                const othersLabel  = otherPlayers === 1 ? '1 jugador' : `${otherPlayers} jugadores`
+                return (
+                  <div className="rounded-lg border border-red-800 bg-red-50 dark:bg-red-900/10 p-3 space-y-1.5 text-xs">
+                    <p className="font-semibold text-red-600 dark:text-red-400">¿Seguro que querés abandonar?</p>
+                    <p className="text-gray-600 dark:text-slate-400">
+                      {otherPlayers === 1
+                        ? <>Tu rival recibirá su entrada de <span className="text-yellow-600 dark:text-yellow-400 font-bold">{match.entryFee?.toLocaleString()} coins</span> de vuelta.</>
+                        : <>Los otros <span className="text-gray-700 dark:text-slate-300 font-medium">{othersLabel}</span> recibirán su entrada de <span className="text-yellow-600 dark:text-yellow-400 font-bold">{match.entryFee?.toLocaleString()} coins</span> de vuelta.</>
+                      }
+                    </p>
+                    <p className="text-gray-500 dark:text-slate-500">Tus <span className="text-red-600 dark:text-red-400 font-medium">{match.entryFee?.toLocaleString()} coins</span> quedan en la plataforma como penalidad.</p>
+                    <p className="text-yellow-600 dark:text-yellow-500">⏱ Quedás bloqueado del matchmaking por 10 minutos.</p>
+                  </div>
+                )
+              })()}
               <div className="flex gap-2">
                 <button onClick={() => setConfirmAbandon(false)} className="flex-1 btn-secondary text-sm">Volver</button>
                 <button onClick={onAbandon} disabled={isAbandoning} className="flex-1 btn-secondary text-sm border-red-700 text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 disabled:opacity-50">
