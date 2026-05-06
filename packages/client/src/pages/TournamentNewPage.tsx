@@ -427,14 +427,24 @@ export function TournamentNewPage() {
               <div className="flex items-center gap-2">
                 <NumberInput
                   value={form.minFaceitLevel}
-                  min={1} max={10} placeholder="Min"
+                  min={1}
+                  max={form.maxFaceitLevel !== '' ? num(form.maxFaceitLevel) : 10}
+                  placeholder="Min"
                   className="w-24 text-center"
-                  onChange={v => set('minFaceitLevel', v)}
+                  onChange={v => {
+                    set('minFaceitLevel', v)
+                    // Auto-bump max if it's now below the new min
+                    if (v !== '' && form.maxFaceitLevel !== '' && num(form.maxFaceitLevel) < num(v)) {
+                      set('maxFaceitLevel', v)
+                    }
+                  }}
                 />
                 <span className="text-slate-500">—</span>
                 <NumberInput
                   value={form.maxFaceitLevel}
-                  min={1} max={10} placeholder="Max"
+                  min={form.minFaceitLevel !== '' ? num(form.minFaceitLevel) : 1}
+                  max={10}
+                  placeholder="Max"
                   className="w-24 text-center"
                   onChange={v => set('maxFaceitLevel', v)}
                 />
