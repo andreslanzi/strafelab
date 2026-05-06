@@ -346,9 +346,19 @@ export async function resolveFromFaceitWebhook(payload: any): Promise<boolean> {
   }
 
   // Find an IN_PROGRESS match where participants overlap with found users.
-  // Strategy: all identified users must be in the match. If the opponent is not
-  // registered on our platform (no faceitId in DB), we still resolve via partial
-  // match — as long as every DB-identified user belongs to the same match.
+  //
+  // The threshold is naturally adaptive by match type:
+  //
+  //   1v1 quick play / custom     → 2 players in FACEIT match, both registered
+  //                                  → userIds.length = 2, every() checks both ✓
+  //
+  //   5v5 solo quick play / mix   → 10 players, all registered on the platform
+  //                                  → userIds.length = 10, every() checks all 10 ✓
+  //
+  //   5v5 premade PCW             → 10 players in FACEIT, only 2 captains registered
+  //                                  → userIds.length = 2, every() checks both captains ✓
+  //
+  // No explicit format branching needed — every() on DB-found users handles all cases.
   const pendingMatches = await prisma.matchmakingMatch.findMany({
     where: { status: 'IN_PROGRESS' },
     include: { participants: { select: { userId: true, team: true } } },

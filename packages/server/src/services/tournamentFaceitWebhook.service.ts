@@ -77,6 +77,7 @@ export async function resolveFromFaceitWebhookForTournament(payload: any): Promi
   const pendingMatches = await prisma.match.findMany({
     where: { status: { in: ['PENDING', 'ONGOING'] }, winnerId: null },
     include: {
+      tournament: { select: { format: true } },
       team1: { include: { captain: true, members: { include: { user: true } } } },
       team2: { include: { captain: true, members: { include: { user: true } } } },
     },
@@ -106,14 +107,37 @@ export async function resolveFromFaceitWebhookForTournament(payload: any): Promi
       f1PlayerIds.filter(id => t2Ids.has(id)).length +
       f2PlayerIds.filter(id => t1Ids.has(id)).length
 
-    console.log(`[Tournament Webhook] Match ${m.id}: scoreAB=${scoreAB} scoreBA=${scoreBA}`)
+    console.log(`[Tournament Webhook] Match ${m.id} (${m.tournament.format}): scoreAB=${scoreAB} scoreBA=${scoreBA} t1Known=${t1Ids.size} t2Known=${t2Ids.size}`)
 
-    // Require at least 1 overlap on each side to avoid false positives
-    const abOk = f1PlayerIds.some(id => t1Ids.has(id)) && f2PlayerIds.some(id => t2Ids.has(id))
-    const baOk = f1PlayerIds.some(id => t2Ids.has(id)) && f2PlayerIds.some(id => t1Ids.has(id))
+    // ── Overlap threshold by tournament format ────────────────────────────
+    //
+    // PREMADE  : only the captain is guaranteed to have a faceitId on the
+    //            platform — the other 4 teammates may not be registered.
+    //            Require at least 1 match per side (captain is enough).
+    //
+    // SOLO / DRAFT : every player registered individually, so all known
+    //                faceitIds should appear in the matching faction.
+    //                Require ALL known IDs per side to match — prevents
+    //                false positives when multiple matches run in parallel.
+    //
+    const isPremade = m.tournament.format === 'PREMADE'
+
+    const meetsThreshold = (factionIds: string[], knownIds: Set<string>): boolean => {
+      if (knownIds.size === 0) return false
+      if (isPremade) {
+        // At least 1 known player found in this faction
+        return factionIds.some(id => knownIds.has(id))
+      } else {
+        // All known players must be present in this faction
+        return [...knownIds].every(id => factionIds.includes(id))
+      }
+    }
+
+    const abOk = meetsThreshold(f1PlayerIds, t1Ids) && meetsThreshold(f2PlayerIds, t2Ids)
+    const baOk = meetsThreshold(f1PlayerIds, t2Ids) && meetsThreshold(f2PlayerIds, t1Ids)
 
     if (abOk || baOk) {
-      targetMatch    = m
+      targetMatch     = m
       team1IsFaction1 = abOk && (!baOk || scoreAB >= scoreBA)
       console.log('[Tournament Webhook] Matched tournament match:', m.id, '— team1IsFaction1:', team1IsFaction1)
       break
