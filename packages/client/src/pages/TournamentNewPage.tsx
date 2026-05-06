@@ -419,7 +419,7 @@ export function TournamentNewPage() {
               />
             )}
 
-            <div className="space-y-2">
+            {form.format !== 'PREMADE' && <div className="space-y-2">
               <label className="label">
                 Filtro de nivel FACEIT{' '}
                 <span className="text-gray-400 dark:text-slate-500 font-normal text-xs">(opcional)</span>
@@ -451,7 +451,7 @@ export function TournamentNewPage() {
                 <span className="text-xs text-slate-500">Nivel 1–10</span>
               </div>
               <p className="text-xs text-slate-500">Dejá vacío para no restringir por nivel FACEIT.</p>
-            </div>
+            </div>}
 
           </div>
         )}
