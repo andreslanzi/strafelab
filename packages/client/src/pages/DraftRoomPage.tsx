@@ -2393,6 +2393,7 @@ export function DraftRoomPage() {
   // Step-2 mode selector: null = choosing, 'live' = live draft, 'manual' = DnD
   const [draftMode, setDraftMode] = useState<'live' | 'manual' | null>(null)
   const [selectedCaptains, setSelectedCaptains] = useState<string[]>([])
+  const [captainPickOrder, setCaptainPickOrder] = useState<'selection' | 'random'>('selection')
 
   // ── Live draft state ──────────────────────────────────────────────────────
   const [currentTurnTeamId, setCurrentTurnTeamId] = useState<string | null>(null)
@@ -3114,7 +3115,7 @@ export function DraftRoomPage() {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <button
-              onClick={() => { setDraftMode('live'); setSelectedCaptains([]) }}
+              onClick={() => { setDraftMode('live'); setSelectedCaptains([]); setCaptainPickOrder('selection') }}
               className="card text-left hover:border-brand-500 hover:bg-brand-900/10 transition-colors cursor-pointer"
             >
               <div className="text-2xl mb-2">🎙</div>
@@ -3148,7 +3149,13 @@ export function DraftRoomPage() {
               <button onClick={() => setDraftMode(null)} className="btn-secondary text-sm">← Volver</button>
               <button
                 disabled={selectedCaptains.length !== totalTeams || startLiveDraftMutation.isPending}
-                onClick={() => startLiveDraftMutation.mutate(selectedCaptains)}
+                onClick={() => {
+                  const orderedIds =
+                    captainPickOrder === 'random'
+                      ? [...selectedCaptains].sort(() => Math.random() - 0.5)
+                      : selectedCaptains
+                  startLiveDraftMutation.mutate(orderedIds)
+                }}
                 className="btn-primary text-sm disabled:opacity-50"
               >
                 {startLiveDraftMutation.isPending ? 'Iniciando...' : '🎙 Iniciar Draft en Vivo'}
@@ -3167,6 +3174,7 @@ export function DraftRoomPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[50vh] overflow-y-auto pr-1">
             {allPlayers.map(player => {
               const isSelected = selectedCaptains.includes(player.id)
+              const selectionIndex = selectedCaptains.indexOf(player.id)
               const isDisabled = !isSelected && selectedCaptains.length >= totalTeams
               return (
                 <label
@@ -3202,10 +3210,75 @@ export function DraftRoomPage() {
                       <p className="text-xs text-slate-500">{player.faceitElo} ELO</p>
                     )}
                   </div>
+                  {isSelected && captainPickOrder === 'selection' && (
+                    <span className="text-xs font-bold text-brand-400 shrink-0 w-5 text-right">
+                      #{selectionIndex + 1}
+                    </span>
+                  )}
                 </label>
               )
             })}
           </div>
+
+          {/* Pick order toggle — only visible once all captains are selected */}
+          {selectedCaptains.length === totalTeams && (
+            <div className="rounded-xl border border-slate-700 bg-slate-800/40 p-3 space-y-3">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <span className="text-xs font-semibold text-slate-300 uppercase tracking-wide">
+                  Orden de picks del 1er round
+                </span>
+                <div className="flex gap-1.5">
+                  <button
+                    onClick={() => setCaptainPickOrder('selection')}
+                    className={`text-xs px-3 py-1.5 rounded-lg border transition-colors ${
+                      captainPickOrder === 'selection'
+                        ? 'border-brand-500 bg-brand-900/30 text-brand-300 font-semibold'
+                        : 'border-slate-600 text-slate-400 hover:border-slate-500'
+                    }`}
+                  >
+                    📋 Por selección
+                  </button>
+                  <button
+                    onClick={() => setCaptainPickOrder('random')}
+                    className={`text-xs px-3 py-1.5 rounded-lg border transition-colors ${
+                      captainPickOrder === 'random'
+                        ? 'border-brand-500 bg-brand-900/30 text-brand-300 font-semibold'
+                        : 'border-slate-600 text-slate-400 hover:border-slate-500'
+                    }`}
+                  >
+                    🔀 Aleatorio
+                  </button>
+                </div>
+              </div>
+
+              {captainPickOrder === 'selection' && (
+                <ol className="space-y-1">
+                  {selectedCaptains.map((id, idx) => {
+                    const p = allPlayers.find(pl => pl.id === id)
+                    return (
+                      <li key={id} className="flex items-center gap-2 text-xs text-slate-300">
+                        <span className="w-5 h-5 rounded-full bg-brand-700/50 text-brand-300 font-bold flex items-center justify-center shrink-0 text-[10px]">
+                          {idx + 1}
+                        </span>
+                        {p?.steamAvatar
+                          ? <img src={p.steamAvatar} className="w-5 h-5 rounded-full shrink-0" alt="" />
+                          : <div className="w-5 h-5 rounded-full bg-slate-700 shrink-0" />
+                        }
+                        <span className="truncate">{p?.steamUsername ?? id}</span>
+                        {idx === 0 && <span className="text-[10px] text-amber-400 font-semibold shrink-0">primer pick</span>}
+                      </li>
+                    )
+                  })}
+                </ol>
+              )}
+
+              {captainPickOrder === 'random' && (
+                <p className="text-xs text-slate-400">
+                  El orden será sorteado al azar al iniciar el draft.
+                </p>
+              )}
+            </div>
+          )}
         </div>
       )}
 
