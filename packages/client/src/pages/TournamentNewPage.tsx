@@ -4,6 +4,7 @@ import { useMutation } from '@tanstack/react-query'
 import { api } from '../lib/api'
 import { useAuth } from '../hooks/useAuth'
 import { NumberInput } from '../components/NumberInput'
+import { RangeSlider } from '../components/RangeSlider'
 import type { MatchFormat, TournamentFormat, TournamentType } from '@drxft/shared'
 
 const FORMAT_OPTIONS: MatchFormat[] = ['BO1', 'BO3', 'BO5']
@@ -419,38 +420,35 @@ export function TournamentNewPage() {
               />
             )}
 
-            {form.format !== 'PREMADE' && <div className="space-y-2">
-              <label className="label">
-                Filtro de nivel FACEIT{' '}
-                <span className="text-gray-400 dark:text-slate-500 font-normal text-xs">(opcional)</span>
-              </label>
-              <div className="flex items-center gap-2">
-                <NumberInput
-                  value={form.minFaceitLevel}
-                  min={1}
-                  max={form.maxFaceitLevel !== '' ? num(form.maxFaceitLevel) : 10}
-                  placeholder="Min"
-                  className="w-24 text-center"
-                  onChange={v => {
-                    set('minFaceitLevel', v)
-                    // Auto-bump max if it's now below the new min
-                    if (v !== '' && form.maxFaceitLevel !== '' && num(form.maxFaceitLevel) < num(v)) {
-                      set('maxFaceitLevel', v)
-                    }
-                  }}
-                />
-                <span className="text-slate-500">—</span>
-                <NumberInput
-                  value={form.maxFaceitLevel}
-                  min={form.minFaceitLevel !== '' ? num(form.minFaceitLevel) : 1}
-                  max={10}
-                  placeholder="Max"
-                  className="w-24 text-center"
-                  onChange={v => set('maxFaceitLevel', v)}
-                />
-                <span className="text-xs text-slate-500">Nivel 1–10</span>
+            {form.format !== 'PREMADE' && <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <label className="label mb-0">
+                  Filtro de nivel FACEIT{' '}
+                  <span className="text-gray-400 dark:text-slate-500 font-normal text-xs">(opcional)</span>
+                </label>
+                {(num(form.minFaceitLevel) !== 1 || num(form.maxFaceitLevel || '10') !== 10) && (
+                  <button
+                    type="button"
+                    onClick={() => { set('minFaceitLevel', '1'); set('maxFaceitLevel', '10') }}
+                    className="text-xs text-slate-400 hover:text-slate-200 transition-colors"
+                  >
+                    Restablecer
+                  </button>
+                )}
               </div>
-              <p className="text-xs text-slate-500">Dejá vacío para no restringir por nivel FACEIT.</p>
+              <RangeSlider
+                min={1} max={10}
+                value={[num(form.minFaceitLevel) || 1, num(form.maxFaceitLevel || '10') || 10]}
+                onChange={([lo, hi]) => {
+                  set('minFaceitLevel', String(lo))
+                  set('maxFaceitLevel', String(hi))
+                }}
+              />
+              <p className="text-xs text-slate-500">
+                {num(form.minFaceitLevel) === 1 && num(form.maxFaceitLevel || '10') === 10
+                  ? 'Sin restricción de nivel — todos los jugadores pueden inscribirse.'
+                  : `Solo jugadores de nivel ${num(form.minFaceitLevel)} al ${num(form.maxFaceitLevel || '10')}.`}
+              </p>
             </div>}
 
           </div>

@@ -12,6 +12,7 @@ import {
 } from '@drxft/shared'
 import { FaceitLevelBadge } from '../components/FaceitBadge'
 import { NumberInput } from '../components/NumberInput'
+import { RangeSlider } from '../components/RangeSlider'
 import { Spinner } from '../components/Spinner'
 import { SteamLoginButton } from '../components/SteamLoginButton'
 import { FaceitTeamPicker } from '../components/FaceitTeamPicker'
@@ -1045,27 +1046,35 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
 
           {/* ── Level filter (Mix only) ── */}
           {mode === 'SOLO_5V5' && (
-            <div className="space-y-2">
-              <label className="label">
-                Filtro de nivel FACEIT{' '}
-                <span className="text-gray-400 dark:text-slate-500 font-normal text-xs">(opcional)</span>
-              </label>
-              <div className="flex items-center gap-2">
-                <NumberInput
-                  value={minLevel ?? ''}
-                  min={1} max={10} placeholder="Min"
-                  className="w-24 text-center"
-                  onChange={v => setMinLevel(v !== '' ? Number(v) : null)}
-                />
-                <span className="text-slate-500">—</span>
-                <NumberInput
-                  value={maxLevel ?? ''}
-                  min={1} max={10} placeholder="Max"
-                  className="w-24 text-center"
-                  onChange={v => setMaxLevel(v !== '' ? Number(v) : null)}
-                />
-                <span className="text-xs text-slate-500">Nivel 1–10</span>
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <label className="label mb-0">
+                  Filtro de nivel FACEIT{' '}
+                  <span className="text-gray-400 dark:text-slate-500 font-normal text-xs">(opcional)</span>
+                </label>
+                {((minLevel ?? 1) !== 1 || (maxLevel ?? 10) !== 10) && (
+                  <button
+                    type="button"
+                    onClick={() => { setMinLevel(null); setMaxLevel(null) }}
+                    className="text-xs text-slate-400 hover:text-slate-200 transition-colors"
+                  >
+                    Restablecer
+                  </button>
+                )}
               </div>
+              <RangeSlider
+                min={1} max={10}
+                value={[minLevel ?? 1, maxLevel ?? 10]}
+                onChange={([lo, hi]) => {
+                  setMinLevel(lo === 1 && hi === 10 ? null : lo)
+                  setMaxLevel(lo === 1 && hi === 10 ? null : hi)
+                }}
+              />
+              <p className="text-xs text-slate-500">
+                {(minLevel ?? 1) === 1 && (maxLevel ?? 10) === 10
+                  ? 'Sin restricción — cualquier nivel puede entrar.'
+                  : `Solo niveles ${minLevel ?? 1} al ${maxLevel ?? 10}.`}
+              </p>
             </div>
           )}
 
