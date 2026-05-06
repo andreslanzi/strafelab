@@ -5,7 +5,12 @@
  * Drop-in replacement for <input type="number" className="input" ...>
  * The value is kept as a string (same pattern as the rest of the forms) so the
  * field never snaps back to "0" when the user clears it.
+ *
+ * Clamping (min/max) is applied only on blur so that intermediate keystrokes
+ * (e.g. typing "16" digit by digit) are never interrupted.
  */
+
+import { useState, useEffect } from 'react'
 
 interface NumberInputProps {
   value: string | number
@@ -34,24 +39,48 @@ export function NumberInput({
   id,
   allowEmpty = false,
 }: NumberInputProps) {
-  const isEmpty  = String(value) === ''
-  const numVal   = isEmpty ? (min ?? 0) : (typeof value === 'number' ? value : (parseInt(String(value), 10) || 0))
+  // Local string kept while the user is actively typing — avoids mid-keystroke clamping.
+  const [localValue, setLocalValue] = useState(String(value))
+  const [focused, setFocused] = useState(false)
+
+  // Sync from parent whenever the prop changes and the field is not focused.
+  useEffect(() => {
+    if (!focused) setLocalValue(String(value))
+  }, [value, focused])
+
+  const isEmpty  = localValue === ''
+  const numVal   = isEmpty ? (min ?? 0) : (parseInt(localValue, 10) || 0)
+
+  function clampAndCommit(raw: string) {
+    if (raw === '') {
+      if (allowEmpty) { onChange(''); setLocalValue('') }
+      else { const fallback = String(min ?? 0); onChange(fallback); setLocalValue(fallback) }
+      return
+    }
+    const n = parseInt(raw, 10)
+    if (isNaN(n)) { setLocalValue(String(value)); return }
+    const clamped = min !== undefined && n < min ? min : max !== undefined && n > max ? max : n
+    onChange(String(clamped))
+    setLocalValue(String(clamped))
+  }
 
   function increment() {
     const base = isEmpty ? (min ?? 0) : numVal
     const next = base + step
     if (max !== undefined && next > max) return
     onChange(String(next))
+    setLocalValue(String(next))
   }
 
   function decrement() {
     if (isEmpty) return
     const next = numVal - step
     if (min !== undefined && next < min) {
-      if (allowEmpty) { onChange(''); return }
+      if (allowEmpty) { onChange(''); setLocalValue(''); return }
       return
     }
     onChange(String(next))
+    setLocalValue(String(next))
   }
 
   return (
@@ -61,16 +90,10 @@ export function NumberInput({
         id={id}
         type="number"
         inputMode="numeric"
-        value={value}
-        onChange={e => {
-          const raw = e.target.value
-          if (raw === '') { onChange(''); return }
-          const n = parseInt(raw, 10)
-          if (isNaN(n)) return
-          if (min !== undefined && n < min) { onChange(String(min)); return }
-          if (max !== undefined && n > max) { onChange(String(max)); return }
-          onChange(String(n))
-        }}
+        value={localValue}
+        onChange={e => setLocalValue(e.target.value)}
+        onFocus={() => setFocused(true)}
+        onBlur={() => { setFocused(false); clampAndCommit(localValue) }}
         min={min}
         max={max}
         step={step}
