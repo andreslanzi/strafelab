@@ -1475,39 +1475,62 @@ function HistoryShortcut() {
 
 // ── FACEIT Queue Control ──────────────────────────────────────────────────────
 
-const FACEIT_CLUB_QUEUES = [
-  { name: '1v1 Solo',          id: '301e2793-a607-41c4-8d5f-1f7a94497e88' },
-  { name: '5v5 Solo BO1',      id: '71b5a63d-5897-49e9-a08e-d800ac97fcb3' },
-  { name: '5v5 Premade BO1-A', id: 'b54265a1-ba70-47e5-a56f-8bbf9f37939c' },
-  { name: '5v5 Premade BO1-B', id: '93ab8dc9-b861-4e6c-9acc-3acf798ee8a8' },
-  { name: '5v5 Premade BO3',   id: 'b067d6ba-02d2-4b48-8235-8cb687262e53' },
+// Default queue list — these are IHL IDs used for matchmaking routing.
+// The API queue IDs (used by PUT /api/queue/v1/queue/:id) are DIFFERENT.
+// Edit them directly in the panel and they'll be saved to localStorage.
+const DEFAULT_FACEIT_QUEUES = [
+  { name: '1v1 Solo',          id: '' },
+  { name: '5v5 Solo BO1',      id: '' },
+  { name: '5v5 Premade BO1-A', id: '' },
+  { name: '5v5 Premade BO1-B', id: '' },
+  { name: '5v5 Premade BO3',   id: '' },
 ]
 
+const STORAGE_KEY = 'admin_faceit_queues'
+
+function loadQueues(): typeof DEFAULT_FACEIT_QUEUES {
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY)
+    if (stored) return JSON.parse(stored)
+  } catch { /* ignore */ }
+  return DEFAULT_FACEIT_QUEUES
+}
+
 function FaceitQueuePanel() {
-  const [cookie,   setCookie]   = useState('')
-  const [statuses, setStatuses] = useState<Record<string, boolean | null>>({})
-  const [loading,  setLoading]  = useState<Record<string, boolean>>({})
-  const [results,  setResults]  = useState<Record<string, string>>({})
+  const [cookie,    setCookie]   = useState('')
+  const [queues,    setQueues]   = useState(loadQueues)
+  const [editing,   setEditing]  = useState(false)
+  const [statuses,  setStatuses] = useState<Record<string, boolean | null>>({})
+  const [loading,   setLoading]  = useState<Record<string, boolean>>({})
+  const [results,   setResults]  = useState<Record<string, string>>({})
+
+  const saveQueues = (next: typeof queues) => {
+    setQueues(next)
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
+  }
 
   const fetchStatuses = async (ck: string) => {
-    for (const q of FACEIT_CLUB_QUEUES) {
+    for (const q of queues) {
+      if (!q.id.trim()) continue
       try {
-        const res = await api.get(`/matchmaking/admin/faceit-queue/${q.id}`, {
+        const res = await api.get(`/matchmaking/admin/faceit-queue/${q.id.trim()}`, {
           headers: { 'x-faceit-cookie': ck },
         })
         setStatuses(prev => ({ ...prev, [q.id]: res.data?.open ?? null }))
-      } catch {
+      } catch (e: any) {
+        const msg = e.response?.data?.error ?? '?'
         setStatuses(prev => ({ ...prev, [q.id]: null }))
+        setResults(prev => ({ ...prev, [q.id]: `❌ ${msg}` }))
       }
     }
   }
 
   const toggle = async (queueId: string, open: boolean) => {
-    if (!cookie.trim()) return
+    if (!cookie.trim() || !queueId.trim()) return
     setLoading(prev => ({ ...prev, [queueId]: true }))
     setResults(prev => ({ ...prev, [queueId]: '' }))
     try {
-      const res = await api.put(`/matchmaking/admin/faceit-queue/${queueId}`, { open, cookieString: cookie.trim() })
+      const res = await api.put(`/matchmaking/admin/faceit-queue/${queueId.trim()}`, { open, cookieString: cookie.trim() })
       const newState = res.data?.open ?? open
       setStatuses(prev => ({ ...prev, [queueId]: newState }))
       setResults(prev => ({ ...prev, [queueId]: open ? '✅ Abierta' : '🔒 Cerrada' }))
@@ -1527,9 +1550,44 @@ function FaceitQueuePanel() {
 
   return (
     <div className="space-y-3 border-t border-gray-100 dark:border-slate-800 pt-4">
-      <h3 className="text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wider">
-        🎯 Control de Queues FACEIT
-      </h3>
+      <div className="flex items-center justify-between">
+        <h3 className="text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wider">
+          🎯 Control de Queues FACEIT
+        </h3>
+        <button
+          onClick={() => setEditing(e => !e)}
+          className="text-[10px] text-slate-400 hover:text-brand-400 transition-colors"
+        >
+          {editing ? 'Listo' : '✏ Editar IDs'}
+        </button>
+      </div>
+
+      {/* Queue ID editor */}
+      {editing && (
+        <div className="space-y-1.5 p-3 rounded-lg bg-slate-800/60 border border-slate-700/40">
+          <p className="text-[10px] text-amber-400 mb-2">
+            ⚠ Los IDs del IHL y los IDs de la queue API son distintos. Para obtener el ID correcto:
+            andá a FACEIT → tu club → configuración → IHL → abrí/cerrá una queue → F12 → Network →
+            el PUT a <code className="bg-slate-900 px-1 rounded">/api/queue/v1/queue/<strong>ESTE-ID</strong></code>
+          </p>
+          {queues.map((q, i) => (
+            <div key={i} className="flex gap-2 items-center">
+              <input
+                value={q.name}
+                onChange={e => saveQueues(queues.map((x, j) => j === i ? { ...x, name: e.target.value } : x))}
+                className="w-32 px-2 py-1 text-[11px] rounded border border-slate-600 bg-slate-900 text-slate-200 focus:outline-none focus:border-brand-500"
+                placeholder="Nombre"
+              />
+              <input
+                value={q.id}
+                onChange={e => saveQueues(queues.map((x, j) => j === i ? { ...x, id: e.target.value } : x))}
+                className="flex-1 px-2 py-1 text-[11px] font-mono rounded border border-slate-600 bg-slate-900 text-slate-200 focus:outline-none focus:border-brand-500"
+                placeholder="Queue ID (del PUT /api/queue/v1/queue/…)"
+              />
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Cookie input */}
       <div className="space-y-1.5">
@@ -1538,7 +1596,7 @@ function FaceitQueuePanel() {
             type="password"
             value={cookie}
             onChange={e => setCookie(e.target.value)}
-            placeholder="Cookie string de FACEIT (ver instrucciones abajo)"
+            placeholder="Cookie string de FACEIT (F12 → Network → Request Headers → cookie)"
             className="flex-1 px-3 py-1.5 text-xs font-mono rounded border border-slate-600 bg-slate-800 text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-brand-500"
           />
           <button
@@ -1549,35 +1607,20 @@ function FaceitQueuePanel() {
             Actualizar
           </button>
         </div>
-        <div className="text-[10px] text-slate-500 space-y-0.5">
-          <p>
-            <strong className="text-slate-400">Cómo obtener el cookie string:</strong>
-          </p>
-          <p>
-            1. Abrí <strong>faceit.com</strong> → F12 → pestaña <strong>Network</strong>
-          </p>
-          <p>
-            2. Hacé cualquier acción en la queue (abrir/cerrar desde FACEIT) → buscá el PUT
-            a <code className="bg-slate-800 px-1 rounded">/api/queue/v1/queue/…</code>
-          </p>
-          <p>
-            3. En <strong>Request Headers</strong> → copiá el valor completo del header{' '}
-            <code className="bg-slate-800 px-1 rounded">cookie</code> y pegalo acá.
-          </p>
-          <p className="text-amber-500/80">
-            ⚠ No compartás este valor — contiene tu sesión de FACEIT. Solo vive en memoria, no se guarda.
-          </p>
-        </div>
+        <p className="text-[10px] text-amber-500/70">
+          ⚠ No compartás este valor — contiene tu sesión de FACEIT. Solo vive en memoria, no se guarda.
+        </p>
       </div>
 
       {/* Queue rows */}
       <div className="space-y-1.5">
-        {FACEIT_CLUB_QUEUES.map(q => {
-          const isOpen    = statuses[q.id]
-          const isLoading = loading[q.id]
-          const result    = results[q.id]
+        {queues.map((q, i) => {
+          const qid       = q.id.trim()
+          const isOpen    = statuses[qid]
+          const isLoading = loading[qid]
+          const result    = results[qid]
           return (
-            <div key={q.id}
+            <div key={i}
               className="flex items-center justify-between gap-3 px-3 py-2 rounded-lg bg-slate-800/40 border border-slate-700/30"
             >
               {/* Left: status dot + name + id */}
@@ -1589,7 +1632,9 @@ function FaceitQueuePanel() {
                 }`} />
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-slate-200 leading-tight">{q.name}</p>
-                  <p className="text-[10px] text-slate-500 font-mono">{q.id}</p>
+                  <p className="text-[10px] text-slate-500 font-mono truncate">
+                    {qid || <span className="text-amber-600/70 italic">Sin ID — editá con ✏</span>}
+                  </p>
                 </div>
               </div>
 
@@ -1603,8 +1648,8 @@ function FaceitQueuePanel() {
                   </span>
                 )}
                 <button
-                  disabled={isLoading || !hasCookie}
-                  onClick={() => toggle(q.id, true)}
+                  disabled={isLoading || !hasCookie || !qid}
+                  onClick={() => toggle(qid, true)}
                   title={`Abrir queue: ${q.name}`}
                   className="px-2.5 py-1 text-[11px] font-bold rounded border transition-colors disabled:opacity-40
                     bg-green-900/40 border-green-700/60 text-green-300 hover:bg-green-800/60"
@@ -1612,8 +1657,8 @@ function FaceitQueuePanel() {
                   {isLoading ? '…' : 'Abrir'}
                 </button>
                 <button
-                  disabled={isLoading || !hasCookie}
-                  onClick={() => toggle(q.id, false)}
+                  disabled={isLoading || !hasCookie || !qid}
+                  onClick={() => toggle(qid, false)}
                   title={`Cerrar queue: ${q.name}`}
                   className="px-2.5 py-1 text-[11px] font-bold rounded border transition-colors disabled:opacity-40
                     bg-red-900/40 border-red-700/60 text-red-300 hover:bg-red-800/60"
