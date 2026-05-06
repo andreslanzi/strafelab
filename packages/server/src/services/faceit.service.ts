@@ -156,14 +156,16 @@ async function getPlayerRanking(faceitId: string, region: string): Promise<numbe
   }
 }
 
-async function syncPlayer(steamId: string, userId: string, force = false): Promise<void> {
+type SyncStatus = 'ok' | 'not_found' | 'error' | 'skipped'
+
+async function syncPlayer(steamId: string, userId: string, force = false): Promise<SyncStatus> {
   const user = await prisma.user.findUnique({ where: { id: userId } })
-  if (!user) return
+  if (!user) return 'skipped'
 
   // Throttle: skip if synced in the last hour (bypass with force=true)
   if (!force && user.lastFaceitSync) {
     const diff = Date.now() - new Date(user.lastFaceitSync).getTime()
-    if (diff < 60 * 60 * 1000) return
+    if (diff < 60 * 60 * 1000) return 'skipped'
   }
 
   try {
@@ -225,11 +227,17 @@ async function syncPlayer(steamId: string, userId: string, force = false): Promi
         lastFaceitSync: new Date(),
       },
     })
+    return 'ok'
   } catch (err: any) {
-    // Player might not have a FACEIT account linked to this Steam ID
-    if (err?.response?.status !== 404) {
-      console.error(`FACEIT sync failed for steamId ${steamId}:`, err?.message)
+    if (err?.response?.status === 404) {
+      // No FACEIT account linked to this Steam ID — expected, not an error
+      console.log(`[FACEIT Sync] No account found for steamId=${steamId}`)
+      // Update lastFaceitSync so throttle still applies
+      await prisma.user.update({ where: { id: userId }, data: { lastFaceitSync: new Date() } }).catch(() => {})
+      return 'not_found'
     }
+    console.error(`FACEIT sync failed for steamId ${steamId}:`, err?.message)
+    return 'error'
   }
 }
 

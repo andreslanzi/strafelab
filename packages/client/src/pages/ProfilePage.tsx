@@ -89,9 +89,14 @@ export function ProfilePage() {
     enabled: !!me || !!steamId,
   })
 
+  const [faceitSyncStatus, setFaceitSyncStatus] = useState<'ok' | 'not_found' | 'error' | null>(null)
   const syncMutation = useMutation({
     mutationFn: () => api.post('/users/me/sync-faceit'),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['profile'] }),
+    onSuccess: (res) => {
+      setFaceitSyncStatus(res.data._faceitSyncStatus ?? null)
+      queryClient.invalidateQueries({ queryKey: ['profile'] })
+    },
+    onError: () => setFaceitSyncStatus('error'),
   })
 
   const toggleOrganizerMutation = useMutation({
@@ -516,9 +521,24 @@ export function ProfilePage() {
         </div>
 
         {!profile.faceitId ? (
-          <p className="text-slate-500 text-sm">
-            No se encontró cuenta FACEIT vinculada a este Steam ID.
-          </p>
+          <div className="space-y-2">
+            <p className="text-slate-500 text-sm">
+              No se encontró cuenta FACEIT vinculada a este Steam.
+            </p>
+            {faceitSyncStatus === 'not_found' && (
+              <p className="text-xs text-amber-400 bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2">
+                ⚠️ No hay ninguna cuenta de FACEIT asociada a este Steam ID. Asegurate de haber vinculado tu Steam en{' '}
+                <a href="https://www.faceit.com/settings/account" target="_blank" rel="noopener noreferrer" className="underline hover:text-amber-300">
+                  faceit.com → Settings → Account
+                </a>.
+              </p>
+            )}
+            {faceitSyncStatus === 'error' && (
+              <p className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">
+                Error al conectar con FACEIT. Intentá de nuevo en unos minutos.
+              </p>
+            )}
+          </div>
         ) : (
           <>
             {/* Core stats — compact horizontal strip */}

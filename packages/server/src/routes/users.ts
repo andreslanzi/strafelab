@@ -131,12 +131,13 @@ usersRouter.post('/me/sync-faceit', requireAuth, async (req: AuthRequest, res: R
   }
 
   // Force sync bypasses the auto-sync throttle
-  await faceitService.forceSyncPlayer(user.steamId, user.id)
+  const syncResult = await faceitService.forceSyncPlayer(user.steamId, user.id)
 
   const updated = await prisma.user.findUnique({
     where: { id: req.userId },
     include: { medals: true },
   })
 
-  res.json(updated)
+  // Tell the client whether FACEIT was actually found so it can show a useful message
+  res.json({ ...updated, _faceitSyncStatus: syncResult })
 })
