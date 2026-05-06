@@ -288,11 +288,23 @@ export function TournamentDetailPage() {
                   <FaCoins className="w-3 h-3" /> Fee reembolsable mientras las inscripciones estén abiertas
                 </span>
               )}
-              {registerMutation.isError && (
-                <p className="text-xs text-red-400 w-full">
-                  ⚠ {(registerMutation.error as any)?.response?.data?.error ?? 'Error al inscribirse. Intentá de nuevo.'}
-                </p>
-              )}
+              {registerMutation.isError && (() => {
+                const errMsg = (registerMutation.error as any)?.response?.data?.error ?? 'Error al inscribirse. Intentá de nuevo.'
+                const isFaceitIdErr = errMsg.includes('Sincronizar FACEIT')
+                return (
+                  <div className="text-xs text-red-400 w-full space-y-0.5">
+                    <p>⚠ {errMsg}</p>
+                    {isFaceitIdErr && (
+                      <Link
+                        to="/profile"
+                        className="inline-flex items-center gap-1 font-semibold underline underline-offset-2 hover:opacity-80"
+                      >
+                        Ir a mi perfil →
+                      </Link>
+                    )}
+                  </div>
+                )
+              })()}
             </>
           )}
         </div>
@@ -741,7 +753,19 @@ function PremadeRegistration({
         Solo los miembros del equipo con cuenta en Strafe Lab recibirán premios en caso de ganar.
       </p>
 
-      {error && <p className="text-red-400 text-sm">{error}</p>}
+      {error && (
+        <div className="text-red-400 text-sm space-y-0.5">
+          <p>{error}</p>
+          {error.includes('Sincronizar FACEIT') && (
+            <Link
+              to="/profile"
+              className="inline-flex items-center gap-1 text-xs font-semibold underline underline-offset-2 hover:opacity-80"
+            >
+              Ir a mi perfil →
+            </Link>
+          )}
+        </div>
+      )}
 
       <button
         onClick={onRegister}

@@ -24,6 +24,13 @@ import { sounds, isSoundMuted, setSoundMuted } from '../lib/sounds'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
+/** Returns a profile-link action when the error is a "FACEIT ID not found" message */
+function faceitIdAction(error: string | null) {
+  if (!error) return undefined
+  if (error.includes('Sincronizar FACEIT')) return { to: '/profile', label: 'Ir a mi perfil' }
+  return undefined
+}
+
 function getTierFromLevel(level: number): MatchmakingTier {
   if (level <= 4) return 'LOW'
   if (level <= 7) return 'MID'
@@ -1079,9 +1086,17 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
           )}
 
           {error && (
-            <p className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">
-              {error}
-            </p>
+            <div className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2 space-y-1">
+              <p>{error}</p>
+              {faceitIdAction(error) && (
+                <Link
+                  to="/profile"
+                  className="inline-flex items-center gap-1 font-semibold underline underline-offset-2 hover:opacity-80"
+                >
+                  Ir a mi perfil →
+                </Link>
+              )}
+            </div>
           )}
 
           <button
@@ -1206,10 +1221,12 @@ function AutoDismissBanner({
   type,
   text,
   onDismiss,
+  action,
 }: {
   type: 'info' | 'warn' | 'error'
   text: string
   onDismiss: () => void
+  action?: { to: string; label: string }
 }) {
   const [countdown, setCountdown] = useState(BANNER_DURATION)
 
@@ -1241,7 +1258,17 @@ function AutoDismissBanner({
         className="absolute bottom-0 left-0 h-0.5 bg-current opacity-30 transition-[width] duration-1000 ease-linear"
         style={{ width: `${pct}%` }}
       />
-      <span className="flex-1">{text}</span>
+      <div className="flex-1 flex flex-col gap-1">
+        <span>{text}</span>
+        {action && (
+          <Link
+            to={action.to}
+            className="inline-flex items-center gap-1 text-xs font-semibold underline underline-offset-2 hover:opacity-80"
+          >
+            {action.label} →
+          </Link>
+        )}
+      </div>
       <div className="flex items-center gap-2 shrink-0 opacity-60">
         <span className="text-xs tabular-nums font-mono">{countdown}s</span>
         <button onClick={onDismiss} className="hover:opacity-100 text-lg leading-none">×</button>
@@ -1446,6 +1473,141 @@ function HistoryShortcut() {
 
 // ── Admin Test Panel ──────────────────────────────────────────────────────────
 
+// ── FACEIT Queue Control ──────────────────────────────────────────────────────
+
+const FACEIT_CLUB_QUEUES = [
+  { name: '1v1 Solo',          id: '301e2793-a607-41c4-8d5f-1f7a94497e88' },
+  { name: '5v5 Solo BO1',      id: '71b5a63d-5897-49e9-a08e-d800ac97fcb3' },
+  { name: '5v5 Premade BO1-A', id: 'b54265a1-ba70-47e5-a56f-8bbf9f37939c' },
+  { name: '5v5 Premade BO1-B', id: '93ab8dc9-b861-4e6c-9acc-3acf798ee8a8' },
+  { name: '5v5 Premade BO3',   id: 'b067d6ba-02d2-4b48-8235-8cb687262e53' },
+]
+
+async function faceitQueueFetch(queueId: string, open?: boolean): Promise<{ ok: boolean; open: boolean | null }> {
+  const res = await fetch(`https://www.faceit.com/api/queue/v1/queue/${queueId}`, {
+    method: open !== undefined ? 'PUT' : 'GET',
+    credentials: 'include',
+    headers: open !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+    body: open !== undefined ? JSON.stringify({ open }) : undefined,
+  })
+  if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText}`)
+  const data = await res.json()
+  return { ok: true, open: data?.open ?? null }
+}
+
+function FaceitQueuePanel() {
+  const [statuses, setStatuses]   = useState<Record<string, boolean | null>>({})
+  const [loading,  setLoading]    = useState<Record<string, boolean>>({})
+  const [results,  setResults]    = useState<Record<string, string>>({})
+  const [corsWarn, setCorsWarn]   = useState(false)
+
+  // Fetch current status for all queues on mount
+  useEffect(() => {
+    FACEIT_CLUB_QUEUES.forEach(q => {
+      faceitQueueFetch(q.id)
+        .then(({ open }) => setStatuses(prev => ({ ...prev, [q.id]: open })))
+        .catch(() => setCorsWarn(true))
+    })
+  }, [])
+
+  const toggle = async (queueId: string, open: boolean) => {
+    setLoading(prev => ({ ...prev, [queueId]: true }))
+    setResults(prev => ({ ...prev, [queueId]: '' }))
+    try {
+      const { open: newState } = await faceitQueueFetch(queueId, open)
+      setStatuses(prev => ({ ...prev, [queueId]: newState }))
+      setResults(prev => ({ ...prev, [queueId]: open ? '✅ Abierta' : '🔒 Cerrada' }))
+      setCorsWarn(false)
+    } catch (e: any) {
+      const msg = e.message ?? 'Error'
+      setResults(prev => ({ ...prev, [queueId]: `❌ ${msg}` }))
+      if (msg.toLowerCase().includes('cors') || msg.toLowerCase().includes('failed to fetch')) {
+        setCorsWarn(true)
+      }
+    } finally {
+      setLoading(prev => ({ ...prev, [queueId]: false }))
+    }
+  }
+
+  return (
+    <div className="space-y-3 border-t border-gray-100 dark:border-slate-800 pt-4">
+      <div className="flex items-center justify-between">
+        <h3 className="text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wider">
+          🎯 Control de Queues FACEIT
+        </h3>
+        <span className="text-[10px] text-slate-500">
+          Requiere sesión activa en{' '}
+          <a href="https://www.faceit.com" target="_blank" rel="noopener noreferrer"
+            className="text-brand-400 hover:underline">faceit.com</a>
+          {' '}en este browser
+        </span>
+      </div>
+
+      {corsWarn && (
+        <div className="text-[11px] text-amber-400 bg-amber-900/20 border border-amber-700/40 rounded-lg px-3 py-2">
+          ⚠ Error de CORS — FACEIT bloquea la llamada desde este dominio. Probá abriendo la consola del browser
+          (F12 → Network) para ver el detalle. Si el error es CORS, necesitamos un proxy.
+        </div>
+      )}
+
+      <div className="space-y-1.5">
+        {FACEIT_CLUB_QUEUES.map(q => {
+          const isOpen  = statuses[q.id]
+          const isLoading = loading[q.id]
+          const result  = results[q.id]
+          return (
+            <div key={q.id}
+              className="flex items-center justify-between gap-3 px-3 py-2 rounded-lg bg-slate-800/40 border border-slate-700/30"
+            >
+              {/* Left: status dot + name + id */}
+              <div className="flex items-center gap-2 min-w-0">
+                <div className={`w-2 h-2 rounded-full shrink-0 transition-colors ${
+                  isOpen === true  ? 'bg-green-400 shadow-[0_0_4px_#4ade80]' :
+                  isOpen === false ? 'bg-red-400'   :
+                  'bg-slate-600 animate-pulse'
+                }`} />
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-slate-200 leading-tight">{q.name}</p>
+                  <p className="text-[10px] text-slate-500 font-mono truncate">{q.id}</p>
+                </div>
+              </div>
+
+              {/* Right: result label + buttons */}
+              <div className="flex items-center gap-1.5 shrink-0">
+                {result && (
+                  <span className={`text-[10px] font-mono ${
+                    result.startsWith('✅') || result.startsWith('🔒') ? 'text-green-400' : 'text-red-400'
+                  }`}>
+                    {result}
+                  </span>
+                )}
+                <button
+                  disabled={isLoading}
+                  onClick={() => toggle(q.id, true)}
+                  title={`Abrir queue: ${q.name}`}
+                  className="px-2.5 py-1 text-[11px] font-bold rounded border transition-colors disabled:opacity-40
+                    bg-green-900/40 border-green-700/60 text-green-300 hover:bg-green-800/60"
+                >
+                  {isLoading ? '…' : 'Abrir'}
+                </button>
+                <button
+                  disabled={isLoading}
+                  onClick={() => toggle(q.id, false)}
+                  title={`Cerrar queue: ${q.name}`}
+                  className="px-2.5 py-1 text-[11px] font-bold rounded border transition-colors disabled:opacity-40
+                    bg-red-900/40 border-red-700/60 text-red-300 hover:bg-red-800/60"
+                >
+                  {isLoading ? '…' : 'Cerrar'}
+                </button>
+              </div>
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 function AdminTestPanel() {
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
@@ -1615,6 +1777,9 @@ function AdminTestPanel() {
 
           {/* Seed lobbies */}
           <SeedLobbiesPanel queryClient={queryClient} setResult={setResult} />
+
+          {/* FACEIT Queue Control */}
+          <FaceitQueuePanel />
 
           {result && (
             <p className={`text-xs px-3 py-2 rounded ${
@@ -2028,6 +2193,7 @@ export function MatchmakingPage() {
               type="error"
               text={joinError}
               onDismiss={() => setJoinError(null)}
+              action={faceitIdAction(joinError)}
             />
           )}
 

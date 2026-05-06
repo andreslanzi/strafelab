@@ -406,8 +406,10 @@ tournamentsRouter.post('/:id/register', requireAuth, async (req: AuthRequest, re
 
   const registrant = await prisma.user.findUnique({
     where: { id: req.userId! },
-    select: { faceitHubMember: true, faceitMatchesPlayed: true, faceitLevel: true, faceitStats: true },
+    select: { faceitId: true, faceitHubMember: true, faceitMatchesPlayed: true, faceitLevel: true, faceitStats: true },
   })
+  if (!registrant?.faceitId)
+    return res.status(403).json({ error: 'No se encontró tu cuenta de FACEIT. Visitá tu perfil y hacé click en "Sincronizar FACEIT" para intentar de nuevo.' })
   if (!registrant?.faceitHubMember)
     return res.status(403).json({ error: 'Primero uníte al HUB oficial de FACEIT para poder inscribirte.' })
   const registrantMatches = registrant.faceitMatchesPlayed

@@ -136,9 +136,12 @@ export async function createLobby(params: {
   // Validate user
   const user = await prisma.user.findUnique({
     where: { id: creatorId },
-    select: { coins: true, steamUsername: true, matchmakingBannedUntil: true, faceitHubMember: true, faceitMatchesPlayed: true, faceitStats: true },
+    select: { coins: true, steamUsername: true, matchmakingBannedUntil: true, faceitHubMember: true, faceitId: true, faceitMatchesPlayed: true, faceitStats: true },
   })
   if (!user) return { ok: false, error: 'Usuario no encontrado' }
+
+  if (!user.faceitId)
+    return { ok: false, error: 'No se encontró tu cuenta de FACEIT. Visitá tu perfil y hacé click en "Sincronizar FACEIT" para intentar de nuevo.' }
 
   if (!user.faceitHubMember)
     return { ok: false, error: 'Primero uníte al HUB oficial de FACEIT para poder jugar.' }
@@ -265,9 +268,12 @@ export async function joinLobby(
 
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { faceitLevel: true, coins: true, matchmakingBannedUntil: true, faceitHubMember: true, faceitMatchesPlayed: true, faceitStats: true },
+    select: { faceitLevel: true, coins: true, matchmakingBannedUntil: true, faceitHubMember: true, faceitId: true, faceitMatchesPlayed: true, faceitStats: true },
   })
   if (!user) return { ok: false, error: 'Usuario no encontrado' }
+
+  if (!user.faceitId)
+    return { ok: false, error: 'No se encontró tu cuenta de FACEIT. Visitá tu perfil y hacé click en "Sincronizar FACEIT" para intentar de nuevo.' }
 
   if (!user.faceitHubMember)
     return { ok: false, error: 'Primero uníte al HUB oficial de FACEIT para poder jugar.' }
