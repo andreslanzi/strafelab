@@ -8,6 +8,7 @@ import type { MarketplaceItem, MarketplaceOrder, ItemCategory, OrderStatus } fro
 import { ITEM_CATEGORY_LABELS, ORDER_STATUS_LABELS } from '@drxft/shared'
 import { ConfirmModal } from '../components/ConfirmModal'
 import { NumberInput } from '../components/NumberInput'
+import { FaCoins } from 'react-icons/fa6'
 
 // ── Icons ─────────────────────────────────────────────────────────────────────
 
@@ -32,12 +33,7 @@ function SkinIcon() {
 }
 
 function CoinIcon({ className = 'w-4 h-4' }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="12" cy="12" r="9" />
-      <path d="M14.5 9a2.5 2.5 0 0 0-5 0v6a2.5 2.5 0 0 0 5 0" />
-    </svg>
-  )
+  return <FaCoins className={className} />
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
