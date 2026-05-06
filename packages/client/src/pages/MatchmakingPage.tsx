@@ -1475,15 +1475,15 @@ function HistoryShortcut() {
 
 // ── FACEIT Queue Control ──────────────────────────────────────────────────────
 
-// Default queue list — these are IHL IDs used for matchmaking routing.
-// The API queue IDs (used by PUT /api/queue/v1/queue/:id) are DIFFERENT.
-// Edit them directly in the panel and they'll be saved to localStorage.
+// Default queue list — real API queue IDs (not IHL IDs).
+// Editable in the panel; changes persist to localStorage.
 const DEFAULT_FACEIT_QUEUES = [
-  { name: '1v1 Solo',          id: '' },
-  { name: '5v5 Solo BO1',      id: '' },
-  { name: '5v5 Premade BO1-A', id: '' },
-  { name: '5v5 Premade BO1-B', id: '' },
-  { name: '5v5 Premade BO3',   id: '' },
+  { name: '1v1 Solo',          id: '69de92452c2a5ada5f6efa54' },
+  { name: '5v5 Solo BO1',      id: '69de93967044ecf1df43c109' },
+  { name: '5v5 Premade BO1-A', id: '69de93d13078dc98c7950cfd' },
+  { name: '5v5 Premade BO1-B', id: '69fb96b6ab4ff4eff9b7a9dc' },
+  { name: '5v5 Premade BO3',   id: '69fb7f7aab4ff4eff9b7a61f' },
+  { name: '5v5 Premade BO5',   id: '69fb9d1ef78c8726ba766d87' },
 ]
 
 const STORAGE_KEY = 'admin_faceit_queues'

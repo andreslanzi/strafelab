@@ -16,11 +16,12 @@ export const FACEIT_CLUB_ID = 'b13db4cd-aeae-44d4-a2ec-5a873066a3cd'
 
 /** All active Club queue IDs, keyed by a human-readable label. */
 export const FACEIT_QUEUES: Record<string, string> = {
-  '1v1 Solo':          '301e2793-a607-41c4-8d5f-1f7a94497e88',
-  '5v5 Solo BO1':      '71b5a63d-5897-49e9-a08e-d800ac97fcb3',
-  '5v5 Premade BO1-A': 'b54265a1-ba70-47e5-a56f-8bbf9f37939c',
-  '5v5 Premade BO1-B': '93ab8dc9-b861-4e6c-9acc-3acf798ee8a8',
-  '5v5 Premade BO3':   'b067d6ba-02d2-4b48-8235-8cb687262e53',
+  '1v1 Solo':          '69de92452c2a5ada5f6efa54',
+  '5v5 Solo BO1':      '69de93967044ecf1df43c109',
+  '5v5 Premade BO1-A': '69de93d13078dc98c7950cfd',
+  '5v5 Premade BO1-B': '69fb96b6ab4ff4eff9b7a9dc',
+  '5v5 Premade BO3':   '69fb7f7aab4ff4eff9b7a61f',
+  '5v5 Premade BO5':   '69fb9d1ef78c8726ba766d87',
 }
 
 /**
