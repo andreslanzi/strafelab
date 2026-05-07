@@ -95,7 +95,7 @@ matchmakingRouter.post('/lobbies', requireAuth, async (req: AuthRequest, res: Re
     format?: 'BO1' | 'BO3' | 'BO5' | null
   }
 
-  if (!mode || !['SOLO_1V1', 'SOLO_5V5', 'PREMADE_5V5'].includes(mode))
+  if (!mode || !['SOLO_1V1', 'SOLO_5V5', 'PREMADE_5V5', 'DRAFT_5V5'].includes(mode))
     return res.status(400).json({ error: 'Modo inválido' })
   if (mode === 'PREMADE_5V5' && !faceitTeamId?.trim())
     return res.status(400).json({ error: 'Debés seleccionar un equipo de FACEIT para el modo Premade' })
@@ -493,7 +493,7 @@ matchmakingRouter.post('/admin/resolve', requireAuth, async (req: AuthRequest, r
   const winners = match.participants.filter(p => p.team === winnerTeam)
   const perWinner = Math.floor(match.prizePool / winners.length)
 
-  const modeLabel = { SOLO_1V1: '1v1', SOLO_5V5: '5v5 Solo', PREMADE_5V5: '5v5 Premade' }[match.mode as string] ?? '5v5'
+  const modeLabel = { SOLO_1V1: '1v1', SOLO_5V5: '5v5 Solo', PREMADE_5V5: '5v5 Premade', DRAFT_5V5: '5v5 Draft' }[match.mode as string] ?? '5v5'
   await prisma.$transaction(async (tx) => {
     await tx.matchmakingMatch.update({
       where: { id: matchId },
@@ -578,7 +578,7 @@ matchmakingRouter.post('/admin/force-match', requireAuth, async (req: AuthReques
     vsBot?: boolean
   }
 
-  const VALID_MODES: QueueMode[] = ['SOLO_1V1', 'SOLO_5V5', 'PREMADE_5V5']
+  const VALID_MODES: QueueMode[] = ['SOLO_1V1', 'SOLO_5V5', 'PREMADE_5V5', 'DRAFT_5V5']
   if (!VALID_MODES.includes(mode))
     return res.status(400).json({ error: 'Modo inválido' })
 

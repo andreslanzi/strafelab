@@ -215,7 +215,10 @@ export async function createLobby(params: {
 export async function createQuickPlayLobby(mode: QueueMode) {
   const expiresAt = new Date(Date.now() + QUICK_PLAY_EXPIRY_HOURS * 60 * 60 * 1000)
   const maxPlayers = mode === 'SOLO_1V1' ? 2 : 10
-  const title = mode === 'SOLO_1V1' ? '⚡ Quick Play 1v1' : '⚡ Quick Play 5v5'
+  const title =
+    mode === 'SOLO_1V1'  ? '⚡ Quick Play 1v1'      :
+    mode === 'DRAFT_5V5' ? '⚡ Quick Play 5v5 Draft' :
+                           '⚡ Quick Play 5v5'
   return prisma.lobby.create({
     data: { title, mode, isQuickPlay: true, entryFee: 1000, maxPlayers, creatorId: null, expiresAt },
   })
@@ -238,6 +241,10 @@ export async function ensureQuickPlayLobby() {
   if (!existingModes.has('SOLO_5V5')) {
     console.log('[Lobby] Creating quick play 5v5 lobby...')
     promises.push(createQuickPlayLobby('SOLO_5V5'))
+  }
+  if (!existingModes.has('DRAFT_5V5')) {
+    console.log('[Lobby] Creating quick play 5v5 draft lobby...')
+    promises.push(createQuickPlayLobby('DRAFT_5V5'))
   }
   await Promise.all(promises)
 }

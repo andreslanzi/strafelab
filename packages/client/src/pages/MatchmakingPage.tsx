@@ -317,8 +317,8 @@ function ActiveMatchView({ match, userId, onAbandon, isAbandoning, abandonError,
       </div>
 
       <div className="border-t border-gray-200 dark:border-slate-700 pt-3 space-y-3">
-        {/* Critical pick warning — SOLO_5V5 only (captains pick from pool; not applicable in 1v1 or premade) */}
-        {match.mode === 'SOLO_5V5' && <div className="rounded-xl border-2 border-amber-500/60 bg-amber-500/10 px-4 py-3 space-y-1.5">
+        {/* Critical pick warning — SOLO_5V5 / DRAFT_5V5 only (captains pick from pool; not applicable in 1v1 or premade) */}
+        {(match.mode === 'SOLO_5V5' || match.mode === 'DRAFT_5V5') && <div className="rounded-xl border-2 border-amber-500/60 bg-amber-500/10 px-4 py-3 space-y-1.5">
           <p className="text-sm font-bold text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
             ⚠️ Importante — leé antes de entrar al HUB
           </p>
@@ -2314,9 +2314,10 @@ export function MatchmakingPage() {
   const hasActiveMatch = !!activeMatch
 
   // Separate quick play from custom lobbies
-  const quickPlay1v1 = lobbies.find(l => l.isQuickPlay && l.mode === 'SOLO_1V1')
-  const quickPlay5v5 = lobbies.find(l => l.isQuickPlay && l.mode === 'SOLO_5V5')
-  const quickPlayLobbies = [quickPlay1v1, quickPlay5v5].filter(Boolean) as LobbyPublic[]
+  const quickPlay1v1   = lobbies.find(l => l.isQuickPlay && l.mode === 'SOLO_1V1')
+  const quickPlay5v5   = lobbies.find(l => l.isQuickPlay && l.mode === 'SOLO_5V5')
+  const quickPlayDraft = lobbies.find(l => l.isQuickPlay && l.mode === 'DRAFT_5V5')
+  const quickPlayLobbies = [quickPlay1v1, quickPlay5v5, quickPlayDraft].filter(Boolean) as LobbyPublic[]
   const customLobbies = lobbies.filter(l => !l.isQuickPlay)
 
   // Don't show join buttons if user is already in a lobby or match
@@ -2505,14 +2506,16 @@ export function MatchmakingPage() {
                 <MdOutlineSportsEsports className="w-4 h-4 text-brand-500" />
                 <h2 className="font-semibold text-gray-800 dark:text-slate-200 text-sm uppercase tracking-wider">Quick Play</h2>
               </div>
-              <div className={`grid gap-3 ${quickPlayLobbies.length > 1 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'}`}>
+              <div className={`grid gap-3 ${quickPlayLobbies.length >= 3 ? 'grid-cols-1 sm:grid-cols-3' : quickPlayLobbies.length === 2 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'}`}>
                 {quickPlayLobbies.map(qp => (
                   <div key={qp.id} className="relative rounded-2xl border-2 border-brand-400/60 bg-gradient-to-br from-brand-50 to-white dark:from-brand-950/30 dark:to-slate-900 p-4 space-y-3">
                     <div className="flex items-center justify-between gap-3">
                       <div>
                         <h3 className="font-bold text-gray-900 dark:text-slate-100 text-base">{qp.title}</h3>
                         <p className="text-xs text-gray-500 dark:text-slate-400">
-                          {qp.mode === 'SOLO_1V1' ? 'Duelo 1v1' : '5v5 · Equipos por ELO'}
+                          {qp.mode === 'SOLO_1V1'  ? 'Duelo 1v1' :
+                           qp.mode === 'DRAFT_5V5' ? '5v5 · Draft de capitanes' :
+                                                     '5v5 · Equipos por ELO'}
                         </p>
                       </div>
                       <div className="text-right">

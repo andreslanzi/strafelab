@@ -1,4 +1,4 @@
-export type QueueMode = 'SOLO_1V1' | 'SOLO_5V5' | 'PREMADE_5V5'
+export type QueueMode = 'SOLO_1V1' | 'SOLO_5V5' | 'PREMADE_5V5' | 'DRAFT_5V5'
 export type MatchmakingTier = 'LOW' | 'MID' | 'HIGH'
 export type MatchmakingStatus = 'WAITING_ACCEPT' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'
 export type LobbyStatus = 'OPEN' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | 'EXPIRED'
@@ -19,6 +19,7 @@ export const MODE_LABELS: Record<QueueMode, string> = {
   SOLO_1V1: 'Solo 1v1',
   SOLO_5V5: 'Solo 5v5',
   PREMADE_5V5: 'Premade 5v5',
+  DRAFT_5V5: 'Draft 5v5',
 }
 
 export const ACCEPT_TIMEOUT_MS = 30_000

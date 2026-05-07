@@ -71,6 +71,7 @@ enum QueueMode {
   SOLO_1V1
   SOLO_5V5
   PREMADE_5V5
+  DRAFT_5V5
 }
 
 enum MatchmakingTier {
