@@ -25,6 +25,7 @@ export function createMatchmakingDraft(
     pickIndex: 0,
     totalPicks: SNAKE_ORDER.length,
     complete: false,
+    pickTurnStartedAt: Date.now(),
   }
   draftStates.set(matchId, state)
   return state
@@ -74,6 +75,7 @@ export function makeMatchmakingPick(
     state.currentTurn = 1 // irrelevant
   } else {
     state.currentTurn = SNAKE_ORDER[state.pickIndex]
+    state.pickTurnStartedAt = Date.now() // reset clock for next captain's turn
   }
 
   return { ok: true, state }

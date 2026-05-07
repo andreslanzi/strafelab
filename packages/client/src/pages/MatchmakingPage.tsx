@@ -574,11 +574,16 @@ function MatchmakingDraftRoom({
   // Admin can always pick (for testing): show buttons for all pool players
   const canPick = isAdmin || isMyTurn
 
-  // 30-second countdown — resets whenever pickIndex changes
-  const [timeLeft, setTimeLeft] = useState(PICK_TIMEOUT_S)
+  // 30-second countdown — synced to server's pickTurnStartedAt so refreshing the page
+  // resumes from the correct remaining time instead of resetting to 30s.
+  const [timeLeft, setTimeLeft] = useState(() => {
+    const elapsed = Math.floor((Date.now() - state.pickTurnStartedAt) / 1000)
+    return Math.max(0, PICK_TIMEOUT_S - elapsed)
+  })
   useEffect(() => {
     if (state.complete) return
-    setTimeLeft(PICK_TIMEOUT_S)
+    const elapsed = Math.floor((Date.now() - state.pickTurnStartedAt) / 1000)
+    setTimeLeft(Math.max(0, PICK_TIMEOUT_S - elapsed))
     const iv = setInterval(() => setTimeLeft(t => Math.max(0, t - 1)), 1000)
     return () => clearInterval(iv)
   }, [state.pickIndex, state.complete])

@@ -117,6 +117,7 @@ export interface MatchmakingDraftState {
   pickIndex: number            // 0-based, into SNAKE_ORDER [1,2,2,1,1,2,2,1]
   totalPicks: number           // 8 for 5v5 (3 picks each)
   complete: boolean
+  pickTurnStartedAt: number   // unix ms — when the current pick turn started; client uses this to sync the countdown on reconnect
 }
 
 // Socket events emitted by server
