@@ -14,8 +14,6 @@ interface InventoryItem {
   exterior: string | null
   type: string
   accept: boolean
-  tier?: 'S' | 'A' | 'B'
-  marginPct?: number
   steamMarketUSD?: number | null
   steamMarketVolume?: number | null
   coinsOffer?: number
@@ -64,11 +62,6 @@ interface AdminTarget {
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-const TIER_BADGE: Record<'S' | 'A' | 'B', { label: string; className: string }> = {
-  S: { label: 'Tier S · 78%', className: 'bg-yellow-500/15 text-yellow-400 border-yellow-500/40' },
-  A: { label: 'Tier A · 72%', className: 'bg-sky-500/15 text-sky-400 border-sky-500/40' },
-  B: { label: 'Tier B · 65%', className: 'bg-slate-500/15 text-slate-300 border-slate-500/40' },
-}
 
 const STATUS_BADGE: Record<SkinDeposit['status'], { label: string; className: string }> = {
   QUOTED:          { label: 'Esperando trade', className: 'bg-orange-500/15 text-orange-400 border-orange-500/40' },
@@ -111,7 +104,7 @@ export function SkinDepositPage() {
   const [inventoryError, setInventoryError] = useState<string | null>(null)
   const [confirmModalOpen, setConfirmModalOpen] = useState(false)
   const [postSubmitDeposit, setPostSubmitDeposit] = useState<SkinDeposit | null>(null)
-  const [sortKey, setSortKey] = useState<'price-desc' | 'price-asc' | 'tier' | 'name'>('price-desc')
+  const [sortKey, setSortKey] = useState<'price-desc' | 'price-asc' | 'name'>('price-desc')
 
   const { data: adminTarget } = useQuery<AdminTarget>({
     queryKey: ['skin-deposits-admin-target'],
@@ -175,8 +168,6 @@ export function SkinDepositPage() {
     return { items, usd, coins }
   }, [inventory, selected])
 
-  const TIER_ORDER: Record<string, number> = { S: 0, A: 1, B: 2 }
-
   const sortedItems = useMemo(() => {
     if (!inventory) return []
     const accepted = inventory.items.filter(i => i.accept)
@@ -185,10 +176,6 @@ export function SkinDepositPage() {
     const sortAccepted = (a: InventoryItem, b: InventoryItem) => {
       if (sortKey === 'price-desc') return (b.steamMarketUSD ?? 0) - (a.steamMarketUSD ?? 0)
       if (sortKey === 'price-asc')  return (a.steamMarketUSD ?? 0) - (b.steamMarketUSD ?? 0)
-      if (sortKey === 'tier') {
-        const td = (TIER_ORDER[a.tier ?? ''] ?? 99) - (TIER_ORDER[b.tier ?? ''] ?? 99)
-        return td !== 0 ? td : (b.steamMarketUSD ?? 0) - (a.steamMarketUSD ?? 0)
-      }
       if (sortKey === 'name') return a.marketHashName.localeCompare(b.marketHashName)
       return 0
     }
@@ -274,7 +261,6 @@ export function SkinDepositPage() {
                 {([
                   { key: 'price-desc', label: '$ ↓' },
                   { key: 'price-asc',  label: '$ ↑' },
-                  { key: 'tier',       label: 'Tier' },
                   { key: 'name',       label: 'A–Z' },
                 ] as const).map(opt => (
                   <button
@@ -307,7 +293,6 @@ export function SkinDepositPage() {
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
               {sortedItems.filter(i => i.accept).map(item => {
                 const isSelected = selected.has(item.assetId)
-                const tierMeta = item.tier ? TIER_BADGE[item.tier] : null
                 return (
                   <button
                     key={item.assetId}
@@ -337,11 +322,6 @@ export function SkinDepositPage() {
                     <div className="space-y-1">
                       <p className="text-xs font-semibold text-slate-200 line-clamp-2 leading-tight">{item.marketHashName}</p>
                       {item.exterior && <p className="text-[10px] text-slate-500">{item.exterior}</p>}
-                      {tierMeta && (
-                        <span className={`inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded border ${tierMeta.className}`}>
-                          {tierMeta.label}
-                        </span>
-                      )}
                       {item.steamMarketUSD != null && (
                         <p className="text-[11px] text-slate-400">Steam: ${item.steamMarketUSD.toFixed(2)} USD</p>
                       )}

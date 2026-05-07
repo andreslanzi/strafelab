@@ -13,23 +13,32 @@ interface PriceResult {
   medianUSD: number | null
   volume: number | null
   fetchedAt: number
+  failed?: boolean // true when the fetch failed (rate-limit, network) — cache with short TTL
 }
 
 const CACHE = new Map<string, PriceResult>()
-const CACHE_TTL_MS = 30 * 60 * 1000 // 30 min
-const RATE_LIMIT_MS = 220
+const CACHE_TTL_MS       = 30 * 60 * 1000  // 30 min for successful fetches
+const CACHE_FAIL_TTL_MS  =  3 * 60 * 1000  // 3 min for failed/rate-limited fetches
+const RATE_LIMIT_MS = 350 // slightly conservative — Steam allows ~20 req/min sustained
+const MAX_RETRIES = 2
+const RETRY_DELAY_MS = 2_000
 
 let lastRequestAt = 0
 
+/**
+ * Parse a Steam price string like "$1,299.99", "1 299,99 €", etc. into a float USD number.
+ * Strategy: strip everything that isn't a digit, period, or comma; then remove all commas
+ * (they're always thousands separators in USD responses), then parseFloat.
+ */
 function parsePrice(raw: string | undefined): number | null {
   if (!raw) return null
-  // Strip currency symbol, commas, etc.
-  const cleaned = raw.replace(/[^0-9.,]/g, '').replace(',', '.')
+  // Keep only digits, dots and commas; then remove all commas (thousands sep in USD)
+  const cleaned = raw.replace(/[^0-9.,]/g, '').replace(/,/g, '')
   const num = parseFloat(cleaned)
   return isNaN(num) ? null : num
 }
 
-async function fetchSteamMarketPrice(marketHashName: string): Promise<PriceResult> {
+async function fetchSteamMarketPrice(marketHashName: string, attempt = 0): Promise<PriceResult> {
   // Throttle to avoid bans
   const now = Date.now()
   const wait = Math.max(0, lastRequestAt + RATE_LIMIT_MS - now)
@@ -39,15 +48,17 @@ async function fetchSteamMarketPrice(marketHashName: string): Promise<PriceResul
   try {
     const { data } = await axios.get('https://steamcommunity.com/market/priceoverview/', {
       params: {
-        appid: 730, // CS2/CS:GO
+        appid: 730,
         currency: 1, // USD
         market_hash_name: marketHashName,
       },
-      timeout: 10_000,
+      timeout: 12_000,
     })
 
     if (!data?.success) {
-      return { lowestUSD: null, medianUSD: null, volume: null, fetchedAt: Date.now() }
+      // Steam sometimes returns success:false for items with no listings (truly no price)
+      // Cache as a real "no price" result (full TTL) so we don't hammer it
+      return { lowestUSD: null, medianUSD: null, volume: null, fetchedAt: Date.now(), failed: false }
     }
 
     return {
@@ -55,17 +66,28 @@ async function fetchSteamMarketPrice(marketHashName: string): Promise<PriceResul
       medianUSD: parsePrice(data.median_price),
       volume: data.volume ? parseInt(String(data.volume).replace(/,/g, '')) || 0 : 0,
       fetchedAt: Date.now(),
+      failed: false,
     }
   } catch (err: any) {
-    console.error(`[SteamMarket] error for "${marketHashName}":`, err?.response?.status ?? err?.message)
-    return { lowestUSD: null, medianUSD: null, volume: null, fetchedAt: Date.now() }
+    const status = err?.response?.status
+    console.warn(`[SteamMarket] fetch failed for "${marketHashName}" (attempt ${attempt + 1}): HTTP ${status ?? err?.message}`)
+
+    // 429 = rate limited → retry after a longer pause
+    if (status === 429 && attempt < MAX_RETRIES) {
+      await new Promise(r => setTimeout(r, RETRY_DELAY_MS * (attempt + 1)))
+      return fetchSteamMarketPrice(marketHashName, attempt + 1)
+    }
+
+    // Return a "failed" result — cached with short TTL so next inventory load retries
+    return { lowestUSD: null, medianUSD: null, volume: null, fetchedAt: Date.now(), failed: true }
   }
 }
 
 export async function getMarketPrice(marketHashName: string): Promise<PriceResult> {
   const cached = CACHE.get(marketHashName)
-  if (cached && Date.now() - cached.fetchedAt < CACHE_TTL_MS) {
-    return cached
+  if (cached) {
+    const ttl = cached.failed ? CACHE_FAIL_TTL_MS : CACHE_TTL_MS
+    if (Date.now() - cached.fetchedAt < ttl) return cached
   }
   const fresh = await fetchSteamMarketPrice(marketHashName)
   CACHE.set(marketHashName, fresh)

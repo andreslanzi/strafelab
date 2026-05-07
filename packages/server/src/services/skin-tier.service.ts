@@ -14,6 +14,7 @@ export type Classification =
   | { accept: false; rejectReason: string }
 
 export const MIN_VALUE_USD = 5
+export const MAX_VALUE_USD = 200
 
 const POPULAR_WEAPONS_RE = /^(AK-47|AWP|M4A4|M4A1-S|USP-S|Glock-18|Desert Eagle)\b/i
 
@@ -55,6 +56,11 @@ export function classifyItem(marketHashName: string, priceUSD: number | null): C
   // Min value
   if (priceUSD < MIN_VALUE_USD) {
     return { accept: false, rejectReason: `Valor mínimo ${MIN_VALUE_USD} USD (este item: ${priceUSD.toFixed(2)} USD)` }
+  }
+
+  // Max value cap — items over $200 exceed our risk threshold for manual liquidation
+  if (priceUSD > MAX_VALUE_USD) {
+    return { accept: false, rejectReason: `Valor máximo ${MAX_VALUE_USD} USD por item (este item: $${priceUSD.toFixed(2)} USD)` }
   }
 
   // Reject by name patterns (music kits, capsules, etc)
