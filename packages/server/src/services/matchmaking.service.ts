@@ -206,7 +206,7 @@ export async function declineMatch(userId: string, matchId: string) {
 
 const ABANDON_COOLDOWN_MS = 10 * 60 * 1000 // 10 minutes
 
-export async function abandonMatch(userId: string, matchId: string): Promise<{ ok: boolean; error?: string }> {
+export async function abandonMatch(userId: string, matchId: string, isAdmin = false): Promise<{ ok: boolean; error?: string }> {
   const match = await prisma.matchmakingMatch.findUnique({
     where: { id: matchId },
     include: { participants: true },
@@ -247,11 +247,13 @@ export async function abandonMatch(userId: string, matchId: string): Promise<{ o
       where: { id: matchId },
       data: { status: 'CANCELLED', completedAt: new Date() },
     })
-    // Apply cooldown to the abandoner
-    await tx.user.update({
-      where: { id: userId },
-      data: { matchmakingBannedUntil: bannedUntil },
-    })
+    // Apply cooldown to the abandoner — skip for admins (owner is testing)
+    if (!isAdmin) {
+      await tx.user.update({
+        where: { id: userId },
+        data: { matchmakingBannedUntil: bannedUntil },
+      })
+    }
     // Refund all other 9 players
     for (const other of others) {
       const updated = await tx.user.update({

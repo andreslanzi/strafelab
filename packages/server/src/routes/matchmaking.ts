@@ -200,7 +200,7 @@ matchmakingRouter.post('/matches/:id/decline', requireAuth, async (req: AuthRequ
 
 // POST /api/matchmaking/matches/:id/abandon
 matchmakingRouter.post('/matches/:id/abandon', requireAuth, async (req: AuthRequest, res: Response) => {
-  const result = await abandonMatch(req.userId!, req.params.id)
+  const result = await abandonMatch(req.userId!, req.params.id, req.isAdmin ?? false)
   if (!result.ok) return res.status(400).json({ error: result.error })
   res.json({ ok: true })
 })

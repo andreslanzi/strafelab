@@ -2203,7 +2203,7 @@ function AdminTestPanel() {
           <div className="space-y-3">
             <h3 className="text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wider">Forzar Partida</h3>
             <div className="flex gap-2 flex-wrap">
-              {(['SOLO_1V1', 'SOLO_5V5', 'PREMADE_5V5'] as QueueMode[]).map(m => (
+              {(['SOLO_1V1', 'SOLO_5V5', 'PREMADE_5V5', 'DRAFT_5V5'] as QueueMode[]).map(m => (
                 <button
                   key={m}
                   onClick={() => { setMode(m); setSelected([]) }}
@@ -2777,7 +2777,7 @@ export function MatchmakingPage() {
                         <p className="text-xs text-gray-500 dark:text-slate-400">
                           {qp.mode === 'SOLO_1V1'  ? 'Duelo 1v1' :
                            qp.mode === 'DRAFT_5V5' ? '5v5 · Draft de capitanes' :
-                                                     '5v5 · Equipos por ELO'}
+                                                     'MIX10 · 5v5 · Equipos por ELO'}
                         </p>
                       </div>
                       <div className="text-right">
