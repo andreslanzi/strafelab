@@ -2,7 +2,7 @@ import { Router, Response, Request } from 'express'
 import crypto from 'crypto'
 import { MercadoPagoConfig, Preference, Payment } from 'mercadopago'
 import { prisma } from '../lib/prisma'
-import { requireAuth, AuthRequest } from '../middleware/auth'
+import { requireAuth, requireAdmin, AuthRequest } from '../middleware/auth'
 
 export const paymentsRouter = Router()
 
@@ -183,4 +183,40 @@ paymentsRouter.get('/my-history', requireAuth, async (req: AuthRequest, res: Res
     take: 20,
   })
   res.json(payments)
+})
+
+// GET /api/payments/admin/transactions [ADMIN]
+// Returns all MercadoPago deposits + marketplace orders with user billing info
+paymentsRouter.get('/admin/transactions', requireAuth, requireAdmin, async (_req: AuthRequest, res: Response) => {
+  const userSelect = {
+    id: true,
+    steamUsername: true,
+    steamAvatar: true,
+    firstName: true,
+    lastName: true,
+    email: true,
+    address: true,
+    city: true,
+    country: true,
+    postalCode: true,
+    coins: true,
+  }
+
+  const [deposits, orders] = await Promise.all([
+    prisma.payment.findMany({
+      orderBy: { createdAt: 'desc' },
+      take: 200,
+      include: { user: { select: userSelect } },
+    }),
+    prisma.marketplaceOrder.findMany({
+      orderBy: { createdAt: 'desc' },
+      take: 200,
+      include: {
+        user: { select: userSelect },
+        item: { select: { id: true, name: true, category: true, imageUrl: true } },
+      },
+    }),
+  ])
+
+  res.json({ deposits, orders })
 })

@@ -127,6 +127,14 @@ model User {
   primaryRole    PlayerRole?
   secondaryRole  PlayerRole?
   tradeUrl       String?
+  // Billing / personal info (optional, filled by user for marketplace withdrawals)
+  firstName      String?
+  lastName       String?
+  email          String?
+  address        String?
+  city           String?
+  country        String?
+  postalCode     String?
   lastFaceitSync DateTime?
   matchmakingBannedUntil DateTime?  // cooldown after abandoning a match
   faceitHubMember Boolean   @default(false)

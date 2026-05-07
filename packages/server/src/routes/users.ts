@@ -7,9 +7,9 @@ export const usersRouter = Router()
 
 const VALID_ROLES = ['IGL', 'LURKER', 'ENTRY', 'SUPPORT', 'AWPER'] as const
 
-// PUT /api/users/me — update primary/secondary role and tradeUrl
+// PUT /api/users/me — update primary/secondary role, tradeUrl, and billing info
 usersRouter.put('/me', requireAuth, async (req: AuthRequest, res: Response) => {
-  const { primaryRole, secondaryRole, tradeUrl } = req.body
+  const { primaryRole, secondaryRole, tradeUrl, firstName, lastName, email, address, city, country, postalCode } = req.body
 
   if (primaryRole !== undefined && primaryRole !== null && !VALID_ROLES.includes(primaryRole)) {
     return res.status(400).json({ error: 'Rol primario inválido' })
@@ -33,8 +33,14 @@ usersRouter.put('/me', requireAuth, async (req: AuthRequest, res: Response) => {
     primaryRole: primaryRole ?? null,
     secondaryRole: secondaryRole ?? null,
   }
-  if (tradeUrl !== undefined) {
-    updateData.tradeUrl = trimmedTradeUrl || null
+  if (tradeUrl !== undefined) updateData.tradeUrl = trimmedTradeUrl || null
+
+  // Billing / personal info fields (optional, trimmed)
+  const billingFields = { firstName, lastName, email, address, city, country, postalCode }
+  for (const [key, val] of Object.entries(billingFields)) {
+    if (val !== undefined) {
+      updateData[key] = typeof val === 'string' ? (val.trim() || null) : null
+    }
   }
 
   const user = await prisma.user.update({
