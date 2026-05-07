@@ -533,8 +533,12 @@ function MatchmakingDraftRoom({
     return () => clearInterval(iv)
   }, [state.pickIndex, state.complete])
 
-  const pickPlayer = (pickedUserId: string) => {
-    socket.emit('matchmaking:draft:pick', { matchId, pickedUserId })
+  const [pendingPick, setPendingPick] = useState<DraftPlayer | null>(null)
+
+  const confirmPick = () => {
+    if (!pendingPick) return
+    socket.emit('matchmaking:draft:pick', { matchId, pickedUserId: pendingPick.userId })
+    setPendingPick(null)
   }
 
   const currentCaptainName = state.currentTurn === 1
@@ -665,7 +669,7 @@ function MatchmakingDraftRoom({
                     player={p}
                     isMe={p.userId === userId}
                     canPick={canPick}
-                    onPick={() => pickPlayer(p.userId)}
+                    onPick={() => setPendingPick(p)}
                   />
                 ))}
               </div>
@@ -687,6 +691,60 @@ function MatchmakingDraftRoom({
           )}
         </div>
       </div>
+
+      {/* Pick confirmation modal */}
+      {pendingPick && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+          onClick={() => setPendingPick(null)}
+        >
+          <div
+            className="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-xs p-5 space-y-4"
+            onClick={e => e.stopPropagation()}
+          >
+            <h3 className="font-bold text-slate-100 text-center">Confirmar pick</h3>
+
+            {/* Player card preview */}
+            <div className="flex items-center gap-3 bg-slate-800/60 border border-slate-700 rounded-xl px-3 py-2.5">
+              <div className="w-9 h-9 rounded-full overflow-hidden bg-slate-700 shrink-0 flex items-center justify-center text-slate-500 text-xs">
+                {pendingPick.steamAvatar
+                  ? <img src={pendingPick.steamAvatar} alt="" className="w-full h-full object-cover" />
+                  : '?'}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold text-slate-100 truncate">
+                  {pendingPick.faceitNickname ?? pendingPick.steamUsername}
+                </p>
+                {pendingPick.faceitElo && (
+                  <p className="text-xs text-slate-400">{pendingPick.faceitElo.toLocaleString()} ELO</p>
+                )}
+              </div>
+              {pendingPick.faceitLevel && (
+                <FaceitLevelBadge level={pendingPick.faceitLevel} size="sm" />
+              )}
+            </div>
+
+            <p className="text-xs text-slate-500 text-center">
+              ¿Querés agregar este jugador a tu equipo?
+            </p>
+
+            <div className="flex gap-2">
+              <button
+                onClick={confirmPick}
+                className="flex-1 btn-primary text-sm"
+              >
+                ✓ Confirmar
+              </button>
+              <button
+                onClick={() => setPendingPick(null)}
+                className="flex-1 btn-secondary text-sm"
+              >
+                Cancelar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
