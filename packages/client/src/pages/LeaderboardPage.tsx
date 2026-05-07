@@ -81,9 +81,9 @@ function getValue(p: PlayerEntry, key: SortKey, rank: number): number {
   return 0
 }
 
-// ─── Page ─────────────────────────────────────────────────────────────────────
+// ─── Shared leaderboard content (used in TournamentsPage tab + standalone route) ──
 
-export function LeaderboardPage() {
+export function LeaderboardContent() {
   const [sortKey, setSortKey] = useState<SortKey>('totalKills')
   const [sortDesc, setSortDesc] = useState(true)
 
@@ -93,7 +93,6 @@ export function LeaderboardPage() {
     staleTime: 2 * 60_000,
   })
 
-  // Build sorted list with fixed rank (by kills, as canonical order)
   const rankedByKills = useMemo(() => {
     if (!data) return []
     return [...data.players].sort((a, b) => b.totalKills - a.totalKills)
@@ -127,32 +126,22 @@ export function LeaderboardPage() {
   }
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto">
-      {/* Header */}
-      <div className="flex items-end justify-between flex-wrap gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-100 flex items-center gap-2">
-            🏅 Leaderboard Oficial
-          </h1>
-          <p className="text-sm text-slate-400 mt-1">
-            Estadísticas acumuladas de torneos oficiales de la plataforma.
-          </p>
+    <div className="space-y-6">
+      {/* Tournament pills */}
+      {data && data.officialTournaments.length > 0 && (
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="text-xs text-slate-500 uppercase tracking-wider font-medium">Basado en:</span>
+          {data.officialTournaments.map(t => (
+            <Link
+              key={t.id}
+              to={`/tournaments/${t.id}`}
+              className="text-xs px-2.5 py-1 rounded-full bg-yellow-500/10 border border-yellow-500/30 text-yellow-400 hover:bg-yellow-500/20 transition-colors"
+            >
+              {t.name}
+            </Link>
+          ))}
         </div>
-        {data && data.officialTournaments.length > 0 && (
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-xs text-slate-500 uppercase tracking-wider font-medium">Basado en:</span>
-            {data.officialTournaments.map(t => (
-              <Link
-                key={t.id}
-                to={`/tournaments/${t.id}`}
-                className="text-xs px-2.5 py-1 rounded-full bg-yellow-500/10 border border-yellow-500/30 text-yellow-400 hover:bg-yellow-500/20 transition-colors"
-              >
-                {t.name}
-              </Link>
-            ))}
-          </div>
-        )}
-      </div>
+      )}
 
       {/* KPI strip */}
       {data && data.players.length > 0 && (
@@ -234,6 +223,20 @@ export function LeaderboardPage() {
           Hacé click en los encabezados de columna para ordenar. El # de ranking está basado en kills totales.
         </p>
       )}
+    </div>
+  )
+}
+
+// ─── Standalone page (route /leaderboard kept for direct linking) ──────────────
+
+export function LeaderboardPage() {
+  return (
+    <div className="space-y-4 max-w-7xl mx-auto">
+      <div>
+        <h1 className="text-2xl font-bold text-slate-100 flex items-center gap-2">🏅 Leaderboard Oficial</h1>
+        <p className="text-sm text-slate-400 mt-1">Estadísticas acumuladas de torneos oficiales de la plataforma.</p>
+      </div>
+      <LeaderboardContent />
     </div>
   )
 }

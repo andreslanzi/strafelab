@@ -382,7 +382,6 @@ export function Layout() {
     { to: '/tournaments', label: t.nav.tournaments },
     { to: '/matchmaking', label: t.nav.matchmaking },
     { to: '/marketplace', label: 'Marketplace' },
-    { to: '/leaderboard', label: '🏅 Leaderboard' },
   ]
 
   return (
@@ -492,18 +491,10 @@ export function Layout() {
                       className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-gray-700 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-800 transition-colors"
                     >
                       <svg className="w-4 h-4 shrink-0 text-gray-400 dark:text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <rect x="2" y="7" width="20" height="14" rx="2" /><path d="M16 3H8a2 2 0 0 0-2 2v2h12V5a2 2 0 0 0-2-2z" /><circle cx="16" cy="14" r="1.5" fill="currentColor" stroke="none" />
+                        <line x1="12" y1="1" x2="12" y2="23" />
+                        <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
                       </svg>
-                      Historial de coins
-                    </Link>
-
-                    <Link
-                      to="/wallet/deposit-skins"
-                      onClick={() => setMenuOpen(false)}
-                      className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-gray-700 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-800 transition-colors"
-                    >
-                      <span className="w-4 h-4 shrink-0 flex items-center justify-center text-violet-400 text-base leading-none">💎</span>
-                      Depositar skins CS2
+                      Recargar Coins
                     </Link>
 
                     <div className="h-px bg-gray-100 dark:bg-slate-800 my-1" />
@@ -636,19 +627,9 @@ export function Layout() {
                       className="text-xs px-3 py-1.5 rounded-lg bg-yellow-50 dark:bg-yellow-500/10 text-yellow-700 dark:text-yellow-400 border border-yellow-200 dark:border-yellow-500/20 hover:bg-yellow-100 dark:hover:bg-yellow-500/20 transition-colors flex items-center gap-1"
                     >
                       <FaCoins className="w-3 h-3 shrink-0" />
-                      Historial
+                      Recargar
                     </Link>
                   </div>
-                </div>
-
-                <div className="px-4 pb-2">
-                  <Link
-                    to="/wallet/deposit-skins"
-                    className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm text-violet-600 dark:text-violet-400 hover:bg-violet-50 dark:hover:bg-violet-500/10 transition-colors border border-violet-200 dark:border-violet-500/20"
-                  >
-                    <span className="text-base leading-none">💎</span>
-                    Depositar skins de CS2
-                  </Link>
                 </div>
 
                 <div className="h-px bg-gray-100 dark:bg-slate-800 mx-4" />
