@@ -1844,6 +1844,7 @@ function HistoryShortcut() {
 const QUEUES_BY_MODE: Record<string, string[]> = {
   SOLO_1V1:    ['1v1 Solo'],
   SOLO_5V5:    ['5v5 Solo BO1'],
+  DRAFT_5V5:   ['5v5 Solo BO1'],
   PREMADE_5V5: ['5v5 Premade BO1-A', '5v5 Premade BO1-B', '5v5 Premade BO3', '5v5 Premade BO5'],
 }
 
