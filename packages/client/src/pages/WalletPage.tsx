@@ -236,6 +236,7 @@ function applyFilter(txs: CoinTx[], f: Filter): CoinTx[] {
 export function WalletPage() {
   const { user } = useAuth()
   const [filter, setFilter] = useState<Filter>('all')
+  const [historyOpen, setHistoryOpen] = useState(false)
 
   const { data: txs = [], isLoading } = useQuery<CoinTx[]>({
     queryKey: ['coin-history'],
@@ -303,39 +304,73 @@ export function WalletPage() {
 
         {/* Deposit options */}
         <div>
-          <p className="text-xs font-semibold text-gray-400 dark:text-slate-500 uppercase tracking-wider mb-2">Cargar coins</p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <p className="text-xs font-semibold text-gray-400 dark:text-slate-500 uppercase tracking-wider mb-3">Cargar coins</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+
+            {/* MercadoPago */}
             <Link
               to="/wallet/deposit-money"
-              className="card hover:border-brand-500/40 transition-colors group flex items-center gap-4"
+              className="relative overflow-hidden rounded-2xl border border-brand-500/25 bg-gradient-to-br from-brand-950/60 to-slate-900 hover:border-brand-400/50 hover:from-brand-900/50 transition-all duration-200 group shadow-lg hover:shadow-brand-500/10 p-5 flex flex-col gap-4"
             >
-              <div className="w-10 h-10 rounded-xl bg-brand-500/10 border border-brand-500/20 flex items-center justify-center text-xl shrink-0">
-                💳
+              {/* Decorative glow */}
+              <div className="pointer-events-none absolute -top-8 -right-8 w-32 h-32 rounded-full bg-brand-500/10 blur-2xl group-hover:bg-brand-500/20 transition-all" />
+
+              <div className="flex items-center justify-between">
+                <div className="w-12 h-12 rounded-2xl bg-brand-500/15 border border-brand-500/25 flex items-center justify-center text-2xl shadow-inner">
+                  💳
+                </div>
+                <span className="text-brand-400/60 group-hover:text-brand-400 transition-colors text-lg font-light">→</span>
               </div>
-              <div className="flex-1 min-w-0">
-                <p className="font-semibold text-sm text-slate-200 group-hover:text-brand-300 transition-colors">
+
+              <div>
+                <p className="font-bold text-base text-slate-100 group-hover:text-brand-200 transition-colors mb-1">
                   MercadoPago
                 </p>
-                <p className="text-xs text-slate-500 mt-0.5">Pagá con tu tarjeta o billetera virtual. 1 ARS = 1 coin.</p>
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  Pagá con tarjeta o billetera virtual.
+                </p>
               </div>
-              <span className="text-slate-500 group-hover:text-brand-400 transition-colors shrink-0">→</span>
+
+              <div className="flex items-center gap-2 pt-1 border-t border-slate-700/50">
+                <span className="text-[11px] font-semibold text-brand-400 bg-brand-500/10 border border-brand-500/20 rounded-full px-2.5 py-0.5">
+                  1 ARS = 1 coin
+                </span>
+                <span className="text-[11px] text-slate-500">Acreditación inmediata</span>
+              </div>
             </Link>
 
+            {/* CS2 Skins */}
             <Link
               to="/wallet/deposit-skins"
-              className="card hover:border-violet-500/40 transition-colors group flex items-center gap-4"
+              className="relative overflow-hidden rounded-2xl border border-violet-500/25 bg-gradient-to-br from-violet-950/60 to-slate-900 hover:border-violet-400/50 hover:from-violet-900/40 transition-all duration-200 group shadow-lg hover:shadow-violet-500/10 p-5 flex flex-col gap-4"
             >
-              <div className="w-10 h-10 rounded-xl bg-violet-500/10 border border-violet-500/20 flex items-center justify-center text-xl shrink-0">
-                💎
+              {/* Decorative glow */}
+              <div className="pointer-events-none absolute -top-8 -right-8 w-32 h-32 rounded-full bg-violet-500/10 blur-2xl group-hover:bg-violet-500/20 transition-all" />
+
+              <div className="flex items-center justify-between">
+                <div className="w-12 h-12 rounded-2xl bg-violet-500/15 border border-violet-500/25 flex items-center justify-center text-2xl shadow-inner">
+                  💎
+                </div>
+                <span className="text-violet-400/60 group-hover:text-violet-400 transition-colors text-lg font-light">→</span>
               </div>
-              <div className="flex-1 min-w-0">
-                <p className="font-semibold text-sm text-slate-200 group-hover:text-violet-300 transition-colors">
+
+              <div>
+                <p className="font-bold text-base text-slate-100 group-hover:text-violet-200 transition-colors mb-1">
                   Skins de CS2
                 </p>
-                <p className="text-xs text-slate-500 mt-0.5">Convertí tus skins en coins. Hold de 8 días anti-revocación.</p>
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  Convertí tus skins en coins al instante.
+                </p>
               </div>
-              <span className="text-slate-500 group-hover:text-violet-400 transition-colors shrink-0">→</span>
+
+              <div className="flex items-center gap-2 pt-1 border-t border-slate-700/50">
+                <span className="text-[11px] font-semibold text-violet-400 bg-violet-500/10 border border-violet-500/20 rounded-full px-2.5 py-0.5">
+                  Hasta 78% del precio Steam
+                </span>
+                <span className="text-[11px] text-slate-500">Hold 8 días</span>
+              </div>
             </Link>
+
           </div>
         </div>
       </div>
@@ -380,69 +415,88 @@ export function WalletPage() {
         </div>
       )}
 
-      {/* History */}
-      <div>
-        <p className="text-xs font-semibold text-gray-400 dark:text-slate-500 uppercase tracking-wider mb-3">Historial de movimientos</p>
-      </div>
-
-      {/* Filter tabs */}
-      <div className="flex items-center gap-1 p-1 rounded-xl bg-gray-100 dark:bg-slate-800 w-fit">
-        {FILTERS.map(f => (
-          <button
-            key={f.key}
-            onClick={() => setFilter(f.key)}
-            className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-              filter === f.key
-                ? 'bg-white dark:bg-slate-700 text-gray-900 dark:text-slate-100 shadow-sm'
-                : 'text-gray-500 dark:text-slate-400 hover:text-gray-700 dark:hover:text-slate-200'
-            }`}
-          >
-            {f.label}
-          </button>
-        ))}
-      </div>
-
-      {/* Table */}
-      <div className="card overflow-hidden p-0">
-        {isLoading ? (
-          <div className="py-16 text-center text-gray-400 dark:text-slate-500 text-sm">Cargando historial...</div>
-        ) : filtered.length === 0 ? (
-          <div className="py-16 text-center text-gray-400 dark:text-slate-500 text-sm">
-            {filter === 'all' ? 'No hay movimientos registrados aún.' : 'No hay movimientos de este tipo.'}
+      {/* History — collapsible */}
+      <div className="space-y-3">
+        <button
+          onClick={() => setHistoryOpen(o => !o)}
+          className="w-full flex items-center justify-between group"
+        >
+          <div className="flex items-center gap-2">
+            <p className="text-xs font-semibold text-gray-400 dark:text-slate-500 uppercase tracking-wider">Historial de movimientos</p>
+            {!isLoading && txs.length > 0 && (
+              <span className="text-[10px] font-medium text-slate-500 bg-slate-800 border border-slate-700 rounded-full px-2 py-0.5">
+                {txs.length}{txs.length >= 50 ? '+' : ''}
+              </span>
+            )}
           </div>
-        ) : (
+          <span className={`text-slate-500 group-hover:text-slate-300 transition-all duration-200 text-sm ${historyOpen ? 'rotate-180' : ''}`}>
+            ▼
+          </span>
+        </button>
+
+        {historyOpen && (
           <>
-            {/* Desktop table */}
-            <div className="hidden sm:block overflow-x-auto">
-              <table className="w-full text-left">
-                <thead>
-                  <tr className="border-b border-gray-100 dark:border-slate-800">
-                    <th className="px-4 py-2.5 text-[11px] font-semibold text-gray-400 dark:text-slate-500 uppercase tracking-wide">Fecha</th>
-                    <th className="px-3 py-2.5 text-[11px] font-semibold text-gray-400 dark:text-slate-500 uppercase tracking-wide">Tipo</th>
-                    <th className="px-3 py-2.5 text-[11px] font-semibold text-gray-400 dark:text-slate-500 uppercase tracking-wide">Descripción</th>
-                    <th className="px-3 py-2.5 text-[11px] font-semibold text-gray-400 dark:text-slate-500 uppercase tracking-wide text-right">Coins</th>
-                    <th className="px-4 py-2.5 text-[11px] font-semibold text-gray-400 dark:text-slate-500 uppercase tracking-wide text-right">Balance</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filtered.map(tx => <TxRow key={tx.id} tx={tx} />)}
-                </tbody>
-              </table>
+            {/* Filter tabs */}
+            <div className="flex items-center gap-1 p-1 rounded-xl bg-gray-100 dark:bg-slate-800 w-fit">
+              {FILTERS.map(f => (
+                <button
+                  key={f.key}
+                  onClick={() => setFilter(f.key)}
+                  className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+                    filter === f.key
+                      ? 'bg-white dark:bg-slate-700 text-gray-900 dark:text-slate-100 shadow-sm'
+                      : 'text-gray-500 dark:text-slate-400 hover:text-gray-700 dark:hover:text-slate-200'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
             </div>
 
-            {/* Mobile card list */}
-            <div className="sm:hidden divide-y divide-gray-100 dark:divide-slate-800">
-              {filtered.map(tx => <TxCard key={tx.id} tx={tx} />)}
+            {/* Table */}
+            <div className="card overflow-hidden p-0">
+              {isLoading ? (
+                <div className="py-16 text-center text-gray-400 dark:text-slate-500 text-sm">Cargando historial...</div>
+              ) : filtered.length === 0 ? (
+                <div className="py-16 text-center text-gray-400 dark:text-slate-500 text-sm">
+                  {filter === 'all' ? 'No hay movimientos registrados aún.' : 'No hay movimientos de este tipo.'}
+                </div>
+              ) : (
+                <>
+                  {/* Desktop table */}
+                  <div className="hidden sm:block overflow-x-auto">
+                    <table className="w-full text-left">
+                      <thead>
+                        <tr className="border-b border-gray-100 dark:border-slate-800">
+                          <th className="px-4 py-2.5 text-[11px] font-semibold text-gray-400 dark:text-slate-500 uppercase tracking-wide">Fecha</th>
+                          <th className="px-3 py-2.5 text-[11px] font-semibold text-gray-400 dark:text-slate-500 uppercase tracking-wide">Tipo</th>
+                          <th className="px-3 py-2.5 text-[11px] font-semibold text-gray-400 dark:text-slate-500 uppercase tracking-wide">Descripción</th>
+                          <th className="px-3 py-2.5 text-[11px] font-semibold text-gray-400 dark:text-slate-500 uppercase tracking-wide text-right">Coins</th>
+                          <th className="px-4 py-2.5 text-[11px] font-semibold text-gray-400 dark:text-slate-500 uppercase tracking-wide text-right">Balance</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {filtered.map(tx => <TxRow key={tx.id} tx={tx} />)}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* Mobile card list */}
+                  <div className="sm:hidden divide-y divide-gray-100 dark:divide-slate-800">
+                    {filtered.map(tx => <TxCard key={tx.id} tx={tx} />)}
+                  </div>
+                </>
+              )}
             </div>
+
+            {txs.length >= 50 && (
+              <p className="text-center text-xs text-gray-400 dark:text-slate-600">
+                Mostrando los últimos 50 movimientos.
+              </p>
+            )}
           </>
         )}
       </div>
-
-      {txs.length >= 50 && (
-        <p className="text-center text-xs text-gray-400 dark:text-slate-600">
-          Mostrando los últimos 50 movimientos.
-        </p>
-      )}
     </div>
   )
 }
