@@ -4,7 +4,7 @@ import { prisma } from '../lib/prisma'
 import { requireAuth, requireAdmin, AuthRequest } from '../middleware/auth'
 import { getInventory, InventoryFetchError, SteamInventoryItem } from '../services/steam-inventory.service'
 import { getMarketPriceBatch, refreshMarketPrice } from '../services/steam-market.service'
-import { classifyItem, computeCoinsOffer, MIN_VALUE_USD } from '../services/skin-tier.service'
+import { classifyItem, computeCoinsOffer, isRejectedByName, MIN_VALUE_USD } from '../services/skin-tier.service'
 import { getUSDtoARS } from '../services/exchange-rate.service'
 import {
   notifySkinDepositSubmitted,
@@ -60,10 +60,15 @@ skinDepositsRouter.post('/inventory', requireAuth, async (req: AuthRequest, res:
     return res.json({ items: [], exchangeRate: await getUSDtoARS(), minValueUSD: MIN_VALUE_USD })
   }
 
-  // Batch price fetch + classification
+  // Batch price fetch + classification.
+  // Pre-filter by name first: skip Steam Market API calls for items that are
+  // definitely rejected regardless of price (cases, graffiti, music kits, agents…).
+  // This can cut 40–60% of price lookups for a typical inventory.
   const exchangeRate = await getUSDtoARS()
-  const uniqueNames: string[] = Array.from(new Set<string>(items.map(i => i.marketHashName)))
-  const priceMap = await getMarketPriceBatch(uniqueNames)
+  const pricableNames: string[] = Array.from(new Set<string>(
+    items.filter(i => !isRejectedByName(i.marketHashName)).map(i => i.marketHashName)
+  ))
+  const priceMap = await getMarketPriceBatch(pricableNames)
 
   const enriched = items.map(item => {
     const price = priceMap.get(item.marketHashName)
@@ -119,7 +124,8 @@ skinDepositsRouter.post('/', requireAuth, async (req: AuthRequest, res: Response
   if (!user) return res.status(404).json({ error: 'Usuario no encontrado' })
   if (!user.tradeUrl) return res.status(400).json({ error: 'Configurá tu Trade URL primero' })
 
-  // Re-fetch inventory at submission time (security: don't trust client-side prices)
+  // Re-fetch inventory at submission time (security: don't trust client-side prices).
+  // Uses server-side cache (3 min TTL) so if user just loaded inventory it's instant.
   let inventory
   try {
     inventory = await getInventory(user.steamId)

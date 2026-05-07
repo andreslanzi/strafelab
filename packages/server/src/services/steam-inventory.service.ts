@@ -31,7 +31,22 @@ export class InventoryFetchError extends Error {
 
 const ICON_BASE = 'https://community.cloudflare.steamstatic.com/economy/image/'
 
-export async function getInventory(steamId: string): Promise<SteamInventoryItem[]> {
+// Short-lived server-side inventory cache per steamId.
+// Avoids a second Steam API call when the user submits a deposit shortly after loading inventory.
+const INVENTORY_CACHE = new Map<string, { items: SteamInventoryItem[]; fetchedAt: number }>()
+const INVENTORY_CACHE_TTL_MS = 3 * 60 * 1000 // 3 minutes
+
+export function getCachedInventory(steamId: string): SteamInventoryItem[] | null {
+  const hit = INVENTORY_CACHE.get(steamId)
+  if (hit && Date.now() - hit.fetchedAt < INVENTORY_CACHE_TTL_MS) return hit.items
+  return null
+}
+
+export async function getInventory(steamId: string, bypassCache = false): Promise<SteamInventoryItem[]> {
+  if (!bypassCache) {
+    const cached = getCachedInventory(steamId)
+    if (cached) return cached
+  }
   try {
     const { data } = await axios.get(`${STEAM_INVENTORY_URL}/${steamId}/${CS2_APP_ID}/${INVENTORY_CONTEXT}`, {
       params: { l: 'english', count: 2000 },
@@ -85,6 +100,7 @@ export async function getInventory(steamId: string): Promise<SteamInventoryItem[
       })
     }
 
+    INVENTORY_CACHE.set(steamId, { items, fetchedAt: Date.now() })
     return items
   } catch (err: any) {
     if (err instanceof InventoryFetchError) throw err

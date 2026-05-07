@@ -97,3 +97,19 @@ export function computeCoinsOffer(priceUSD: number, marginPct: number, exchangeR
   const ars = priceUSD * exchangeRateUSDtoARS * (marginPct / 100)
   return Math.floor(ars)
 }
+
+/**
+ * Fast name-only pre-check — returns true if we can reject this item WITHOUT fetching
+ * a price from Steam Market. Used to skip unnecessary API calls for cases, graffiti, etc.
+ *
+ * Items that pass this check still need a price lookup (to enforce min/max value).
+ * Items that fail (return true) are definitely rejected regardless of price.
+ */
+export function isRejectedByName(marketHashName: string): boolean {
+  // Reject by type keywords (music kits, capsules, graffiti, agents, etc.)
+  if (REJECT_TYPE_REGEX.test(marketHashName)) return true
+  // Must be a knife (★), glove (★), or weapon skin (contains '|' separator like "AK-47 | Redline")
+  // Anything else (cases, patches, plain items) is rejected
+  if (!isKnife(marketHashName) && !isGloves(marketHashName) && !marketHashName.includes('|')) return true
+  return false
+}
