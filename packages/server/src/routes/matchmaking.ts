@@ -527,6 +527,55 @@ matchmakingRouter.post('/admin/resolve', requireAuth, async (req: AuthRequest, r
   res.json({ ok: true, perWinner, winners: winners.map(w => w.userId) })
 })
 
+// POST /api/matchmaking/admin/cancel-match — cancel any active match, refund all coins, no penalties
+matchmakingRouter.post('/admin/cancel-match', requireAuth, async (req: AuthRequest, res: Response) => {
+  if (!req.isAdmin) return res.status(403).json({ error: 'Forbidden' })
+
+  const { matchId } = req.body as { matchId: string }
+  if (!matchId) return res.status(400).json({ error: 'matchId requerido' })
+
+  const match = await prisma.matchmakingMatch.findUnique({
+    where: { id: matchId },
+    include: { participants: true },
+  })
+  if (!match) return res.status(404).json({ error: 'Match no encontrado' })
+
+  const cancelable: string[] = ['WAITING_ACCEPT', 'IN_DRAFT', 'IN_PROGRESS']
+  if (!cancelable.includes(match.status))
+    return res.status(400).json({ error: `Match en estado ${match.status}, no se puede cancelar` })
+
+  await prisma.$transaction(async (tx) => {
+    await tx.matchmakingMatch.update({
+      where: { id: matchId },
+      data: { status: 'CANCELLED', completedAt: new Date() },
+    })
+    // Refund entry fee to everyone who had coins deducted
+    for (const p of match.participants.filter(p => p.coinsDeducted)) {
+      const updated = await tx.user.update({
+        where: { id: p.userId },
+        data: { coins: { increment: match.entryFee } },
+      })
+      await tx.coinTransaction.create({
+        data: {
+          userId: p.userId,
+          type: 'MATCH_REFUND',
+          amount: match.entryFee,
+          balance: updated.coins,
+          description: 'Reembolso — partida cancelada por admin',
+          matchId,
+        },
+      })
+    }
+  })
+
+  const io = getSocketServer()
+  for (const p of match.participants) {
+    io.to(`matchmaking:${p.userId}`).emit('matchmaking:match_cancelled', { reason: 'player_abandoned', requeued: false })
+  }
+
+  res.json({ ok: true, refunded: match.participants.filter(p => p.coinsDeducted).length })
+})
+
 // GET /api/matchmaking/admin/debug — show active matches + user faceit IDs
 matchmakingRouter.get('/admin/debug', requireAuth, async (req: AuthRequest, res: Response) => {
   if (!req.isAdmin) return res.status(403).json({ error: 'Forbidden' })

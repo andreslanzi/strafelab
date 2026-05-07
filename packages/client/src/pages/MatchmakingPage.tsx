@@ -248,10 +248,22 @@ function AbandonConfirmModal({ match, onConfirm, onCancel, isAbandoning, abandon
   )
 }
 
-function ActiveMatchView({ match, userId, onAbandon, isAbandoning, abandonError, onReportQueue }: {
-  match: any; userId: string; onAbandon: () => void; isAbandoning: boolean; abandonError?: string | null; onReportQueue: () => void
+function ActiveMatchView({ match, userId, isAdmin, onAbandon, isAbandoning, abandonError, onReportQueue }: {
+  match: any; userId: string; isAdmin: boolean; onAbandon: () => void; isAbandoning: boolean; abandonError?: string | null; onReportQueue: () => void
 }) {
+  const queryClient = useQueryClient()
   const [confirmAbandon, setConfirmAbandon] = useState(false)
+  const [cancelError, setCancelError] = useState<string | null>(null)
+
+  const cancelMatchMutation = useMutation({
+    mutationFn: () => api.post('/matchmaking/admin/cancel-match', { matchId: match.id }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['matchmaking-status'] })
+      queryClient.invalidateQueries({ queryKey: ['me'] })
+      queryClient.invalidateQueries({ queryKey: ['coin-history'] })
+    },
+    onError: (e: any) => setCancelError(e.response?.data?.error ?? 'Error al cancelar'),
+  })
   const [reportCount, setReportCount] = useState(0)
   const [iReported, setIReported] = useState(false)
   const [isReporting, setIsReporting] = useState(false)
@@ -377,6 +389,22 @@ function ActiveMatchView({ match, userId, onAbandon, isAbandoning, abandonError,
           </div>
         )}
       </div>
+
+      {/* Admin cancel button */}
+      {isAdmin && (
+        <div className="border-t border-slate-800 pt-3 space-y-2">
+          {cancelError && (
+            <p className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">{cancelError}</p>
+          )}
+          <button
+            onClick={() => { setCancelError(null); cancelMatchMutation.mutate() }}
+            disabled={cancelMatchMutation.isPending}
+            className="w-full flex items-center justify-center gap-2 py-2 px-4 rounded-lg text-xs font-semibold border border-red-700/50 bg-red-900/10 text-red-400 hover:bg-red-900/30 transition-colors disabled:opacity-50"
+          >
+            {cancelMatchMutation.isPending ? 'Cancelando...' : '🛠 Admin — cancelar partida y devolver coins'}
+          </button>
+        </div>
+      )}
 
       {/* Abandon confirm modal */}
       {confirmAbandon && (
@@ -2318,12 +2346,20 @@ function AdminTestPanel() {
                         </p>
                         <p className="text-[10px] text-gray-400 dark:text-slate-500">{m.status} · {new Date(m.createdAt).toLocaleTimeString('es-AR')}</p>
                       </div>
-                      <div className="flex gap-1.5">
+                      <div className="flex gap-1.5 flex-wrap">
                         <button onClick={() => resolveMutation.mutate({ matchId: m.id, winnerTeam: 1 })} disabled={resolveMutation.isPending} className="text-[10px] px-2 py-1 rounded bg-blue-50 dark:bg-blue-900/40 border border-blue-300 dark:border-blue-700/40 text-blue-600 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/60 disabled:opacity-50">
                           Equipo 1 gana
                         </button>
                         <button onClick={() => resolveMutation.mutate({ matchId: m.id, winnerTeam: 2 })} disabled={resolveMutation.isPending} className="text-[10px] px-2 py-1 rounded bg-purple-50 dark:bg-purple-900/40 border border-purple-300 dark:border-purple-700/40 text-purple-600 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/60 disabled:opacity-50">
                           Equipo 2 gana
+                        </button>
+                        <button
+                          onClick={() => api.post('/matchmaking/admin/cancel-match', { matchId: m.id })
+                            .then(() => { setResult('✅ Partida cancelada — coins devueltas'); queryClient.invalidateQueries({ queryKey: ['admin-debug'] }) })
+                            .catch((e: any) => setResult(`❌ ${e.response?.data?.error ?? 'Error'}`))}
+                          className="text-[10px] px-2 py-1 rounded bg-red-50 dark:bg-red-900/20 border border-red-300 dark:border-red-700/40 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/40"
+                        >
+                          🗑 Cancelar
                         </button>
                       </div>
                     </div>
@@ -2751,6 +2787,7 @@ export function MatchmakingPage() {
         <ActiveMatchView
           match={activeMatch}
           userId={user.id}
+          isAdmin={user.isAdmin ?? false}
           onAbandon={() => { setAbandonError(null); abandonMutation.mutate(activeMatch.id) }}
           isAbandoning={abandonMutation.isPending}
           abandonError={abandonError}
