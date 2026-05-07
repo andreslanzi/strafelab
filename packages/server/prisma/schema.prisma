@@ -82,6 +82,7 @@ enum MatchmakingTier {
 
 enum MatchmakingStatus {
   WAITING_ACCEPT
+  IN_DRAFT
   IN_PROGRESS
   COMPLETED
   CANCELLED

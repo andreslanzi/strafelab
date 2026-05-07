@@ -9,6 +9,7 @@ import {
   type QueueMode, type MatchmakingTier, type MatchmakingParticipant,
   ROLE_LABELS, ROLE_COLORS, type PlayerRole,
   type LobbyPublic,
+  type MatchmakingDraftState,
 } from '@drxft/shared'
 import { FaceitLevelBadge } from '../components/FaceitBadge'
 import { NumberInput } from '../components/NumberInput'
@@ -387,6 +388,239 @@ function ActiveMatchView({ match, userId, onAbandon, isAbandoning, abandonError,
           abandonError={abandonError}
         />
       )}
+    </div>
+  )
+}
+
+// ── Matchmaking Draft Room ────────────────────────────────────────────────────
+
+function DraftPlayerCard({
+  player,
+  isCaptain,
+  isMe,
+  isPickable,
+  onPick,
+}: {
+  player: MatchmakingDraftState['pool'][0]
+  isCaptain?: boolean
+  isMe?: boolean
+  isPickable?: boolean
+  onPick?: () => void
+}) {
+  return (
+    <div
+      className={`flex items-center gap-2 px-3 py-2 rounded-xl border transition-all duration-150
+        ${isPickable ? 'cursor-pointer hover:border-brand-400 hover:bg-brand-900/20 border-slate-600/60 bg-slate-800/60' : 'border-slate-700/50 bg-slate-800/40'}
+        ${isMe ? 'ring-1 ring-brand-400/50' : ''}
+      `}
+      onClick={isPickable ? onPick : undefined}
+    >
+      {player.steamAvatar
+        ? <img src={player.steamAvatar} className="w-8 h-8 rounded-full shrink-0" alt="" />
+        : <div className="w-8 h-8 rounded-full bg-slate-700 shrink-0" />
+      }
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-1 flex-wrap">
+          {isCaptain && (
+            <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-yellow-500/15 text-yellow-400 border border-yellow-500/30 uppercase tracking-wide shrink-0">
+              Cap
+            </span>
+          )}
+          {isMe && (
+            <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-brand-500/15 text-brand-400 border border-brand-400/30 uppercase tracking-wide shrink-0">
+              Vos
+            </span>
+          )}
+          <p className="text-sm font-medium text-slate-100 truncate">{player.steamUsername}</p>
+        </div>
+        {player.faceitNickname && (
+          <p className="text-xs text-slate-500 truncate">{player.faceitNickname}</p>
+        )}
+      </div>
+      {player.faceitLevel && <FaceitLevelBadge level={player.faceitLevel} elo={player.faceitElo} size="sm" />}
+      {isPickable && (
+        <span className="text-brand-400 text-xs font-bold shrink-0">+</span>
+      )}
+    </div>
+  )
+}
+
+function MatchmakingDraftRoom({
+  state,
+  matchId,
+  userId,
+  onDraftComplete,
+}: {
+  state: MatchmakingDraftState
+  matchId: string
+  userId: string
+  onDraftComplete: () => void
+}) {
+  const isCaptain1 = state.captain1.userId === userId
+  const isCaptain2 = state.captain2.userId === userId
+  const isMyTurn = (isCaptain1 && state.currentTurn === 1) || (isCaptain2 && state.currentTurn === 2)
+  const myTeam: 1 | 2 | null = isCaptain1 ? 1 : isCaptain2 ? 2 : null
+
+  const pickPlayer = (pickedUserId: string) => {
+    socket.emit('matchmaking:draft:pick', { matchId, pickedUserId })
+  }
+
+  const picksLeft = state.totalPicks - state.pickIndex
+  const currentCaptainName = state.currentTurn === 1 ? state.captain1.steamUsername : state.captain2.steamUsername
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 overflow-y-auto">
+      <div className="w-full max-w-2xl bg-slate-900 border border-brand-700/50 rounded-2xl shadow-2xl overflow-hidden my-auto">
+        {/* Header */}
+        <div className="px-5 py-4 bg-gradient-to-r from-brand-950/80 to-slate-900 border-b border-brand-700/30">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h2 className="font-bold text-lg text-slate-100 flex items-center gap-2">
+                🎯 Draft de capitanes
+              </h2>
+              <p className="text-xs text-slate-400 mt-0.5">
+                {state.complete
+                  ? 'Draft completado — ¡el partido comienza!'
+                  : isMyTurn
+                  ? '✨ Es tu turno — elegí un jugador'
+                  : `Turno de ${currentCaptainName}`
+                }
+              </p>
+            </div>
+            {!state.complete && (
+              <div className="text-right shrink-0">
+                <p className="text-2xl font-black text-brand-400 tabular-nums">{picksLeft}</p>
+                <p className="text-[10px] text-slate-500">picks restantes</p>
+              </div>
+            )}
+          </div>
+
+          {/* Snake order indicator */}
+          {!state.complete && (
+            <div className="flex items-center gap-1 mt-3 flex-wrap">
+              {[1, 2, 2, 1, 1, 2, 2, 1].map((team, i) => (
+                <div
+                  key={i}
+                  className={`w-6 h-2 rounded-full transition-all ${
+                    i < state.pickIndex
+                      ? team === 1 ? 'bg-brand-600/50' : 'bg-red-600/50'
+                      : i === state.pickIndex
+                      ? team === 1 ? 'bg-brand-400 shadow-[0_0_6px_#818cf8]' : 'bg-red-400 shadow-[0_0_6px_#f87171]'
+                      : 'bg-slate-700'
+                  }`}
+                />
+              ))}
+              <span className="text-[10px] text-slate-500 ml-1">orden serpiente</span>
+            </div>
+          )}
+        </div>
+
+        {/* Teams + Pool */}
+        <div className="p-5 space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {/* Team 1 */}
+            <div className="space-y-2">
+              <div className={`flex items-center justify-between px-2 py-1 rounded-lg ${state.currentTurn === 1 && !state.complete ? 'bg-brand-500/10 border border-brand-500/25' : ''}`}>
+                <p className="text-xs font-bold text-brand-400 uppercase tracking-wider">
+                  Equipo 1 {state.currentTurn === 1 && !state.complete ? '← turno' : ''}
+                </p>
+                <span className="text-xs text-slate-500">{state.team1.length}/5</span>
+              </div>
+              <div className="space-y-1.5">
+                {state.team1.map(p => (
+                  <DraftPlayerCard
+                    key={p.userId}
+                    player={p}
+                    isCaptain={p.userId === state.captain1.userId}
+                    isMe={p.userId === userId}
+                  />
+                ))}
+                {Array.from({ length: 5 - state.team1.length }).map((_, i) => (
+                  <div key={`t1e-${i}`} className="flex items-center gap-2 px-3 py-2 rounded-xl border border-dashed border-slate-700/50 bg-transparent">
+                    <div className="w-8 h-8 rounded-full border-2 border-dashed border-slate-700 flex items-center justify-center shrink-0">
+                      <FaUserGroup className="w-3 h-3 text-slate-700" />
+                    </div>
+                    <span className="text-xs text-slate-600 italic">Pendiente...</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Team 2 */}
+            <div className="space-y-2">
+              <div className={`flex items-center justify-between px-2 py-1 rounded-lg ${state.currentTurn === 2 && !state.complete ? 'bg-red-500/10 border border-red-500/25' : ''}`}>
+                <p className="text-xs font-bold text-red-400 uppercase tracking-wider">
+                  Equipo 2 {state.currentTurn === 2 && !state.complete ? '← turno' : ''}
+                </p>
+                <span className="text-xs text-slate-500">{state.team2.length}/5</span>
+              </div>
+              <div className="space-y-1.5">
+                {state.team2.map(p => (
+                  <DraftPlayerCard
+                    key={p.userId}
+                    player={p}
+                    isCaptain={p.userId === state.captain2.userId}
+                    isMe={p.userId === userId}
+                  />
+                ))}
+                {Array.from({ length: 5 - state.team2.length }).map((_, i) => (
+                  <div key={`t2e-${i}`} className="flex items-center gap-2 px-3 py-2 rounded-xl border border-dashed border-slate-700/50 bg-transparent">
+                    <div className="w-8 h-8 rounded-full border-2 border-dashed border-slate-700 flex items-center justify-center shrink-0">
+                      <FaUserGroup className="w-3 h-3 text-slate-700" />
+                    </div>
+                    <span className="text-xs text-slate-600 italic">Pendiente...</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Pool — only show if draft not complete */}
+          {!state.complete && state.pool.length > 0 && (
+            <div className="space-y-2">
+              <div className="flex items-center gap-2">
+                <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Pool — jugadores disponibles</p>
+                {isMyTurn && (
+                  <span className="text-[10px] font-semibold text-brand-400 bg-brand-500/10 border border-brand-500/20 rounded-full px-2 py-0.5 animate-pulse">
+                    Elegí uno
+                  </span>
+                )}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                {state.pool.map(p => (
+                  <DraftPlayerCard
+                    key={p.userId}
+                    player={p}
+                    isMe={p.userId === userId}
+                    isPickable={isMyTurn}
+                    onPick={() => pickPlayer(p.userId)}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Complete state */}
+          {state.complete && (
+            <div className="text-center py-4 space-y-3">
+              <div className="text-4xl">🎮</div>
+              <p className="font-bold text-slate-100 text-lg">¡Draft completado!</p>
+              <p className="text-sm text-slate-400">Los equipos están definidos. El partido comenzará en instantes.</p>
+              <button onClick={onDraftComplete} className="btn-primary px-8">
+                Ver partida
+              </button>
+            </div>
+          )}
+
+          {/* Spectator notice */}
+          {!isCaptain1 && !isCaptain2 && !state.complete && (
+            <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-800/50 border border-slate-700/50">
+              <span className="text-slate-400 text-sm">👁</span>
+              <p className="text-xs text-slate-400">Estás viendo el draft — los capitanes están eligiendo</p>
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   )
 }
@@ -1548,7 +1782,7 @@ const QUEUES_BY_MODE: Record<string, string[]> = {
 }
 
 function ReportQueueModal({ onClose, matchMode }: { onClose: () => void; matchMode?: string }) {
-  const queues = (matchMode && QUEUES_BY_MODE[matchMode]) ?? Object.values(QUEUES_BY_MODE).flat()
+  const queues: string[] = (matchMode && QUEUES_BY_MODE[matchMode]) || Object.values(QUEUES_BY_MODE).flat()
   const [queue,   setQueue]   = useState(queues[0])
   const [comment, setComment] = useState('')
   const [sent,    setSent]    = useState(false)
@@ -2111,6 +2345,7 @@ export function MatchmakingPage() {
   const [rivalAbandoned, setRivalAbandoned] = useState<{ matchId: string; coinsAwarded: number; abandonerName: string } | null>(null)
   const [soundMuted, setSoundMutedState] = useState(isSoundMuted)
   const [reportMode, setReportMode] = useState<string | undefined>(undefined)
+  const [draftState, setDraftState] = useState<{ matchId: string; state: MatchmakingDraftState } | null>(null)
 
   const toggleSound = () => {
     const next = !soundMuted
@@ -2209,6 +2444,7 @@ export function MatchmakingPage() {
     socket.on('matchmaking:match_start', () => {
       sounds.matchStart()
       setMatchFound(null)
+      setDraftState(null)
       queryClient.invalidateQueries({ queryKey: ['matchmaking-status'] })
       queryClient.refetchQueries({ queryKey: ['me'] })
     })
@@ -2275,6 +2511,20 @@ export function MatchmakingPage() {
     socket.on('lobby:list_changed', () => {
       refetchLobbies()
     })
+    socket.on('matchmaking:draft:start', (payload: { matchId: string; state: MatchmakingDraftState }) => {
+      sounds.matchFound()
+      setMatchFound(null)
+      setDraftState(payload)
+      queryClient.invalidateQueries({ queryKey: ['matchmaking-status'] })
+    })
+    socket.on('matchmaking:draft:state', (payload: { matchId: string; state: MatchmakingDraftState }) => {
+      setDraftState(payload)
+      if (payload.state.complete) {
+        // Draft done → match transitions to IN_PROGRESS shortly after
+        queryClient.invalidateQueries({ queryKey: ['matchmaking-status'] })
+        queryClient.invalidateQueries({ queryKey: ['me'] })
+      }
+    })
     return () => {
       socket.off('matchmaking:match_found')
       socket.off('matchmaking:accept_update')
@@ -2288,6 +2538,8 @@ export function MatchmakingPage() {
       socket.off('lobby:cancelled')
       socket.off('lobby:inactivity_warning')
       socket.off('lobby:list_changed')
+      socket.off('matchmaking:draft:start')
+      socket.off('matchmaking:draft:state')
     }
   }, [queryClient, refetchLobbies])
 
@@ -2356,6 +2608,16 @@ export function MatchmakingPage() {
           onDecline={() => declineMutation.mutate(matchFound.matchId)}
           isPending={acceptMutation.isPending || declineMutation.isPending}
           alreadyAccepted={accepted}
+        />
+      )}
+
+      {/* Draft room — DRAFT_5V5 captain pick phase */}
+      {draftState && (
+        <MatchmakingDraftRoom
+          state={draftState.state}
+          matchId={draftState.matchId}
+          userId={user.id}
+          onDraftComplete={() => setDraftState(null)}
         />
       )}
 

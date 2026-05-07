@@ -1,6 +1,6 @@
 export type QueueMode = 'SOLO_1V1' | 'SOLO_5V5' | 'PREMADE_5V5' | 'DRAFT_5V5'
 export type MatchmakingTier = 'LOW' | 'MID' | 'HIGH'
-export type MatchmakingStatus = 'WAITING_ACCEPT' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'
+export type MatchmakingStatus = 'WAITING_ACCEPT' | 'IN_DRAFT' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'
 export type LobbyStatus = 'OPEN' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | 'EXPIRED'
 
 export const TIER_LABELS: Record<MatchmakingTier, string> = {
@@ -89,6 +89,30 @@ export interface LobbyPublic {
   members: LobbyMemberPublic[]
 }
 
+// ── Draft 5v5 types ───────────────────────────────────────────────────────────
+
+export interface DraftPlayerInfo {
+  userId: string
+  steamUsername: string
+  steamAvatar: string | null
+  faceitLevel: number | null
+  faceitElo: number | null
+  faceitNickname: string | null
+}
+
+export interface MatchmakingDraftState {
+  matchId: string
+  captain1: DraftPlayerInfo   // team 1 captain (highest ELO)
+  captain2: DraftPlayerInfo   // team 2 captain (second highest ELO)
+  pool: DraftPlayerInfo[]     // unpicked players
+  team1: DraftPlayerInfo[]    // includes captain1
+  team2: DraftPlayerInfo[]    // includes captain2
+  currentTurn: 1 | 2          // which team captain picks next
+  pickIndex: number            // 0-based, into SNAKE_ORDER [1,2,2,1,1,2,2,1]
+  totalPicks: number           // 8 for 5v5 (3 picks each)
+  complete: boolean
+}
+
 // Socket events emitted by server
 export interface MatchmakingSocketEvents {
   'matchmaking:queue_update': { position: number; totalInQueue: number }
@@ -104,4 +128,6 @@ export interface MatchmakingSocketEvents {
   'matchmaking:match_start': { matchId: string }
   'matchmaking:match_cancelled': { reason: 'player_declined' | 'timeout' | 'player_abandoned'; requeued?: boolean }
   'matchmaking:match_completed': { matchId: string; winnerTeam: 1 | 2; coinsWon: number; faceitMatchId?: string | null }
+  'matchmaking:draft:start': { matchId: string; state: MatchmakingDraftState }
+  'matchmaking:draft:state': { matchId: string; state: MatchmakingDraftState }
 }

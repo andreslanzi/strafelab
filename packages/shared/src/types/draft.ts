@@ -72,6 +72,9 @@ export interface ServerToClientEvents {
   'lobby:cancelled': (data: { lobbyId: string; reason: string }) => void
   'lobby:inactivity_warning': (data: { secondsLeft: number }) => void
   'lobby:list_changed': () => void
+  // Matchmaking draft events
+  'matchmaking:draft:start': (data: { matchId: string; state: import('./matchmaking').MatchmakingDraftState }) => void
+  'matchmaking:draft:state': (data: { matchId: string; state: import('./matchmaking').MatchmakingDraftState }) => void
 }
 
 export interface ClientToServerEvents {
@@ -79,4 +82,5 @@ export interface ClientToServerEvents {
   'client:join': (tournamentId: string) => void
   'client:confirm_team': (data: { tournamentId: string; teamId: string }) => void
   'client:unconfirm_team': (data: { tournamentId: string; teamId: string }) => void
+  'matchmaking:draft:pick': (data: { matchId: string; pickedUserId: string }) => void
 }

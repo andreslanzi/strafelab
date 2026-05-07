@@ -1,8 +1,9 @@
 import { prisma } from '../lib/prisma'
 import { getSocketServer } from '../socket'
-import type { QueueMode, MatchmakingTier } from '@drxft/shared'
+import type { QueueMode, MatchmakingTier, DraftPlayerInfo } from '@drxft/shared'
 import { ACCEPT_TIMEOUT_MS } from '@drxft/shared'
 import axios from 'axios'
+import { createMatchmakingDraft } from './matchmaking-draft.service'
 
 const FACEIT_API = 'https://open.faceit.com/data/v4'
 function faceitHeaders() {
@@ -74,50 +75,119 @@ export async function acceptMatch(userId: string, matchId: string): Promise<{ ok
     })
   }
 
-  // All accepted → start match
+  // All accepted → start match (or start draft for DRAFT_5V5)
   if (acceptedCount === totalNeeded) {
-    let matchStarted = false
-    await prisma.$transaction(async (tx) => {
-      // Idempotency guard: only transition if still WAITING_ACCEPT.
-      // Prevents double coin deduction if two accept calls race to this point.
-      const transitioned = await tx.matchmakingMatch.updateMany({
-        where: { id: matchId, status: 'WAITING_ACCEPT' },
-        data: { status: 'IN_PROGRESS' },
+    const isDraft = match.mode === 'DRAFT_5V5'
+
+    if (isDraft) {
+      // ── DRAFT_5V5: transition to IN_DRAFT, pick captains, emit draft:start ──
+      let draftStarted = false
+      let draftState: ReturnType<typeof createMatchmakingDraft> | null = null
+
+      await prisma.$transaction(async (tx) => {
+        const transitioned = await tx.matchmakingMatch.updateMany({
+          where: { id: matchId, status: 'WAITING_ACCEPT' },
+          data: { status: 'IN_DRAFT' },
+        })
+        if (transitioned.count === 0) return
+
+        draftStarted = true
       })
-      if (transitioned.count === 0) return // already started by a concurrent accept
 
-      matchStarted = true
-      // Deduct coins from all participants
-      for (const p of match.participants) {
-        const updated = await tx.user.update({
-          where: { id: p.userId },
-          data: { coins: { decrement: match.entryFee } },
+      if (draftStarted) {
+        // Fetch full participant data (ELO) to determine captains
+        const fullParticipants = await prisma.matchmakingParticipant.findMany({
+          where: { matchId },
+          include: { user: { select: { id: true, steamUsername: true, steamAvatar: true, faceitLevel: true, faceitElo: true, faceitNickname: true } } },
         })
-        await tx.matchmakingParticipant.update({
-          where: { id: p.id },
-          data: { coinsDeducted: true },
-        })
-        await tx.coinTransaction.create({
-          data: {
-            userId: p.userId,
-            type: 'MATCH_ENTRY',
-            amount: -match.entryFee,
-            balance: updated.coins,
-            description: `Entrada a partida ${getModeLabel(match.mode as QueueMode)}`,
-            matchId,
-          },
-        })
-      }
-    })
 
-    if (matchStarted) {
-      for (const p of match.participants) {
-        io.to(`matchmaking:${p.userId}`).emit('matchmaking:match_start', { matchId })
+        // Sort by faceitElo descending — top 2 are captains
+        const sorted = [...fullParticipants].sort((a, b) => (b.user.faceitElo ?? 0) - (a.user.faceitElo ?? 0))
+
+        const toInfo = (p: typeof sorted[0]): DraftPlayerInfo => ({
+          userId: p.user.id,
+          steamUsername: p.user.steamUsername,
+          steamAvatar: p.user.steamAvatar,
+          faceitLevel: p.user.faceitLevel,
+          faceitElo: p.user.faceitElo,
+          faceitNickname: p.user.faceitNickname,
+        })
+
+        const captain1 = toInfo(sorted[0])
+        const captain2 = toInfo(sorted[1])
+        const pool = sorted.slice(2).map(toInfo)
+
+        // Persist team assignments for captains in DB
+        await prisma.matchmakingParticipant.update({
+          where: { matchId_userId: { matchId, userId: captain1.userId } },
+          data: { team: 1 },
+        })
+        await prisma.matchmakingParticipant.update({
+          where: { matchId_userId: { matchId, userId: captain2.userId } },
+          data: { team: 2 },
+        })
+        // Pool players start at team 0 (assigned during draft picks)
+        for (const poolPlayer of pool) {
+          await prisma.matchmakingParticipant.update({
+            where: { matchId_userId: { matchId, userId: poolPlayer.userId } },
+            data: { team: 0 },
+          })
+        }
+
+        draftState = createMatchmakingDraft(matchId, captain1, captain2, pool)
+
+        for (const p of match.participants) {
+          io.to(`matchmaking:${p.userId}`).emit('matchmaking:draft:start', { matchId, state: draftState })
+        }
+      } else {
+        // Race condition: send draft start to current user so they don't get stuck
+        const existing = (await import('./matchmaking-draft.service')).getMatchmakingDraftState(matchId)
+        if (existing) {
+          io.to(`matchmaking:${userId}`).emit('matchmaking:draft:start', { matchId, state: existing })
+        }
       }
     } else {
-      // Race condition: another concurrent accept already transitioned this match.
-      // Emit match_start to the current user only so they don't get stuck on the accept screen.
-      io.to(`matchmaking:${userId}`).emit('matchmaking:match_start', { matchId })
+      // ── Normal flow: deduct coins → IN_PROGRESS → match_start ──
+      let matchStarted = false
+      await prisma.$transaction(async (tx) => {
+        // Idempotency guard: only transition if still WAITING_ACCEPT.
+        const transitioned = await tx.matchmakingMatch.updateMany({
+          where: { id: matchId, status: 'WAITING_ACCEPT' },
+          data: { status: 'IN_PROGRESS' },
+        })
+        if (transitioned.count === 0) return
+
+        matchStarted = true
+        // Deduct coins from all participants
+        for (const p of match.participants) {
+          const updated = await tx.user.update({
+            where: { id: p.userId },
+            data: { coins: { decrement: match.entryFee } },
+          })
+          await tx.matchmakingParticipant.update({
+            where: { id: p.id },
+            data: { coinsDeducted: true },
+          })
+          await tx.coinTransaction.create({
+            data: {
+              userId: p.userId,
+              type: 'MATCH_ENTRY',
+              amount: -match.entryFee,
+              balance: updated.coins,
+              description: `Entrada a partida ${getModeLabel(match.mode as QueueMode)}`,
+              matchId,
+            },
+          })
+        }
+      })
+
+      if (matchStarted) {
+        for (const p of match.participants) {
+          io.to(`matchmaking:${p.userId}`).emit('matchmaking:match_start', { matchId })
+        }
+      } else {
+        io.to(`matchmaking:${userId}`).emit('matchmaking:match_start', { matchId })
+      }
     }
   }
 

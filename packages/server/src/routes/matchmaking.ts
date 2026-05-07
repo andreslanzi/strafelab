@@ -52,7 +52,7 @@ matchmakingRouter.post('/lobbies/me/keepalive', requireAuth, async (req: AuthReq
 // GET /api/matchmaking/status — check if user has an active match (waiting or in-progress)
 matchmakingRouter.get('/status', requireAuth, async (req: AuthRequest, res: Response) => {
   const activeParticipant = await prisma.matchmakingParticipant.findFirst({
-    where: { userId: req.userId!, match: { status: { in: ['WAITING_ACCEPT', 'IN_PROGRESS'] } } },
+    where: { userId: req.userId!, match: { status: { in: ['WAITING_ACCEPT', 'IN_DRAFT', 'IN_PROGRESS'] } } },
     include: {
       match: {
         include: {

@@ -3,6 +3,7 @@ import { Server as HttpServer } from 'http'
 import jwt from 'jsonwebtoken'
 import type { ServerToClientEvents, ClientToServerEvents } from '@drxft/shared'
 import { getDraftState, makePick, confirmTeam, unconfirmTeam } from '../services/draft.service'
+import { makeMatchmakingPick, getMatchmakingDraftState } from '../services/matchmaking-draft.service'
 
 let io: Server<ClientToServerEvents, ServerToClientEvents>
 
@@ -74,6 +75,101 @@ export function initSocket(httpServer: HttpServer) {
       io.to(`tournament:${tournamentId}`).emit('draft:team_confirmed', { teamId, confirmedTeams })
     })
 
+    // ── Matchmaking Draft 5v5 ─────────────────────────────────────────────────
+    socket.on('matchmaking:draft:pick', async ({ matchId, pickedUserId }: { matchId: string; pickedUserId: string }) => {
+      const { userId: captainId } = socket.data
+      if (!captainId) return
+
+      const result = makeMatchmakingPick(matchId, captainId, pickedUserId)
+      if (!result.ok || !result.state) {
+        // Send current state back to the captain so their UI stays in sync
+        const current = getMatchmakingDraftState(matchId)
+        if (current) socket.emit('matchmaking:draft:state', { matchId, state: current })
+        return
+      }
+
+      const { state } = result
+
+      const { prisma } = await import('../lib/prisma')
+
+      if (state.complete) {
+        // Draft complete → persist final team assignments to DB, then transition to IN_PROGRESS + deduct coins
+
+        // Persist final team assignments
+        for (const p of state.team1) {
+          await prisma.matchmakingParticipant.update({
+            where: { matchId_userId: { matchId, userId: p.userId } },
+            data: { team: 1 },
+          })
+        }
+        for (const p of state.team2) {
+          await prisma.matchmakingParticipant.update({
+            where: { matchId_userId: { matchId, userId: p.userId } },
+            data: { team: 2 },
+          })
+        }
+
+        // Fetch match for entryFee / participants
+        const match = await prisma.matchmakingMatch.findUnique({
+          where: { id: matchId },
+          include: { participants: true },
+        })
+        if (!match) return
+
+        // Emit final draft state to all participants
+        for (const p of match.participants) {
+          io.to(`matchmaking:${p.userId}`).emit('matchmaking:draft:state', { matchId, state })
+        }
+
+        let matchStarted = false
+        await prisma.$transaction(async (tx) => {
+          const transitioned = await tx.matchmakingMatch.updateMany({
+            where: { id: matchId, status: 'IN_DRAFT' },
+            data: { status: 'IN_PROGRESS' },
+          })
+          if (transitioned.count === 0) return
+
+          matchStarted = true
+          for (const p of match.participants) {
+            const updated = await tx.user.update({
+              where: { id: p.userId },
+              data: { coins: { decrement: match.entryFee } },
+            })
+            await tx.matchmakingParticipant.update({
+              where: { id: p.id },
+              data: { coinsDeducted: true },
+            })
+            await tx.coinTransaction.create({
+              data: {
+                userId: p.userId,
+                type: 'MATCH_ENTRY',
+                amount: -match.entryFee,
+                balance: updated.coins,
+                description: `Entrada a partida 5v5 Draft`,
+                matchId,
+              },
+            })
+          }
+        })
+
+        if (matchStarted) {
+          for (const p of match.participants) {
+            io.to(`matchmaking:${p.userId}`).emit('matchmaking:match_start', { matchId })
+          }
+        }
+      } else {
+        // Broadcast updated draft state to all participants
+        const participants = await prisma.matchmakingParticipant.findMany({
+          where: { matchId },
+          select: { userId: true },
+        })
+        for (const p of participants) {
+          io.to(`matchmaking:${p.userId}`).emit('matchmaking:draft:state', { matchId, state })
+        }
+      }
+    })
+
+    // ── Tournament Draft ──────────────────────────────────────────────────────
     socket.on('client:pick', async ({ tournamentId, userId }) => {
       const { userId: socketUserId, isAdmin } = socket.data
 
