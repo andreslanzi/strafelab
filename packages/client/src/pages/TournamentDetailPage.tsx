@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import { useParams, Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { FaCoins } from 'react-icons/fa6'
@@ -12,6 +13,8 @@ import { ConfirmModal } from '../components/ConfirmModal'
 import { UserPopover } from '../components/UserPopover'
 import { NumberInput } from '../components/NumberInput'
 import { Spinner } from '../components/Spinner'
+import { PlayerStatsTable } from './BracketPage'
+import type { TournamentPlayerStat } from '@drxft/shared'
 
 const FORMAT_LABELS: Record<string, string> = { BO1: 'BO1', BO3: 'BO3', BO5: 'BO5' }
 
@@ -39,6 +42,7 @@ export function TournamentDetailPage() {
   const [alertModal, setAlertModal] = useState<{ open: boolean; message: string }>({ open: false, message: '' })
   const [showRegistrantsModal, setShowRegistrantsModal] = useState(false)
   const [showPremadeRegModal, setShowPremadeRegModal] = useState(false)
+  const [statsOpen, setStatsOpen] = useState(false)
 
   // Live clock so check-in window opens/closes automatically without requiring a page reload
   const [now, setNow] = useState(() => new Date())
@@ -46,6 +50,12 @@ export function TournamentDetailPage() {
   const { data: tournament, isLoading } = useQuery({
     queryKey: ['tournament', id],
     queryFn: () => api.get(`/tournaments/${id}`).then(r => r.data),
+  })
+
+  const { data: playerStats = [] } = useQuery<TournamentPlayerStat[]>({
+    queryKey: ['player-stats', id],
+    queryFn: () => api.get(`/tournaments/${id}/player-stats`).then(r => r.data),
+    enabled: tournament?.status === 'ONGOING' || tournament?.status === 'COMPLETED',
   })
 
   // Cargar equipos FACEIT del usuario solo para torneos premade
@@ -214,9 +224,17 @@ export function TournamentDetailPage() {
             </button>
           )}
           {(tournament.status === 'ONGOING' || tournament.status === 'COMPLETED') && (
-            <Link to={`/tournaments/${id}/bracket`} className="btn-secondary">
-              Ver Bracket
-            </Link>
+            <>
+              <Link to={`/tournaments/${id}/bracket`} className="btn-secondary">
+                Bracket
+              </Link>
+              <button
+                onClick={() => setStatsOpen(true)}
+                className="btn-secondary"
+              >
+                Estadísticas
+              </button>
+            </>
           )}
         </div>
       </div>
@@ -711,6 +729,29 @@ export function TournamentDetailPage() {
         confirmLabel="Entendido"
         onConfirm={() => setAlertModal({ open: false, message: '' })}
       />
+
+      {/* Stats modal */}
+      {statsOpen && createPortal(
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          style={{ background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(4px)' }}
+          onClick={() => setStatsOpen(false)}
+        >
+          <div
+            className="w-full max-w-3xl bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl overflow-hidden max-h-[80vh] flex flex-col"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-5 py-3 border-b border-slate-800">
+              <h3 className="font-semibold text-slate-100">Estadísticas del torneo</h3>
+              <button onClick={() => setStatsOpen(false)} className="w-6 h-6 flex items-center justify-center rounded text-slate-500 hover:text-slate-200 hover:bg-slate-700 transition-colors">✕</button>
+            </div>
+            <div className="overflow-y-auto p-5">
+              <PlayerStatsTable stats={playerStats} />
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
     </div>
   )
 }

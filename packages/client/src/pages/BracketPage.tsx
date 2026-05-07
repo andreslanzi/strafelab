@@ -46,6 +46,8 @@ export function BracketPage() {
     refetchInterval: 30_000,
   })
 
+  const [statsOpen, setStatsOpen] = useState(false)
+
   // Reset to appropriate default tab when tournament type is known
   useEffect(() => {
     if (tournament) {
@@ -70,56 +72,73 @@ export function BracketPage() {
             <h1 className="text-2xl font-bold">{hasPlayoffs ? 'Swiss + Playoffs' : 'Group play'}</h1>
             <p className="text-sm text-gray-500 dark:text-slate-400 mt-0.5">Swiss System — {tournament?.name}</p>
           </div>
-          <div className="flex rounded-lg overflow-hidden border border-gray-200 dark:border-slate-700">
-            {(['bracket', 'stats'] as const).map(t => (
-              <button key={t} onClick={() => setActiveTab(t)}
-                className={`px-4 py-2 text-sm transition-colors ${activeTab === t ? 'bg-brand-600 text-white' : 'text-gray-500 dark:text-slate-400 hover:text-gray-900 dark:hover:text-slate-100'}`}>
-                {t === 'bracket' ? 'Bracket' : 'Estadísticas'}
-              </button>
-            ))}
-          </div>
+          <button
+            onClick={() => setStatsOpen(true)}
+            className="btn-secondary text-sm"
+          >
+            Estadísticas
+          </button>
         </div>
 
         {tournament?.status === 'COMPLETED' && (tournament as any).winners?.length > 0 && (
           <TrophyBanner tournament={tournament as any} />
         )}
 
-        {activeTab === 'stats'
-          ? <PlayerStatsTable stats={playerStats} />
-          : <>
-              {/* Swiss group-play grid */}
-              <SwissBracketView tournamentId={tournamentId!} isAdmin={isAdmin} />
+        <>
+          {/* Swiss group-play grid */}
+          <SwissBracketView tournamentId={tournamentId!} isAdmin={isAdmin} />
 
-              {/* Direct-elimination playoffs (auto-generated after Swiss completes) */}
-              {hasPlayoffs && (
-                <section className="space-y-4 pt-2">
-                  <div className="flex items-center gap-3 border-t border-slate-700/50 pt-4">
-                    <h2 className="text-lg font-bold text-slate-200">Playoffs</h2>
-                    <span className="text-xs text-slate-500 bg-slate-800 px-2 py-0.5 rounded-full">Eliminación directa</span>
+          {/* Direct-elimination playoffs (auto-generated after Swiss completes) */}
+          {hasPlayoffs && (
+            <section className="space-y-4 pt-2">
+              <div className="flex items-center gap-3 border-t border-slate-700/50 pt-4">
+                <h2 className="text-lg font-bold text-slate-200">Playoffs</h2>
+                <span className="text-xs text-slate-500 bg-slate-800 px-2 py-0.5 rounded-full">Eliminación directa</span>
+              </div>
+              {(['ELIMINATION', 'SEMI_FINAL', 'FINAL'] as const).map(phase => {
+                const phaseMatches = playoffMatches.filter(m => m.phase === phase)
+                if (!phaseMatches.length) return null
+                return (
+                  <div key={phase} className="space-y-2">
+                    <h3 className="text-sm text-slate-400 font-medium">{PHASE_LABELS[phase]}</h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      {phaseMatches.map(match => (
+                        <MatchCard key={match.id} match={match} isAdmin={user?.isAdmin ?? false}
+                          onResultSaved={() => {
+                            queryClient.invalidateQueries({ queryKey: ['matches', tournamentId] })
+                            queryClient.invalidateQueries({ queryKey: ['player-stats', tournamentId] })
+                          }}
+                        />
+                      ))}
+                    </div>
                   </div>
-                  {(['ELIMINATION', 'SEMI_FINAL', 'FINAL'] as const).map(phase => {
-                    const phaseMatches = playoffMatches.filter(m => m.phase === phase)
-                    if (!phaseMatches.length) return null
-                    return (
-                      <div key={phase} className="space-y-2">
-                        <h3 className="text-sm text-slate-400 font-medium">{PHASE_LABELS[phase]}</h3>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                          {phaseMatches.map(match => (
-                            <MatchCard key={match.id} match={match} isAdmin={user?.isAdmin ?? false}
-                              onResultSaved={() => {
-                                queryClient.invalidateQueries({ queryKey: ['matches', tournamentId] })
-                                queryClient.invalidateQueries({ queryKey: ['player-stats', tournamentId] })
-                              }}
-                            />
-                          ))}
-                        </div>
-                      </div>
-                    )
-                  })}
-                </section>
-              )}
-            </>
-        }
+                )
+              })}
+            </section>
+          )}
+        </>
+
+        {statsOpen && createPortal(
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center p-4"
+            style={{ background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(4px)' }}
+            onClick={() => setStatsOpen(false)}
+          >
+            <div
+              className="w-full max-w-3xl bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl overflow-hidden max-h-[80vh] flex flex-col"
+              onClick={e => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between px-5 py-3 border-b border-slate-800">
+                <h3 className="font-semibold text-slate-100">Estadísticas del torneo</h3>
+                <button onClick={() => setStatsOpen(false)} className="w-6 h-6 flex items-center justify-center rounded text-slate-500 hover:text-slate-200 hover:bg-slate-700 transition-colors">✕</button>
+              </div>
+              <div className="overflow-y-auto p-5">
+                <PlayerStatsTable stats={playerStats} />
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
       </div>
     )
   }
@@ -138,11 +157,9 @@ export function BracketPage() {
     ? [
         { id: 'groups', label: 'Grupos' },
         { id: 'playoffs', label: 'Playoffs' },
-        { id: 'stats', label: 'Estadísticas' },
       ]
     : [
         { id: 'bracket', label: 'Bracket' },
-        { id: 'stats', label: 'Estadísticas' },
       ]
 
   const invalidate = () => {
@@ -163,26 +180,33 @@ export function BracketPage() {
             {hasGroups ? 'Fase de grupos + Playoffs' : 'Eliminación directa'}
           </p>
         </div>
-        <div className="flex rounded-lg overflow-hidden border border-gray-200 dark:border-slate-700">
-          {tabs.map(t => (
-            <button key={t.id} onClick={() => setActiveTab(t.id)}
-              className={`px-4 py-2 text-sm transition-colors ${
-                activeTab === t.id
-                  ? 'bg-brand-600 text-white'
-                  : 'text-gray-500 dark:text-slate-400 hover:text-gray-900 dark:hover:text-slate-100'
-              }`}>
-              {t.label}
-            </button>
-          ))}
+        <div className="flex items-center gap-2">
+          {tabs.length > 1 && (
+            <div className="flex rounded-lg overflow-hidden border border-gray-200 dark:border-slate-700">
+              {tabs.map(t => (
+                <button key={t.id} onClick={() => setActiveTab(t.id)}
+                  className={`px-4 py-2 text-sm transition-colors ${
+                    activeTab === t.id
+                      ? 'bg-brand-600 text-white'
+                      : 'text-gray-500 dark:text-slate-400 hover:text-gray-900 dark:hover:text-slate-100'
+                  }`}>
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          )}
+          <button
+            onClick={() => setStatsOpen(true)}
+            className="btn-secondary text-sm"
+          >
+            Estadísticas
+          </button>
         </div>
       </div>
 
       {tournament?.status === 'COMPLETED' && (tournament as any).winners?.length > 0 && (
         <TrophyBanner tournament={tournament as any} />
       )}
-
-      {/* Estadísticas */}
-      {activeTab === 'stats' && <PlayerStatsTable stats={playerStats} />}
 
       {/* Grupos tab — standings + group matches */}
       {activeTab === 'groups' && (
@@ -259,6 +283,28 @@ export function BracketPage() {
             </>
           )}
         </div>
+      )}
+
+      {statsOpen && createPortal(
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          style={{ background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(4px)' }}
+          onClick={() => setStatsOpen(false)}
+        >
+          <div
+            className="w-full max-w-3xl bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl overflow-hidden max-h-[80vh] flex flex-col"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-5 py-3 border-b border-slate-800">
+              <h3 className="font-semibold text-slate-100">Estadísticas del torneo</h3>
+              <button onClick={() => setStatsOpen(false)} className="w-6 h-6 flex items-center justify-center rounded text-slate-500 hover:text-slate-200 hover:bg-slate-700 transition-colors">✕</button>
+            </div>
+            <div className="overflow-y-auto p-5">
+              <PlayerStatsTable stats={playerStats} />
+            </div>
+          </div>
+        </div>,
+        document.body
       )}
     </div>
   )
@@ -772,7 +818,7 @@ function PlayoffBracket({ matches, isAdmin, onResultSaved }: { matches: Match[];
   }
 
   return (
-    <div className="bracket-scroll overflow-x-auto rounded-xl border border-gray-200 dark:border-slate-700/60 bg-gray-50 dark:bg-slate-950/60 p-2 pb-3">
+    <div className="bracket-scroll overflow-x-auto rounded-xl border border-gray-200 dark:border-slate-700/60 bg-gray-50 dark:bg-slate-950/60 p-4 pb-10">
       <div style={{ position: 'relative', width: svgW, height: svgH }}>
 
         {/* Column labels */}
@@ -980,7 +1026,7 @@ function MatchStatsTable({ stats, team1Id, team2Id, team1Label, team2Label }: {
 
 type SortKey = 'kills' | 'deaths' | 'kd' | 'avgAdr' | 'avgHs' | 'matchesPlayed'
 
-function PlayerStatsTable({ stats }: { stats: TournamentPlayerStat[] }) {
+export function PlayerStatsTable({ stats }: { stats: TournamentPlayerStat[] }) {
   const [sortBy, setSortBy] = useState<SortKey>('kills')
 
   if (!stats.length) {
