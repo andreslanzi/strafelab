@@ -5,7 +5,6 @@ import { FaCoins } from 'react-icons/fa6'
 import { api } from '../lib/api'
 import { useAuth } from '../hooks/useAuth'
 import type { Tournament, TournamentStatus } from '@drxft/shared'
-import { LeaderboardContent } from './LeaderboardPage'
 
 const TYPE_LABELS: Record<string, string> = {
   GROUP_STAGE: 'Grupos + Playoff',
@@ -56,12 +55,11 @@ type TournamentWithCounts = Tournament & {
 
 export function TournamentsPage() {
   const { user } = useAuth()
-  const [tab, setTab] = useState<'upcoming' | 'past' | 'leaderboard'>('upcoming')
+  const [tab, setTab] = useState<'upcoming' | 'past'>('upcoming')
 
   const { data: tournaments = [], isLoading } = useQuery<TournamentWithCounts[]>({
     queryKey: ['tournaments', tab],
     queryFn: () => api.get(`/tournaments?tab=${tab}`).then(r => r.data),
-    enabled: tab !== 'leaderboard',
     // Refresh every 30 s while the tab is visible so prize pool stays live
     refetchInterval: tab === 'upcoming' ? 30_000 : false,
     refetchIntervalInBackground: false,
@@ -76,16 +74,18 @@ export function TournamentsPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">Torneos</h1>
         <div className="flex items-center gap-2">
-          {(user?.isAdmin || user?.canOrganize) && tab !== 'leaderboard' && (
+          {(user?.isAdmin || user?.canOrganize) && (
             <Link to="/tournaments/new" className="btn-primary text-sm px-3 py-1.5">
               + Torneo
             </Link>
           )}
+          <Link to="/tournaments/leaderboard" className="btn-secondary text-sm px-3 py-1.5">
+            🏅 Leaderboard
+          </Link>
           <div className="flex rounded-lg overflow-hidden border border-slate-700">
             {([
-              { key: 'upcoming',     label: 'Próximos' },
-              { key: 'past',         label: 'Historial' },
-              { key: 'leaderboard',  label: '🏅 Leaderboard' },
+              { key: 'upcoming', label: 'Próximos' },
+              { key: 'past',     label: 'Historial' },
             ] as const).map(({ key, label }) => (
               <button
                 key={key}
@@ -101,11 +101,8 @@ export function TournamentsPage() {
         </div>
       </div>
 
-      {/* ── Leaderboard tab ───────────────────────────────────────────────────── */}
-      {tab === 'leaderboard' && <LeaderboardContent />}
-
       {/* ── Tournaments tabs ──────────────────────────────────────────────────── */}
-      {tab !== 'leaderboard' && (isLoading ? (
+      {isLoading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {[...Array(3)].map((_, i) => (
             <div key={i} className="card animate-pulse h-40" />
@@ -154,7 +151,7 @@ export function TournamentsPage() {
           )}
 
         </div>
-      ))}
+      )}
     </div>
   )
 }

@@ -22,6 +22,7 @@ export default function App() {
       <Route element={<Layout />}>
         <Route path="/" element={<LandingPage />} />
         <Route path="/tournaments" element={<TournamentsPage />} />
+        <Route path="/tournaments/leaderboard" element={<LeaderboardPage />} />
         <Route path="/tournaments/new" element={<TournamentNewPage />} />
         <Route path="/tournaments/:id" element={<TournamentDetailPage />} />
         <Route path="/tournaments/:id/draft" element={<DraftRoomPage />} />
