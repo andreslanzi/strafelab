@@ -589,6 +589,52 @@ matchmakingRouter.post('/admin/cancel-match', requireAuth, async (req: AuthReque
   res.json({ ok: true, refunded: match.participants.filter(p => p.coinsDeducted).length })
 })
 
+// POST /api/matchmaking/admin/seed-bot-stats — assign random fake FACEIT stats to bot users (no faceitId)
+matchmakingRouter.post('/admin/seed-bot-stats', requireAuth, async (req: AuthRequest, res: Response) => {
+  if (!req.isAdmin) return res.status(403).json({ error: 'Forbidden' })
+
+  // ELO ranges per FACEIT level (approximate real thresholds)
+  const ELO_RANGE: Record<number, [number, number]> = {
+    1:  [100,  500],
+    2:  [500,  750],
+    3:  [750,  900],
+    4:  [900,  1050],
+    5:  [1050, 1200],
+    6:  [1200, 1400],
+    7:  [1400, 1600],
+    8:  [1600, 1900],
+    9:  [1900, 2300],
+    10: [2300, 3500],
+  }
+
+  const randInt = (min: number, max: number) => Math.floor(Math.random() * (max - min + 1)) + min
+
+  // Only update users that have no FACEIT account linked (the bots)
+  const bots = await prisma.user.findMany({
+    where: { faceitId: null },
+    select: { id: true, steamUsername: true },
+  })
+
+  let updated = 0
+  for (const bot of bots) {
+    const level = randInt(1, 10)
+    const [eloMin, eloMax] = ELO_RANGE[level]
+    const elo = randInt(eloMin, eloMax)
+    // Use steamUsername as faceitNickname (already looks like a nickname)
+    await prisma.user.update({
+      where: { id: bot.id },
+      data: {
+        faceitLevel: level,
+        faceitElo: elo,
+        faceitNickname: bot.steamUsername,
+      },
+    })
+    updated++
+  }
+
+  res.json({ ok: true, updated })
+})
+
 // GET /api/matchmaking/admin/debug — show active matches + user faceit IDs
 matchmakingRouter.get('/admin/debug', requireAuth, async (req: AuthRequest, res: Response) => {
   if (!req.isAdmin) return res.status(403).json({ error: 'Forbidden' })

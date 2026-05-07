@@ -2253,6 +2253,15 @@ function AdminTestPanel() {
     onError: (e: any) => setResult(`❌ ${e.response?.data?.error ?? 'Error'}`),
   })
 
+  const seedBotStatsMutation = useMutation({
+    mutationFn: () => api.post('/matchmaking/admin/seed-bot-stats'),
+    onSuccess: (res) => {
+      setResult(`✅ Stats fake asignadas a ${res.data.updated} bots`)
+      queryClient.invalidateQueries({ queryKey: ['admin-debug'] })
+    },
+    onError: (e: any) => setResult(`❌ ${e.response?.data?.error ?? 'Error'}`),
+  })
+
   const toggleUser = (id: string) => {
     setSelected(prev =>
       prev.includes(id) ? prev.filter(x => x !== id) : prev.length < needed ? [...prev, id] : prev
@@ -2267,6 +2276,18 @@ function AdminTestPanel() {
       </button>
       {open && (
         <div className="mt-4 space-y-5">
+          {/* Seed bot stats */}
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => { setResult(null); seedBotStatsMutation.mutate() }}
+              disabled={seedBotStatsMutation.isPending}
+              className="px-3 py-1.5 rounded text-xs font-semibold border border-slate-600 bg-slate-800/60 text-slate-300 hover:border-slate-500 hover:text-slate-100 transition-colors disabled:opacity-50"
+            >
+              {seedBotStatsMutation.isPending ? 'Asignando...' : '🎲 Asignar stats fake a bots'}
+            </button>
+            <p className="text-[11px] text-slate-500">Asigna ELO y nivel FACEIT aleatorio a todos los usuarios sin cuenta real vinculada.</p>
+          </div>
+
           <div className="space-y-3">
             <h3 className="text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wider">Forzar Partida</h3>
             <div className="flex gap-2 flex-wrap">
