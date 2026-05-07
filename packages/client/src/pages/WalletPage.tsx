@@ -271,91 +271,118 @@ export function WalletPage() {
     <div className="space-y-6 max-w-4xl mx-auto">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-slate-100">Historial de coins</h1>
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-slate-100">Mi billetera</h1>
         <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">
-          Todos tus movimientos de monedas en un solo lugar.
+          Balance, depósitos y movimientos de coins.
         </p>
       </div>
 
-      {/* Summary cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="card text-center py-4 space-y-1">
-          <p className="text-[11px] text-gray-500 dark:text-slate-500 uppercase tracking-wide font-medium">Balance actual</p>
-          <p className="text-xl font-black tabular-nums text-gray-900 dark:text-slate-100 flex items-center justify-center gap-1.5">
-            {(user.coins ?? 0).toLocaleString()} <FaCoins className="w-4 h-4 text-yellow-500" />
-          </p>
+      {/* Balance + deposit options */}
+      <div className="space-y-3">
+        {/* Balance row */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="card text-center py-4 space-y-1">
+            <p className="text-[11px] text-gray-500 dark:text-slate-500 uppercase tracking-wide font-medium">Balance actual</p>
+            <p className="text-xl font-black tabular-nums text-gray-900 dark:text-slate-100 flex items-center justify-center gap-1.5">
+              {(user.coins ?? 0).toLocaleString()} <FaCoins className="w-4 h-4 text-yellow-500" />
+            </p>
+          </div>
+          <div className="card text-center py-4 space-y-1">
+            <p className="text-[11px] text-gray-500 dark:text-slate-500 uppercase tracking-wide font-medium">Ganado (partidas)</p>
+            <p className="text-xl font-black tabular-nums text-green-600 dark:text-green-400">+{totalWon.toLocaleString()}</p>
+          </div>
+          <div className="card text-center py-4 space-y-1">
+            <p className="text-[11px] text-gray-500 dark:text-slate-500 uppercase tracking-wide font-medium">Invertido (entradas)</p>
+            <p className="text-xl font-black tabular-nums text-red-500 dark:text-red-400">-{totalLost.toLocaleString()}</p>
+          </div>
+          <div className="card text-center py-4 space-y-1">
+            <p className="text-[11px] text-gray-500 dark:text-slate-500 uppercase tracking-wide font-medium">Coins comprados</p>
+            <p className="text-xl font-black tabular-nums text-brand-600 dark:text-brand-400">+{totalPaid.toLocaleString()}</p>
+          </div>
         </div>
-        <div className="card text-center py-4 space-y-1">
-          <p className="text-[11px] text-gray-500 dark:text-slate-500 uppercase tracking-wide font-medium">Ganado (partidas)</p>
-          <p className="text-xl font-black tabular-nums text-green-600 dark:text-green-400">+{totalWon.toLocaleString()}</p>
-        </div>
-        <div className="card text-center py-4 space-y-1">
-          <p className="text-[11px] text-gray-500 dark:text-slate-500 uppercase tracking-wide font-medium">Invertido (entradas)</p>
-          <p className="text-xl font-black tabular-nums text-red-500 dark:text-red-400">-{totalLost.toLocaleString()}</p>
-        </div>
-        <div className="card text-center py-4 space-y-1">
-          <p className="text-[11px] text-gray-500 dark:text-slate-500 uppercase tracking-wide font-medium">Coins comprados</p>
-          <p className="text-xl font-black tabular-nums text-brand-600 dark:text-brand-400">+{totalPaid.toLocaleString()}</p>
+
+        {/* Deposit options */}
+        <div>
+          <p className="text-xs font-semibold text-gray-400 dark:text-slate-500 uppercase tracking-wider mb-2">Cargar coins</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Link
+              to="/wallet/deposit-money"
+              className="card hover:border-brand-500/40 transition-colors group flex items-center gap-4"
+            >
+              <div className="w-10 h-10 rounded-xl bg-brand-500/10 border border-brand-500/20 flex items-center justify-center text-xl shrink-0">
+                💳
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="font-semibold text-sm text-slate-200 group-hover:text-brand-300 transition-colors">
+                  MercadoPago
+                </p>
+                <p className="text-xs text-slate-500 mt-0.5">Pagá con tu tarjeta o billetera virtual. 1 ARS = 1 coin.</p>
+              </div>
+              <span className="text-slate-500 group-hover:text-brand-400 transition-colors shrink-0">→</span>
+            </Link>
+
+            <Link
+              to="/wallet/deposit-skins"
+              className="card hover:border-violet-500/40 transition-colors group flex items-center gap-4"
+            >
+              <div className="w-10 h-10 rounded-xl bg-violet-500/10 border border-violet-500/20 flex items-center justify-center text-xl shrink-0">
+                💎
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="font-semibold text-sm text-slate-200 group-hover:text-violet-300 transition-colors">
+                  Skins de CS2
+                </p>
+                <p className="text-xs text-slate-500 mt-0.5">Convertí tus skins en coins. Hold de 8 días anti-revocación.</p>
+              </div>
+              <span className="text-slate-500 group-hover:text-violet-400 transition-colors shrink-0">→</span>
+            </Link>
+          </div>
         </div>
       </div>
 
-      {/* Coins en proceso (skin deposits in HELD) + CTA depositar */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        <Link
-          to="/wallet/deposit-skins"
-          className="card hover:border-violet-500/40 transition-colors group flex items-center justify-between gap-3"
-        >
-          <div>
-            <p className="font-semibold text-sm text-slate-200 group-hover:text-violet-300 transition-colors flex items-center gap-1.5">
-              💎 Depositar skins de CS2
+      {/* Coins en proceso (skin deposits in HELD) */}
+      {pending && pending.totalHeldCoins > 0 && (
+        <div className="card border-violet-500/20 bg-violet-500/5 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <p className="font-semibold text-sm text-violet-300 flex items-center gap-1.5">
+              🔒 Coins en proceso
             </p>
-            <p className="text-xs text-slate-500 mt-0.5">Convertí tus skins en coins (hold de 8 días anti-revocación).</p>
+            <p className="text-lg font-bold text-violet-300 flex items-center gap-1">
+              <FaCoins className="w-4 h-4" /> {pending.totalHeldCoins.toLocaleString()}
+            </p>
           </div>
-          <span className="text-violet-400 shrink-0 text-lg">→</span>
-        </Link>
-
-        {pending && pending.totalHeldCoins > 0 ? (
-          <div className="card border-violet-500/20 bg-violet-500/5 space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <p className="font-semibold text-sm text-violet-300 flex items-center gap-1.5">
-                🔒 Coins en proceso
-              </p>
-              <p className="text-lg font-bold text-violet-300 flex items-center gap-1">
-                <FaCoins className="w-4 h-4" /> {pending.totalHeldCoins.toLocaleString()}
-              </p>
-            </div>
-            <div className="space-y-1">
-              {pending.deposits.slice(0, 3).map(d => {
-                const accepted = new Date(d.tradeAcceptedAt).getTime()
-                const release = new Date(d.releaseAt).getTime()
-                const total = release - accepted
-                const elapsed = Date.now() - accepted
-                const pct = Math.min(100, Math.max(0, (elapsed / total) * 100))
-                const remainingMs = release - Date.now()
-                const remDays = Math.max(0, Math.floor(remainingMs / (24 * 3600_000)))
-                const remHours = Math.max(0, Math.floor((remainingMs % (24 * 3600_000)) / 3600_000))
-                return (
-                  <div key={d.id} className="text-xs space-y-0.5">
-                    <div className="flex justify-between">
-                      <span className="text-slate-300">+{d.totalCoinsOffer.toLocaleString()}</span>
-                      <span className="text-slate-500">en {remDays}d {remHours}h</span>
-                    </div>
-                    <div className="w-full bg-slate-800 rounded-full h-1 overflow-hidden">
-                      <div className="bg-violet-500 h-full transition-all" style={{ width: `${pct}%` }} />
-                    </div>
+          <div className="space-y-1">
+            {pending.deposits.slice(0, 3).map(d => {
+              const accepted = new Date(d.tradeAcceptedAt).getTime()
+              const release = new Date(d.releaseAt).getTime()
+              const total = release - accepted
+              const elapsed = Date.now() - accepted
+              const pct = Math.min(100, Math.max(0, (elapsed / total) * 100))
+              const remainingMs = release - Date.now()
+              const remDays = Math.max(0, Math.floor(remainingMs / (24 * 3600_000)))
+              const remHours = Math.max(0, Math.floor((remainingMs % (24 * 3600_000)) / 3600_000))
+              return (
+                <div key={d.id} className="text-xs space-y-0.5">
+                  <div className="flex justify-between">
+                    <span className="text-slate-300">+{d.totalCoinsOffer.toLocaleString()}</span>
+                    <span className="text-slate-500">en {remDays}d {remHours}h</span>
                   </div>
-                )
-              })}
-              {pending.deposits.length > 3 && (
-                <p className="text-[10px] text-slate-500">+{pending.deposits.length - 3} más</p>
-              )}
-            </div>
+                  <div className="w-full bg-slate-800 rounded-full h-1 overflow-hidden">
+                    <div className="bg-violet-500 h-full transition-all" style={{ width: `${pct}%` }} />
+                  </div>
+                </div>
+              )
+            })}
+            {pending.deposits.length > 3 && (
+              <p className="text-[10px] text-slate-500">+{pending.deposits.length - 3} más</p>
+            )}
           </div>
-        ) : (
-          <div className="card border-slate-700/40 text-center flex items-center justify-center text-xs text-slate-500">
-            No tenés depósitos en proceso
-          </div>
-        )}
+        </div>
+      )}
+
+      {/* History */}
+      <div>
+        <p className="text-xs font-semibold text-gray-400 dark:text-slate-500 uppercase tracking-wider mb-3">Historial de movimientos</p>
       </div>
 
       {/* Filter tabs */}

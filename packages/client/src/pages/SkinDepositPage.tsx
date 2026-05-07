@@ -330,11 +330,11 @@ export function SkinDepositPage() {
                     <div className="aspect-[4/3] flex items-center justify-center bg-slate-900/60 rounded-lg overflow-hidden">
                       {item.iconUrl && <img src={item.iconUrl} alt="" className="max-h-full max-w-full object-contain" />}
                     </div>
-                    <div className="space-y-1">
+                    <div className="flex flex-col flex-1 gap-1">
                       <p className="text-xs font-semibold text-slate-200 line-clamp-2 leading-tight">{item.marketHashName}</p>
                       {item.exterior && <p className="text-[10px] text-slate-500">{item.exterior}</p>}
                       {item.coinsOffer != null && (
-                        <p className="text-sm font-bold text-brand-400 flex items-center gap-1">
+                        <p className="mt-auto text-sm font-bold text-brand-400 flex items-center gap-1">
                           <FaCoins className="w-3 h-3" /> {item.coinsOffer.toLocaleString()}
                         </p>
                       )}
