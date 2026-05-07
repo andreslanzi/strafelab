@@ -38,18 +38,21 @@ export function makeMatchmakingPick(
   matchId: string,
   captainUserId: string,
   pickedUserId: string,
+  isAdmin = false,
 ): { ok: boolean; error?: string; state?: MatchmakingDraftState } {
   const state = draftStates.get(matchId)
   if (!state) return { ok: false, error: 'Draft no encontrado' }
   if (state.complete) return { ok: false, error: 'El draft ya finalizó' }
 
-  // Verify it's this captain's turn
-  const isCaptain1 = state.captain1.userId === captainUserId
-  const isCaptain2 = state.captain2.userId === captainUserId
-  if (!isCaptain1 && !isCaptain2) return { ok: false, error: 'No sos capitán de este draft' }
+  if (!isAdmin) {
+    // Verify it's this captain's turn
+    const isCaptain1 = state.captain1.userId === captainUserId
+    const isCaptain2 = state.captain2.userId === captainUserId
+    if (!isCaptain1 && !isCaptain2) return { ok: false, error: 'No sos capitán de este draft' }
 
-  const myTeam: 1 | 2 = isCaptain1 ? 1 : 2
-  if (myTeam !== state.currentTurn) return { ok: false, error: 'No es tu turno de elegir' }
+    const myTeam: 1 | 2 = isCaptain1 ? 1 : 2
+    if (myTeam !== state.currentTurn) return { ok: false, error: 'No es tu turno de elegir' }
+  }
 
   // Find the picked player in the pool
   const playerIdx = state.pool.findIndex(p => p.userId === pickedUserId)

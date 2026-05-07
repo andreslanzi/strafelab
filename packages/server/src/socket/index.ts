@@ -77,10 +77,10 @@ export function initSocket(httpServer: HttpServer) {
 
     // ── Matchmaking Draft 5v5 ─────────────────────────────────────────────────
     socket.on('matchmaking:draft:pick', async ({ matchId, pickedUserId }: { matchId: string; pickedUserId: string }) => {
-      const { userId: captainId } = socket.data
+      const { userId: captainId, isAdmin } = socket.data
       if (!captainId) return
 
-      const result = makeMatchmakingPick(matchId, captainId, pickedUserId)
+      const result = makeMatchmakingPick(matchId, captainId, pickedUserId, isAdmin ?? false)
       if (!result.ok || !result.state) {
         // Send current state back to the captain so their UI stays in sync
         const current = getMatchmakingDraftState(matchId)
