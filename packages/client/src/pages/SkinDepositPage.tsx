@@ -288,7 +288,7 @@ export function SkinDepositPage() {
                 ))}
               </div>
               <button onClick={() => loadInventory({ cancelRefetch: false })} disabled={loadingInventory} className="btn-ghost text-xs">
-                {loadingInventory ? 'Recargando...' : '↻ Recargar'}
+                {loadingInventory ? 'Actualizando...' : '↻ Actualizar'}
               </button>
             </div>
           </div>
