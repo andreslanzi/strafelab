@@ -630,6 +630,68 @@ matchmakingRouter.post('/admin/force-match', requireAuth, async (req: AuthReques
   const entryFee = 1000
   const prizePool = expectedCount * entryFee // 0% commission for test matches
 
+  // ── DRAFT_5V5: always go through the draft phase, never jump to IN_PROGRESS ──
+  if (mode === 'DRAFT_5V5') {
+    const { createMatchmakingDraft } = await import('../services/matchmaking-draft.service')
+    const io = getSocketServer() as any
+
+    // Captains = top 2 ELO. Pool = rest. All start at team=0.
+    const captain1User = sorted[0]
+    const captain2User = sorted[1]
+    const poolUsers    = sorted.slice(2)
+
+    const match = await prisma.matchmakingMatch.create({
+      data: {
+        mode,
+        tier,
+        entryFee,
+        prizePool,
+        status: 'IN_DRAFT',
+        participants: {
+          create: [
+            { userId: captain1User.id, team: 1, accepted: true, acceptedAt: new Date() },
+            { userId: captain2User.id, team: 2, accepted: true, acceptedAt: new Date() },
+            ...poolUsers.map(u => ({ userId: u.id, team: 0, accepted: true, acceptedAt: new Date() })),
+          ],
+        },
+      },
+    })
+
+    const toInfo = (u: typeof users[0]) => ({
+      userId: u.id,
+      steamUsername: u.steamUsername,
+      steamAvatar: u.steamAvatar,
+      faceitLevel: u.faceitLevel,
+      faceitElo: u.faceitElo,
+      faceitNickname: u.faceitNickname,
+    })
+
+    const draftState = createMatchmakingDraft(
+      match.id,
+      toInfo(captain1User),
+      toInfo(captain2User),
+      poolUsers.map(toInfo),
+    )
+
+    for (const u of users) {
+      io.to(`matchmaking:${u.id}`).emit('matchmaking:draft:start', { matchId: match.id, state: draftState })
+    }
+
+    return res.json({
+      ok: true,
+      matchId: match.id,
+      mode,
+      tier,
+      autoAccept: false, // draft always requires human picks
+      captain1: captain1User.steamUsername,
+      captain2: captain2User.steamUsername,
+      team1: [captain1User.steamUsername],
+      team2: [captain2User.steamUsername],
+    })
+  }
+
+  // ── Non-draft modes ──────────────────────────────────────────────────────────
+
   const matchStatus = autoAccept ? 'IN_PROGRESS' : 'WAITING_ACCEPT'
 
   const match = await prisma.matchmakingMatch.create({
