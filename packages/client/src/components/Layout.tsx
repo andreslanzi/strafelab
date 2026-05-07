@@ -446,7 +446,7 @@ export function Layout() {
             {user && (
               <div className="flex items-center gap-1.5">
                 <Link
-                  to="/matchmaking"
+                  to="/wallet"
                   className="flex items-center gap-1.5 text-sm font-bold text-yellow-600 dark:text-yellow-400 bg-yellow-50 dark:bg-yellow-500/10 border border-yellow-200 dark:border-yellow-500/20 px-2.5 py-1 rounded-full hover:bg-yellow-100 dark:hover:bg-yellow-500/20 transition-colors tabular-nums"
                   title="Tu balance de coins"
                 >
@@ -562,7 +562,7 @@ export function Layout() {
           <div className="flex md:hidden items-center gap-2">
             {user && (
               <Link
-                to="/matchmaking"
+                to="/wallet"
                 className="flex items-center gap-1 text-xs font-bold text-yellow-600 dark:text-yellow-400 bg-yellow-50 dark:bg-yellow-500/10 border border-yellow-200 dark:border-yellow-500/20 px-2 py-1 rounded-full tabular-nums"
               >
                 {(user.coins ?? 0).toLocaleString()}
