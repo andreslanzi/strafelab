@@ -620,6 +620,13 @@ matchmakingRouter.post('/admin/seed-bot-stats', requireAuth, async (req: AuthReq
     const level = randInt(1, 10)
     const [eloMin, eloMax] = ELO_RANGE[level]
     const elo = randInt(eloMin, eloMax)
+    // Stats scale loosely with level — higher level = better stats
+    const levelPct = (level - 1) / 9 // 0..1
+    const kd       = parseFloat((0.6 + levelPct * 1.0 + (Math.random() - 0.5) * 0.3).toFixed(2))    // 0.60–1.70
+    const winRate  = parseFloat((40 + levelPct * 25 + (Math.random() - 0.5) * 8).toFixed(1))          // 40–65 %
+    const hsPercent= parseFloat((30 + Math.random() * 30).toFixed(1))                                 // 30–60 %
+    const adr      = parseFloat((55 + levelPct * 35 + (Math.random() - 0.5) * 10).toFixed(1))         // 55–90
+    const faceitMatchesPlayed = randInt(20 + level * 10, 100 + level * 30)                             // more played = higher level
     // Use steamUsername as faceitNickname (already looks like a nickname)
     await prisma.user.update({
       where: { id: bot.id },
@@ -627,6 +634,11 @@ matchmakingRouter.post('/admin/seed-bot-stats', requireAuth, async (req: AuthReq
         faceitLevel: level,
         faceitElo: elo,
         faceitNickname: bot.steamUsername,
+        kd,
+        winRate,
+        hsPercent,
+        adr,
+        faceitMatchesPlayed,
       },
     })
     updated++
@@ -716,6 +728,7 @@ matchmakingRouter.post('/admin/force-match', requireAuth, async (req: AuthReques
     select: {
       id: true, steamUsername: true, steamAvatar: true,
       faceitId: true, faceitNickname: true, faceitLevel: true, faceitElo: true,
+      kd: true, winRate: true, hsPercent: true, adr: true, faceitMatchesPlayed: true,
       primaryRole: true, coins: true,
     },
   })
@@ -772,6 +785,11 @@ matchmakingRouter.post('/admin/force-match', requireAuth, async (req: AuthReques
       faceitLevel: u.faceitLevel,
       faceitElo: u.faceitElo,
       faceitNickname: u.faceitNickname,
+      kd: u.kd,
+      winRate: u.winRate,
+      hsPercent: u.hsPercent,
+      adr: u.adr,
+      faceitMatchesPlayed: u.faceitMatchesPlayed,
     })
 
     const draftState = createMatchmakingDraft(

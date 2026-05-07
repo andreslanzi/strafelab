@@ -476,9 +476,20 @@ function DraftPoolCard({
         <p className="text-sm font-semibold text-slate-100 truncate">
           {player.faceitNickname ?? player.steamUsername}
         </p>
-        <div className="flex items-center gap-2 mt-0.5">
-          {player.faceitElo && (
+        <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+          {player.faceitElo != null && (
             <span className="text-[10px] text-slate-400 tabular-nums font-medium">{player.faceitElo.toLocaleString()} ELO</span>
+          )}
+          {player.kd != null && (
+            <span className={`text-[10px] tabular-nums font-semibold ${player.kd >= 1 ? 'text-green-400' : 'text-slate-400'}`}>
+              KD {Number(player.kd).toFixed(2)}
+            </span>
+          )}
+          {player.winRate != null && (
+            <span className="text-[10px] text-slate-400 tabular-nums">WR {Number(player.winRate).toFixed(0)}%</span>
+          )}
+          {player.hsPercent != null && (
+            <span className="text-[10px] text-slate-500 tabular-nums">HS {Number(player.hsPercent).toFixed(0)}%</span>
           )}
         </div>
       </div>
@@ -508,9 +519,19 @@ function DraftTeamCard({ player, isCaptain, isMe }: { player: DraftPlayer; isCap
         <p className="text-sm font-semibold text-slate-100 truncate">
           {player.faceitNickname ?? player.steamUsername}
         </p>
-        {player.faceitElo && (
-          <p className="text-[10px] text-slate-500 tabular-nums">{player.faceitElo.toLocaleString()} ELO</p>
-        )}
+        <div className="flex items-center gap-2 flex-wrap">
+          {player.faceitElo != null && (
+            <span className="text-[10px] text-slate-500 tabular-nums">{player.faceitElo.toLocaleString()} ELO</span>
+          )}
+          {player.kd != null && (
+            <span className={`text-[10px] tabular-nums font-semibold ${player.kd >= 1 ? 'text-green-400' : 'text-slate-400'}`}>
+              KD {Number(player.kd).toFixed(2)}
+            </span>
+          )}
+          {player.winRate != null && (
+            <span className="text-[10px] text-slate-400 tabular-nums">WR {Number(player.winRate).toFixed(0)}%</span>
+          )}
+        </div>
       </div>
       {player.faceitLevel && <FaceitLevelBadge level={player.faceitLevel} size="sm" />}
     </div>
@@ -554,6 +575,14 @@ function MatchmakingDraftRoom({
     socket.emit('matchmaking:draft:pick', { matchId, pickedUserId: pendingPick.userId })
     setPendingPick(null)
   }
+
+  // Auto-pick highest ELO player when timer hits 0
+  useEffect(() => {
+    if (timeLeft !== 0 || state.complete || !canPick || state.pool.length === 0) return
+    const best = [...state.pool].sort((a, b) => (b.faceitElo ?? 0) - (a.faceitElo ?? 0))[0]
+    socket.emit('matchmaking:draft:pick', { matchId, pickedUserId: best.userId })
+    setPendingPick(null)
+  }, [timeLeft])
 
   const currentCaptainName = state.currentTurn === 1
     ? (state.captain1.faceitNickname ?? state.captain1.steamUsername)
@@ -719,20 +748,39 @@ function MatchmakingDraftRoom({
             <h3 className="font-bold text-slate-100 text-center">Confirmar pick</h3>
 
             {/* Player card preview */}
-            <div className="flex items-center gap-3 bg-slate-800/60 border border-slate-700 rounded-xl px-3 py-2.5">
-              <div className="shrink-0">
-                <DraftAvatar player={pendingPick} size="md" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-slate-100 truncate">
-                  {pendingPick.faceitNickname ?? pendingPick.steamUsername}
-                </p>
-                {pendingPick.faceitElo && (
-                  <p className="text-xs text-slate-400">{pendingPick.faceitElo.toLocaleString()} ELO</p>
+            <div className="bg-slate-800/60 border border-slate-700 rounded-xl px-3 py-3 space-y-2.5">
+              <div className="flex items-center gap-3">
+                <div className="shrink-0">
+                  <DraftAvatar player={pendingPick} size="md" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold text-slate-100 truncate">
+                    {pendingPick.faceitNickname ?? pendingPick.steamUsername}
+                  </p>
+                  {pendingPick.faceitElo != null && (
+                    <p className="text-xs text-slate-400">{pendingPick.faceitElo.toLocaleString()} ELO</p>
+                  )}
+                </div>
+                {pendingPick.faceitLevel && (
+                  <FaceitLevelBadge level={pendingPick.faceitLevel} size="sm" />
                 )}
               </div>
-              {pendingPick.faceitLevel && (
-                <FaceitLevelBadge level={pendingPick.faceitLevel} size="sm" />
+
+              {/* Stats grid */}
+              {(pendingPick.kd != null || pendingPick.winRate != null || pendingPick.hsPercent != null || pendingPick.adr != null) && (
+                <div className="grid grid-cols-4 gap-1.5 pt-1 border-t border-slate-700/60">
+                  {([
+                    { label: 'K/D',  value: pendingPick.kd        != null ? Number(pendingPick.kd).toFixed(2)              : '—', highlight: (pendingPick.kd ?? 0) >= 1 },
+                    { label: 'WR%',  value: pendingPick.winRate    != null ? `${Number(pendingPick.winRate).toFixed(0)}%`   : '—', highlight: false },
+                    { label: 'HS%',  value: pendingPick.hsPercent  != null ? `${Number(pendingPick.hsPercent).toFixed(0)}%` : '—', highlight: false },
+                    { label: 'ADR',  value: pendingPick.adr        != null ? Number(pendingPick.adr).toFixed(0)             : '—', highlight: false },
+                  ] as const).map(s => (
+                    <div key={s.label} className="text-center bg-slate-900/60 rounded-lg py-1.5">
+                      <p className={`text-sm font-bold tabular-nums ${s.highlight ? 'text-green-400' : 'text-slate-100'}`}>{s.value}</p>
+                      <p className="text-[10px] text-slate-500 mt-0.5">{s.label}</p>
+                    </div>
+                  ))}
+                </div>
               )}
             </div>
 

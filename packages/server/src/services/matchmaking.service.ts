@@ -98,7 +98,7 @@ export async function acceptMatch(userId: string, matchId: string): Promise<{ ok
         // Fetch full participant data (ELO) to determine captains
         const fullParticipants = await prisma.matchmakingParticipant.findMany({
           where: { matchId },
-          include: { user: { select: { id: true, steamUsername: true, steamAvatar: true, faceitLevel: true, faceitElo: true, faceitNickname: true } } },
+          include: { user: { select: { id: true, steamUsername: true, steamAvatar: true, faceitLevel: true, faceitElo: true, faceitNickname: true, kd: true, winRate: true, hsPercent: true, adr: true, faceitMatchesPlayed: true } } },
         })
 
         // Sort by faceitElo descending — top 2 are captains
@@ -111,6 +111,11 @@ export async function acceptMatch(userId: string, matchId: string): Promise<{ ok
           faceitLevel: p.user.faceitLevel,
           faceitElo: p.user.faceitElo,
           faceitNickname: p.user.faceitNickname,
+          kd: p.user.kd,
+          winRate: p.user.winRate,
+          hsPercent: p.user.hsPercent,
+          adr: p.user.adr,
+          faceitMatchesPlayed: p.user.faceitMatchesPlayed,
         })
 
         const captain1 = toInfo(sorted[0])

@@ -98,6 +98,12 @@ export interface DraftPlayerInfo {
   faceitLevel: number | null
   faceitElo: number | null
   faceitNickname: string | null
+  // FACEIT lifetime stats (same fields shown in tournament draft)
+  kd: number | null
+  winRate: number | null
+  hsPercent: number | null
+  adr: number | null
+  faceitMatchesPlayed: number | null
 }
 
 export interface MatchmakingDraftState {
