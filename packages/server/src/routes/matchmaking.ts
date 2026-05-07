@@ -185,6 +185,19 @@ matchmakingRouter.post('/lobbies/:id/add-team', requireAuth, async (req: AuthReq
 
 // ── Match routes ──────────────────────────────────────────────────────────────
 
+// GET /api/matchmaking/matches/:id/draft-state — restore draft state after page refresh
+matchmakingRouter.get('/matches/:id/draft-state', requireAuth, async (req: AuthRequest, res: Response) => {
+  const { getMatchmakingDraftState } = await import('../services/matchmaking-draft.service')
+  const state = getMatchmakingDraftState(req.params.id)
+  if (!state) return res.status(404).json({ error: 'Draft no encontrado (el servidor puede haber reiniciado)' })
+  // Verify the requesting user is a participant
+  const participant = await prisma.matchmakingParticipant.findFirst({
+    where: { matchId: req.params.id, userId: req.userId! },
+  })
+  if (!participant) return res.status(403).json({ error: 'No sos participante de este draft' })
+  res.json({ matchId: req.params.id, state })
+})
+
 // POST /api/matchmaking/matches/:id/accept
 matchmakingRouter.post('/matches/:id/accept', requireAuth, async (req: AuthRequest, res: Response) => {
   const result = await acceptMatch(req.userId!, req.params.id)

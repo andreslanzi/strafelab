@@ -2453,6 +2453,14 @@ export function MatchmakingPage() {
 
   const activeMatch = matchStatus && 'activeMatch' in matchStatus ? matchStatus.activeMatch : null
 
+  // Restore draft state after page refresh if there's an IN_DRAFT active match
+  useEffect(() => {
+    if (!activeMatch || activeMatch.status !== 'IN_DRAFT' || draftState) return
+    api.get(`/matchmaking/matches/${activeMatch.id}/draft-state`)
+      .then(r => setDraftState(r.data))
+      .catch(() => {}) // server may have restarted — draft lost, nothing to show
+  }, [activeMatch?.id, activeMatch?.status])
+
   const leaveMutation = useMutation({
     mutationFn: (lobbyId: string) => api.delete(`/matchmaking/lobbies/${lobbyId}/leave`),
     onSuccess: () => { refetchMyLobby(); refetchLobbies() },
