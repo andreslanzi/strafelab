@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
@@ -98,13 +98,33 @@ export function SkinDepositPage() {
   const { user } = useAuth()
   const queryClient = useQueryClient()
 
-  const [inventory, setInventory] = useState<InventoryResponse | null>(null)
   const [selected, setSelected] = useState<Set<string>>(new Set())
-  const [loadingInventory, setLoadingInventory] = useState(false)
-  const [inventoryError, setInventoryError] = useState<string | null>(null)
   const [confirmModalOpen, setConfirmModalOpen] = useState(false)
   const [postSubmitDeposit, setPostSubmitDeposit] = useState<SkinDeposit | null>(null)
   const [sortKey, setSortKey] = useState<'price-desc' | 'price-asc' | 'name'>('price-desc')
+
+  const {
+    data: inventory,
+    isFetching: loadingInventory,
+    error: inventoryErrorRaw,
+    refetch: loadInventory,
+  } = useQuery<InventoryResponse>({
+    queryKey: ['skin-inventory', user?.steamId],
+    queryFn: () => api.post<InventoryResponse>('/skin-deposits/inventory').then(r => r.data),
+    enabled: false,
+    staleTime: 10 * 60 * 1000,
+    gcTime: 15 * 60 * 1000,
+    retry: false,
+  })
+
+  const inventoryError = inventoryErrorRaw
+    ? ((inventoryErrorRaw as any)?.response?.data?.error ?? 'Error cargando inventario')
+    : null
+
+  // Reset selection whenever inventory data changes (new load or reload)
+  useEffect(() => {
+    setSelected(new Set())
+  }, [inventory])
 
   const { data: adminTarget } = useQuery<AdminTarget>({
     queryKey: ['skin-deposits-admin-target'],
@@ -119,28 +139,13 @@ export function SkinDepositPage() {
     refetchInterval: 30_000,
   })
 
-  async function loadInventory() {
-    setLoadingInventory(true)
-    setInventoryError(null)
-    try {
-      const res = await api.post<InventoryResponse>('/skin-deposits/inventory')
-      setInventory(res.data)
-      setSelected(new Set())
-    } catch (err: any) {
-      setInventoryError(err?.response?.data?.error ?? 'Error cargando inventario')
-    } finally {
-      setLoadingInventory(false)
-    }
-  }
-
   const submitMutation = useMutation({
     mutationFn: (itemAssetIds: string[]) =>
       api.post<SkinDeposit>('/skin-deposits', { itemAssetIds }).then(r => r.data),
     onSuccess: (deposit) => {
       setConfirmModalOpen(false)
       setPostSubmitDeposit(deposit)
-      setInventory(null)
-      setSelected(new Set())
+      queryClient.removeQueries({ queryKey: ['skin-inventory'] })
       queryClient.invalidateQueries({ queryKey: ['skin-deposits-mine'] })
     },
   })
@@ -228,19 +233,25 @@ export function SkinDepositPage() {
 
       {/* Load inventory */}
       {!inventory && (
-        <div className="card text-center space-y-3 py-10">
-          <p className="text-slate-400 text-sm">
-            Cargá tu inventario para ver qué items son elegibles y cuántos coins recibirías.
-          </p>
-          <button
-            onClick={loadInventory}
-            disabled={loadingInventory}
-            className="btn-primary"
-          >
-            {loadingInventory ? 'Cargando...' : 'Cargar mi inventario'}
-          </button>
-          {inventoryError && (
-            <p className="text-xs text-red-400">{inventoryError}</p>
+        <div className="card text-center space-y-4 py-12">
+          {loadingInventory ? (
+            <div className="flex flex-col items-center gap-3">
+              <div className="w-10 h-10 border-4 border-slate-700 border-t-brand-500 rounded-full animate-spin" />
+              <p className="text-sm text-slate-400">Cargando inventario de Steam…</p>
+              <p className="text-xs text-slate-600">Esto puede tardar unos segundos</p>
+            </div>
+          ) : (
+            <>
+              <p className="text-slate-400 text-sm">
+                Cargá tu inventario para ver qué items son elegibles y cuántos coins recibirías.
+              </p>
+              <button onClick={() => loadInventory()} className="btn-primary">
+                Cargar mi inventario
+              </button>
+              {inventoryError && (
+                <p className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">{inventoryError}</p>
+              )}
+            </>
           )}
         </div>
       )}
@@ -276,7 +287,7 @@ export function SkinDepositPage() {
                   </button>
                 ))}
               </div>
-              <button onClick={loadInventory} disabled={loadingInventory} className="btn-ghost text-xs">
+              <button onClick={() => loadInventory({ cancelRefetch: false })} disabled={loadingInventory} className="btn-ghost text-xs">
                 {loadingInventory ? 'Recargando...' : '↻ Recargar'}
               </button>
             </div>
@@ -322,9 +333,6 @@ export function SkinDepositPage() {
                     <div className="space-y-1">
                       <p className="text-xs font-semibold text-slate-200 line-clamp-2 leading-tight">{item.marketHashName}</p>
                       {item.exterior && <p className="text-[10px] text-slate-500">{item.exterior}</p>}
-                      {item.steamMarketUSD != null && (
-                        <p className="text-[11px] text-slate-400">Steam: ${item.steamMarketUSD.toFixed(2)} USD</p>
-                      )}
                       {item.coinsOffer != null && (
                         <p className="text-sm font-bold text-brand-400 flex items-center gap-1">
                           <FaCoins className="w-3 h-3" /> {item.coinsOffer.toLocaleString()}
