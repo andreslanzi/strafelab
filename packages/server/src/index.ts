@@ -17,6 +17,7 @@ import { paymentsRouter } from './routes/payments'
 import { marketplaceRouter } from './routes/marketplace'
 import { skinDepositsRouter } from './routes/skin-deposits'
 import { statsRouter } from './routes/stats'
+import { leaderboardRouter } from './routes/leaderboard'
 import { prisma } from './lib/prisma'
 import { startFaceitSyncJob } from './jobs/faceitSync'
 import { startMatchmakingPollJob } from './jobs/matchmakingPoll'
@@ -79,6 +80,7 @@ app.use('/api/payments', paymentsRouter)
 app.use('/api/marketplace', marketplaceRouter)
 app.use('/api/skin-deposits', skinDepositsRouter)
 app.use('/api/stats', statsRouter)
+app.use('/api/leaderboard', leaderboardRouter)
 
 // Serve React build in production
 if (isProd) {

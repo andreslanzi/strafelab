@@ -254,6 +254,7 @@ tournamentsRouter.post('/', requireAuth, async (req: AuthRequest, res: Response)
         discordWebhookUrl: (req.body.discordWebhookUrl as string)?.trim() || null,
         minFaceitLevel: req.body.minFaceitLevel != null ? Number(req.body.minFaceitLevel) || null : null,
         maxFaceitLevel: req.body.maxFaceitLevel != null ? Number(req.body.maxFaceitLevel) || null : null,
+        isOfficial: req.isAdmin ? Boolean(req.body.isOfficial) : false,
         status: 'UPCOMING',
         creatorId: req.userId!,
       },
@@ -314,10 +315,15 @@ tournamentsRouter.put('/:id', requireAuth, async (req: AuthRequest, res: Respons
   const newCheckInMinutes = checkInMinutesBefore !== undefined ? checkInMinutesBefore : tournament.checkInMinutesBefore
   const checkInOpenAt = computeCheckInOpenAt(newScheduledStartAt, newCheckInMinutes)
 
+  // Strip isOfficial from rest if not admin — organizers can't set this
+  const { isOfficial: rawIsOfficial, ...restSafe } = rest as any
+  const officialUpdate = req.isAdmin && rawIsOfficial !== undefined ? { isOfficial: Boolean(rawIsOfficial) } : {}
+
   const updated = await prisma.tournament.update({
     where: { id: req.params.id },
     data: {
-      ...rest,
+      ...restSafe,
+      ...officialUpdate,
       ...(scheduledStartAt !== undefined && { scheduledStartAt: scheduledStartAt ? new Date(scheduledStartAt) : null }),
       ...(checkInMinutesBefore !== undefined && { checkInMinutesBefore: checkInMinutesBefore ? Number(checkInMinutesBefore) : null }),
       ...(rawMinLevel !== undefined && { minFaceitLevel: rawMinLevel != null ? Number(rawMinLevel) || null : null }),

@@ -101,6 +101,7 @@ export function TournamentNewPage() {
     swissFormatDeciding:    'BO3' as MatchFormat,
     minFaceitLevel:         '',
     maxFaceitLevel:         '',
+    isOfficial:             false,
   })
 
   const toISO = (s: string) => s ? new Date(s).toISOString() : s
@@ -131,6 +132,7 @@ export function TournamentNewPage() {
       maxFaceitLevel:         form.maxFaceitLevel !== '' ? num(form.maxFaceitLevel) : null,
       registrationDeadline:   toISO(form.registrationDeadline),
       scheduledStartAt:       toISO(form.scheduledStartAt),
+      isOfficial:             form.isOfficial,
     }),
     onSuccess: (res) => navigate(`/tournaments/${res.data.id}`),
   })
@@ -364,6 +366,42 @@ export function TournamentNewPage() {
                   onChange={v => set('maxPlayers', v)} />
               </Field>
             </div>
+
+            {/* Official tournament toggle — admin only */}
+            {user?.isAdmin && (
+              <button
+                type="button"
+                onClick={() => set('isOfficial', !form.isOfficial)}
+                className={`w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl border-2 transition-all ${
+                  form.isOfficial
+                    ? 'border-yellow-500/60 bg-yellow-500/8 text-yellow-300'
+                    : 'border-slate-700/60 bg-slate-800/40 text-slate-400 hover:border-slate-600'
+                }`}
+              >
+                <div className="flex items-center gap-3 text-left">
+                  <span className="text-xl shrink-0">🏅</span>
+                  <div>
+                    <p className={`text-sm font-semibold ${form.isOfficial ? 'text-yellow-300' : 'text-slate-300'}`}>
+                      Torneo Oficial de la Plataforma
+                    </p>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      Las estadísticas se acumularán en el Leaderboard global. Solo visible para el admin.
+                    </p>
+                  </div>
+                </div>
+                <div className={`shrink-0 w-5 h-5 rounded border-2 flex items-center justify-center transition-all ${
+                  form.isOfficial
+                    ? 'bg-yellow-500 border-yellow-500 text-white'
+                    : 'border-slate-600 bg-slate-800'
+                }`}>
+                  {form.isOfficial && (
+                    <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                      <polyline points="20 6 9 17 4 12"/>
+                    </svg>
+                  )}
+                </div>
+              </button>
+            )}
 
           </div>
         )}

@@ -50,6 +50,7 @@ type TournamentWithCounts = Tournament & {
   prizePool: number
   entryFee: number
   isRegistered: boolean
+  isOfficial: boolean
 }
 
 export function TournamentsPage() {
@@ -234,9 +235,16 @@ function TournamentCard({ tournament: t, highlight = false }: { tournament: Tour
         <div className="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-transparent via-brand-500 to-transparent" />
       )}
 
-      <div className="flex items-start justify-between mb-2">
-        <h2 className={`font-semibold truncate ${highlight ? 'text-brand-100' : 'text-slate-100'}`}>{t.name}</h2>
-        <span className={`text-xs px-2 py-0.5 rounded-full ml-2 shrink-0 ${STATUS_COLORS[t.status]}`}>
+      <div className="flex items-start justify-between mb-2 gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <h2 className={`font-semibold truncate ${highlight ? 'text-brand-100' : 'text-slate-100'}`}>{t.name}</h2>
+          {t.isOfficial && (
+            <span className="shrink-0 inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-yellow-500/15 border border-yellow-500/40 text-yellow-400 uppercase tracking-wider">
+              🏅 Oficial
+            </span>
+          )}
+        </div>
+        <span className={`text-xs px-2 py-0.5 rounded-full ml-1 shrink-0 ${STATUS_COLORS[t.status]}`}>
           {STATUS_LABELS[t.status]}
         </span>
       </div>

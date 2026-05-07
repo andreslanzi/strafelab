@@ -194,6 +194,7 @@ model Tournament {
   elimStyle                  String           @default("SINGLE") // always "SINGLE"
   minFaceitLevel             Int?             // minimum FACEIT level to register (null = no restriction)
   maxFaceitLevel             Int?             // maximum FACEIT level to register (null = no restriction)
+  isOfficial                 Boolean          @default(false)
   status                     TournamentStatus @default(UPCOMING)
   creatorId             String?
   draftStartedAt        DateTime?

@@ -382,6 +382,7 @@ export function Layout() {
     { to: '/tournaments', label: t.nav.tournaments },
     { to: '/matchmaking', label: t.nav.matchmaking },
     { to: '/marketplace', label: 'Marketplace' },
+    { to: '/leaderboard', label: '🏅 Leaderboard' },
   ]
 
   return (
