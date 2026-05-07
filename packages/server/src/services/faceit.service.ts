@@ -176,6 +176,8 @@ async function syncPlayer(steamId: string, userId: string, force = false): Promi
     const faceitLevel = playerData.games?.cs2?.skill_level ?? null
     const faceitElo = playerData.games?.cs2?.faceit_elo ?? null
     const region = playerData.games?.cs2?.region ?? null
+    // Personal data available from FACEIT profile
+    const country = playerData.country ?? null
     console.log(`[FACEIT Sync] player=${faceitId} nickname=${faceitNickname} elo=${faceitElo} region=${region}`)
 
     // Ranking requires a separate API call — not included in the /players response
@@ -224,6 +226,7 @@ async function syncPlayer(steamId: string, userId: string, force = false): Promi
         ...(faceitStats !== null && { faceitStats }),
         ...(faceitMatchesPlayed !== null && { faceitMatchesPlayed }),
         ...(hubMember !== null && { faceitHubMember: hubMember }),
+        ...(country !== null && { country }),
         lastFaceitSync: new Date(),
       },
     })
