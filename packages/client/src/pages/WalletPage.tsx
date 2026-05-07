@@ -364,9 +364,6 @@ export function WalletPage() {
               </div>
 
               <div className="flex items-center gap-2 pt-1 border-t border-slate-700/50">
-                <span className="text-[11px] font-semibold text-violet-400 bg-violet-500/10 border border-violet-500/20 rounded-full px-2.5 py-0.5">
-                  Hasta 78% del precio Steam
-                </span>
                 <span className="text-[11px] text-slate-500">Hold 8 días</span>
               </div>
             </Link>
