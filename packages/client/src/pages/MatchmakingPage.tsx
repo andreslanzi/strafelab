@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import React, { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
@@ -455,49 +455,73 @@ function DraftPoolCard({
   canPick: boolean
   onPick: () => void
 }) {
+  const statCells: { label: string; value?: string; node?: React.ReactNode }[] = [
+    {
+      label: 'Nivel',
+      node: player.faceitLevel
+        ? <FaceitLevelBadge level={player.faceitLevel} size="xs" />
+        : <span className="text-[13px] font-bold text-slate-100">—</span>,
+    },
+    {
+      label: 'ELO',
+      value: player.faceitElo != null ? String(player.faceitElo) : '—',
+    },
+    {
+      label: 'Win Rate',
+      value: player.winRate != null ? `${Number(player.winRate).toFixed(0)}%` : '—',
+    },
+    {
+      label: 'K/D',
+      node: player.kd != null
+        ? <span className={`text-[13px] font-bold leading-none ${player.kd >= 1 ? 'text-green-400' : 'text-slate-100'}`}>{Number(player.kd).toFixed(2)}</span>
+        : <span className="text-[13px] font-bold text-slate-100">—</span>,
+    },
+    {
+      label: 'HS%',
+      value: player.hsPercent != null ? `${Number(player.hsPercent).toFixed(0)}%` : '—',
+    },
+    {
+      label: 'ADR',
+      value: player.adr != null ? Number(player.adr).toFixed(1) : '—',
+    },
+  ]
+
   return (
     <button
       onClick={canPick ? onPick : undefined}
       disabled={!canPick}
-      className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl border text-left transition-all duration-150
+      className={`w-full flex overflow-hidden rounded-lg border text-left transition-all duration-150
         ${canPick
-          ? 'cursor-pointer border-slate-600 bg-slate-800/70 hover:border-brand-400 hover:bg-brand-900/25 hover:shadow-[0_0_12px_rgba(99,102,241,0.15)]'
-          : 'cursor-default border-slate-700/40 bg-slate-800/30 opacity-50'}
+          ? 'border-slate-700 hover:border-brand-500 cursor-pointer active:scale-[0.98]'
+          : 'border-slate-700/50 cursor-default opacity-60'}
         ${isMe ? 'ring-1 ring-brand-400/40' : ''}
       `}
     >
-      <div className="relative shrink-0">
-        <DraftAvatar player={player} size="md" />
-        {isMe && (
-          <span className="absolute -bottom-0.5 -right-0.5 text-[8px] font-bold bg-brand-500 text-white rounded-full w-3.5 h-3.5 flex items-center justify-center leading-none">V</span>
-        )}
-      </div>
-      <div className="flex-1 min-w-0">
-        <p className="text-sm font-semibold text-slate-100 truncate">
-          {player.faceitNickname ?? player.steamUsername}
-        </p>
-        <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-          {player.faceitElo != null && (
-            <span className="text-[10px] text-slate-400 tabular-nums font-medium">{player.faceitElo.toLocaleString()} ELO</span>
-          )}
-          {player.kd != null && (
-            <span className={`text-[10px] tabular-nums font-semibold ${player.kd >= 1 ? 'text-green-400' : 'text-slate-400'}`}>
-              KD {Number(player.kd).toFixed(2)}
-            </span>
-          )}
-          {player.winRate != null && (
-            <span className="text-[10px] text-slate-400 tabular-nums">WR {Number(player.winRate).toFixed(0)}%</span>
-          )}
-          {player.hsPercent != null && (
-            <span className="text-[10px] text-slate-500 tabular-nums">HS {Number(player.hsPercent).toFixed(0)}%</span>
+      {/* Left: avatar + nickname */}
+      <div className="flex flex-col items-center justify-center gap-1 px-2 py-2.5 bg-slate-800/50 w-[90px] shrink-0 border-r border-slate-700/40">
+        <div className="relative">
+          <DraftAvatar player={player} size="md" />
+          {isMe && (
+            <span className="absolute -bottom-0.5 -right-0.5 text-[8px] font-bold bg-brand-500 text-white rounded-full w-3.5 h-3.5 flex items-center justify-center leading-none">V</span>
           )}
         </div>
+        <p className="text-[10px] font-semibold text-slate-200 text-center w-full truncate leading-none px-1 mt-0.5">
+          {player.faceitNickname ?? player.steamUsername}
+        </p>
       </div>
-      <div className="shrink-0 flex items-center gap-1.5">
-        {player.faceitLevel && <FaceitLevelBadge level={player.faceitLevel} size="sm" />}
-        {canPick && (
-          <span className="text-brand-400 font-bold text-base leading-none">+</span>
-        )}
+
+      {/* Right: stat grid */}
+      <div className="flex-1 flex flex-col justify-center px-3 py-2.5">
+        <div className="grid grid-cols-3 gap-x-3 gap-y-2">
+          {statCells.map(({ label, value, node }) => (
+            <div key={label} className="flex flex-col items-center text-center">
+              <p className="text-[8px] text-slate-500 leading-none uppercase tracking-wide">{label}</p>
+              <div className="mt-0.5 flex items-center justify-center">
+                {node ?? <p className="text-[13px] font-bold text-slate-100 leading-none">{value}</p>}
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
     </button>
   )
@@ -505,35 +529,46 @@ function DraftPoolCard({
 
 function DraftTeamCard({ player, isCaptain, isMe }: { player: DraftPlayer; isCaptain: boolean; isMe: boolean }) {
   return (
-    <div className={`flex items-center gap-2.5 px-3 py-2 rounded-xl border
-      ${isCaptain ? 'border-yellow-500/30 bg-yellow-500/5' : 'border-slate-700/50 bg-slate-800/40'}
+    <div className={`flex overflow-hidden rounded-lg border transition-all
+      ${isCaptain ? 'border-yellow-500/40 bg-yellow-500/5' : 'border-slate-700/50 bg-slate-800/40'}
       ${isMe ? 'ring-1 ring-brand-400/30' : ''}
     `}>
-      <div className="relative shrink-0">
-        <DraftAvatar player={player} size="sm" />
-        {isCaptain && (
-          <span className="absolute -top-1 -right-1 text-[9px] font-bold bg-yellow-500 text-black rounded-full w-3.5 h-3.5 flex items-center justify-center leading-none">C</span>
-        )}
-      </div>
-      <div className="flex-1 min-w-0">
-        <p className="text-sm font-semibold text-slate-100 truncate">
-          {player.faceitNickname ?? player.steamUsername}
-        </p>
-        <div className="flex items-center gap-2 flex-wrap">
-          {player.faceitElo != null && (
-            <span className="text-[10px] text-slate-500 tabular-nums">{player.faceitElo.toLocaleString()} ELO</span>
+      {/* Left: avatar + nickname */}
+      <div className="flex flex-col items-center justify-center gap-1 px-2 py-2 bg-slate-800/40 w-[78px] shrink-0 border-r border-slate-700/30">
+        <div className="relative">
+          <DraftAvatar player={player} size="sm" />
+          {isCaptain && (
+            <span className="absolute -top-1 -right-1 text-[9px] font-bold bg-yellow-500 text-black rounded-full w-3.5 h-3.5 flex items-center justify-center leading-none">C</span>
           )}
-          {player.kd != null && (
-            <span className={`text-[10px] tabular-nums font-semibold ${player.kd >= 1 ? 'text-green-400' : 'text-slate-400'}`}>
-              KD {Number(player.kd).toFixed(2)}
-            </span>
-          )}
-          {player.winRate != null && (
-            <span className="text-[10px] text-slate-400 tabular-nums">WR {Number(player.winRate).toFixed(0)}%</span>
+          {isMe && (
+            <span className="absolute -bottom-0.5 -right-0.5 text-[8px] font-bold bg-brand-500 text-white rounded-full w-3 h-3 flex items-center justify-center leading-none">V</span>
           )}
         </div>
+        <p className="text-[9px] font-semibold text-slate-200 text-center w-full truncate leading-none px-0.5">
+          {player.faceitNickname ?? player.steamUsername}
+        </p>
       </div>
-      {player.faceitLevel && <FaceitLevelBadge level={player.faceitLevel} size="sm" />}
+
+      {/* Right: compact stat row */}
+      <div className="flex-1 flex items-center justify-around px-2 py-2 gap-1">
+        {[
+          { label: 'Nivel', node: player.faceitLevel ? <FaceitLevelBadge level={player.faceitLevel} size="xs" /> : <span className="text-[11px] font-bold text-slate-400">—</span> },
+          { label: 'ELO',  value: player.faceitElo != null ? String(player.faceitElo) : '—' },
+          { label: 'K/D',  value: player.kd != null ? Number(player.kd).toFixed(2) : '—', kd: player.kd },
+          { label: 'WR',   value: player.winRate != null ? `${Number(player.winRate).toFixed(0)}%` : '—' },
+        ].map(({ label, value, node, kd }) => (
+          <div key={label} className="flex flex-col items-center text-center">
+            <p className="text-[7px] text-slate-500 leading-none uppercase tracking-wide">{label}</p>
+            <div className="mt-0.5">
+              {node ?? (
+                <p className={`text-[11px] font-bold leading-none ${kd != null && kd >= 1 ? 'text-green-400' : 'text-slate-100'}`}>
+                  {value}
+                </p>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
     </div>
   )
 }
@@ -766,22 +801,22 @@ function MatchmakingDraftRoom({
                 )}
               </div>
 
-              {/* Stats grid */}
-              {(pendingPick.kd != null || pendingPick.winRate != null || pendingPick.hsPercent != null || pendingPick.adr != null) && (
-                <div className="grid grid-cols-4 gap-1.5 pt-1 border-t border-slate-700/60">
-                  {([
-                    { label: 'K/D',  value: pendingPick.kd        != null ? Number(pendingPick.kd).toFixed(2)              : '—', highlight: (pendingPick.kd ?? 0) >= 1 },
-                    { label: 'WR%',  value: pendingPick.winRate    != null ? `${Number(pendingPick.winRate).toFixed(0)}%`   : '—', highlight: false },
-                    { label: 'HS%',  value: pendingPick.hsPercent  != null ? `${Number(pendingPick.hsPercent).toFixed(0)}%` : '—', highlight: false },
-                    { label: 'ADR',  value: pendingPick.adr        != null ? Number(pendingPick.adr).toFixed(0)             : '—', highlight: false },
-                  ] as const).map(s => (
-                    <div key={s.label} className="text-center bg-slate-900/60 rounded-lg py-1.5">
-                      <p className={`text-sm font-bold tabular-nums ${s.highlight ? 'text-green-400' : 'text-slate-100'}`}>{s.value}</p>
-                      <p className="text-[10px] text-slate-500 mt-0.5">{s.label}</p>
-                    </div>
-                  ))}
-                </div>
-              )}
+              {/* Stats grid — same pattern as tournament draft card */}
+              <div className="grid grid-cols-3 gap-x-3 gap-y-2.5 pt-2 border-t border-slate-700/60">
+                {([
+                  { label: 'ELO',      value: pendingPick.faceitElo  != null ? String(pendingPick.faceitElo)                     : '—' },
+                  { label: 'Win Rate', value: pendingPick.winRate     != null ? `${Number(pendingPick.winRate).toFixed(0)}%`      : '—' },
+                  { label: 'K/D',      value: pendingPick.kd         != null ? Number(pendingPick.kd).toFixed(2)                 : '—', green: (pendingPick.kd ?? 0) >= 1 },
+                  { label: 'HS%',      value: pendingPick.hsPercent  != null ? `${Number(pendingPick.hsPercent).toFixed(0)}%`    : '—' },
+                  { label: 'ADR',      value: pendingPick.adr        != null ? Number(pendingPick.adr).toFixed(1)                : '—' },
+                  { label: 'Partidas', value: pendingPick.faceitMatchesPlayed != null ? String(pendingPick.faceitMatchesPlayed)  : '—' },
+                ] as const).map(s => (
+                  <div key={s.label} className="flex flex-col items-center text-center">
+                    <p className="text-[8px] text-slate-500 leading-none uppercase tracking-wide">{s.label}</p>
+                    <p className={`text-[13px] font-bold leading-none mt-0.5 ${'green' in s && s.green ? 'text-green-400' : 'text-slate-100'}`}>{s.value}</p>
+                  </div>
+                ))}
+              </div>
             </div>
 
             <p className="text-xs text-slate-500 text-center">
