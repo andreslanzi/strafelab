@@ -111,6 +111,7 @@ export function SkinDepositPage() {
   const [inventoryError, setInventoryError] = useState<string | null>(null)
   const [confirmModalOpen, setConfirmModalOpen] = useState(false)
   const [postSubmitDeposit, setPostSubmitDeposit] = useState<SkinDeposit | null>(null)
+  const [sortKey, setSortKey] = useState<'price-desc' | 'price-asc' | 'tier' | 'name'>('price-desc')
 
   const { data: adminTarget } = useQuery<AdminTarget>({
     queryKey: ['skin-deposits-admin-target'],
@@ -173,6 +174,27 @@ export function SkinDepositPage() {
     }
     return { items, usd, coins }
   }, [inventory, selected])
+
+  const TIER_ORDER: Record<string, number> = { S: 0, A: 1, B: 2 }
+
+  const sortedItems = useMemo(() => {
+    if (!inventory) return []
+    const accepted = inventory.items.filter(i => i.accept)
+    const rejected = inventory.items.filter(i => !i.accept)
+
+    const sortAccepted = (a: InventoryItem, b: InventoryItem) => {
+      if (sortKey === 'price-desc') return (b.steamMarketUSD ?? 0) - (a.steamMarketUSD ?? 0)
+      if (sortKey === 'price-asc')  return (a.steamMarketUSD ?? 0) - (b.steamMarketUSD ?? 0)
+      if (sortKey === 'tier') {
+        const td = (TIER_ORDER[a.tier ?? ''] ?? 99) - (TIER_ORDER[b.tier ?? ''] ?? 99)
+        return td !== 0 ? td : (b.steamMarketUSD ?? 0) - (a.steamMarketUSD ?? 0)
+      }
+      if (sortKey === 'name') return a.marketHashName.localeCompare(b.marketHashName)
+      return 0
+    }
+
+    return [...accepted.sort(sortAccepted), ...rejected]
+  }, [inventory, sortKey])
 
   if (!user) {
     return (
@@ -240,86 +262,140 @@ export function SkinDepositPage() {
       {inventory && (
         <div className="space-y-4">
           <div className="flex items-center justify-between flex-wrap gap-2">
-            <h2 className="font-semibold text-slate-200">Tu inventario CS2</h2>
-            <button onClick={loadInventory} disabled={loadingInventory} className="btn-ghost text-xs">
-              {loadingInventory ? 'Recargando...' : '↻ Recargar'}
-            </button>
+            <div>
+              <h2 className="font-semibold text-slate-200">Tu inventario CS2</h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                {inventory.items.filter(i => i.accept).length} aceptados · {inventory.items.filter(i => !i.accept).length} rechazados
+              </p>
+            </div>
+            <div className="flex items-center gap-2 flex-wrap">
+              {/* Sort controls */}
+              <div className="flex items-center gap-1 bg-slate-800 rounded-lg p-1">
+                {([
+                  { key: 'price-desc', label: '$ ↓' },
+                  { key: 'price-asc',  label: '$ ↑' },
+                  { key: 'tier',       label: 'Tier' },
+                  { key: 'name',       label: 'A–Z' },
+                ] as const).map(opt => (
+                  <button
+                    key={opt.key}
+                    onClick={() => setSortKey(opt.key)}
+                    className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors ${
+                      sortKey === opt.key
+                        ? 'bg-slate-700 text-slate-100'
+                        : 'text-slate-500 hover:text-slate-300'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              <button onClick={loadInventory} disabled={loadingInventory} className="btn-ghost text-xs">
+                {loadingInventory ? 'Recargando...' : '↻ Recargar'}
+              </button>
+            </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-            {inventory.items.length === 0 && (
-              <div className="col-span-full text-center text-slate-500 py-8 text-sm">
-                Tu inventario CS2 está vacío o es privado.
-              </div>
-            )}
-            {inventory.items.map(item => {
-              const isSelected = selected.has(item.assetId)
-              const tierMeta = item.accept && item.tier ? TIER_BADGE[item.tier] : null
-              return (
-                <button
-                  key={item.assetId}
-                  type="button"
-                  disabled={!item.accept}
-                  onClick={() => {
-                    if (!item.accept) return
-                    setSelected(prev => {
-                      const next = new Set(prev)
-                      if (next.has(item.assetId)) next.delete(item.assetId)
-                      else next.add(item.assetId)
-                      return next
-                    })
-                  }}
-                  className={`relative rounded-xl border p-3 text-left transition-colors flex flex-col gap-2 ${
-                    !item.accept
-                      ? 'border-slate-800 bg-slate-900/40 opacity-50 cursor-not-allowed'
-                      : isSelected
+          {sortedItems.length === 0 && (
+            <div className="text-center text-slate-500 py-8 text-sm">
+              Tu inventario CS2 está vacío o es privado.
+            </div>
+          )}
+
+          {/* ── Accepted items ─────────────────────────────────────────────── */}
+          {sortedItems.filter(i => i.accept).length > 0 && (
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+              {sortedItems.filter(i => i.accept).map(item => {
+                const isSelected = selected.has(item.assetId)
+                const tierMeta = item.tier ? TIER_BADGE[item.tier] : null
+                return (
+                  <button
+                    key={item.assetId}
+                    type="button"
+                    onClick={() => {
+                      setSelected(prev => {
+                        const next = new Set(prev)
+                        if (next.has(item.assetId)) next.delete(item.assetId)
+                        else next.add(item.assetId)
+                        return next
+                      })
+                    }}
+                    className={`relative rounded-xl border p-3 text-left transition-colors flex flex-col gap-2 ${
+                      isSelected
                         ? 'border-brand-500 bg-brand-500/10'
                         : 'border-slate-700 bg-slate-800/40 hover:border-slate-600'
-                  }`}
-                  title={item.rejectReason ?? undefined}
-                >
-                  {item.accept && (
+                    }`}
+                  >
                     <div className={`absolute top-2 right-2 w-5 h-5 rounded-md border flex items-center justify-center text-xs ${
                       isSelected ? 'bg-brand-500 border-brand-500 text-white' : 'border-slate-600 bg-slate-800'
                     }`}>
                       {isSelected ? '✓' : ''}
                     </div>
-                  )}
-                  <div className="aspect-[4/3] flex items-center justify-center bg-slate-900/60 rounded-lg overflow-hidden">
-                    {item.iconUrl && (
-                      <img src={item.iconUrl} alt="" className="max-h-full max-w-full object-contain" />
-                    )}
+                    <div className="aspect-[4/3] flex items-center justify-center bg-slate-900/60 rounded-lg overflow-hidden">
+                      {item.iconUrl && <img src={item.iconUrl} alt="" className="max-h-full max-w-full object-contain" />}
+                    </div>
+                    <div className="space-y-1">
+                      <p className="text-xs font-semibold text-slate-200 line-clamp-2 leading-tight">{item.marketHashName}</p>
+                      {item.exterior && <p className="text-[10px] text-slate-500">{item.exterior}</p>}
+                      {tierMeta && (
+                        <span className={`inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded border ${tierMeta.className}`}>
+                          {tierMeta.label}
+                        </span>
+                      )}
+                      {item.steamMarketUSD != null && (
+                        <p className="text-[11px] text-slate-400">Steam: ${item.steamMarketUSD.toFixed(2)} USD</p>
+                      )}
+                      {item.coinsOffer != null && (
+                        <p className="text-sm font-bold text-brand-400 flex items-center gap-1">
+                          <FaCoins className="w-3 h-3" /> {item.coinsOffer.toLocaleString()}
+                        </p>
+                      )}
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+          )}
+
+          {/* ── Rejected items divider ─────────────────────────────────────── */}
+          {sortedItems.filter(i => !i.accept).length > 0 && (
+            <div className="space-y-3">
+              <div className="flex items-center gap-3">
+                <div className="h-px flex-1 bg-slate-800" />
+                <span className="text-xs font-semibold text-slate-600 uppercase tracking-wider">
+                  No aceptados ({sortedItems.filter(i => !i.accept).length})
+                </span>
+                <div className="h-px flex-1 bg-slate-800" />
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                {sortedItems.filter(i => !i.accept).map(item => (
+                  <div
+                    key={item.assetId}
+                    className="relative rounded-xl border border-slate-800 bg-slate-900/40 p-3 flex flex-col gap-2 opacity-45 cursor-not-allowed"
+                    title={item.rejectReason ?? 'No aceptamos este tipo de item'}
+                  >
+                    <div className="absolute top-2 right-2">
+                      <span className="text-[10px] text-red-500/70 font-bold">✕</span>
+                    </div>
+                    <div className="aspect-[4/3] flex items-center justify-center bg-slate-900/60 rounded-lg overflow-hidden">
+                      {item.iconUrl && <img src={item.iconUrl} alt="" className="max-h-full max-w-full object-contain" />}
+                    </div>
+                    <div className="space-y-1">
+                      <p className="text-xs font-semibold text-slate-400 line-clamp-2 leading-tight">{item.marketHashName}</p>
+                      {item.exterior && <p className="text-[10px] text-slate-600">{item.exterior}</p>}
+                      {item.steamMarketUSD != null && (
+                        <p className="text-[11px] text-slate-600">Steam: ${item.steamMarketUSD.toFixed(2)} USD</p>
+                      )}
+                      {item.rejectReason && (
+                        <p className="text-[10px] text-red-400/60 line-clamp-2">{item.rejectReason}</p>
+                      )}
+                    </div>
                   </div>
-                  <div className="space-y-1">
-                    <p className="text-xs font-semibold text-slate-200 line-clamp-2 leading-tight">
-                      {item.marketHashName}
-                    </p>
-                    {item.exterior && (
-                      <p className="text-[10px] text-slate-500">{item.exterior}</p>
-                    )}
-                    {item.accept && tierMeta && (
-                      <span className={`inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded border ${tierMeta.className}`}>
-                        {tierMeta.label}
-                      </span>
-                    )}
-                    {item.steamMarketUSD != null && (
-                      <p className="text-[11px] text-slate-400">
-                        Steam: ${item.steamMarketUSD.toFixed(2)} USD
-                      </p>
-                    )}
-                    {item.accept && item.coinsOffer != null && (
-                      <p className="text-sm font-bold text-brand-400 flex items-center gap-1">
-                        <FaCoins className="w-3 h-3" /> {item.coinsOffer.toLocaleString()}
-                      </p>
-                    )}
-                    {!item.accept && item.rejectReason && (
-                      <p className="text-[10px] text-red-400/80 line-clamp-2">{item.rejectReason}</p>
-                    )}
-                  </div>
-                </button>
-              )
-            })}
-          </div>
+                ))}
+              </div>
+            </div>
+          )}
+
         </div>
       )}
 

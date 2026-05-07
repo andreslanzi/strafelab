@@ -496,6 +496,15 @@ export function Layout() {
                       Historial de coins
                     </Link>
 
+                    <Link
+                      to="/wallet/deposit-skins"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-gray-700 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-800 transition-colors"
+                    >
+                      <span className="w-4 h-4 shrink-0 flex items-center justify-center text-violet-400 text-base leading-none">💎</span>
+                      Depositar skins CS2
+                    </Link>
+
                     <div className="h-px bg-gray-100 dark:bg-slate-800 my-1" />
 
                     <button
@@ -629,6 +638,16 @@ export function Layout() {
                       Historial
                     </Link>
                   </div>
+                </div>
+
+                <div className="px-4 pb-2">
+                  <Link
+                    to="/wallet/deposit-skins"
+                    className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm text-violet-600 dark:text-violet-400 hover:bg-violet-50 dark:hover:bg-violet-500/10 transition-colors border border-violet-200 dark:border-violet-500/20"
+                  >
+                    <span className="text-base leading-none">💎</span>
+                    Depositar skins de CS2
+                  </Link>
                 </div>
 
                 <div className="h-px bg-gray-100 dark:bg-slate-800 mx-4" />
