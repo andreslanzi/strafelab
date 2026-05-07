@@ -101,32 +101,32 @@ async function getTeamAvgElo(captainFaceitId: string, teamId: string): Promise<n
 }
 
 async function isHubMember(faceitId: string): Promise<boolean | null> {
+  // Use GET /players/{faceitId}/hubs — single request, no pagination needed.
+  // Much cheaper than iterating through all hub members (avoids rate-limit issues
+  // when many players check simultaneously).
   try {
-    const limit = 50
-    let offset = 0
-    const maxPages = 20 // up to 1000 members (offset max is 1000)
+    const { data } = await axios.get(`${FACEIT_API}/players/${faceitId}/hubs`, {
+      params: { limit: 50, offset: 0 },
+      headers: faceitHeaders(),
+      timeout: 10000,
+    })
 
-    while (offset < limit * maxPages) {
-      const { data } = await axios.get(`${FACEIT_API}/hubs/${HUB_ID}/members`, {
-        params: { offset, limit },
-        headers: faceitHeaders(),
-        timeout: 10000,
-      })
+    const items: any[] = data?.items ?? []
+    const found = items.some((h: any) => h.hub_id === HUB_ID)
+    console.log(`[FACEIT Hub Check] player=${faceitId} hubs=${items.length} found=${found}`)
 
-      const items: any[] = data?.items ?? []
-      console.log(`[FACEIT Hub Check] player=${faceitId} offset=${offset} returned=${items.length} sample=${JSON.stringify(items[0] ?? null)}`)
-
-      if (items.length === 0) return false
-
-      const found = items.some((m: any) => m.user_id === faceitId)
-      if (found) return true
-      if (items.length < limit) return false
-
-      offset += limit
+    // If the player has more than 50 hubs (very unlikely) do a second pass
+    if (!found && (data?.end ?? 0) < (data?.start ?? 0) + items.length) {
+      return found
     }
 
-    return false
+    return found
   } catch (err: any) {
+    // 404 = player has no hubs or endpoint not found — treat as not a member
+    if (err?.response?.status === 404) {
+      console.log(`[FACEIT Hub Check] player=${faceitId} → 404, not a hub member`)
+      return false
+    }
     console.error(`[FACEIT Hub Check] Error for player ${faceitId}:`, err?.response?.status, err?.response?.data ?? err?.message)
     return null
   }

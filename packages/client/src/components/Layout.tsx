@@ -145,6 +145,64 @@ type ActiveTournament = {
   type: string
 }
 
+const HUB_URL = 'https://www.faceit.com/en/hub/b13db4cd-aeae-44d4-a2ec-5a873066a3cd/overview'
+
+function HubJoinBanner({ userId }: { userId: string }) {
+  const queryClient = useQueryClient()
+  const [checking, setChecking] = useState(false)
+  const [checked, setChecked] = useState(false)
+  const [notFound, setNotFound] = useState(false)
+
+  async function verify() {
+    setChecking(true)
+    setNotFound(false)
+    try {
+      const res = await axios.post('/auth/check-hub', {}, { withCredentials: true })
+      if (res.data?.faceitHubMember) {
+        queryClient.invalidateQueries({ queryKey: ['me'] })
+      } else {
+        setChecked(true)
+        setNotFound(true)
+      }
+    } catch {
+      setChecked(true)
+      setNotFound(true)
+    } finally {
+      setChecking(false)
+    }
+  }
+
+  return (
+    <div className="flex items-center justify-center gap-3 px-4 py-2.5 bg-[#FF5500]/10 border-b border-[#FF5500]/40 text-sm flex-wrap">
+      <span className="text-[#FF5500] font-bold shrink-0">⚠</span>
+      <span className="text-gray-800 dark:text-slate-200 font-medium">
+        Para jugar, primero uníte al{' '}
+        <a href={HUB_URL} target="_blank" rel="noopener noreferrer" className="font-bold text-[#FF5500] underline underline-offset-2">
+          HUB oficial de FACEIT
+        </a>
+        {' '}— todos los matches se procesan ahí.
+      </span>
+      <button
+        onClick={verify}
+        disabled={checking}
+        className="shrink-0 text-xs font-semibold px-3 py-1 rounded-lg border border-[#FF5500]/50 text-[#FF5500] hover:bg-[#FF5500]/15 transition-colors disabled:opacity-60 flex items-center gap-1.5"
+      >
+        {checking ? (
+          <>
+            <span className="w-3 h-3 border-2 border-[#FF5500]/40 border-t-[#FF5500] rounded-full animate-spin inline-block" />
+            Verificando...
+          </>
+        ) : 'Ya me uní → Verificar'}
+      </button>
+      {notFound && checked && (
+        <span className="text-xs text-red-400 shrink-0">
+          No se detectó tu membresía aún. Intentá de nuevo en unos segundos.
+        </span>
+      )}
+    </div>
+  )
+}
+
 function TournamentStartBanner({ userId }: { userId: string }) {
   const { data: activeTournaments = [] } = useQuery<ActiveTournament[]>({
     queryKey: ['my-active-tournaments'],
@@ -298,30 +356,13 @@ export function Layout() {
     { to: '/marketplace', label: 'Marketplace' },
   ]
 
-  const HUB_URL = 'https://www.faceit.com/en/hub/b13db4cd-aeae-44d4-a2ec-5a873066a3cd/overview'
-
   return (
     <div className="min-h-screen flex flex-col">
       {user && !user.primaryRole && <RoleOnboardingModal />}
       {user && <CheckInToast />}
 
       {user && !user.faceitHubMember && (
-        <a
-          href={HUB_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex items-center justify-center gap-2 px-4 py-2.5 bg-[#FF5500]/10 border-b border-[#FF5500]/40 text-sm hover:bg-[#FF5500]/15 transition-colors"
-        >
-          <span className="text-[#FF5500] font-bold shrink-0">⚠</span>
-          <span className="text-gray-800 dark:text-slate-200 font-medium">
-            Para jugar, primero uníte al{' '}
-            <span className="font-bold text-[#FF5500]">HUB oficial de FACEIT</span>
-            {' '}— todos los matches se procesan ahí.
-          </span>
-          <span className="ml-1 text-[#FF5500] font-semibold shrink-0 underline underline-offset-2">
-            Unirme →
-          </span>
-        </a>
+        <HubJoinBanner userId={user.id} />
       )}
 
       {user && user.faceitHubMember && (() => {
