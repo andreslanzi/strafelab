@@ -424,6 +424,26 @@ function ActiveMatchView({ match, userId, isAdmin, onAbandon, isAbandoning, aban
 
 type DraftPlayer = MatchmakingDraftState['pool'][0]
 
+// Avatar con iniciales cuando no hay imagen de Steam
+const AVATAR_COLORS = [
+  'bg-violet-700', 'bg-blue-700', 'bg-emerald-700', 'bg-amber-700',
+  'bg-rose-700', 'bg-cyan-700', 'bg-fuchsia-700', 'bg-orange-700',
+]
+function DraftAvatar({ player, size = 'md' }: { player: DraftPlayer; size?: 'sm' | 'md' }) {
+  const px = size === 'sm' ? 'w-8 h-8 text-[11px]' : 'w-9 h-9 text-xs'
+  const name = player.faceitNickname ?? player.steamUsername ?? ''
+  const initials = name.slice(0, 2).toUpperCase()
+  const colorIdx = name.charCodeAt(0) % AVATAR_COLORS.length
+  if (player.steamAvatar) {
+    return <img src={player.steamAvatar} className={`${px} rounded-full object-cover`} alt="" />
+  }
+  return (
+    <div className={`${px} ${AVATAR_COLORS[colorIdx]} rounded-full flex items-center justify-center font-bold text-white leading-none select-none`}>
+      {initials}
+    </div>
+  )
+}
+
 function DraftPoolCard({
   player,
   isMe,
@@ -447,10 +467,7 @@ function DraftPoolCard({
       `}
     >
       <div className="relative shrink-0">
-        {player.steamAvatar
-          ? <img src={player.steamAvatar} className="w-9 h-9 rounded-full" alt="" />
-          : <div className="w-9 h-9 rounded-full bg-slate-700" />
-        }
+        <DraftAvatar player={player} size="md" />
         {isMe && (
           <span className="absolute -bottom-0.5 -right-0.5 text-[8px] font-bold bg-brand-500 text-white rounded-full w-3.5 h-3.5 flex items-center justify-center leading-none">V</span>
         )}
@@ -482,10 +499,7 @@ function DraftTeamCard({ player, isCaptain, isMe }: { player: DraftPlayer; isCap
       ${isMe ? 'ring-1 ring-brand-400/30' : ''}
     `}>
       <div className="relative shrink-0">
-        {player.steamAvatar
-          ? <img src={player.steamAvatar} className="w-8 h-8 rounded-full" alt="" />
-          : <div className="w-8 h-8 rounded-full bg-slate-700" />
-        }
+        <DraftAvatar player={player} size="sm" />
         {isCaptain && (
           <span className="absolute -top-1 -right-1 text-[9px] font-bold bg-yellow-500 text-black rounded-full w-3.5 h-3.5 flex items-center justify-center leading-none">C</span>
         )}
@@ -706,10 +720,8 @@ function MatchmakingDraftRoom({
 
             {/* Player card preview */}
             <div className="flex items-center gap-3 bg-slate-800/60 border border-slate-700 rounded-xl px-3 py-2.5">
-              <div className="w-9 h-9 rounded-full overflow-hidden bg-slate-700 shrink-0 flex items-center justify-center text-slate-500 text-xs">
-                {pendingPick.steamAvatar
-                  ? <img src={pendingPick.steamAvatar} alt="" className="w-full h-full object-cover" />
-                  : '?'}
+              <div className="shrink-0">
+                <DraftAvatar player={pendingPick} size="md" />
               </div>
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold text-slate-100 truncate">
