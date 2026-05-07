@@ -152,6 +152,8 @@ model User {
   marketplaceOrders   MarketplaceOrder[]
   lobbiesCreated      Lobby[]                 @relation("LobbyCreator")
   lobbyMemberships    LobbyMember[]
+  skinDeposits        SkinDeposit[]
+  skinInventoryItems  SkinInventory[]
 }
 
 model Tournament {
@@ -447,6 +449,7 @@ enum CoinTxType {
   TOURNAMENT_PRIZE_CHAMPION
   TOURNAMENT_PRIZE_RUNNER_UP
   TOURNAMENT_PRIZE_CREATOR
+  SKIN_DEPOSIT
 }
 
 // ── Marketplace ───────────────────────────────────────────────────────────────
@@ -463,19 +466,21 @@ enum OrderStatus {
 }
 
 model CoinTransaction {
-  id           String     @id @default(cuid())
-  userId       String
-  type         CoinTxType
-  amount       Int
-  balance      Int
-  description  String
-  matchId      String?
-  tournamentId String?
-  createdAt    DateTime   @default(now())
+  id            String     @id @default(cuid())
+  userId        String
+  type          CoinTxType
+  amount        Int
+  balance       Int
+  description   String
+  matchId       String?
+  tournamentId  String?
+  skinDepositId String?
+  createdAt     DateTime   @default(now())
 
-  user       User                @relation(fields: [userId], references: [id])
-  match      MatchmakingMatch?   @relation(fields: [matchId], references: [id])
-  tournament Tournament?         @relation(fields: [tournamentId], references: [id])
+  user        User                @relation(fields: [userId], references: [id])
+  match       MatchmakingMatch?   @relation(fields: [matchId], references: [id])
+  tournament  Tournament?         @relation(fields: [tournamentId], references: [id])
+  skinDeposit SkinDeposit?        @relation(fields: [skinDepositId], references: [id])
 }
 
 model PlatformWallet {
@@ -514,4 +519,84 @@ model MarketplaceOrder {
 
   user User             @relation(fields: [userId], references: [id])
   item MarketplaceItem  @relation(fields: [itemId], references: [id])
+}
+
+// ── Skin Deposits (CS2) ──────────────────────────────────────────────────────
+
+enum SkinDepositStatus {
+  QUOTED            // auto-aprobado al pasar filtros — user debe enviar trade en 1h
+  AWAITING_ACCEPT   // user marcó "ya envié la trade", admin debe aceptar/rechazar en Steam
+  HELD              // admin aceptó la trade — coins reservadas pero NO acreditadas (hold 8d anti-revocación)
+  RELEASED          // 8d pasaron sin revocación — coins acreditadas al balance líquido
+  REVOKED           // admin marcó trade revocada por Steam dentro de 7d — no se acreditan coins
+  REJECTED          // admin rechazó la trade en Steam (precio cambió, items distintos, sospechoso)
+  EXPIRED           // 1h sin envío de trade — quote inválido
+  CANCELLED         // user canceló antes del HELD
+}
+
+model SkinDeposit {
+  id              String            @id @default(cuid())
+  userId          String
+  status          SkinDepositStatus @default(QUOTED)
+  totalValueUSD   Float
+  totalValueARS   Int
+  totalCoinsOffer Int
+  exchangeRate    Float
+  adminNotes      String?
+  rejectionReason String?
+  quotedAt        DateTime          @default(now())
+  userSentTradeAt DateTime?
+  tradeAcceptedAt DateTime?         // ★ inicia el countdown de 8d
+  releaseAt       DateTime?         // = tradeAcceptedAt + 8d
+  releasedAt      DateTime?
+  revokedAt       DateTime?
+  rejectedAt      DateTime?
+  tradeOfferId    String?           // (Fase 2) Steam tradeofferid para polling automático
+  createdAt       DateTime          @default(now())
+  expiresAt       DateTime          // expiración del quote (createdAt + 1h)
+
+  user             User              @relation(fields: [userId], references: [id])
+  items            SkinDepositItem[]
+  inventoryRows    SkinInventory[]
+  coinTransactions CoinTransaction[]
+
+  @@index([status])
+  @@index([userId])
+  @@index([releaseAt])
+}
+
+model SkinDepositItem {
+  id             String  @id @default(cuid())
+  depositId      String
+  marketHashName String
+  assetId        String
+  iconUrl        String
+  steamMarketUSD Float
+  tier           String  // "S" | "A" | "B"
+  marginPct      Int
+  coinsOffer     Int
+
+  deposit SkinDeposit @relation(fields: [depositId], references: [id])
+}
+
+model SkinInventory {
+  id                          String    @id @default(cuid())
+  skinDepositId               String?
+  marketHashName              String
+  assetId                     String?
+  costBasisCoins              Int
+  costBasisARS                Int
+  steamMarketUSDAtAcquisition Float
+  acquiredFromUserId          String
+  acquiredAt                  DateTime  @default(now())
+  liquidated                  Boolean   @default(false)
+  liquidationPlatform         String?
+  liquidationUSD              Float?
+  liquidatedAt                DateTime?
+
+  acquiredFrom User         @relation(fields: [acquiredFromUserId], references: [id])
+  deposit      SkinDeposit? @relation(fields: [skinDepositId], references: [id])
+
+  @@index([liquidated])
+  @@index([skinDepositId])
 }

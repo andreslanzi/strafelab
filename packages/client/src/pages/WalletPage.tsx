@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../lib/api'
 import { useAuth } from '../hooks/useAuth'
@@ -24,6 +25,7 @@ type TxType =
   | 'TOURNAMENT_PRIZE_CHAMPION'
   | 'TOURNAMENT_PRIZE_RUNNER_UP'
   | 'TOURNAMENT_PRIZE_CREATOR'
+  | 'SKIN_DEPOSIT'
 
 interface CoinTx {
   id: string
@@ -56,6 +58,7 @@ const TX_CONFIG: Record<TxType, { label: string; icon: string; color: string; bg
   TOURNAMENT_PRIZE_CHAMPION:{ label: 'Premio campeón',    icon: '🏆', color: 'text-yellow-600 dark:text-yellow-400',bg: 'bg-yellow-50 dark:bg-yellow-900/20', border: 'border-yellow-200 dark:border-yellow-800/40' },
   TOURNAMENT_PRIZE_RUNNER_UP:{ label: 'Premio subcampeón',icon: '🥈', color: 'text-slate-600 dark:text-slate-300',  bg: 'bg-slate-50 dark:bg-slate-800/40',   border: 'border-slate-200 dark:border-slate-700' },
   TOURNAMENT_PRIZE_CREATOR: { label: 'Comisión torneo',   icon: '🎯', color: 'text-brand-600 dark:text-brand-400',  bg: 'bg-brand-50 dark:bg-brand-900/20',   border: 'border-brand-200 dark:border-brand-800/40' },
+  SKIN_DEPOSIT:             { label: 'Depósito skins',    icon: '💎', color: 'text-violet-600 dark:text-violet-400',bg: 'bg-violet-50 dark:bg-violet-900/20', border: 'border-violet-200 dark:border-violet-800/40' },
 }
 
 const MATCH_TYPES: TxType[] = ['MATCH_WIN', 'MATCH_ENTRY', 'MATCH_REFUND', 'MATCH_ABANDON_PENALTY']
@@ -240,6 +243,13 @@ export function WalletPage() {
     enabled: !!user,
   })
 
+  const { data: pending } = useQuery<{ deposits: { id: string; totalCoinsOffer: number; releaseAt: string; tradeAcceptedAt: string }[]; totalHeldCoins: number }>({
+    queryKey: ['skin-deposits-pending'],
+    queryFn: () => api.get('/skin-deposits/mine/pending').then(r => r.data),
+    enabled: !!user,
+    refetchInterval: 60_000,
+  })
+
   if (!user) {
     return (
       <div className="text-center py-20 space-y-4">
@@ -287,6 +297,65 @@ export function WalletPage() {
           <p className="text-[11px] text-gray-500 dark:text-slate-500 uppercase tracking-wide font-medium">Coins comprados</p>
           <p className="text-xl font-black tabular-nums text-brand-600 dark:text-brand-400">+{totalPaid.toLocaleString()}</p>
         </div>
+      </div>
+
+      {/* Coins en proceso (skin deposits in HELD) + CTA depositar */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <Link
+          to="/wallet/deposit-skins"
+          className="card hover:border-violet-500/40 transition-colors group flex items-center justify-between gap-3"
+        >
+          <div>
+            <p className="font-semibold text-sm text-slate-200 group-hover:text-violet-300 transition-colors flex items-center gap-1.5">
+              💎 Depositar skins de CS2
+            </p>
+            <p className="text-xs text-slate-500 mt-0.5">Convertí tus skins en coins (hold de 8 días anti-revocación).</p>
+          </div>
+          <span className="text-violet-400 shrink-0 text-lg">→</span>
+        </Link>
+
+        {pending && pending.totalHeldCoins > 0 ? (
+          <div className="card border-violet-500/20 bg-violet-500/5 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <p className="font-semibold text-sm text-violet-300 flex items-center gap-1.5">
+                🔒 Coins en proceso
+              </p>
+              <p className="text-lg font-bold text-violet-300 flex items-center gap-1">
+                <FaCoins className="w-4 h-4" /> {pending.totalHeldCoins.toLocaleString()}
+              </p>
+            </div>
+            <div className="space-y-1">
+              {pending.deposits.slice(0, 3).map(d => {
+                const accepted = new Date(d.tradeAcceptedAt).getTime()
+                const release = new Date(d.releaseAt).getTime()
+                const total = release - accepted
+                const elapsed = Date.now() - accepted
+                const pct = Math.min(100, Math.max(0, (elapsed / total) * 100))
+                const remainingMs = release - Date.now()
+                const remDays = Math.max(0, Math.floor(remainingMs / (24 * 3600_000)))
+                const remHours = Math.max(0, Math.floor((remainingMs % (24 * 3600_000)) / 3600_000))
+                return (
+                  <div key={d.id} className="text-xs space-y-0.5">
+                    <div className="flex justify-between">
+                      <span className="text-slate-300">+{d.totalCoinsOffer.toLocaleString()}</span>
+                      <span className="text-slate-500">en {remDays}d {remHours}h</span>
+                    </div>
+                    <div className="w-full bg-slate-800 rounded-full h-1 overflow-hidden">
+                      <div className="bg-violet-500 h-full transition-all" style={{ width: `${pct}%` }} />
+                    </div>
+                  </div>
+                )
+              })}
+              {pending.deposits.length > 3 && (
+                <p className="text-[10px] text-slate-500">+{pending.deposits.length - 3} más</p>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="card border-slate-700/40 text-center flex items-center justify-center text-xs text-slate-500">
+            No tenés depósitos en proceso
+          </div>
+        )}
       </div>
 
       {/* Filter tabs */}

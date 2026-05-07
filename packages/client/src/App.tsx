@@ -12,6 +12,7 @@ import { PaymentResultPage } from './pages/PaymentResultPage'
 import { MarketplacePage } from './pages/MarketplacePage'
 import { WalletPage } from './pages/WalletPage'
 import { AdminPage } from './pages/AdminPage'
+import { SkinDepositPage } from './pages/SkinDepositPage'
 
 export default function App() {
   return (
@@ -28,6 +29,7 @@ export default function App() {
         <Route path="/matchmaking" element={<MatchmakingPage />} />
         <Route path="/marketplace" element={<MarketplacePage />} />
         <Route path="/wallet" element={<WalletPage />} />
+        <Route path="/wallet/deposit-skins" element={<SkinDepositPage />} />
         <Route path="/payments/result" element={<PaymentResultPage />} />
         <Route path="/admin" element={<AdminPage />} />
       </Route>

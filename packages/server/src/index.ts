@@ -15,6 +15,7 @@ import { faceitRouter } from './routes/faceit'
 import { matchmakingRouter } from './routes/matchmaking'
 import { paymentsRouter } from './routes/payments'
 import { marketplaceRouter } from './routes/marketplace'
+import { skinDepositsRouter } from './routes/skin-deposits'
 import { statsRouter } from './routes/stats'
 import { prisma } from './lib/prisma'
 import { startFaceitSyncJob } from './jobs/faceitSync'
@@ -22,6 +23,7 @@ import { startMatchmakingPollJob } from './jobs/matchmakingPoll'
 import { startCheckInPurgeJob } from './jobs/checkInPurge'
 import { startLobbyJob } from './jobs/lobbyJob'
 import { startTournamentPollJob } from './jobs/tournamentPoll'
+import { startSkinDepositsJob } from './jobs/skinDeposits'
 
 // Prevent the process from dying on unhandled async errors — log and keep running
 process.on('unhandledRejection', (reason, promise) => {
@@ -75,6 +77,7 @@ app.use('/api/faceit', faceitRouter)
 app.use('/api/matchmaking', matchmakingRouter)
 app.use('/api/payments', paymentsRouter)
 app.use('/api/marketplace', marketplaceRouter)
+app.use('/api/skin-deposits', skinDepositsRouter)
 app.use('/api/stats', statsRouter)
 
 // Serve React build in production
@@ -109,6 +112,7 @@ startMatchmakingPollJob()
 startCheckInPurgeJob()
 startLobbyJob()
 startTournamentPollJob()
+startSkinDepositsJob()
 
 /**
  * On startup, cancel any matches that were left in WAITING_ACCEPT state from a

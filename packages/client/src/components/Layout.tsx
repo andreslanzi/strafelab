@@ -147,6 +147,34 @@ type ActiveTournament = {
 
 const HUB_URL = 'https://www.faceit.com/en/hub/b13db4cd-aeae-44d4-a2ec-5a873066a3cd/overview'
 
+function HeldCoinsBadge({ userId }: { userId: string }) {
+  const { data } = useQuery<{ totalHeldCoins: number; deposits: { id: string; totalCoinsOffer: number; releaseAt: string }[] }>({
+    queryKey: ['skin-deposits-pending'],
+    queryFn: () => api.get('/skin-deposits/mine/pending').then(r => r.data),
+    enabled: !!userId,
+    refetchInterval: 60_000,
+    staleTime: 30_000,
+  })
+
+  if (!data || data.totalHeldCoins <= 0) return null
+
+  const next = data.deposits[0]
+  const tooltip = next
+    ? `+${data.totalHeldCoins.toLocaleString()} coins en hold. Próxima liberación: ${new Date(next.releaseAt).toLocaleString('es-AR')}`
+    : `${data.totalHeldCoins.toLocaleString()} coins en hold`
+
+  return (
+    <Link
+      to="/wallet"
+      className="flex items-center gap-1 text-xs font-bold text-violet-600 dark:text-violet-400 bg-violet-50 dark:bg-violet-500/10 border border-violet-200 dark:border-violet-500/20 px-2 py-1 rounded-full hover:bg-violet-100 dark:hover:bg-violet-500/20 transition-colors tabular-nums"
+      title={tooltip}
+    >
+      +{data.totalHeldCoins.toLocaleString()}
+      <span aria-hidden="true">🔒</span>
+    </Link>
+  )
+}
+
 function HubJoinBanner({ userId }: { userId: string }) {
   const queryClient = useQueryClient()
   const [checking, setChecking] = useState(false)
@@ -416,14 +444,17 @@ export function Layout() {
             })}
 
             {user && (
-              <Link
-                to="/matchmaking"
-                className="flex items-center gap-1.5 text-sm font-bold text-yellow-600 dark:text-yellow-400 bg-yellow-50 dark:bg-yellow-500/10 border border-yellow-200 dark:border-yellow-500/20 px-2.5 py-1 rounded-full hover:bg-yellow-100 dark:hover:bg-yellow-500/20 transition-colors tabular-nums"
-                title="Tu balance de coins"
-              >
-                {(user.coins ?? 0).toLocaleString()}
-                <FaCoins className="w-3.5 h-3.5 shrink-0" />
-              </Link>
+              <div className="flex items-center gap-1.5">
+                <Link
+                  to="/matchmaking"
+                  className="flex items-center gap-1.5 text-sm font-bold text-yellow-600 dark:text-yellow-400 bg-yellow-50 dark:bg-yellow-500/10 border border-yellow-200 dark:border-yellow-500/20 px-2.5 py-1 rounded-full hover:bg-yellow-100 dark:hover:bg-yellow-500/20 transition-colors tabular-nums"
+                  title="Tu balance de coins"
+                >
+                  {(user.coins ?? 0).toLocaleString()}
+                  <FaCoins className="w-3.5 h-3.5 shrink-0" />
+                </Link>
+                <HeldCoinsBadge userId={user.id} />
+              </div>
             )}
 
             {user ? (

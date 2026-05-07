@@ -443,3 +443,75 @@ export async function notifyLobbyCreated(lobby: LobbyForNotify): Promise<void> {
 
   await send(url, { embeds: [embed] })
 }
+
+// ── Skin deposit notifications ──────────────────────────────────────────────
+
+const SUPPORT_WEBHOOK = process.env.DISCORD_SUPPORT_WEBHOOK_URL
+
+export type SkinDepositForNotify = {
+  id: string
+  username: string
+  totalValueUSD: number
+  totalCoinsOffer: number
+  itemsCount: number
+  releaseAt?: Date | null
+}
+
+export async function notifySkinDepositSubmitted(d: SkinDepositForNotify): Promise<void> {
+  const url = SUPPORT_WEBHOOK ?? PLATFORM_WEBHOOK
+  if (!url) return
+  const embed = {
+    color: 0xFF8C00,
+    title: '💎  Nuevo depósito de skins (esperando aceptación)',
+    description: `**${d.username}** envió una trade en Steam. Aceptala (o rechazala) en el panel admin.`,
+    fields: [
+      { name: 'Valor Steam Market', value: `$${d.totalValueUSD.toFixed(2)} USD`, inline: true },
+      { name: 'Coins a pagar',       value: `${d.totalCoinsOffer.toLocaleString()}`, inline: true },
+      { name: 'Items',               value: `${d.itemsCount}`, inline: true },
+    ],
+    url: `${APP_URL}/admin`,
+    footer: footer(),
+    timestamp: new Date().toISOString(),
+  }
+  await send(url, { embeds: [embed] })
+}
+
+export async function notifySkinDepositHeld(d: SkinDepositForNotify): Promise<void> {
+  const url = SUPPORT_WEBHOOK ?? PLATFORM_WEBHOOK
+  if (!url) return
+  const releaseStr = d.releaseAt ? `<t:${Math.floor(d.releaseAt.getTime() / 1000)}:F>` : 'en 8 días'
+  const embed = {
+    color: 0x9333EA,
+    title: '🔒  Depósito en hold de 8 días',
+    description: `Trade aceptada de **${d.username}**. Las **${d.totalCoinsOffer.toLocaleString()} coins** se acreditarán automáticamente el ${releaseStr}.`,
+    footer: footer(),
+    timestamp: new Date().toISOString(),
+  }
+  await send(url, { embeds: [embed] })
+}
+
+export async function notifySkinDepositReleased(d: SkinDepositForNotify): Promise<void> {
+  const url = SUPPORT_WEBHOOK ?? PLATFORM_WEBHOOK
+  if (!url) return
+  const embed = {
+    color: 0x22C55E,
+    title: '✅  Depósito liberado',
+    description: `**${d.username}** recibió **${d.totalCoinsOffer.toLocaleString()} coins** tras el hold de 8 días.`,
+    footer: footer(),
+    timestamp: new Date().toISOString(),
+  }
+  await send(url, { embeds: [embed] })
+}
+
+export async function notifySkinDepositRevoked(d: SkinDepositForNotify): Promise<void> {
+  const url = SUPPORT_WEBHOOK ?? PLATFORM_WEBHOOK
+  if (!url) return
+  const embed = {
+    color: 0xEF4444,
+    title: '⛔  Depósito revocado',
+    description: `Trade de **${d.username}** fue revocada por Steam. Las coins NO fueron acreditadas. Skin removida del inventario.`,
+    footer: footer(),
+    timestamp: new Date().toISOString(),
+  }
+  await send(url, { embeds: [embed] })
+}

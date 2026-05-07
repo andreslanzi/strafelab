@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import React, { useState } from 'react'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Navigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { api } from '../lib/api'
@@ -355,7 +355,7 @@ function OrdersTab({ orders }: { orders: Order[] }) {
 
 // ─── Main page ────────────────────────────────────────────────────────────────
 
-type Tab = 'deposits' | 'orders'
+type Tab = 'deposits' | 'orders' | 'skin-active' | 'skin-history' | 'skin-inventory'
 
 export function AdminPage() {
   const { user } = useAuth()
@@ -368,11 +368,23 @@ export function AdminPage() {
     staleTime: 30_000,
   })
 
+  const { data: skinActive = [] } = useQuery<any[]>({
+    queryKey: ['admin-skin-deposits-active'],
+    queryFn: () => api.get('/skin-deposits/admin').then(r => r.data),
+    enabled: !!user?.isAdmin,
+    refetchInterval: 30_000,
+  })
+
   if (!user?.isAdmin) return <Navigate to="/" replace />
+
+  const actionableSkinCount = skinActive.length
 
   const tabs: { id: Tab; label: string; count?: number }[] = [
     { id: 'deposits', label: 'Depósitos MercadoPago', count: data?.deposits.length },
     { id: 'orders', label: 'Pedidos Marketplace', count: data?.orders.length },
+    { id: 'skin-active', label: 'Skin deposits — Activos', count: actionableSkinCount },
+    { id: 'skin-history', label: 'Skin deposits — Histórico' },
+    { id: 'skin-inventory', label: 'Skin Inventory & P&L' },
   ]
 
   return (
@@ -422,6 +434,507 @@ export function AdminPage() {
       )}
       {data && tab === 'deposits' && <DepositsTab deposits={data.deposits} />}
       {data && tab === 'orders' && <OrdersTab orders={data.orders} />}
+      {tab === 'skin-active' && <SkinActiveTab deposits={skinActive} />}
+      {tab === 'skin-history' && <SkinHistoryTab />}
+      {tab === 'skin-inventory' && <SkinInventoryTab />}
+    </div>
+  )
+}
+
+// ─── Skin deposits — types ────────────────────────────────────────────────────
+
+interface SkinUser { id: string; steamUsername: string; steamAvatar: string | null; tradeUrl?: string | null }
+interface SkinItem {
+  id: string
+  marketHashName: string
+  iconUrl: string
+  steamMarketUSD: number
+  tier: string
+  marginPct: number
+  coinsOffer: number
+}
+interface SkinDepositRow {
+  id: string
+  status: string
+  totalValueUSD: number
+  totalValueARS: number
+  totalCoinsOffer: number
+  exchangeRate: number
+  rejectionReason: string | null
+  createdAt: string
+  quotedAt: string
+  userSentTradeAt: string | null
+  tradeAcceptedAt: string | null
+  releaseAt: string | null
+  releasedAt: string | null
+  expiresAt: string
+  liveTotalUSD?: number | null
+  deltaPct?: number | null
+  user: SkinUser
+  items: SkinItem[]
+}
+
+const SKIN_STATUS_BADGE: Record<string, { label: string; className: string }> = {
+  QUOTED:          { label: 'QUOTED',       className: 'bg-orange-500/15 text-orange-400 border-orange-500/40' },
+  AWAITING_ACCEPT: { label: 'AWAITING',     className: 'bg-blue-500/15 text-blue-400 border-blue-500/40' },
+  HELD:            { label: 'HELD',         className: 'bg-violet-500/15 text-violet-400 border-violet-500/40' },
+  RELEASED:        { label: 'RELEASED',     className: 'bg-green-500/15 text-green-400 border-green-500/40' },
+  REVOKED:         { label: 'REVOKED',      className: 'bg-red-500/15 text-red-400 border-red-500/40' },
+  REJECTED:        { label: 'REJECTED',     className: 'bg-red-500/15 text-red-400 border-red-500/40' },
+  EXPIRED:         { label: 'EXPIRED',      className: 'bg-slate-500/15 text-slate-400 border-slate-500/40' },
+  CANCELLED:       { label: 'CANCELLED',    className: 'bg-slate-500/15 text-slate-400 border-slate-500/40' },
+}
+
+function skinStatusBadge(status: string) {
+  const m = SKIN_STATUS_BADGE[status] ?? SKIN_STATUS_BADGE.QUOTED
+  return <span className={`inline-block text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded-full border ${m.className}`}>{m.label}</span>
+}
+
+function skinAge(iso: string): string {
+  const ms = Date.now() - new Date(iso).getTime()
+  const h = Math.floor(ms / 3600_000)
+  const m = Math.floor((ms % 3600_000) / 60_000)
+  if (h > 24) return `${Math.floor(h / 24)}d`
+  if (h > 0) return `${h}h ${m}m`
+  return `${m}m`
+}
+
+function skinCountdown(toIso: string): string {
+  const ms = new Date(toIso).getTime() - Date.now()
+  if (ms <= 0) return 'vencido'
+  const d = Math.floor(ms / (24 * 3600_000))
+  const h = Math.floor((ms % (24 * 3600_000)) / 3600_000)
+  return d > 0 ? `${d}d ${h}h` : `${h}h`
+}
+
+// ─── Skin Active tab ──────────────────────────────────────────────────────────
+
+function SkinActiveTab({ deposits }: { deposits: SkinDepositRow[] }) {
+  const queryClient = useQueryClient()
+  const [rejectingId, setRejectingId] = useState<string | null>(null)
+  const [rejectionReason, setRejectionReason] = useState('')
+
+  const actionMutation = useMutation({
+    mutationFn: ({ id, action, rejectionReason: reason }: { id: string; action: string; rejectionReason?: string }) =>
+      api.patch(`/skin-deposits/${id}/admin`, { action, rejectionReason: reason }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-skin-deposits-active'] })
+      setRejectingId(null)
+      setRejectionReason('')
+    },
+  })
+
+  if (deposits.length === 0) {
+    return <div className="card text-center text-slate-500 py-12">No hay depósitos accionables actualmente.</div>
+  }
+
+  return (
+    <div className="space-y-3">
+      {deposits.map(d => (
+        <div key={d.id} className="card space-y-3">
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <div className="flex items-center gap-3">
+              {d.user.steamAvatar && <img src={d.user.steamAvatar} alt="" className="w-9 h-9 rounded-full" />}
+              <div>
+                <p className="text-sm font-semibold text-slate-100">{d.user.steamUsername}</p>
+                <p className="text-xs text-slate-500">Edad: {skinAge(d.createdAt)}</p>
+              </div>
+              {skinStatusBadge(d.status)}
+            </div>
+            <div className="text-right">
+              <p className="text-sm font-bold text-slate-200">${d.totalValueUSD.toFixed(2)} USD</p>
+              <p className="text-xs text-brand-400 font-semibold flex items-center gap-1 justify-end">
+                <FaCoins className="w-3 h-3" /> {d.totalCoinsOffer.toLocaleString()}
+              </p>
+            </div>
+          </div>
+
+          {/* Items thumbs */}
+          <div className="flex gap-1.5 flex-wrap">
+            {d.items.map(it => (
+              <div key={it.id} className="w-12 h-12 bg-slate-800 rounded border border-slate-700 flex items-center justify-center" title={it.marketHashName}>
+                {it.iconUrl ? <img src={it.iconUrl} alt="" className="max-h-full max-w-full object-contain" /> : null}
+              </div>
+            ))}
+          </div>
+
+          {/* Live re-pricing alert */}
+          {d.status === 'AWAITING_ACCEPT' && d.deltaPct != null && (
+            <div className={`text-xs rounded-lg px-3 py-2 border ${
+              d.deltaPct < -5
+                ? 'bg-red-500/10 border-red-500/30 text-red-400'
+                : d.deltaPct < -1
+                  ? 'bg-yellow-500/10 border-yellow-500/30 text-yellow-400'
+                  : 'bg-green-500/10 border-green-500/30 text-green-400'
+            }`}>
+              Re-pricing live: ${d.liveTotalUSD?.toFixed(2)} USD ({d.deltaPct >= 0 ? '+' : ''}{d.deltaPct.toFixed(1)}%)
+              {d.deltaPct < -5 && ' — ⚠ El precio bajó más del 5%, considerá rechazar.'}
+            </div>
+          )}
+
+          {/* HELD countdown */}
+          {d.status === 'HELD' && d.releaseAt && (
+            <div className="text-xs bg-violet-500/10 border border-violet-500/30 rounded-lg px-3 py-2 text-violet-400">
+              🔒 Hold activo — coins se acreditan en {skinCountdown(d.releaseAt)} ({new Date(d.releaseAt).toLocaleString('es-AR')})
+            </div>
+          )}
+
+          {/* Actions */}
+          <div className="flex gap-2 flex-wrap">
+            {d.status === 'AWAITING_ACCEPT' && (
+              <>
+                <button
+                  onClick={() => actionMutation.mutate({ id: d.id, action: 'MARK_TRADE_ACCEPTED' })}
+                  disabled={actionMutation.isPending}
+                  className="btn-primary text-xs"
+                >
+                  ✅ Acepté la trade en Steam
+                </button>
+                <button
+                  onClick={() => setRejectingId(d.id)}
+                  disabled={actionMutation.isPending}
+                  className="btn-ghost text-xs text-red-400"
+                >
+                  Rechazar (cancelé en Steam)
+                </button>
+                {d.user.tradeUrl && (
+                  <a href={d.user.tradeUrl} target="_blank" rel="noopener noreferrer" className="btn-secondary text-xs">
+                    Ver Trade URL del user
+                  </a>
+                )}
+              </>
+            )}
+            {d.status === 'HELD' && (
+              <button
+                onClick={() => setRejectingId(d.id)}
+                disabled={actionMutation.isPending}
+                className="btn-ghost text-xs text-red-400"
+              >
+                Marcar revocada por Steam
+              </button>
+            )}
+          </div>
+
+          {/* Reject modal inline */}
+          {rejectingId === d.id && (
+            <div className="space-y-2 pt-2 border-t border-slate-800">
+              <textarea
+                value={rejectionReason}
+                onChange={e => setRejectionReason(e.target.value)}
+                placeholder="Razón del rechazo / revocación (visible para el user)"
+                className="input text-xs w-full"
+                rows={2}
+              />
+              <div className="flex gap-2">
+                <button
+                  onClick={() => actionMutation.mutate({
+                    id: d.id,
+                    action: d.status === 'HELD' ? 'MARK_REVOKED' : 'REJECT',
+                    rejectionReason,
+                  })}
+                  disabled={actionMutation.isPending}
+                  className="btn-primary text-xs bg-red-600 hover:bg-red-700"
+                >
+                  Confirmar
+                </button>
+                <button
+                  onClick={() => { setRejectingId(null); setRejectionReason('') }}
+                  className="btn-secondary text-xs"
+                >
+                  Cancelar
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+// ─── Skin History tab ─────────────────────────────────────────────────────────
+
+interface HistoryResponse {
+  deposits: SkinDepositRow[]
+  total: number
+  kpis: {
+    depositsCreated: number
+    releasedCount: number
+    conversionPct: number
+    totalCoinsPaid: number
+    totalCostBasisARS: number
+    totalSteamMarketUSD: number
+    realizedPnLUSD: number
+    realizedPnLARS: number
+    unrealizedInventoryUSD: number
+    rejectedCount: number
+    expiredCount: number
+    revokedCount: number
+    cancelledCount: number
+    rejectionRatePct: number
+    revokeRatePct: number
+  }
+}
+
+function SkinHistoryTab() {
+  const [statusFilter, setStatusFilter] = useState('ALL')
+  const [search, setSearch] = useState('')
+
+  const { data, isLoading } = useQuery<HistoryResponse>({
+    queryKey: ['admin-skin-history', statusFilter],
+    queryFn: () => {
+      const params = new URLSearchParams()
+      if (statusFilter !== 'ALL') params.set('status', statusFilter)
+      params.set('limit', '200')
+      return api.get(`/skin-deposits/admin/history?${params.toString()}`).then(r => r.data)
+    },
+    staleTime: 30_000,
+  })
+
+  const filtered = (data?.deposits ?? []).filter(d => {
+    if (!search) return true
+    const q = search.toLowerCase()
+    return d.user.steamUsername.toLowerCase().includes(q) || d.id.includes(q)
+  })
+
+  return (
+    <div className="space-y-4">
+      {/* KPIs */}
+      {data && (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <KpiCard label="Total deposits" value={data.kpis.depositsCreated.toString()} />
+          <KpiCard label="Conversion → RELEASED" value={`${data.kpis.conversionPct.toFixed(1)}%`} subtitle={`${data.kpis.releasedCount} liberados`} />
+          <KpiCard label="Coins pagadas" value={data.kpis.totalCoinsPaid.toLocaleString()} icon={<FaCoins className="w-3 h-3" />} />
+          <KpiCard label="Steam Market $ acumulado" value={`$${data.kpis.totalSteamMarketUSD.toFixed(2)}`} subtitle="USD recibido" />
+          <KpiCard label="P&L realizado" value={`$${data.kpis.realizedPnLUSD.toFixed(2)} USD`} subtitle={`$${data.kpis.realizedPnLARS.toFixed(0)} ARS`} className={data.kpis.realizedPnLUSD >= 0 ? 'text-green-400' : 'text-red-400'} />
+          <KpiCard label="Inventario unrealized" value={`$${data.kpis.unrealizedInventoryUSD.toFixed(2)} USD`} subtitle="A liquidar" />
+          <KpiCard label="% Rejected" value={`${data.kpis.rejectionRatePct.toFixed(1)}%`} subtitle={`${data.kpis.rejectedCount} rejected`} />
+          <KpiCard label="% Revoked" value={`${data.kpis.revokeRatePct.toFixed(1)}%`} subtitle={`${data.kpis.revokedCount} revocados`} />
+        </div>
+      )}
+
+      {/* Filters */}
+      <div className="flex flex-wrap gap-3 items-center">
+        <input className="input text-sm flex-1 min-w-48" placeholder="Buscar por usuario o ID..." value={search} onChange={e => setSearch(e.target.value)} />
+        <select className="input text-sm w-44" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
+          <option value="ALL">Todos</option>
+          <option value="QUOTED">Quoted</option>
+          <option value="AWAITING_ACCEPT">Awaiting accept</option>
+          <option value="HELD">Held</option>
+          <option value="RELEASED">Released</option>
+          <option value="REJECTED">Rejected</option>
+          <option value="REVOKED">Revoked</option>
+          <option value="EXPIRED">Expired</option>
+          <option value="CANCELLED">Cancelled</option>
+        </select>
+      </div>
+
+      {/* Table */}
+      <div className="overflow-x-auto rounded-xl border border-slate-700/50">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="bg-slate-800/60 text-xs text-slate-400 uppercase tracking-wider">
+              <th className="px-3 py-2 text-left">Fecha</th>
+              <th className="px-3 py-2 text-left">User</th>
+              <th className="px-3 py-2 text-center">Items</th>
+              <th className="px-3 py-2 text-right">Steam $</th>
+              <th className="px-3 py-2 text-right">Coins</th>
+              <th className="px-3 py-2 text-right">ARS equiv</th>
+              <th className="px-3 py-2 text-center">Status</th>
+              <th className="px-3 py-2 text-left">Notas</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-700/40">
+            {isLoading && <tr><td colSpan={8} className="px-3 py-8 text-center text-slate-500">Cargando...</td></tr>}
+            {!isLoading && filtered.length === 0 && <tr><td colSpan={8} className="px-3 py-8 text-center text-slate-500">Sin resultados</td></tr>}
+            {filtered.map(d => (
+              <tr key={d.id} className="hover:bg-slate-800/30">
+                <td className="px-3 py-2 text-xs text-slate-400 whitespace-nowrap">
+                  {new Date(d.createdAt).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                </td>
+                <td className="px-3 py-2">
+                  <div className="flex items-center gap-2">
+                    {d.user.steamAvatar && <img src={d.user.steamAvatar} alt="" className="w-6 h-6 rounded-full shrink-0" />}
+                    <span className="text-xs text-slate-200 truncate max-w-32">{d.user.steamUsername}</span>
+                  </div>
+                </td>
+                <td className="px-3 py-2 text-center text-xs text-slate-400">{d.items.length}</td>
+                <td className="px-3 py-2 text-right text-sm text-slate-200">${d.totalValueUSD.toFixed(2)}</td>
+                <td className="px-3 py-2 text-right text-sm text-brand-400 font-semibold flex items-center justify-end gap-1">
+                  <FaCoins className="w-3 h-3" /> {d.totalCoinsOffer.toLocaleString()}
+                </td>
+                <td className="px-3 py-2 text-right text-xs text-slate-400">${d.totalValueARS.toLocaleString('es-AR')}</td>
+                <td className="px-3 py-2 text-center">{skinStatusBadge(d.status)}</td>
+                <td className="px-3 py-2 text-xs text-slate-500 truncate max-w-[200px]">
+                  {d.rejectionReason ?? (d.releasedAt ? `Liberado ${new Date(d.releasedAt).toLocaleDateString('es-AR')}` : '—')}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
+
+function KpiCard({ label, value, subtitle, icon, className = '' }: { label: string; value: string; subtitle?: string; icon?: React.ReactNode; className?: string }) {
+  return (
+    <div className="card p-3 text-center">
+      <p className="text-[11px] text-slate-500 mb-1 uppercase tracking-wide font-medium">{label}</p>
+      <p className={`text-lg font-bold flex items-center justify-center gap-1 ${className || 'text-slate-200'}`}>
+        {icon} {value}
+      </p>
+      {subtitle && <p className="text-[10px] text-slate-500 mt-0.5">{subtitle}</p>}
+    </div>
+  )
+}
+
+// ─── Skin Inventory tab ───────────────────────────────────────────────────────
+
+interface InventoryRow {
+  id: string
+  marketHashName: string
+  costBasisCoins: number
+  costBasisARS: number
+  steamMarketUSDAtAcquisition: number
+  acquiredAt: string
+  liquidated: boolean
+  liquidationPlatform: string | null
+  liquidationUSD: number | null
+  liquidatedAt: string | null
+  acquiredFrom: { id: string; steamUsername: string; steamAvatar: string | null }
+  deposit: { id: string; exchangeRate: number } | null
+}
+
+interface InventoryResponse {
+  inventory: InventoryRow[]
+  kpis: {
+    total: number
+    liquidatedCount: number
+    pendingCount: number
+    costBasisARS: number
+    liquidatedUSD: number
+    unrealizedUSD: number
+  }
+}
+
+function SkinInventoryTab() {
+  const queryClient = useQueryClient()
+  const [liquidatingId, setLiquidatingId] = useState<string | null>(null)
+  const [liquidationPlatform, setLiquidationPlatform] = useState('Skinport')
+  const [liquidationUSD, setLiquidationUSD] = useState('')
+
+  const { data } = useQuery<InventoryResponse>({
+    queryKey: ['admin-skin-inventory'],
+    queryFn: () => api.get('/skin-deposits/admin/inventory').then(r => r.data),
+    staleTime: 30_000,
+  })
+
+  const liquidateMutation = useMutation({
+    mutationFn: ({ id, platform, usd }: { id: string; platform: string; usd: number }) =>
+      api.patch(`/skin-deposits/admin/inventory/${id}`, { liquidationPlatform: platform, liquidationUSD: usd }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-skin-inventory'] })
+      queryClient.invalidateQueries({ queryKey: ['admin-skin-history'] })
+      setLiquidatingId(null)
+      setLiquidationUSD('')
+    },
+  })
+
+  return (
+    <div className="space-y-4">
+      {data && (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <KpiCard label="Items en stock" value={data.kpis.pendingCount.toString()} />
+          <KpiCard label="Items liquidados" value={data.kpis.liquidatedCount.toString()} />
+          <KpiCard label="Cost basis ARS" value={`$${data.kpis.costBasisARS.toLocaleString('es-AR')}`} />
+          <KpiCard label="Liquidados USD" value={`$${data.kpis.liquidatedUSD.toFixed(2)}`} subtitle={`+ unrealized $${data.kpis.unrealizedUSD.toFixed(2)}`} />
+        </div>
+      )}
+
+      <div className="overflow-x-auto rounded-xl border border-slate-700/50">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="bg-slate-800/60 text-xs text-slate-400 uppercase tracking-wider">
+              <th className="px-3 py-2 text-left">Adquirido</th>
+              <th className="px-3 py-2 text-left">Item</th>
+              <th className="px-3 py-2 text-left">De</th>
+              <th className="px-3 py-2 text-right">Cost basis</th>
+              <th className="px-3 py-2 text-right">Steam $ adq.</th>
+              <th className="px-3 py-2 text-center">Status</th>
+              <th className="px-3 py-2 text-right">Liquidación</th>
+              <th className="px-3 py-2 text-center">Acción</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-700/40">
+            {(data?.inventory ?? []).length === 0 && <tr><td colSpan={8} className="px-3 py-8 text-center text-slate-500">Sin inventario</td></tr>}
+            {(data?.inventory ?? []).map(row => (
+              <tr key={row.id} className="hover:bg-slate-800/30">
+                <td className="px-3 py-2 text-xs text-slate-400 whitespace-nowrap">
+                  {new Date(row.acquiredAt).toLocaleDateString('es-AR')}
+                </td>
+                <td className="px-3 py-2 text-xs text-slate-200">{row.marketHashName}</td>
+                <td className="px-3 py-2 text-xs text-slate-400">{row.acquiredFrom.steamUsername}</td>
+                <td className="px-3 py-2 text-right text-xs text-slate-300">${row.costBasisARS.toLocaleString('es-AR')}</td>
+                <td className="px-3 py-2 text-right text-xs text-slate-300">${row.steamMarketUSDAtAcquisition.toFixed(2)}</td>
+                <td className="px-3 py-2 text-center">
+                  {row.liquidated ? (
+                    <span className="text-[10px] text-green-400 font-semibold uppercase">Liquidado</span>
+                  ) : (
+                    <span className="text-[10px] text-slate-400 font-semibold uppercase">En stock</span>
+                  )}
+                </td>
+                <td className="px-3 py-2 text-right text-xs">
+                  {row.liquidated ? (
+                    <span className="text-green-400">${row.liquidationUSD?.toFixed(2)} USD <span className="text-slate-500">({row.liquidationPlatform})</span></span>
+                  ) : <span className="text-slate-600">—</span>}
+                </td>
+                <td className="px-3 py-2 text-center">
+                  {!row.liquidated && (
+                    <button onClick={() => setLiquidatingId(row.id)} className="btn-ghost text-[11px]">
+                      Marcar liquidado
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Liquidate modal */}
+      {liquidatingId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)' }} onClick={() => setLiquidatingId(null)}>
+          <div className="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl max-w-md w-full p-5 space-y-3" onClick={e => e.stopPropagation()}>
+            <h3 className="font-bold text-slate-100">Marcar como liquidado</h3>
+            <div>
+              <label className="text-xs text-slate-400 mb-1 block">Plataforma</label>
+              <select value={liquidationPlatform} onChange={e => setLiquidationPlatform(e.target.value)} className="input text-sm">
+                <option>Skinport</option>
+                <option>Buff163</option>
+                <option>Steam Market</option>
+                <option>CSFloat</option>
+                <option>DMarket</option>
+                <option>Internal redepósito</option>
+              </select>
+            </div>
+            <div>
+              <label className="text-xs text-slate-400 mb-1 block">Precio recibido (USD, neto de fees)</label>
+              <input type="number" step="0.01" min="0" value={liquidationUSD} onChange={e => setLiquidationUSD(e.target.value)} className="input text-sm" />
+            </div>
+            <div className="flex gap-2">
+              <button
+                onClick={() => liquidateMutation.mutate({ id: liquidatingId, platform: liquidationPlatform, usd: parseFloat(liquidationUSD) || 0 })}
+                disabled={liquidateMutation.isPending || !liquidationUSD}
+                className="btn-primary text-sm flex-1"
+              >
+                {liquidateMutation.isPending ? 'Guardando...' : 'Confirmar'}
+              </button>
+              <button onClick={() => setLiquidatingId(null)} className="btn-secondary text-sm">Cancelar</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
