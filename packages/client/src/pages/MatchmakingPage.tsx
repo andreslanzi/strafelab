@@ -1037,7 +1037,7 @@ function LobbyCard({ lobby, onJoin, isJoining, disabled, onLeave, isLeaving, isM
   const pct = filledSlots / totalSlots
 
   return (
-    <div className={`card flex flex-col gap-3 transition-all duration-150 ${isFull ? 'opacity-50' : ''}`}>
+    <div className={`card flex flex-col gap-2 !p-3 transition-all duration-150 hover:border-slate-300 dark:hover:border-white/[0.12] hover:shadow-sm ${isFull ? 'opacity-50' : ''}`}>
       {/* Top row: title + badge */}
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
@@ -1070,10 +1070,10 @@ function LobbyCard({ lobby, onJoin, isJoining, disabled, onLeave, isLeaving, isM
       </div>
 
       {/* Progress bar */}
-      <div className="w-full bg-gray-200 dark:bg-slate-700 rounded-full h-1.5">
+      <div className="w-full bg-gray-100 dark:bg-slate-700/60 rounded-full h-[3px]">
         <div
-          className={`h-1.5 rounded-full transition-all duration-300 ${isFull ? 'bg-red-400' : pct > 0.7 ? 'bg-yellow-400' : 'bg-green-400'}`}
-          style={{ width: `${Math.max(pct * 100, 2)}%` }}
+          className={`h-[3px] rounded-full transition-all duration-300 ${isFull ? 'bg-red-400' : pct > 0.7 ? 'bg-yellow-400' : 'bg-brand-500'}`}
+          style={{ width: `${Math.max(pct * 100, 3)}%` }}
         />
       </div>
 
@@ -1162,17 +1162,21 @@ function LobbyCard({ lobby, onJoin, isJoining, disabled, onLeave, isLeaving, isM
         <button
           onClick={onLeave}
           disabled={isLeaving}
-          className="btn-secondary text-sm py-2 disabled:opacity-50 mt-auto text-red-600 dark:text-red-400 border-red-300 dark:border-red-700 hover:bg-red-50 dark:hover:bg-red-900/20"
+          className="text-xs font-semibold py-1.5 px-3 rounded-lg border border-red-300 dark:border-red-700/60 text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors duration-100 disabled:opacity-40 mt-auto"
         >
-          {isLeaving ? 'Saliendo...' : 'Salir del lobby'}
+          {isLeaving ? 'Saliendo…' : 'Salir del lobby'}
         </button>
       ) : (
         <button
           onClick={onJoin}
           disabled={isFull || disabled || isJoining}
-          className="btn-primary text-sm py-2 disabled:opacity-50 mt-auto"
+          className={`text-xs font-bold py-1.5 px-3 rounded-lg border transition-all duration-100 disabled:opacity-30 disabled:cursor-not-allowed mt-auto
+            ${isFull || disabled
+              ? 'border-slate-200 dark:border-white/[0.07] text-slate-400 dark:text-slate-600'
+              : 'border-brand-500/50 text-brand-400 hover:text-brand-300 hover:border-brand-400/70 hover:bg-brand-500/10 hover:shadow-[0_0_8px_rgba(6,182,212,0.15)] active:scale-[0.97]'
+            }`}
         >
-          {isJoining ? 'Uniéndote...' : isFull ? 'Lleno' : 'Unirse'}
+          {isJoining ? '…' : isFull ? 'Lleno' : 'Unirse'}
         </button>
       )}
     </div>
@@ -3007,139 +3011,132 @@ export function MatchmakingPage() {
           {quickPlayLobbies.length > 0 && (
             <div className="space-y-2">
               {/* Header */}
-              <div className="flex items-center justify-between px-1">
-                <div className="flex items-center gap-2">
-                  <span className="w-1.5 h-4 rounded-full bg-brand-500 inline-block" />
-                  <h2 className="font-black text-gray-900 dark:text-slate-100 text-xs uppercase tracking-[0.15em]">Quick Play</h2>
-                  <span className="text-[10px] text-slate-500 dark:text-slate-500 font-medium">— Entrá en segundos</span>
-                </div>
+              <div className="flex items-center gap-2 px-0.5">
+                <span className="w-[3px] h-3.5 rounded-full bg-brand-500 inline-block shrink-0" />
+                <h2 className="font-black text-gray-900 dark:text-slate-200 text-[11px] uppercase tracking-[0.18em]">Quick Play</h2>
+                <span className="text-[10px] text-slate-400 dark:text-slate-600">· Entrá en segundos</span>
               </div>
 
-              {/* Queue list — single container, divider between rows */}
-              <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900/60 divide-y divide-slate-100 dark:divide-slate-700/60">
-                {quickPlayLobbies.map((qp, idx) => {
+              {/* Queue list */}
+              <div className="overflow-hidden rounded-xl border border-slate-200/80 dark:border-white/[0.07] bg-white dark:bg-slate-900/70 divide-y divide-slate-100 dark:divide-white/[0.05]">
+                {quickPlayLobbies.map((qp) => {
                   const isInThis   = myLobby?.id === qp.id
                   const isFull     = qp.members.length >= qp.maxPlayers
                   const prize      = (qp.entryFee * qp.maxPlayers).toLocaleString()
                   const modeDesc   = qp.mode === 'SOLO_1V1'  ? '1v1 · Duelo directo' :
                                      qp.mode === 'DRAFT_5V5' ? '5v5 · Draft de capitanes' :
                                                                '5v5 · Equipos por ELO'
-                  const modeBadge  = qp.mode === 'SOLO_1V1'  ? { label: '1v1',   cls: 'bg-violet-500/10 text-violet-400 border-violet-500/25' } :
-                                     qp.mode === 'DRAFT_5V5' ? { label: 'DRAFT',  cls: 'bg-amber-500/10  text-amber-400  border-amber-500/25'  } :
-                                                               { label: 'MIX',    cls: 'bg-cyan-500/10   text-cyan-400   border-cyan-500/25'   }
+                  const modeBadge  = qp.mode === 'SOLO_1V1'  ? { label: '1v1',   cls: 'bg-violet-500/10 text-violet-400 border-violet-500/20' } :
+                                     qp.mode === 'DRAFT_5V5' ? { label: 'DRAFT',  cls: 'bg-amber-500/10  text-amber-400  border-amber-500/20'  } :
+                                                               { label: 'MIX',    cls: 'bg-cyan-500/10   text-cyan-400   border-cyan-500/20'   }
                   const hasPlayers = qp.members.length > 0
 
                   return (
                     <div
                       key={qp.id}
-                      className={`group relative flex items-center gap-4 px-4 py-3.5 transition-all duration-150
+                      className={`group relative flex items-center gap-3 px-4 py-2.5 transition-colors duration-100
                         ${isInThis
-                          ? 'bg-brand-500/5 dark:bg-brand-500/8'
-                          : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'}
+                          ? 'bg-brand-500/[0.06] dark:bg-brand-500/[0.07]'
+                          : 'hover:bg-slate-50/80 dark:hover:bg-white/[0.025]'}
                       `}
                     >
-                      {/* Hover left accent */}
-                      <div className={`absolute left-0 top-0 bottom-0 w-0.5 rounded-r-full transition-all duration-150
-                        ${isInThis ? 'bg-brand-500' : 'bg-transparent group-hover:bg-brand-500/50'}`}
+                      {/* Left accent */}
+                      <div className={`absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full transition-all duration-150
+                        ${isInThis ? 'bg-brand-500' : 'opacity-0 group-hover:opacity-100 bg-brand-500/40'}`}
                       />
 
                       {/* Mode icon */}
-                      <div className={`shrink-0 w-9 h-9 rounded-lg flex items-center justify-center border transition-colors duration-150
+                      <div className={`shrink-0 w-8 h-8 rounded-lg flex items-center justify-center border transition-all duration-150
                         ${isInThis
-                          ? 'bg-brand-500/20 border-brand-400/40'
-                          : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 group-hover:border-brand-500/40 group-hover:bg-brand-500/10'
+                          ? 'bg-brand-500/15 border-brand-400/30 shadow-[0_0_8px_rgba(6,182,212,0.15)]'
+                          : 'bg-slate-100 dark:bg-slate-800/80 border-slate-200 dark:border-white/[0.06] group-hover:border-brand-500/30 group-hover:bg-brand-500/8 group-hover:shadow-[0_0_8px_rgba(6,182,212,0.08)]'
                         }`}
                       >
-                        <span className="text-base leading-none">⚡</span>
+                        <span className="text-sm leading-none">⚡</span>
                       </div>
 
-                      {/* Name + mode badge + desc */}
+                      {/* Name + badge + desc */}
                       <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-bold text-gray-900 dark:text-slate-100 text-sm leading-tight">{qp.title}</span>
-                          <span className={`text-[9px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded border leading-none ${modeBadge.cls}`}>
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-semibold text-gray-900 dark:text-slate-100 text-[13px] leading-tight truncate">{qp.title}</span>
+                          <span className={`shrink-0 text-[8px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded border leading-none ${modeBadge.cls}`}>
                             {modeBadge.label}
                           </span>
                           {isFull && (
-                            <span className="text-[9px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded border leading-none bg-red-500/10 text-red-400 border-red-500/25">
+                            <span className="shrink-0 text-[8px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded border leading-none bg-red-500/10 text-red-400 border-red-500/20">
                               LLENO
                             </span>
                           )}
                         </div>
-                        <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5 leading-none">{modeDesc}</p>
+                        <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5 leading-none truncate">{modeDesc}</p>
                       </div>
 
                       {/* Active players */}
-                      <div className="shrink-0 flex items-center gap-2">
+                      <div className="shrink-0 flex items-center gap-1.5">
                         {hasPlayers && (
                           <div className="flex -space-x-1.5">
                             {qp.members.slice(0, 5).map(m => (
                               <div key={m.userId} title={m.user.steamUsername ?? undefined}>
                                 {m.user.steamAvatar
-                                  ? <img src={m.user.steamAvatar} className="w-6 h-6 rounded-full border-2 border-white dark:border-slate-900 object-cover" alt="" />
-                                  : <div className="w-6 h-6 rounded-full border-2 border-white dark:border-slate-900 bg-slate-600 flex items-center justify-center text-[9px] font-bold text-slate-300">
+                                  ? <img src={m.user.steamAvatar} className="w-5 h-5 rounded-full border-2 border-white dark:border-slate-900 object-cover" alt="" />
+                                  : <div className="w-5 h-5 rounded-full border-2 border-white dark:border-slate-900 bg-slate-600 flex items-center justify-center text-[8px] font-bold text-slate-300">
                                       {(m.user.steamUsername ?? '?').slice(0,1).toUpperCase()}
                                     </div>
                                 }
                               </div>
                             ))}
-                            {qp.members.length > 5 && (
-                              <div className="w-6 h-6 rounded-full border-2 border-white dark:border-slate-900 bg-slate-700 flex items-center justify-center text-[9px] font-bold text-slate-300">
-                                +{qp.members.length - 5}
-                              </div>
-                            )}
                           </div>
                         )}
-                        <div className={`flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-semibold tabular-nums transition-colors
+                        <span className={`flex items-center gap-1 px-1.5 py-0.5 rounded-full border text-[10px] font-semibold tabular-nums
                           ${hasPlayers
-                            ? 'bg-brand-500/10 border-brand-500/30 text-brand-400'
-                            : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-500'
+                            ? 'bg-brand-500/10 border-brand-500/25 text-brand-400'
+                            : 'bg-transparent border-slate-200 dark:border-white/[0.08] text-slate-400 dark:text-slate-600'
                           }`}
                         >
-                          {hasPlayers && <span className="w-1.5 h-1.5 rounded-full bg-brand-400 animate-pulse inline-block" />}
-                          {qp.members.length}<span className="opacity-50">/{qp.maxPlayers}</span>
-                        </div>
+                          {hasPlayers && <span className="w-1 h-1 rounded-full bg-brand-400 animate-pulse inline-block" />}
+                          <span>{qp.members.length}</span><span className="opacity-40">/{qp.maxPlayers}</span>
+                        </span>
                       </div>
 
                       {/* Fee + prize */}
-                      <div className="shrink-0 text-right hidden md:block w-28">
-                        <div className="flex items-center justify-end gap-1 text-[11px] text-slate-400">
-                          <FaCoins className="w-2.5 h-2.5 text-yellow-500 shrink-0" />
-                          <span>{qp.entryFee.toLocaleString()}</span>
-                          <span className="text-slate-600">entrada</span>
-                        </div>
-                        <p className="text-xs font-bold text-green-500 dark:text-green-400 leading-tight mt-0.5">
-                          {prize} <span className="font-normal text-slate-500 text-[10px]">coins</span>
-                        </p>
+                      <div className="shrink-0 hidden md:flex flex-col items-end gap-px w-24">
+                        <span className="text-[10px] text-slate-400 dark:text-slate-500 tabular-nums flex items-center gap-0.5">
+                          <FaCoins className="w-2 h-2 text-yellow-500 shrink-0" />
+                          {qp.entryFee.toLocaleString()}
+                          <span className="text-slate-500 dark:text-slate-600"> entrada</span>
+                        </span>
+                        <span className="text-[11px] font-bold text-green-500 dark:text-green-400 tabular-nums">
+                          {prize}<span className="text-[9px] font-normal text-slate-500 dark:text-slate-600"> coins</span>
+                        </span>
                       </div>
 
                       {/* CTA */}
                       <div className="shrink-0">
                         {isInThis ? (
                           <div className="flex items-center gap-2">
-                            <div className="flex items-center gap-1.5 text-xs text-brand-400 font-semibold">
-                              <span className="w-2 h-2 rounded-full bg-brand-400 animate-pulse" />
+                            <span className="hidden sm:flex items-center gap-1 text-[10px] text-brand-400 font-semibold">
+                              <span className="w-1.5 h-1.5 rounded-full bg-brand-400 animate-pulse" />
                               En cola
-                            </div>
+                            </span>
                             <button
                               onClick={() => leaveMutation.mutate(qp.id)}
                               disabled={leaveMutation.isPending}
-                              className="text-[11px] font-semibold text-red-400 hover:text-red-300 border border-red-500/30 hover:border-red-400/50 px-2.5 py-1 rounded-lg transition-colors disabled:opacity-40"
+                              className="text-[10px] font-semibold text-red-400/80 hover:text-red-300 border border-red-500/20 hover:border-red-400/40 px-2 py-1 rounded transition-colors duration-100 disabled:opacity-40"
                             >
-                              {leaveMutation.isPending ? '...' : 'Salir'}
+                              {leaveMutation.isPending ? '…' : 'Salir'}
                             </button>
                           </div>
                         ) : (
                           <button
                             onClick={() => handleJoinLobby(qp.id)}
                             disabled={cantJoin || isFull || joiningLobbyId === qp.id || (user.coins ?? 0) < qp.entryFee}
-                            className={`relative font-bold text-xs uppercase tracking-wider px-4 py-2 rounded-lg border transition-all duration-150 disabled:opacity-40 disabled:cursor-not-allowed
+                            className={`font-bold text-[11px] uppercase tracking-widest px-3.5 py-1.5 rounded-lg border transition-all duration-100 disabled:opacity-30 disabled:cursor-not-allowed
                               ${cantJoin || isFull
-                                ? 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-400'
-                                : 'bg-brand-500 border-brand-400 text-white hover:bg-brand-400 hover:shadow-[0_0_12px_rgba(6,182,212,0.35)] active:scale-95'
+                                ? 'border-slate-200 dark:border-white/[0.08] text-slate-400 dark:text-slate-600'
+                                : 'border-brand-500/50 text-brand-400 hover:text-brand-300 hover:border-brand-400/70 hover:bg-brand-500/10 hover:shadow-[0_0_10px_rgba(6,182,212,0.18)] active:scale-[0.96]'
                               }`}
                           >
-                            {joiningLobbyId === qp.id ? '...' : 'PLAY'}
+                            {joiningLobbyId === qp.id ? '…' : 'PLAY'}
                           </button>
                         )}
                       </div>
@@ -3152,12 +3149,12 @@ export function MatchmakingPage() {
 
           {/* Custom lobbies */}
           <div className="space-y-2">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between px-0.5">
               <div className="flex items-center gap-2">
-                <FaUserGroup className="w-3.5 h-3.5 text-gray-500 dark:text-slate-400" />
-                <h2 className="font-semibold text-gray-800 dark:text-slate-200 text-sm uppercase tracking-wider">Lobbies</h2>
+                <span className="w-[3px] h-3.5 rounded-full bg-slate-400 dark:bg-slate-600 inline-block shrink-0" />
+                <h2 className="font-black text-gray-900 dark:text-slate-200 text-[11px] uppercase tracking-[0.18em]">Lobbies</h2>
                 {customLobbies.length > 0 && (
-                  <span className="text-xs bg-gray-100 dark:bg-slate-800 text-gray-500 dark:text-slate-400 px-2 py-0.5 rounded-full">{customLobbies.length}</span>
+                  <span className="text-[10px] bg-transparent border border-slate-200 dark:border-white/[0.08] text-slate-400 dark:text-slate-600 px-1.5 py-0.5 rounded-full tabular-nums">{customLobbies.length}</span>
                 )}
               </div>
             </div>
