@@ -3003,99 +3003,149 @@ export function MatchmakingPage() {
             />
           )}
 
-          {/* Quick Play — one card per mode */}
+          {/* ── Quick Play ─────────────────────────────────────────────────── */}
           {quickPlayLobbies.length > 0 && (
             <div className="space-y-2">
-              <div className="flex items-center gap-2">
-                <MdOutlineSportsEsports className="w-4 h-4 text-brand-500" />
-                <h2 className="font-semibold text-gray-800 dark:text-slate-200 text-sm uppercase tracking-wider">Quick Play</h2>
+              {/* Header */}
+              <div className="flex items-center justify-between px-1">
+                <div className="flex items-center gap-2">
+                  <span className="w-1.5 h-4 rounded-full bg-brand-500 inline-block" />
+                  <h2 className="font-black text-gray-900 dark:text-slate-100 text-xs uppercase tracking-[0.15em]">Quick Play</h2>
+                  <span className="text-[10px] text-slate-500 dark:text-slate-500 font-medium">— Entrá en segundos</span>
+                </div>
               </div>
-              <div className="grid grid-cols-1 gap-3">
-                {quickPlayLobbies.map(qp => (
-                  <div key={qp.id} className="relative rounded-2xl border-2 border-brand-400/60 bg-gradient-to-br from-brand-50 to-white dark:from-brand-950/30 dark:to-slate-900 px-5 py-4 flex items-center gap-5">
 
-                    {/* Mode info */}
-                    <div className="shrink-0 w-44">
-                      <h3 className="font-bold text-gray-900 dark:text-slate-100 text-sm flex items-center gap-1.5">
-                        <span className="text-brand-500">⚡</span>
-                        {qp.title}
-                      </h3>
-                      <p className="text-[11px] text-gray-500 dark:text-slate-400 mt-0.5">
-                        {qp.mode === 'SOLO_1V1'  ? 'Duelo 1v1' :
-                         qp.mode === 'DRAFT_5V5' ? '5v5 · Draft de capitanes' :
-                                                   'MIX10 · 5v5 · Equipos por ELO'}
-                      </p>
-                    </div>
+              {/* Queue list — single container, divider between rows */}
+              <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900/60 divide-y divide-slate-100 dark:divide-slate-700/60">
+                {quickPlayLobbies.map((qp, idx) => {
+                  const isInThis   = myLobby?.id === qp.id
+                  const isFull     = qp.members.length >= qp.maxPlayers
+                  const prize      = (qp.entryFee * qp.maxPlayers).toLocaleString()
+                  const modeDesc   = qp.mode === 'SOLO_1V1'  ? '1v1 · Duelo directo' :
+                                     qp.mode === 'DRAFT_5V5' ? '5v5 · Draft de capitanes' :
+                                                               '5v5 · Equipos por ELO'
+                  const modeBadge  = qp.mode === 'SOLO_1V1'  ? { label: '1v1',   cls: 'bg-violet-500/10 text-violet-400 border-violet-500/25' } :
+                                     qp.mode === 'DRAFT_5V5' ? { label: 'DRAFT',  cls: 'bg-amber-500/10  text-amber-400  border-amber-500/25'  } :
+                                                               { label: 'MIX',    cls: 'bg-cyan-500/10   text-cyan-400   border-cyan-500/25'   }
+                  const hasPlayers = qp.members.length > 0
 
-                    {/* Progress bar + avatars */}
-                    <div className="flex-1 min-w-0 space-y-2">
-                      <div className="flex items-center gap-2">
-                        <div className="flex-1 bg-gray-200 dark:bg-slate-700 rounded-full h-1.5">
-                          <div
-                            className="bg-brand-500 h-1.5 rounded-full transition-all duration-500"
-                            style={{ width: `${Math.max((qp.members.length / qp.maxPlayers) * 100, 2)}%` }}
-                          />
-                        </div>
-                        <span className="text-xs tabular-nums text-gray-500 dark:text-slate-400 shrink-0">
-                          <span className="font-bold text-gray-900 dark:text-slate-100">{qp.members.length}</span>/{qp.maxPlayers}
-                        </span>
+                  return (
+                    <div
+                      key={qp.id}
+                      className={`group relative flex items-center gap-4 px-4 py-3.5 transition-all duration-150
+                        ${isInThis
+                          ? 'bg-brand-500/5 dark:bg-brand-500/8'
+                          : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'}
+                      `}
+                    >
+                      {/* Hover left accent */}
+                      <div className={`absolute left-0 top-0 bottom-0 w-0.5 rounded-r-full transition-all duration-150
+                        ${isInThis ? 'bg-brand-500' : 'bg-transparent group-hover:bg-brand-500/50'}`}
+                      />
+
+                      {/* Mode icon */}
+                      <div className={`shrink-0 w-9 h-9 rounded-lg flex items-center justify-center border transition-colors duration-150
+                        ${isInThis
+                          ? 'bg-brand-500/20 border-brand-400/40'
+                          : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 group-hover:border-brand-500/40 group-hover:bg-brand-500/10'
+                        }`}
+                      >
+                        <span className="text-base leading-none">⚡</span>
                       </div>
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        {qp.members.map(m => (
-                          <div key={m.userId} className="relative" title={m.user.steamUsername ?? undefined}>
-                            {m.user.steamAvatar
-                              ? <img src={m.user.steamAvatar} className="w-7 h-7 rounded-full border-2 border-white dark:border-slate-800" alt={m.user.steamUsername ?? ''} />
-                              : <div className="w-7 h-7 rounded-full bg-gray-200 dark:bg-slate-700 border-2 border-white dark:border-slate-800" />
-                            }
-                            {m.user.faceitLevel && (
-                              <div className="absolute -bottom-1 -right-1 pointer-events-none">
-                                <FaceitLevelBadge level={m.user.faceitLevel} size="xs" />
+
+                      {/* Name + mode badge + desc */}
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-bold text-gray-900 dark:text-slate-100 text-sm leading-tight">{qp.title}</span>
+                          <span className={`text-[9px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded border leading-none ${modeBadge.cls}`}>
+                            {modeBadge.label}
+                          </span>
+                          {isFull && (
+                            <span className="text-[9px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded border leading-none bg-red-500/10 text-red-400 border-red-500/25">
+                              LLENO
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5 leading-none">{modeDesc}</p>
+                      </div>
+
+                      {/* Active players */}
+                      <div className="shrink-0 flex items-center gap-2">
+                        {hasPlayers && (
+                          <div className="flex -space-x-1.5">
+                            {qp.members.slice(0, 5).map(m => (
+                              <div key={m.userId} title={m.user.steamUsername ?? undefined}>
+                                {m.user.steamAvatar
+                                  ? <img src={m.user.steamAvatar} className="w-6 h-6 rounded-full border-2 border-white dark:border-slate-900 object-cover" alt="" />
+                                  : <div className="w-6 h-6 rounded-full border-2 border-white dark:border-slate-900 bg-slate-600 flex items-center justify-center text-[9px] font-bold text-slate-300">
+                                      {(m.user.steamUsername ?? '?').slice(0,1).toUpperCase()}
+                                    </div>
+                                }
+                              </div>
+                            ))}
+                            {qp.members.length > 5 && (
+                              <div className="w-6 h-6 rounded-full border-2 border-white dark:border-slate-900 bg-slate-700 flex items-center justify-center text-[9px] font-bold text-slate-300">
+                                +{qp.members.length - 5}
                               </div>
                             )}
                           </div>
-                        ))}
-                        {Array.from({ length: qp.maxPlayers - qp.members.length }).map((_, i) => (
-                          <div key={`qs-${i}`} className="w-7 h-7 rounded-full border-2 border-dashed border-gray-300 dark:border-slate-600 flex items-center justify-center">
-                            <FaUserGroup className="w-2.5 h-2.5 text-gray-300 dark:text-slate-600" />
+                        )}
+                        <div className={`flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-semibold tabular-nums transition-colors
+                          ${hasPlayers
+                            ? 'bg-brand-500/10 border-brand-500/30 text-brand-400'
+                            : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-500'
+                          }`}
+                        >
+                          {hasPlayers && <span className="w-1.5 h-1.5 rounded-full bg-brand-400 animate-pulse inline-block" />}
+                          {qp.members.length}<span className="opacity-50">/{qp.maxPlayers}</span>
+                        </div>
+                      </div>
+
+                      {/* Fee + prize */}
+                      <div className="shrink-0 text-right hidden md:block w-28">
+                        <div className="flex items-center justify-end gap-1 text-[11px] text-slate-400">
+                          <FaCoins className="w-2.5 h-2.5 text-yellow-500 shrink-0" />
+                          <span>{qp.entryFee.toLocaleString()}</span>
+                          <span className="text-slate-600">entrada</span>
+                        </div>
+                        <p className="text-xs font-bold text-green-500 dark:text-green-400 leading-tight mt-0.5">
+                          {prize} <span className="font-normal text-slate-500 text-[10px]">coins</span>
+                        </p>
+                      </div>
+
+                      {/* CTA */}
+                      <div className="shrink-0">
+                        {isInThis ? (
+                          <div className="flex items-center gap-2">
+                            <div className="flex items-center gap-1.5 text-xs text-brand-400 font-semibold">
+                              <span className="w-2 h-2 rounded-full bg-brand-400 animate-pulse" />
+                              En cola
+                            </div>
+                            <button
+                              onClick={() => leaveMutation.mutate(qp.id)}
+                              disabled={leaveMutation.isPending}
+                              className="text-[11px] font-semibold text-red-400 hover:text-red-300 border border-red-500/30 hover:border-red-400/50 px-2.5 py-1 rounded-lg transition-colors disabled:opacity-40"
+                            >
+                              {leaveMutation.isPending ? '...' : 'Salir'}
+                            </button>
                           </div>
-                        ))}
+                        ) : (
+                          <button
+                            onClick={() => handleJoinLobby(qp.id)}
+                            disabled={cantJoin || isFull || joiningLobbyId === qp.id || (user.coins ?? 0) < qp.entryFee}
+                            className={`relative font-bold text-xs uppercase tracking-wider px-4 py-2 rounded-lg border transition-all duration-150 disabled:opacity-40 disabled:cursor-not-allowed
+                              ${cantJoin || isFull
+                                ? 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-400'
+                                : 'bg-brand-500 border-brand-400 text-white hover:bg-brand-400 hover:shadow-[0_0_12px_rgba(6,182,212,0.35)] active:scale-95'
+                              }`}
+                          >
+                            {joiningLobbyId === qp.id ? '...' : 'PLAY'}
+                          </button>
+                        )}
                       </div>
                     </div>
-
-                    {/* Fee + prize */}
-                    <div className="shrink-0 text-right hidden sm:block">
-                      <p className="text-xs text-gray-500 dark:text-slate-400 flex items-center justify-end gap-1">
-                        <FaCoins className="w-3 h-3 text-yellow-500" />
-                        {qp.entryFee.toLocaleString()} entrada
-                      </p>
-                      <p className="text-sm font-bold text-green-600 dark:text-green-400 mt-0.5">
-                        {(qp.entryFee * qp.maxPlayers).toLocaleString()} coins
-                      </p>
-                      <p className="text-[10px] text-gray-400 dark:text-slate-500">premio total</p>
-                    </div>
-
-                    {/* CTA */}
-                    <div className="shrink-0">
-                      {myLobby?.id === qp.id ? (
-                        <button
-                          onClick={() => leaveMutation.mutate(qp.id)}
-                          disabled={leaveMutation.isPending}
-                          className="btn-secondary text-sm px-5 disabled:opacity-50 text-red-600 dark:text-red-400 border-red-300 dark:border-red-700 hover:bg-red-50 dark:hover:bg-red-900/20 whitespace-nowrap"
-                        >
-                          {leaveMutation.isPending ? 'Saliendo...' : 'Salir'}
-                        </button>
-                      ) : (
-                        <button
-                          onClick={() => handleJoinLobby(qp.id)}
-                          disabled={cantJoin || joiningLobbyId === qp.id || (user.coins ?? 0) < qp.entryFee}
-                          className="btn-primary text-sm px-6 disabled:opacity-50 whitespace-nowrap"
-                        >
-                          {joiningLobbyId === qp.id ? 'Uniéndote...' : 'Entrar →'}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ))}
+                  )
+                })}
               </div>
             </div>
           )}
