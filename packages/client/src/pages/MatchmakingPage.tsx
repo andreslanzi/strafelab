@@ -3010,73 +3010,85 @@ export function MatchmakingPage() {
                 <MdOutlineSportsEsports className="w-4 h-4 text-brand-500" />
                 <h2 className="font-semibold text-gray-800 dark:text-slate-200 text-sm uppercase tracking-wider">Quick Play</h2>
               </div>
-              <div className={`grid gap-3 ${quickPlayLobbies.length >= 3 ? 'grid-cols-1 sm:grid-cols-3' : quickPlayLobbies.length === 2 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'}`}>
+              <div className="grid grid-cols-1 gap-3">
                 {quickPlayLobbies.map(qp => (
-                  <div key={qp.id} className="relative rounded-2xl border-2 border-brand-400/60 bg-gradient-to-br from-brand-50 to-white dark:from-brand-950/30 dark:to-slate-900 p-4 space-y-3">
-                    <div className="flex items-center justify-between gap-3">
-                      <div>
-                        <h3 className="font-bold text-gray-900 dark:text-slate-100 text-base">{qp.title}</h3>
-                        <p className="text-xs text-gray-500 dark:text-slate-400">
-                          {qp.mode === 'SOLO_1V1'  ? 'Duelo 1v1' :
-                           qp.mode === 'DRAFT_5V5' ? '5v5 · Draft de capitanes' :
-                                                     'MIX10 · 5v5 · Equipos por ELO'}
-                        </p>
-                      </div>
-                      <div className="text-right">
-                        <p className="text-2xl font-black tabular-nums text-gray-900 dark:text-slate-100">
-                          {qp.members.length}
-                          <span className="text-base font-normal text-gray-400 dark:text-slate-500">/{qp.maxPlayers}</span>
-                        </p>
-                        <p className="text-xs text-gray-400 dark:text-slate-500">jugadores</p>
-                      </div>
+                  <div key={qp.id} className="relative rounded-2xl border-2 border-brand-400/60 bg-gradient-to-br from-brand-50 to-white dark:from-brand-950/30 dark:to-slate-900 px-5 py-4 flex items-center gap-5">
+
+                    {/* Mode info */}
+                    <div className="shrink-0 w-44">
+                      <h3 className="font-bold text-gray-900 dark:text-slate-100 text-sm flex items-center gap-1.5">
+                        <span className="text-brand-500">⚡</span>
+                        {qp.title}
+                      </h3>
+                      <p className="text-[11px] text-gray-500 dark:text-slate-400 mt-0.5">
+                        {qp.mode === 'SOLO_1V1'  ? 'Duelo 1v1' :
+                         qp.mode === 'DRAFT_5V5' ? '5v5 · Draft de capitanes' :
+                                                   'MIX10 · 5v5 · Equipos por ELO'}
+                      </p>
                     </div>
 
-                    <div className="w-full bg-gray-200 dark:bg-slate-700 rounded-full h-2">
-                      <div
-                        className="bg-brand-500 h-2 rounded-full transition-all duration-500"
-                        style={{ width: `${Math.max((qp.members.length / qp.maxPlayers) * 100, 2)}%` }}
-                      />
-                    </div>
-
-                    <div className="flex items-center gap-2 flex-wrap">
-                      {qp.members.map(m => (
-                        <div key={m.userId} className="relative" title={m.user.steamUsername ?? undefined}>
-                          {m.user.steamAvatar
-                            ? <img src={m.user.steamAvatar} className="w-8 h-8 rounded-full border-2 border-white dark:border-slate-800" alt={m.user.steamUsername ?? ''} />
-                            : <div className="w-8 h-8 rounded-full bg-gray-200 dark:bg-slate-700 border-2 border-white dark:border-slate-800" />
-                          }
-                          {m.user.faceitLevel && (
-                            <div className="absolute -bottom-1.5 -right-1.5 pointer-events-none">
-                              <FaceitLevelBadge level={m.user.faceitLevel} size="xs" />
-                            </div>
-                          )}
+                    {/* Progress bar + avatars */}
+                    <div className="flex-1 min-w-0 space-y-2">
+                      <div className="flex items-center gap-2">
+                        <div className="flex-1 bg-gray-200 dark:bg-slate-700 rounded-full h-1.5">
+                          <div
+                            className="bg-brand-500 h-1.5 rounded-full transition-all duration-500"
+                            style={{ width: `${Math.max((qp.members.length / qp.maxPlayers) * 100, 2)}%` }}
+                          />
                         </div>
-                      ))}
-                      {Array.from({ length: qp.maxPlayers - qp.members.length }).map((_, i) => (
-                        <div key={`qs-${i}`} className="w-8 h-8 rounded-full border-2 border-dashed border-gray-300 dark:border-slate-600 flex items-center justify-center">
-                          <FaUserGroup className="w-3 h-3 text-gray-300 dark:text-slate-600" />
-                        </div>
-                      ))}
+                        <span className="text-xs tabular-nums text-gray-500 dark:text-slate-400 shrink-0">
+                          <span className="font-bold text-gray-900 dark:text-slate-100">{qp.members.length}</span>/{qp.maxPlayers}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {qp.members.map(m => (
+                          <div key={m.userId} className="relative" title={m.user.steamUsername ?? undefined}>
+                            {m.user.steamAvatar
+                              ? <img src={m.user.steamAvatar} className="w-7 h-7 rounded-full border-2 border-white dark:border-slate-800" alt={m.user.steamUsername ?? ''} />
+                              : <div className="w-7 h-7 rounded-full bg-gray-200 dark:bg-slate-700 border-2 border-white dark:border-slate-800" />
+                            }
+                            {m.user.faceitLevel && (
+                              <div className="absolute -bottom-1 -right-1 pointer-events-none">
+                                <FaceitLevelBadge level={m.user.faceitLevel} size="xs" />
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                        {Array.from({ length: qp.maxPlayers - qp.members.length }).map((_, i) => (
+                          <div key={`qs-${i}`} className="w-7 h-7 rounded-full border-2 border-dashed border-gray-300 dark:border-slate-600 flex items-center justify-center">
+                            <FaUserGroup className="w-2.5 h-2.5 text-gray-300 dark:text-slate-600" />
+                          </div>
+                        ))}
+                      </div>
                     </div>
 
-                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                      <span className="text-xs text-gray-500 dark:text-slate-400 flex items-center gap-1 flex-wrap">
-                        <FaCoins className="w-3 h-3 text-yellow-500" /> {qp.entryFee.toLocaleString()} entrada · el {qp.mode === 'SOLO_1V1' ? 'ganador' : 'equipo ganador'} se lleva{' '}
-                        <span className="text-green-600 dark:text-green-400 font-semibold">{(qp.entryFee * qp.maxPlayers).toLocaleString()} coins</span>
-                      </span>
+                    {/* Fee + prize */}
+                    <div className="shrink-0 text-right hidden sm:block">
+                      <p className="text-xs text-gray-500 dark:text-slate-400 flex items-center justify-end gap-1">
+                        <FaCoins className="w-3 h-3 text-yellow-500" />
+                        {qp.entryFee.toLocaleString()} entrada
+                      </p>
+                      <p className="text-sm font-bold text-green-600 dark:text-green-400 mt-0.5">
+                        {(qp.entryFee * qp.maxPlayers).toLocaleString()} coins
+                      </p>
+                      <p className="text-[10px] text-gray-400 dark:text-slate-500">premio total</p>
+                    </div>
+
+                    {/* CTA */}
+                    <div className="shrink-0">
                       {myLobby?.id === qp.id ? (
                         <button
                           onClick={() => leaveMutation.mutate(qp.id)}
                           disabled={leaveMutation.isPending}
-                          className="btn-secondary text-sm px-6 disabled:opacity-50 w-full sm:w-auto text-red-600 dark:text-red-400 border-red-300 dark:border-red-700 hover:bg-red-50 dark:hover:bg-red-900/20"
+                          className="btn-secondary text-sm px-5 disabled:opacity-50 text-red-600 dark:text-red-400 border-red-300 dark:border-red-700 hover:bg-red-50 dark:hover:bg-red-900/20 whitespace-nowrap"
                         >
-                          {leaveMutation.isPending ? 'Saliendo...' : 'Salir del lobby'}
+                          {leaveMutation.isPending ? 'Saliendo...' : 'Salir'}
                         </button>
                       ) : (
                         <button
                           onClick={() => handleJoinLobby(qp.id)}
                           disabled={cantJoin || joiningLobbyId === qp.id || (user.coins ?? 0) < qp.entryFee}
-                          className="btn-primary text-sm px-6 disabled:opacity-50 w-full sm:w-auto"
+                          className="btn-primary text-sm px-6 disabled:opacity-50 whitespace-nowrap"
                         >
                           {joiningLobbyId === qp.id ? 'Uniéndote...' : 'Entrar →'}
                         </button>
