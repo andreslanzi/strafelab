@@ -310,42 +310,74 @@ export function BracketPage() {
   )
 }
 
+function PlayerChip({ user, size }: { user: any; size: 'lg' | 'sm' }) {
+  const avatarCls = size === 'lg'
+    ? 'w-8 h-8 rounded-full ring-2 ring-yellow-500/60'
+    : 'w-6 h-6 rounded-full ring-1 ring-slate-500/50'
+  const nameCls = size === 'lg'
+    ? 'text-sm font-semibold text-yellow-100'
+    : 'text-xs font-medium text-slate-300'
+  const chipCls = size === 'lg'
+    ? 'flex items-center gap-2 bg-yellow-500/10 border border-yellow-500/25 rounded-lg px-2.5 py-1.5 hover:bg-yellow-500/15 transition-colors'
+    : 'flex items-center gap-1.5 bg-slate-700/50 border border-slate-600/40 rounded-lg px-2 py-1 hover:bg-slate-700/80 transition-colors'
+  return (
+    <div className={chipCls}>
+      {user.steamAvatar
+        ? <img src={user.steamAvatar} className={avatarCls} alt="" />
+        : <div className={`${avatarCls} bg-slate-700 flex items-center justify-center text-[10px] font-bold text-slate-400`}>
+            {(user.steamUsername ?? '?').slice(0, 1).toUpperCase()}
+          </div>
+      }
+      <span className={nameCls}>{user.steamUsername}</span>
+    </div>
+  )
+}
+
 function TrophyBanner({ tournament }: { tournament: any }) {
   return (
-    <div className="rounded-xl border border-yellow-600/30 bg-gradient-to-br from-yellow-900/20 to-transparent overflow-hidden p-5 flex items-center gap-6">
-      {tournament.trophyImageUrl && (
-        <img
-          src={tournament.trophyImageUrl}
-          alt="Trofeo"
-          className="w-24 h-24 object-contain shrink-0 drop-shadow-xl"
-        />
-      )}
-      <div className="flex-1 min-w-0">
-        <p className="text-xs font-semibold uppercase tracking-widest text-yellow-500/80 mb-2">Campeón</p>
-        <div className="flex flex-wrap gap-2 mb-3">
-          {tournament.winners.map((w: any) => (
-            <div key={w.steamUsername} className="flex items-center gap-2">
-              {w.steamAvatar && (
-                <img src={w.steamAvatar} className="w-7 h-7 rounded-full ring-2 ring-yellow-500/40" alt="" />
-              )}
-              <span className="font-semibold text-yellow-300">{w.steamUsername}</span>
+    <div className="space-y-2.5">
+      {/* ── Champion ──────────────────────────────────────────── */}
+      <div className="relative overflow-hidden rounded-xl border border-yellow-500/40 bg-gradient-to-br from-yellow-950/70 via-yellow-900/20 to-transparent p-4">
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(234,179,8,0.07),transparent_65%)] pointer-events-none" />
+        <div className="relative flex items-center gap-4">
+          {tournament.trophyImageUrl && (
+            <img
+              src={tournament.trophyImageUrl}
+              alt="Trofeo"
+              className="w-16 h-16 object-contain shrink-0 drop-shadow-[0_0_16px_rgba(234,179,8,0.45)]"
+            />
+          )}
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-1.5 mb-2.5">
+              <span className="text-base leading-none">🏆</span>
+              <span className="text-[10px] font-black uppercase tracking-[0.18em] text-yellow-500">Campeón</span>
             </div>
-          ))}
-        </div>
-        {tournament.runnerUp?.length > 0 && (
-          <div className="flex items-center flex-wrap gap-2">
-            <span className="text-[10px] text-slate-500 uppercase tracking-wider">Subcampeón</span>
-            {tournament.runnerUp.map((u: any) => (
-              <div key={u.steamUsername} className="flex items-center gap-1.5">
-                {u.steamAvatar && (
-                  <img src={u.steamAvatar} className="w-5 h-5 rounded-full opacity-60" alt="" />
-                )}
-                <span className="text-sm text-slate-400">{u.steamUsername}</span>
-              </div>
-            ))}
+            <div className="flex flex-wrap gap-2">
+              {tournament.winners.map((w: any) => (
+                <PlayerChip key={w.steamUsername} user={w} size="lg" />
+              ))}
+            </div>
           </div>
-        )}
+        </div>
       </div>
+
+      {/* ── Runner-up ──────────────────────────────────────────── */}
+      {tournament.runnerUp?.length > 0 && (
+        <div className="relative overflow-hidden rounded-xl border border-slate-600/50 bg-gradient-to-br from-slate-800/50 to-transparent p-4">
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(148,163,184,0.05),transparent_65%)] pointer-events-none" />
+          <div className="relative">
+            <div className="flex items-center gap-1.5 mb-2.5">
+              <span className="text-sm leading-none">🥈</span>
+              <span className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">Subcampeón</span>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {tournament.runnerUp.map((u: any) => (
+                <PlayerChip key={u.steamUsername} user={u} size="sm" />
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

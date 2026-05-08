@@ -601,40 +601,63 @@ export function TournamentDetailPage() {
             </div>
           )}
 
-          {/* Champion banner */}
+          {/* Champion + Runner-up banners */}
           {tournament.status === 'COMPLETED' && tournament.winners?.length > 0 && (
-            <div className="card overflow-hidden border-yellow-600/30 bg-gradient-to-br from-yellow-900/20 to-transparent">
-              <div className="flex items-center gap-5">
-                {tournament.trophyImageUrl && (
-                  <img src={tournament.trophyImageUrl} alt="Trofeo" className="w-24 h-24 object-contain shrink-0 drop-shadow-xl" />
-                )}
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs font-semibold uppercase tracking-widest text-yellow-500/80 mb-1">Campeón</p>
-                  <div className="flex flex-wrap gap-2">
-                    {tournament.winners.map((w: any) => (
-                      <UserPopover key={w.steamUsername} steamId={w.steamId} steamUsername={w.steamUsername} steamAvatar={w.steamAvatar}>
-                        <div className="flex items-center gap-1.5 hover:opacity-80 transition-opacity">
-                          {w.steamAvatar && <img src={w.steamAvatar} className="w-6 h-6 rounded-full ring-1 ring-yellow-600/40" alt="" />}
-                          <span className="text-sm font-semibold text-yellow-300">{w.steamUsername}</span>
-                        </div>
-                      </UserPopover>
-                    ))}
-                  </div>
-                  {tournament.runnerUp?.length > 0 && (
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      <span className="text-[10px] text-slate-500 uppercase tracking-wider self-center">Subcampeón</span>
-                      {tournament.runnerUp.map((u: any) => (
-                        <UserPopover key={u.steamUsername} steamId={u.steamId} steamUsername={u.steamUsername} steamAvatar={u.steamAvatar}>
-                          <div className="flex items-center gap-1 hover:opacity-80 transition-opacity">
-                            {u.steamAvatar && <img src={u.steamAvatar} className="w-4 h-4 rounded-full opacity-70" alt="" />}
-                            <span className="text-xs text-slate-400">{u.steamUsername}</span>
+            <div className="space-y-2.5">
+              {/* ── Champion ── */}
+              <div className="relative overflow-hidden rounded-xl border border-yellow-500/40 bg-gradient-to-br from-yellow-950/70 via-yellow-900/20 to-transparent p-4">
+                <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(234,179,8,0.07),transparent_65%)] pointer-events-none" />
+                <div className="relative flex items-center gap-4">
+                  {tournament.trophyImageUrl && (
+                    <img src={tournament.trophyImageUrl} alt="Trofeo" className="w-16 h-16 object-contain shrink-0 drop-shadow-[0_0_16px_rgba(234,179,8,0.45)]" />
+                  )}
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-1.5 mb-2.5">
+                      <span className="text-base leading-none">🏆</span>
+                      <span className="text-[10px] font-black uppercase tracking-[0.18em] text-yellow-500">Campeón</span>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {tournament.winners.map((w: any) => (
+                        <UserPopover key={w.steamUsername} steamId={w.steamId} steamUsername={w.steamUsername} steamAvatar={w.steamAvatar}>
+                          <div className="flex items-center gap-2 bg-yellow-500/10 border border-yellow-500/25 rounded-lg px-2.5 py-1.5 hover:bg-yellow-500/20 transition-colors cursor-pointer">
+                            {w.steamAvatar
+                              ? <img src={w.steamAvatar} className="w-8 h-8 rounded-full ring-2 ring-yellow-500/60" alt="" />
+                              : <div className="w-8 h-8 rounded-full bg-yellow-900/50 border border-yellow-500/30 flex items-center justify-center text-[11px] font-bold text-yellow-400">{(w.steamUsername ?? '?').slice(0,1).toUpperCase()}</div>
+                            }
+                            <span className="text-sm font-semibold text-yellow-100">{w.steamUsername}</span>
                           </div>
                         </UserPopover>
                       ))}
                     </div>
-                  )}
+                  </div>
                 </div>
               </div>
+
+              {/* ── Runner-up ── */}
+              {tournament.runnerUp?.length > 0 && (
+                <div className="relative overflow-hidden rounded-xl border border-slate-600/50 bg-gradient-to-br from-slate-800/50 to-transparent p-4">
+                  <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(148,163,184,0.05),transparent_65%)] pointer-events-none" />
+                  <div className="relative">
+                    <div className="flex items-center gap-1.5 mb-2.5">
+                      <span className="text-sm leading-none">🥈</span>
+                      <span className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">Subcampeón</span>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {tournament.runnerUp.map((u: any) => (
+                        <UserPopover key={u.steamUsername} steamId={u.steamId} steamUsername={u.steamUsername} steamAvatar={u.steamAvatar}>
+                          <div className="flex items-center gap-1.5 bg-slate-700/50 border border-slate-600/40 rounded-lg px-2 py-1 hover:bg-slate-700/80 transition-colors cursor-pointer">
+                            {u.steamAvatar
+                              ? <img src={u.steamAvatar} className="w-6 h-6 rounded-full ring-1 ring-slate-500/50" alt="" />
+                              : <div className="w-6 h-6 rounded-full bg-slate-700 border border-slate-600/40 flex items-center justify-center text-[10px] font-bold text-slate-400">{(u.steamUsername ?? '?').slice(0,1).toUpperCase()}</div>
+                            }
+                            <span className="text-xs font-medium text-slate-300">{u.steamUsername}</span>
+                          </div>
+                        </UserPopover>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
