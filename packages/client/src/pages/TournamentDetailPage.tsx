@@ -462,30 +462,62 @@ export function TournamentDetailPage() {
             </div>
           </div>
 
-          {/* Prize pool breakdown */}
+          {/* Prize placements — public */}
           {tournament.entryFee > 0 && (
-            <div className="rounded-xl border border-slate-700/50 bg-slate-800/30 overflow-hidden">
-              <div className="px-4 py-3 border-b border-slate-700/40 flex items-center justify-between">
-                <span className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">Distribución del Prize Pool</span>
-                <p className="text-xs text-slate-500">El pool crece con cada inscripto</p>
+            <div className="rounded-xl border border-slate-700/40 bg-slate-800/20 overflow-hidden">
+              <div className="px-4 py-2.5 border-b border-slate-700/30 flex items-center justify-between">
+                <span className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">Premios por puesto</span>
+                <span className="text-[10px] text-slate-600">El pool crece con cada inscripto</span>
               </div>
-              <div className="grid grid-cols-3 divide-x divide-slate-700/40">
-                {[
-                  { label: 'Campeón', emoji: '🏆', pct: tournament.championPct, color: 'text-yellow-300', bg: 'bg-yellow-500/5' },
-                  { label: 'Subcampeón', emoji: '🥈', pct: tournament.runnerUpPct, color: 'text-slate-300', bg: '' },
-                  { label: 'Organizador', emoji: '🎯', pct: tournament.creatorPct, color: 'text-brand-400', bg: '' },
-                ].map(row => (
-                  <div key={row.label} className={`px-3 py-3 text-center ${row.bg}`}>
-                    <p className="text-base mb-0.5">{row.emoji}</p>
-                    <p className={`text-xl font-black tabular-nums ${row.color}`}>{row.pct}%</p>
-                    <p className="text-[10px] text-slate-500 mt-0.5">{row.label}</p>
-                    <p className="text-xs font-semibold text-slate-400 mt-1 tabular-nums">
-                      ~{Math.floor(tournament.prizePool * row.pct / 100).toLocaleString()}
+              <div className="grid grid-cols-2 divide-x divide-slate-700/30">
+                <div className="px-4 py-3 flex items-center gap-3 bg-yellow-500/[0.04]">
+                  <span className="text-2xl leading-none">🥇</span>
+                  <div>
+                    <p className="text-[10px] uppercase tracking-wider text-yellow-600/80 font-bold mb-0.5">Campeón</p>
+                    <p className="text-lg font-black text-yellow-300 tabular-nums leading-none">
+                      {Math.floor(tournament.prizePool * tournament.championPct / 100).toLocaleString()}
                     </p>
+                    <p className="text-[10px] text-yellow-600/60 mt-0.5 flex items-center gap-0.5">
+                      coins <FaCoins className="w-2.5 h-2.5" />
+                    </p>
+                  </div>
+                </div>
+                <div className="px-4 py-3 flex items-center gap-3">
+                  <span className="text-2xl leading-none">🥈</span>
+                  <div>
+                    <p className="text-[10px] uppercase tracking-wider text-slate-500 font-bold mb-0.5">Subcampeón</p>
+                    <p className="text-lg font-black text-slate-300 tabular-nums leading-none">
+                      {Math.floor(tournament.prizePool * tournament.runnerUpPct / 100).toLocaleString()}
+                    </p>
+                    <p className="text-[10px] text-slate-600 mt-0.5 flex items-center gap-0.5">
+                      coins <FaCoins className="w-2.5 h-2.5" />
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Prize split — admin/organizer only */}
+          {tournament.entryFee > 0 && canManage && (
+            <div className="rounded-lg border border-slate-700/30 bg-slate-800/10 overflow-hidden opacity-60 hover:opacity-90 transition-opacity">
+              <div className="px-3 py-2 border-b border-slate-700/20 flex items-center gap-2">
+                <span className="text-[9px] font-black uppercase tracking-[0.18em] text-slate-500">Distribución interna</span>
+                <span className="text-[9px] bg-slate-700/40 text-slate-500 px-1.5 py-0.5 rounded font-semibold">ADMIN</span>
+              </div>
+              <div className="grid grid-cols-4 divide-x divide-slate-700/20">
+                {[
+                  { label: 'Campeón',    pct: tournament.championPct,  color: 'text-yellow-400/70' },
+                  { label: 'Subcampeón', pct: tournament.runnerUpPct,   color: 'text-slate-400' },
+                  { label: 'Organizador',pct: tournament.creatorPct,    color: 'text-brand-400/70' },
+                  { label: 'Plataforma', pct: 100 - tournament.championPct - tournament.runnerUpPct - tournament.creatorPct, color: 'text-slate-500' },
+                ].map(row => (
+                  <div key={row.label} className="px-2 py-2 text-center">
+                    <p className={`text-base font-black tabular-nums ${row.color}`}>{row.pct}%</p>
+                    <p className="text-[9px] text-slate-600 mt-0.5 leading-tight">{row.label}</p>
                   </div>
                 ))}
               </div>
-              <p className="text-[10px] text-slate-600 text-center py-2 border-t border-slate-700/30">La plataforma retiene el 10% restante.</p>
             </div>
           )}
 
