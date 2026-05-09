@@ -33,22 +33,22 @@ function fakeAvatar(index: number): string {
 // Logos: drop PNG/JPG files into packages/client/public/images/teams/
 // and set avatar to the matching URL, e.g. '/images/teams/navi.png'
 const TEAM_ORGS: { name: string; avatar: string | null }[] = [
-  { name: 'Natus Vincere',     avatar: '/images/teams/navi.png' },
-  { name: 'FaZe Clan',         avatar: '/images/teams/faze.png' },
-  { name: 'G2 Esports',        avatar: '/images/teams/g2.png' },
-  { name: 'Team Vitality',     avatar: '/images/teams/vitality.png' },
-  { name: 'Cloud9',            avatar: '/images/teams/cloud9.png' },
-  { name: 'Astralis',          avatar: '/images/teams/astralis.png' },
-  { name: 'Ninjas in Pyjamas', avatar: '/images/teams/nip.png' },
-  { name: 'ENCE',              avatar: '/images/teams/ence.png' },
-  { name: 'Team Liquid',       avatar: '/images/teams/liquid.png' },
-  { name: 'Heroic',            avatar: '/images/teams/heroic.png' },
-  { name: 'BIG',               avatar: '/images/teams/big.png' },
-  { name: 'Team Spirit',       avatar: '/images/teams/spirit.png' },
-  { name: 'Complexity',        avatar: '/images/teams/complexity.png' },
-  { name: 'Eternal Fire',      avatar: '/images/teams/eternalfire.png' },
-  { name: 'Monte',             avatar: '/images/teams/monte.png' },
-  { name: 'Apeks',             avatar: '/images/teams/apeks.png' },
+  { name: 'Natus Vincere', avatar: '/images/teams/navi.png' },
+  { name: 'Team Vitality', avatar: '/images/teams/vitality.png' },
+  { name: 'Team Spirit',   avatar: '/images/teams/spirit.png' },
+  { name: 'FURIA',         avatar: '/images/teams/furia.png' },
+  { name: 'Falcons',       avatar: '/images/teams/falcons.png' },
+  { name: 'Aurora',        avatar: '/images/teams/aurora.png' },
+  { name: '9z',            avatar: '/images/teams/9z.png' },
+  { name: 'FaZe Clan',     avatar: null },
+  { name: 'G2 Esports',    avatar: null },
+  { name: 'Cloud9',        avatar: null },
+  { name: 'Astralis',      avatar: null },
+  { name: 'Team Liquid',   avatar: null },
+  { name: 'Heroic',        avatar: null },
+  { name: 'BIG',           avatar: null },
+  { name: 'ENCE',          avatar: null },
+  { name: 'Complexity',    avatar: null },
 ]
 
 // Nombres estilo CS2
