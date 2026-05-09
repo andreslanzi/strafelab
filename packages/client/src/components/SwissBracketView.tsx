@@ -191,11 +191,11 @@ function TeamMini({
   const initials = label.slice(0, 2).toUpperCase()
 
   const textCls = won  ? 'text-green-400 font-bold'
-    : lost ? 'text-slate-500'
+    : lost ? 'text-red-400/70'
     : 'text-slate-300 font-semibold'
 
   const avatarRing = won  ? 'ring-1 ring-green-500/60'
-    : lost ? 'ring-1 ring-slate-700 opacity-50'
+    : lost ? 'ring-1 ring-red-500/60 opacity-50'
     : 'ring-1 ring-slate-600/40'
 
   const content = (
@@ -279,7 +279,7 @@ function AvatarOnly({
   const initials = label.slice(0, 2).toUpperCase()
 
   const ringCls = won  ? 'ring-2 ring-green-500/70'
-    : lost ? 'ring-1 ring-slate-700 opacity-40'
+    : lost ? 'ring-1 ring-red-500/60 opacity-50'
     : 'ring-1 ring-slate-600/40'
 
   const inner = avatar
@@ -511,11 +511,11 @@ function TeamCard({
   const initials = label.slice(0, 2).toUpperCase()
 
   const textCls = won  ? 'text-green-400 font-bold'
-    : lost ? 'text-slate-500'
+    : lost ? 'text-red-400/70'
     : 'text-slate-200 font-semibold'
 
   const ringCls = won  ? 'ring-1 ring-green-500/50'
-    : lost ? 'opacity-50 ring-1 ring-slate-700'
+    : lost ? 'ring-1 ring-red-500/60 opacity-50'
     : 'ring-1 ring-slate-600/30'
 
   const inner = (
