@@ -18,6 +18,7 @@ interface InventoryItem {
   steamMarketVolume?: number | null
   coinsOffer?: number
   rejectReason?: string
+  fetchError?: boolean
 }
 
 interface InventoryResponse {
@@ -375,7 +376,9 @@ export function SkinDepositPage() {
                         <p className="text-[11px] text-slate-600">Steam: ${item.steamMarketUSD.toFixed(2)} USD</p>
                       )}
                       {item.rejectReason && (
-                        <p className="text-[10px] text-red-400/60 line-clamp-2">{item.rejectReason}</p>
+                        <p className={`text-[10px] line-clamp-2 ${item.fetchError ? 'text-amber-400/80' : 'text-red-400/60'}`}>
+                          {item.rejectReason}
+                        </p>
                       )}
                     </div>
                   </div>

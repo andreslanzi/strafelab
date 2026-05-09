@@ -18,10 +18,10 @@ interface PriceResult {
 
 const CACHE = new Map<string, PriceResult>()
 const CACHE_TTL_MS       = 30 * 60 * 1000  // 30 min for successful fetches
-const CACHE_FAIL_TTL_MS  =  3 * 60 * 1000  // 3 min for failed/rate-limited fetches
-const RATE_LIMIT_MS = 350 // slightly conservative — Steam allows ~20 req/min sustained
-const MAX_RETRIES = 2
-const RETRY_DELAY_MS = 2_000
+const CACHE_FAIL_TTL_MS  =      60 * 1000  // 1 min for failed/rate-limited fetches (so retry is fast)
+const RATE_LIMIT_MS = 500 // ~2 req/s — safer for burst inventory loads
+const MAX_RETRIES = 3
+const RETRY_DELAY_MS = 1_500
 
 let lastRequestAt = 0
 
@@ -72,8 +72,8 @@ async function fetchSteamMarketPrice(marketHashName: string, attempt = 0): Promi
     const status = err?.response?.status
     console.warn(`[SteamMarket] fetch failed for "${marketHashName}" (attempt ${attempt + 1}): HTTP ${status ?? err?.message}`)
 
-    // 429 = rate limited → retry after a longer pause
-    if (status === 429 && attempt < MAX_RETRIES) {
+    // 429 / 403 = rate limited → retry after a longer pause
+    if ((status === 429 || status === 403) && attempt < MAX_RETRIES) {
       await new Promise(r => setTimeout(r, RETRY_DELAY_MS * (attempt + 1)))
       return fetchSteamMarketPrice(marketHashName, attempt + 1)
     }

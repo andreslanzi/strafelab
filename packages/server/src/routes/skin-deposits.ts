@@ -73,6 +73,23 @@ skinDepositsRouter.post('/inventory', requireAuth, async (req: AuthRequest, res:
   const enriched = items.map(item => {
     const price = priceMap.get(item.marketHashName)
     const lowestUSD = price?.lowestUSD ?? null
+
+    // Transient price-fetch failure (rate-limit / network) — don't show as "Sin precio",
+    // show a retryable error so the user knows to reload, not that the item is worthless.
+    if (price?.failed) {
+      return {
+        assetId: item.assetId,
+        marketHashName: item.marketHashName,
+        iconUrl: item.iconUrl,
+        exterior: item.exterior,
+        type: item.type,
+        accept: false as const,
+        steamMarketUSD: null,
+        rejectReason: 'Error al consultar precio — recargá el inventario',
+        fetchError: true,
+      }
+    }
+
     const classification = classifyItem(item.marketHashName, lowestUSD)
 
     if (classification.accept) {

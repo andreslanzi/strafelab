@@ -21,15 +21,17 @@ const POPULAR_WEAPONS_RE = /^(AK-47|AWP|M4A4|M4A1-S|USP-S|Glock-18|Desert Eagle)
 const REJECT_TYPE_KEYWORDS = [
   // Items that aren't standard weapon skins
   'Music Kit',
-  'Sticker Capsule',
+  'Sticker',          // all stickers (plain + capsules) — format "Sticker | Name"
+  'Capsule',          // sticker capsules, autograph capsules, etc.
   'Capsule Card',
+  'Graffiti',         // "Sealed Graffiti | ...", "Graffiti | ..."
   'Graffiti Box',
-  'Charm', // CS2 charms — sticker premium, hard to liquidate fast
-  'Sealed Graffiti',
-  'Agent', // agents have more volatile pricing and are illiquid
-  'Pass', // viewer passes
-  'Pin', // collectible pins
-  'Gift', // souvenir gift packages
+  'Charm',            // CS2 charms — illiquid
+  'Agent',            // agents have volatile pricing and are illiquid
+  'Pass',             // viewer passes
+  'Pin',              // collectible pins
+  'Gift',             // souvenir gift packages
+  'Patch',            // patch items
 ]
 
 const REJECT_TYPE_REGEX = new RegExp(REJECT_TYPE_KEYWORDS.map(k => `\\b${k}\\b`).join('|'), 'i')
