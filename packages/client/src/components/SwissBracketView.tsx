@@ -232,34 +232,67 @@ function MatchCard({ match, teamMeta }: { match: Match; teamMeta: TeamMeta }) {
       : `${match.mapResults.filter(r => r.rounds1 > r.rounds2).length}–${match.mapResults.filter(r => r.rounds2 > r.rounds1).length}`
     : null
 
-  const rowBg = t1Won || t2Won
-    ? ''  // completed: rely on text color
-    : 'bg-slate-800/20'
+  const faceitUrl = match.faceitMatchId
+    ? `https://www.faceit.com/en/cs2/room/${match.faceitMatchId}`
+    : null
 
   return (
-    <div className={`flex items-center gap-1 px-2 py-1.5 rounded-lg ${rowBg} border border-slate-700/20`}>
-      <TeamMini
-        teamId={match.team1Id}
-        name={match.team1?.name ?? null}
-        teamNumber={match.team1?.teamNumber ?? 0}
-        won={t1Won} lost={isCompleted && !t1Won}
-        teamMeta={teamMeta}
-      />
+    <div className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg border border-slate-700/20 bg-slate-800/20">
+      <AvatarOnly teamId={match.team1Id} name={match.team1?.name ?? null} teamNumber={match.team1?.teamNumber ?? 0}
+        won={t1Won} lost={isCompleted && !t1Won} teamMeta={teamMeta} />
 
-      <span className="shrink-0 text-[10px] font-mono text-slate-500 w-10 text-center">
+      <span className="flex-1 text-center text-[10px] font-mono font-bold text-slate-500 tabular-nums">
         {score ?? 'vs'}
       </span>
 
-      <TeamMini
-        teamId={match.team2Id}
-        name={match.team2?.name ?? null}
-        teamNumber={match.team2?.teamNumber ?? 0}
-        won={t2Won} lost={isCompleted && !t2Won}
-        teamMeta={teamMeta}
-        flip
-      />
+      <AvatarOnly teamId={match.team2Id} name={match.team2?.name ?? null} teamNumber={match.team2?.teamNumber ?? 0}
+        won={t2Won} lost={isCompleted && !t2Won} teamMeta={teamMeta} />
+
+      {faceitUrl && (
+        <a href={faceitUrl} target="_blank" rel="noopener noreferrer"
+          title="Ver partida en FACEIT"
+          className="shrink-0 ml-0.5 text-slate-600 hover:text-orange-400 transition-colors"
+        >
+          <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+            <polyline points="15 3 21 3 21 9" />
+            <line x1="10" y1="14" x2="21" y2="3" />
+          </svg>
+        </a>
+      )}
     </div>
   )
+}
+
+// ── Avatar-only chip (used inside cells) ─────────────────────────────────────
+
+function AvatarOnly({
+  teamId, name, teamNumber, won, lost, teamMeta,
+}: {
+  teamId: string; name: string | null; teamNumber: number
+  won: boolean; lost: boolean; teamMeta: TeamMeta
+}) {
+  const meta    = teamMeta[teamId]
+  const avatar  = meta?.faceitTeamAvatar
+  const label   = name ?? `Team ${teamNumber}`
+  const initials = label.slice(0, 2).toUpperCase()
+
+  const ringCls = won  ? 'ring-2 ring-green-500/70'
+    : lost ? 'ring-1 ring-slate-700 opacity-40'
+    : 'ring-1 ring-slate-600/40'
+
+  const inner = avatar
+    ? <img src={avatar} alt={label} title={label}
+        className={`w-7 h-7 rounded-full object-cover shrink-0 ${ringCls}`} />
+    : <div title={label}
+        className={`w-7 h-7 rounded-full bg-slate-700 flex items-center justify-center text-[9px] font-black text-slate-400 shrink-0 ${ringCls}`}>
+        {initials}
+      </div>
+
+  const href = meta?.faceitTeamId ? `https://www.faceit.com/en/teams/${meta.faceitTeamId}` : undefined
+  if (href)
+    return <a href={href} target="_blank" rel="noopener noreferrer">{inner}</a>
+  return inner
 }
 
 // ── Cell ──────────────────────────────────────────────────────────────────────
