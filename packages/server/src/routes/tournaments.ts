@@ -213,7 +213,7 @@ tournamentsRouter.post('/', requireAuth, async (req: AuthRequest, res: Response)
   // Paid tournament validations
   if (isPaid) {
     const fee = Number(entryFee)
-    if (fee < 1000 || fee > 50000) return res.status(400).json({ error: 'Entry fee must be between 1,000 and 50,000 coins' })
+    if (fee < 1000) return res.status(400).json({ error: 'Entry fee must be at least 1,000 coins' })
     const cPct = Number(creatorPct ?? 0)
     const chPct = Number(championPct ?? 0)
     const ruPct = Number(runnerUpPct ?? 0)

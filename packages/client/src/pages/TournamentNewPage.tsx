@@ -177,9 +177,8 @@ export function TournamentNewPage() {
       if (form.maxPlayers !== '' && num(form.maxPlayers) < num(form.minPlayers)) e.maxPlayers = `Debe ser ≥ al mínimo (${num(form.minPlayers)}).`
     }
     if (s === 2) {
-      const maxFee = form.format === 'PREMADE' ? 500000 : 50000
-      if (isPaid && (num(form.entryFee) < 1000 || num(form.entryFee) > maxFee))
-        e.entryFee = `El fee debe estar entre 1,000 y ${maxFee.toLocaleString()} coins.`
+      if (isPaid && num(form.entryFee) < 1000)
+        e.entryFee = 'El fee mínimo es 1,000 coins.'
       if (isPaid && pctSum !== 90)
         e.pcts = `Los % suman ${pctSum} — deben sumar 90.`
     }
@@ -412,7 +411,7 @@ export function TournamentNewPage() {
 
             <Field id="field-entryFee" label="Fee de entrada (coins)" error={errors.entryFee}>
               <NumberInput
-                value={form.entryFee} min={0} max={form.format === 'PREMADE' ? 500000 : 50000} step={100}
+                value={form.entryFee} min={0} step={100}
                 className={errors.entryFee ? 'border-red-500 focus:ring-red-500' : ''}
                 placeholder="0 = torneo gratis"
                 onChange={v => set('entryFee', v)}
