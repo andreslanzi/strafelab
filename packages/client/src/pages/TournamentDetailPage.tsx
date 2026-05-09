@@ -452,11 +452,13 @@ export function TournamentDetailPage() {
           {/* ── COMPLETED: Results showcase ───────────────────────────── */}
           {isCompleted && tournament.winners?.length > 0 && (() => {
             const isPaidT = tournament.entryFee > 0
+            // For completed paid tournaments, use the actual amounts paid (stored in CoinTransactions)
+            // because prizePool is zeroed out after distribution.
             const coinsWinner   = isPaidT
-              ? Math.floor(tournament.prizePool * tournament.championPct / 100)
+              ? ((tournament as any).actualPrizeWinner ?? Math.floor(tournament.prizePool * tournament.championPct / 100))
               : tournament.coinsWinner
             const coinsRunnerUp = isPaidT
-              ? Math.floor(tournament.prizePool * tournament.runnerUpPct / 100)
+              ? ((tournament as any).actualPrizeRunnerUp ?? Math.floor(tournament.prizePool * tournament.runnerUpPct / 100))
               : tournament.coinsRunnerUp
 
             // For PREMADE: find the registration to get team avatar + name
@@ -512,12 +514,14 @@ export function TournamentDetailPage() {
                             ))}
                           </div>
                           {/* Prize */}
-                          <div className="flex items-baseline gap-1.5">
-                            <span className="text-2xl font-black text-yellow-300 tabular-nums leading-none drop-shadow-[0_0_10px_rgba(234,179,8,0.5)]">
-                              {coinsWinner.toLocaleString()}
-                            </span>
-                            <span className="text-sm text-yellow-500/70 flex items-center gap-1">coins <FaCoins className="w-3 h-3" /></span>
-                          </div>
+                          {coinsWinner > 0 && (
+                            <div className="flex items-baseline gap-1.5">
+                              <span className="text-2xl font-black text-yellow-300 tabular-nums leading-none drop-shadow-[0_0_10px_rgba(234,179,8,0.5)]">
+                                {coinsWinner.toLocaleString()}
+                              </span>
+                              <span className="text-sm text-yellow-500/70 flex items-center gap-1">coins <FaCoins className="w-3 h-3" /></span>
+                            </div>
+                          )}
                         </div>
                       </div>
                     ) : (
@@ -532,9 +536,11 @@ export function TournamentDetailPage() {
                               }
                               <div>
                                 <p className="text-sm font-bold text-yellow-100">{w.steamUsername}</p>
-                                <p className="text-xs text-yellow-400 flex items-center gap-1 mt-0.5">
-                                  {coinsWinner.toLocaleString()} <FaCoins className="w-2.5 h-2.5" />
-                                </p>
+                                {coinsWinner > 0 && (
+                                  <p className="text-xs text-yellow-400 flex items-center gap-1 mt-0.5">
+                                    {coinsWinner.toLocaleString()} <FaCoins className="w-2.5 h-2.5" />
+                                  </p>
+                                )}
                               </div>
                             </div>
                           </UserPopover>
@@ -579,10 +585,12 @@ export function TournamentDetailPage() {
                                 </UserPopover>
                               ))}
                             </div>
-                            <div className="flex items-baseline gap-1.5">
-                              <span className="text-xl font-black text-slate-300 tabular-nums leading-none">{coinsRunnerUp.toLocaleString()}</span>
-                              <span className="text-sm text-slate-500 flex items-center gap-1">coins <FaCoins className="w-3 h-3 text-yellow-500/50" /></span>
-                            </div>
+                            {coinsRunnerUp > 0 && (
+                              <div className="flex items-baseline gap-1.5">
+                                <span className="text-xl font-black text-slate-300 tabular-nums leading-none">{coinsRunnerUp.toLocaleString()}</span>
+                                <span className="text-sm text-slate-500 flex items-center gap-1">coins <FaCoins className="w-3 h-3 text-yellow-500/50" /></span>
+                              </div>
+                            )}
                           </div>
                         </div>
                       ) : (
@@ -729,7 +737,9 @@ export function TournamentDetailPage() {
                   <div>
                     <p className="text-[10px] uppercase tracking-wider text-yellow-600/80 font-bold mb-0.5">Campeón</p>
                     <p className="text-lg font-black text-yellow-300 tabular-nums leading-none">
-                      {Math.floor(tournament.prizePool * tournament.championPct / 100).toLocaleString()}
+                      {((tournament as any).actualPrizeWinner
+                        ?? Math.floor(tournament.prizePool * tournament.championPct / 100)
+                      ).toLocaleString()}
                     </p>
                     <p className="text-[10px] text-yellow-600/60 mt-0.5 flex items-center gap-0.5">coins <FaCoins className="w-2.5 h-2.5" /></p>
                   </div>
@@ -739,7 +749,9 @@ export function TournamentDetailPage() {
                   <div>
                     <p className="text-[10px] uppercase tracking-wider text-slate-500 font-bold mb-0.5">Subcampeón</p>
                     <p className="text-lg font-black text-slate-300 tabular-nums leading-none">
-                      {Math.floor(tournament.prizePool * tournament.runnerUpPct / 100).toLocaleString()}
+                      {((tournament as any).actualPrizeRunnerUp
+                        ?? Math.floor(tournament.prizePool * tournament.runnerUpPct / 100)
+                      ).toLocaleString()}
                     </p>
                     <p className="text-[10px] text-slate-600 mt-0.5 flex items-center gap-0.5">coins <FaCoins className="w-2.5 h-2.5" /></p>
                   </div>

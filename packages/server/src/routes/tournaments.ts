@@ -152,6 +152,10 @@ tournamentsRouter.get('/:id', optionalAuth, async (req: AuthRequest, res: Respon
   // Include winner/runner-up data for completed tournaments
   let winners: { steamId: string; steamUsername: string; steamAvatar: string | null }[] = []
   let runnerUp: { steamId: string; steamUsername: string; steamAvatar: string | null }[] = []
+  // Actual prizes paid — read from CoinTransactions because prizePool is zeroed after distribution
+  let actualPrizeWinner = 0
+  let actualPrizeRunnerUp = 0
+
   if (tournament.status === 'COMPLETED') {
     const medals = await prisma.medal.findMany({
       where: { tournamentId: tournament.id },
@@ -159,9 +163,23 @@ tournamentsRouter.get('/:id', optionalAuth, async (req: AuthRequest, res: Respon
     })
     winners = medals.filter(m => m.placement === 1).map(m => m.user)
     runnerUp = medals.filter(m => m.placement === 2).map(m => m.user)
+
+    // Read actual amounts from the coin transactions created at close time
+    const [championTx, runnerUpTx] = await Promise.all([
+      prisma.coinTransaction.findFirst({
+        where: { tournamentId: tournament.id, type: 'TOURNAMENT_PRIZE_CHAMPION' },
+        select: { amount: true },
+      }),
+      prisma.coinTransaction.findFirst({
+        where: { tournamentId: tournament.id, type: 'TOURNAMENT_PRIZE_RUNNER_UP' },
+        select: { amount: true },
+      }),
+    ])
+    actualPrizeWinner   = championTx?.amount  ?? 0
+    actualPrizeRunnerUp = runnerUpTx?.amount ?? 0
   }
 
-  res.json({ ...tournament, confirmedCount, waitlistedCount, myRegistration, registrations, winners, runnerUp })
+  res.json({ ...tournament, confirmedCount, waitlistedCount, myRegistration, registrations, winners, runnerUp, actualPrizeWinner, actualPrizeRunnerUp })
 })
 
 // Check-in always closes 15 min before scheduledStartAt to give time for waitlist promotion.
