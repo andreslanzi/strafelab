@@ -458,7 +458,7 @@ export function TournamentDetailPage() {
                     </div>
                     {tournament.entryFee > 0 && (
                       <p className="text-[11px] text-slate-500 mt-1">
-                        {tournament.confirmedCount} jugador{tournament.confirmedCount !== 1 ? 'es' : ''} × {tournament.entryFee.toLocaleString()} coins entrada
+                        {tournament.confirmedCount} {isPremade ? `equipo${tournament.confirmedCount !== 1 ? 's' : ''}` : `jugador${tournament.confirmedCount !== 1 ? 'es' : ''}`} × {tournament.entryFee.toLocaleString()} coins entrada
                       </p>
                     )}
                   </div>
