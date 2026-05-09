@@ -504,6 +504,11 @@ export function ProfilePage() {
         )}
       </div>
 
+      {/* FACEIT Teams */}
+      {profile.faceitId && (
+        <FaceitTeamsCard steamId={profile.steamId} />
+      )}
+
       {/* Trophy cabinet */}
       {profile.medals?.length > 0 && (
         <div className="card space-y-4">
@@ -542,6 +547,58 @@ export function ProfilePage() {
           </div>
         </div>
       )}
+    </div>
+  )
+}
+
+// ── FACEIT Teams card ─────────────────────────────────────────────────────────
+
+function FaceitTeamsCard({ steamId }: { steamId: string }) {
+  const { data: teams = [], isLoading } = useQuery<{ teamId: string; name: string; avatar: string | null }[]>({
+    queryKey: ['faceit-teams', steamId],
+    queryFn: () => api.get(`/users/${steamId}/faceit-teams`).then(r => r.data),
+    staleTime: 5 * 60 * 1000,
+  })
+
+  if (isLoading) return (
+    <div className="card animate-pulse h-24" />
+  )
+
+  if (teams.length === 0) return null
+
+  return (
+    <div className="card space-y-3">
+      <div className="flex items-center gap-2">
+        <h2 className="font-semibold text-slate-200 text-sm uppercase tracking-wider">Equipos FACEIT</h2>
+        <span className="text-[10px] font-bold bg-orange-500/15 border border-orange-500/30 text-orange-400 px-1.5 py-0.5 rounded-full">CS2</span>
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        {teams.map(team => (
+          <a
+            key={team.teamId}
+            href={`https://www.faceit.com/en/teams/${team.teamId}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-3 p-3 rounded-xl border border-slate-700/50 bg-slate-800/40 hover:border-orange-500/30 hover:bg-orange-500/5 transition-all group"
+          >
+            {team.avatar
+              ? <img src={team.avatar} alt={team.name} className="w-10 h-10 rounded-lg object-cover shrink-0 ring-1 ring-slate-600/40 group-hover:ring-orange-500/30 transition-all" />
+              : <div className="w-10 h-10 rounded-lg bg-slate-700 shrink-0 flex items-center justify-center text-sm font-black text-slate-400 ring-1 ring-slate-600/40">
+                  {team.name.slice(0, 2).toUpperCase()}
+                </div>
+            }
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-semibold text-slate-100 truncate group-hover:text-orange-200 transition-colors">{team.name}</p>
+              <p className="text-[11px] text-slate-500 mt-0.5">faceit.com/en/teams/...</p>
+            </div>
+            <svg className="w-3.5 h-3.5 text-slate-600 group-hover:text-orange-400 shrink-0 transition-colors" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+              <polyline points="15 3 21 3 21 9"/>
+              <line x1="10" y1="14" x2="21" y2="3"/>
+            </svg>
+          </a>
+        ))}
+      </div>
     </div>
   )
 }

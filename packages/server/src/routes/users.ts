@@ -63,6 +63,30 @@ usersRouter.get('/:steamId', async (req, res: Response) => {
   res.json(user)
 })
 
+// GET /api/users/:steamId/faceit-teams — public, returns FACEIT CS2 teams for any profile
+usersRouter.get('/:steamId/faceit-teams', async (req, res: Response) => {
+  const user = await prisma.user.findUnique({
+    where: { steamId: req.params.steamId },
+    select: { faceitId: true },
+  })
+
+  if (!user?.faceitId) return res.json([])
+
+  try {
+    const data  = await faceitService.getPlayerTeams(user.faceitId)
+    const teams = (data?.items ?? []).map((t: any) => ({
+      teamId: t.team_id,
+      name:   t.name,
+      avatar: t.avatar ?? null,
+    }))
+    res.json(teams)
+  } catch (err: any) {
+    if (err?.response?.status === 404) return res.json([])
+    console.error('[FACEIT] Error fetching teams for', req.params.steamId, err?.message)
+    res.json([])
+  }
+})
+
 // PATCH /api/users/:id/organizer [ADMIN] — grant or revoke tournament organizer access
 usersRouter.patch('/:id/organizer', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
   const { canOrganize } = req.body as { canOrganize: boolean }
