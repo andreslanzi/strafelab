@@ -147,6 +147,83 @@ type ActiveTournament = {
 
 const HUB_URL = 'https://www.faceit.com/en/hub/b13db4cd-aeae-44d4-a2ec-5a873066a3cd/overview'
 
+// ─── Animated coin balance ────────────────────────────────────────────────────
+
+function useAnimatedCoins(target: number) {
+  const [displayed, setDisplayed] = useState(target)
+  const [flash, setFlash]         = useState<'decrease' | 'increase' | null>(null)
+  const prevRef = useRef(target)
+  const rafRef  = useRef<number | null>(null)
+
+  useEffect(() => {
+    const from = prevRef.current
+    const to   = target
+    prevRef.current = to
+
+    if (from === to) return
+
+    // On increase (deposit/win) just snap + brief green flash
+    if (to > from) {
+      setDisplayed(to)
+      setFlash('increase')
+      const t = setTimeout(() => setFlash(null), 700)
+      return () => clearTimeout(t)
+    }
+
+    // On decrease: count down with ease-out + red flash overlay
+    setFlash('decrease')
+    const DURATION = 650
+    const start = performance.now()
+
+    function tick(now: number) {
+      const elapsed  = Math.min(now - start, DURATION)
+      const progress = elapsed / DURATION
+      // ease-out cubic: starts fast, slows near the end
+      const eased    = 1 - Math.pow(1 - progress, 3)
+      setDisplayed(Math.round(from + (to - from) * eased))
+      if (progress < 1) {
+        rafRef.current = requestAnimationFrame(tick)
+      } else {
+        setDisplayed(to)
+        setTimeout(() => setFlash(null), 300)
+      }
+    }
+
+    if (rafRef.current) cancelAnimationFrame(rafRef.current)
+    rafRef.current = requestAnimationFrame(tick)
+    return () => { if (rafRef.current) cancelAnimationFrame(rafRef.current) }
+  }, [target])
+
+  return { displayed, flash }
+}
+
+function CoinBalance({ coins, className, iconClass }: { coins: number; className: string; iconClass: string }) {
+  const { displayed, flash } = useAnimatedCoins(coins)
+  return (
+    <Link
+      to="/wallet"
+      title="Tu balance de coins"
+      className={[
+        className,
+        'relative transition-colors',
+        flash === 'decrease' ? 'ring-1 ring-red-400/60 dark:ring-red-500/50'   : '',
+        flash === 'increase' ? 'ring-1 ring-green-400/60 dark:ring-green-500/50' : '',
+      ].join(' ')}
+    >
+      <span
+        className={[
+          'tabular-nums transition-colors duration-300',
+          flash === 'decrease' ? 'text-red-500 dark:text-red-400'     : '',
+          flash === 'increase' ? 'text-green-600 dark:text-green-400' : '',
+        ].join(' ')}
+      >
+        {displayed.toLocaleString()}
+      </span>
+      <FaCoins className={iconClass + ' shrink-0'} />
+    </Link>
+  )
+}
+
 function HeldCoinsBadge({ userId }: { userId: string }) {
   const { data } = useQuery<{ totalHeldCoins: number; deposits: { id: string; totalCoinsOffer: number; releaseAt: string }[] }>({
     queryKey: ['skin-deposits-pending'],
@@ -445,14 +522,11 @@ export function Layout() {
 
             {user && (
               <div className="flex items-center gap-1.5">
-                <Link
-                  to="/wallet"
-                  className="flex items-center gap-1.5 text-sm font-bold text-yellow-600 dark:text-yellow-400 bg-yellow-50 dark:bg-yellow-500/10 border border-yellow-200 dark:border-yellow-500/20 px-2.5 py-1 rounded-full hover:bg-yellow-100 dark:hover:bg-yellow-500/20 transition-colors tabular-nums"
-                  title="Tu balance de coins"
-                >
-                  {(user.coins ?? 0).toLocaleString()}
-                  <FaCoins className="w-3.5 h-3.5 shrink-0" />
-                </Link>
+                <CoinBalance
+                  coins={user.coins ?? 0}
+                  className="flex items-center gap-1.5 text-sm font-bold text-yellow-600 dark:text-yellow-400 bg-yellow-50 dark:bg-yellow-500/10 border border-yellow-200 dark:border-yellow-500/20 px-2.5 py-1 rounded-full hover:bg-yellow-100 dark:hover:bg-yellow-500/20"
+                  iconClass="w-3.5 h-3.5"
+                />
                 <HeldCoinsBadge userId={user.id} />
               </div>
             )}
@@ -561,13 +635,11 @@ export function Layout() {
           {/* ── Mobile right side ── */}
           <div className="flex md:hidden items-center gap-2">
             {user && (
-              <Link
-                to="/wallet"
-                className="flex items-center gap-1 text-xs font-bold text-yellow-600 dark:text-yellow-400 bg-yellow-50 dark:bg-yellow-500/10 border border-yellow-200 dark:border-yellow-500/20 px-2 py-1 rounded-full tabular-nums"
-              >
-                {(user.coins ?? 0).toLocaleString()}
-                <FaCoins className="w-3 h-3 shrink-0" />
-              </Link>
+              <CoinBalance
+                coins={user.coins ?? 0}
+                className="flex items-center gap-1 text-xs font-bold text-yellow-600 dark:text-yellow-400 bg-yellow-50 dark:bg-yellow-500/10 border border-yellow-200 dark:border-yellow-500/20 px-2 py-1 rounded-full"
+                iconClass="w-3 h-3"
+              />
             )}
             <button
               onClick={() => setMobileOpen(v => !v)}
