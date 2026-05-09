@@ -250,77 +250,6 @@ export function ProfilePage() {
       </div>
 
 
-      {/* Role onboarding modal (re-openable from profile) */}
-
-      {/* Roles (own profile) */}
-      {isOwnProfile && (
-        <div className="card space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="font-semibold text-slate-200 text-sm uppercase tracking-wider">Tu rol</h2>
-            <button
-              onClick={() => setEditingRoles(e => !e)}
-              className="text-xs text-brand-400 hover:text-brand-300 underline underline-offset-2 transition-colors"
-            >
-              {editingRoles ? 'Cancelar' : profile.primaryRole ? 'Modificar roles' : 'Configurar roles'}
-            </button>
-          </div>
-
-          {/* Role grid display — all 5 roles, selected ones highlighted */}
-          {!editingRoles && profile.primaryRole && (
-            <div className="grid grid-cols-5 gap-2">
-              {PLAYER_ROLES.map(role => {
-                const isPrimary   = profile.primaryRole === role
-                const isSecondary = profile.secondaryRole === role
-                const isSelected  = isPrimary || isSecondary
-                const meta        = ROLE_META[role]
-                return (
-                  <div
-                    key={role}
-                    className={`role-card relative overflow-hidden rounded-2xl border-2 flex flex-col justify-end text-center min-h-[160px] p-3 transition-all duration-200
-                      ${isSelected
-                        ? `${meta.border} ${meta.tint} ring-2 ring-offset-0`
-                        : 'border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900/60 opacity-30'
-                      }`}
-                    style={isSelected ? { boxShadow: `0 0 20px 2px ${meta.glow}, 0 4px 24px rgba(0,0,0,0.2)` } : undefined}
-                  >
-                    {meta.image && (
-                      <img src={meta.image} alt="" aria-hidden className="absolute inset-0 w-full h-full object-cover object-top rounded-[14px] pointer-events-none" />
-                    )}
-                    <div
-                      className="absolute inset-0 rounded-[14px] pointer-events-none"
-                      style={{ background: 'linear-gradient(to top, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.55) 45%, rgba(0,0,0,0.1) 100%)' }}
-                    />
-                    {isSelected && (
-                      <div className={`absolute inset-0 rounded-[14px] pointer-events-none ${meta.tint}`} style={{ opacity: 0.55 }} />
-                    )}
-                    <div className="relative z-10 space-y-1 pb-1">
-                      <p className="text-sm font-bold text-slate-200">{ROLE_LABELS[role]}</p>
-                      <p className="text-[10px] text-slate-400 leading-snug">{ROLE_DESCRIPTIONS[role]}</p>
-                      {isSelected && (
-                        <span className={`inline-block text-[9px] font-bold px-2 py-0.5 rounded-full tracking-wider mt-1 ${meta.badge}`}>
-                          {isPrimary ? 'PRIMARIO' : 'SECUNDARIO'}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          )}
-
-          {/* Selector — shown when editing or no roles set yet */}
-          {(editingRoles || !profile.primaryRole) && (
-            <RoleSelector onSaved={() => setEditingRoles(false)} forceShowSave={editingRoles} />
-          )}
-
-          {!profile.primaryRole && (
-            <p className="text-xs text-gray-500 dark:text-slate-500">
-              Elegí tu rol principal y secundario. Se muestran en partidas y torneos para armar equipos balanceados.
-            </p>
-          )}
-        </div>
-      )}
-
       {/* Steam Trade URL (own profile) */}
       {isOwnProfile && (
         <div className="card space-y-3">
@@ -429,10 +358,153 @@ export function ProfilePage() {
         </div>
       )}
 
+      {/* Trophy cabinet + FACEIT Teams — achievements row */}
+      {(profile.medals?.length > 0 || profile.faceitId) && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {/* Trophy cabinet */}
+          {profile.medals?.length > 0 && (
+            <div className="card space-y-4">
+              <h2 className="font-semibold text-slate-200">Vitrina de Trofeos</h2>
+              <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
+                {profile.medals.map((medal: any) => (
+                  <div key={medal.id} className="flex flex-col items-center gap-1.5 group">
+                    <div className={`relative w-16 h-16 rounded-xl flex items-center justify-center border-2 transition-transform group-hover:scale-105 ${
+                      medal.placement === 1
+                        ? 'border-yellow-500/60 bg-yellow-900/20'
+                        : 'border-slate-500/40 bg-slate-700/30'
+                    }`}>
+                      {medal.trophyImageUrl ? (
+                        <img
+                          src={medal.trophyImageUrl}
+                          alt={medal.tournamentName}
+                          className="w-12 h-12 object-contain"
+                        />
+                      ) : (
+                        <span className="text-3xl">{medal.placement === 1 ? '🏆' : '🥈'}</span>
+                      )}
+                      <span className={`absolute -top-1.5 -right-1.5 text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center ${
+                        medal.placement === 1
+                          ? 'bg-yellow-500 text-yellow-900'
+                          : 'bg-slate-500 text-white'
+                      }`}>
+                        {medal.placement === 1 ? '1' : '2'}
+                      </span>
+                    </div>
+                    <p className="text-[10px] text-slate-400 text-center leading-tight line-clamp-2 w-full px-0.5">
+                      {medal.tournamentName}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* FACEIT Teams */}
+          {profile.faceitId && (
+            <FaceitTeamsCard steamId={profile.steamId} />
+          )}
+        </div>
+      )}
+
       {/* FACEIT Stats */}
-      <div className="card space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="font-semibold text-slate-200">STATS</h2>
+      <StatsCard
+        profile={profile}
+        levelColor={levelColor}
+        isOwnProfile={isOwnProfile}
+        syncMutation={syncMutation}
+        syncError={syncError}
+        faceitSyncStatus={faceitSyncStatus}
+      />
+
+      {/* Roles (own profile) — bottom */}
+      {isOwnProfile && (
+        <div className="card space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="font-semibold text-slate-200 text-sm uppercase tracking-wider">Tu rol</h2>
+            <button
+              onClick={() => setEditingRoles(e => !e)}
+              className="text-xs text-brand-400 hover:text-brand-300 underline underline-offset-2 transition-colors"
+            >
+              {editingRoles ? 'Cancelar' : profile.primaryRole ? 'Modificar roles' : 'Configurar roles'}
+            </button>
+          </div>
+
+          {/* Role grid display — all 5 roles, selected ones highlighted */}
+          {!editingRoles && profile.primaryRole && (
+            <div className="grid grid-cols-5 gap-2">
+              {PLAYER_ROLES.map(role => {
+                const isPrimary   = profile.primaryRole === role
+                const isSecondary = profile.secondaryRole === role
+                const isSelected  = isPrimary || isSecondary
+                const meta        = ROLE_META[role]
+                return (
+                  <div
+                    key={role}
+                    className={`role-card relative overflow-hidden rounded-2xl border-2 flex flex-col justify-end text-center min-h-[160px] p-3 transition-all duration-200
+                      ${isSelected
+                        ? `${meta.border} ${meta.tint} ring-2 ring-offset-0`
+                        : 'border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900/60 opacity-30'
+                      }`}
+                    style={isSelected ? { boxShadow: `0 0 20px 2px ${meta.glow}, 0 4px 24px rgba(0,0,0,0.2)` } : undefined}
+                  >
+                    {meta.image && (
+                      <img src={meta.image} alt="" aria-hidden className="absolute inset-0 w-full h-full object-cover object-top rounded-[14px] pointer-events-none" />
+                    )}
+                    <div
+                      className="absolute inset-0 rounded-[14px] pointer-events-none"
+                      style={{ background: 'linear-gradient(to top, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.55) 45%, rgba(0,0,0,0.1) 100%)' }}
+                    />
+                    {isSelected && (
+                      <div className={`absolute inset-0 rounded-[14px] pointer-events-none ${meta.tint}`} style={{ opacity: 0.55 }} />
+                    )}
+                    <div className="relative z-10 space-y-1 pb-1">
+                      <p className="text-sm font-bold text-slate-200">{ROLE_LABELS[role]}</p>
+                      <p className="text-[10px] text-slate-400 leading-snug">{ROLE_DESCRIPTIONS[role]}</p>
+                      {isSelected && (
+                        <span className={`inline-block text-[9px] font-bold px-2 py-0.5 rounded-full tracking-wider mt-1 ${meta.badge}`}>
+                          {isPrimary ? 'PRIMARIO' : 'SECUNDARIO'}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+
+          {/* Selector — shown when editing or no roles set yet */}
+          {(editingRoles || !profile.primaryRole) && (
+            <RoleSelector onSaved={() => setEditingRoles(false)} forceShowSave={editingRoles} />
+          )}
+
+          {!profile.primaryRole && (
+            <p className="text-xs text-gray-500 dark:text-slate-500">
+              Elegí tu rol principal y secundario. Se muestran en partidas y torneos para armar equipos balanceados.
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ── Stats card (collapsible detail) ──────────────────────────────────────────
+
+function StatsCard({ profile, levelColor, isOwnProfile, syncMutation, syncError, faceitSyncStatus }: {
+  profile: any
+  levelColor: string | null
+  isOwnProfile: boolean
+  syncMutation: any
+  syncError: string | null
+  faceitSyncStatus: string | null
+}) {
+  const [expanded, setExpanded] = useState(false)
+
+  return (
+    <div className="card space-y-4">
+      <div className="flex items-center justify-between">
+        <h2 className="font-semibold text-slate-200">STATS</h2>
+        <div className="flex items-center gap-3">
           {isOwnProfile && (
             <div className="flex flex-col items-end gap-1">
               <button
@@ -448,120 +520,85 @@ export function ProfilePage() {
             </div>
           )}
         </div>
-
-        {!profile.faceitId ? (
-          <div className="space-y-2">
-            <p className="text-slate-500 text-sm">
-              No se encontró cuenta FACEIT vinculada a este Steam.
-            </p>
-            {faceitSyncStatus === 'not_found' && (
-              <p className="text-xs text-amber-400 bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2">
-                ⚠️ No hay ninguna cuenta de FACEIT asociada a este Steam ID. Asegurate de haber vinculado tu Steam en{' '}
-                <a href="https://www.faceit.com/settings/account" target="_blank" rel="noopener noreferrer" className="underline hover:text-amber-300">
-                  faceit.com → Settings → Account
-                </a>.
-              </p>
-            )}
-            {faceitSyncStatus === 'error' && (
-              <p className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">
-                Error al conectar con FACEIT. Intentá de nuevo en unos minutos.
-              </p>
-            )}
-          </div>
-        ) : (
-          <>
-            {/* Core stats — compact horizontal strip */}
-            <div className="grid grid-cols-4 sm:grid-cols-7 gap-2">
-              <CoreStat label="Nivel" value={profile.faceitLevel ?? '—'} color={levelColor ?? undefined} />
-              <CoreStat label="ELO" value={profile.faceitElo?.toLocaleString() ?? '—'} color={levelColor ?? undefined} />
-              <CoreStat label="Rank SA" value={profile.faceitRanking && profile.faceitRanking > 1 ? `#${profile.faceitRanking.toLocaleString()}` : '—'} />
-              <CoreStat label="K/D" value={profile.kd?.toFixed(2) ?? '—'} />
-              <CoreStat label="Victorias" value={profile.winRate ? `${profile.winRate}%` : '—'} />
-              <CoreStat label="HS%" value={profile.hsPercent ? `${profile.hsPercent}%` : '—'} />
-              <CoreStat label="ADR" value={profile.adr?.toFixed(1) ?? '—'} />
-            </div>
-
-            {/* Categorized lifetime stats — list layout */}
-            {profile.faceitStats && (
-              <div className="space-y-5 pt-3 border-t border-slate-700/60">
-                {STAT_CATEGORIES.map(category => {
-                  const available = category.stats.filter(
-                    def => profile.faceitStats![def.key] != null
-                  )
-                  if (available.length === 0) return null
-                  return (
-                    <div key={category.title}>
-                      <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
-                        {category.title}
-                      </h3>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8">
-                        {available.map((def, i) => (
-                          <div
-                            key={def.key}
-                            className={`flex justify-between items-center py-2 ${
-                              i < available.length - 1 || available.length % 2 === 0
-                                ? 'border-b border-slate-700/50'
-                                : ''
-                            }`}
-                          >
-                            <span className="text-sm text-slate-300">{def.label}</span>
-                            <span className="text-sm font-bold tabular-nums text-slate-100">
-                              {formatStatValue(profile.faceitStats![def.key], def)}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            )}
-          </>
-        )}
       </div>
 
-      {/* FACEIT Teams */}
-      {profile.faceitId && (
-        <FaceitTeamsCard steamId={profile.steamId} />
-      )}
-
-      {/* Trophy cabinet */}
-      {profile.medals?.length > 0 && (
-        <div className="card space-y-4">
-          <h2 className="font-semibold text-slate-200">Vitrina de Trofeos</h2>
-          <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-3">
-            {profile.medals.map((medal: any) => (
-              <div key={medal.id} className="flex flex-col items-center gap-1.5 group">
-                <div className={`relative w-16 h-16 rounded-xl flex items-center justify-center border-2 transition-transform group-hover:scale-105 ${
-                  medal.placement === 1
-                    ? 'border-yellow-500/60 bg-yellow-900/20'
-                    : 'border-slate-500/40 bg-slate-700/30'
-                }`}>
-                  {medal.trophyImageUrl ? (
-                    <img
-                      src={medal.trophyImageUrl}
-                      alt={medal.tournamentName}
-                      className="w-12 h-12 object-contain"
-                    />
-                  ) : (
-                    <span className="text-3xl">{medal.placement === 1 ? '🏆' : '🥈'}</span>
-                  )}
-                  {/* Placement badge */}
-                  <span className={`absolute -top-1.5 -right-1.5 text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center ${
-                    medal.placement === 1
-                      ? 'bg-yellow-500 text-yellow-900'
-                      : 'bg-slate-500 text-white'
-                  }`}>
-                    {medal.placement === 1 ? '1' : '2'}
-                  </span>
-                </div>
-                <p className="text-[10px] text-slate-400 text-center leading-tight line-clamp-2 w-full px-0.5">
-                  {medal.tournamentName}
-                </p>
-              </div>
-            ))}
-          </div>
+      {!profile.faceitId ? (
+        <div className="space-y-2">
+          <p className="text-slate-500 text-sm">No se encontró cuenta FACEIT vinculada a este Steam.</p>
+          {faceitSyncStatus === 'not_found' && (
+            <p className="text-xs text-amber-400 bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2">
+              ⚠️ No hay ninguna cuenta de FACEIT asociada a este Steam ID. Asegurate de haber vinculado tu Steam en{' '}
+              <a href="https://www.faceit.com/settings/account" target="_blank" rel="noopener noreferrer" className="underline hover:text-amber-300">
+                faceit.com → Settings → Account
+              </a>.
+            </p>
+          )}
+          {faceitSyncStatus === 'error' && (
+            <p className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">
+              Error al conectar con FACEIT. Intentá de nuevo en unos minutos.
+            </p>
+          )}
         </div>
+      ) : (
+        <>
+          {/* Core stats — always visible */}
+          <div className="grid grid-cols-4 sm:grid-cols-7 gap-2">
+            <CoreStat label="Nivel" value={profile.faceitLevel ?? '—'} color={levelColor ?? undefined} />
+            <CoreStat label="ELO" value={profile.faceitElo?.toLocaleString() ?? '—'} color={levelColor ?? undefined} />
+            <CoreStat label="Rank SA" value={profile.faceitRanking && profile.faceitRanking > 1 ? `#${profile.faceitRanking.toLocaleString()}` : '—'} />
+            <CoreStat label="K/D" value={profile.kd?.toFixed(2) ?? '—'} />
+            <CoreStat label="Victorias" value={profile.winRate ? `${profile.winRate}%` : '—'} />
+            <CoreStat label="HS%" value={profile.hsPercent ? `${profile.hsPercent}%` : '—'} />
+            <CoreStat label="ADR" value={profile.adr?.toFixed(1) ?? '—'} />
+          </div>
+
+          {/* Detailed stats — collapsible */}
+          {profile.faceitStats && (
+            <>
+              {expanded && (
+                <div className="space-y-5 pt-3 border-t border-slate-700/60">
+                  {STAT_CATEGORIES.map(category => {
+                    const available = category.stats.filter(def => profile.faceitStats![def.key] != null)
+                    if (available.length === 0) return null
+                    return (
+                      <div key={category.title}>
+                        <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">{category.title}</h3>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8">
+                          {available.map((def, i) => (
+                            <div
+                              key={def.key}
+                              className={`flex justify-between items-center py-2 ${
+                                i < available.length - 1 || available.length % 2 === 0 ? 'border-b border-slate-700/50' : ''
+                              }`}
+                            >
+                              <span className="text-sm text-slate-300">{def.label}</span>
+                              <span className="text-sm font-bold tabular-nums text-slate-100">
+                                {formatStatValue(profile.faceitStats![def.key], def)}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+              <button
+                onClick={() => setExpanded(v => !v)}
+                className="w-full flex items-center justify-center gap-1.5 text-xs text-slate-500 hover:text-slate-300 transition-colors pt-1"
+              >
+                {expanded ? 'Ver menos' : 'Ver stats detalladas'}
+                <svg
+                  className={`w-3.5 h-3.5 transition-transform ${expanded ? 'rotate-180' : ''}`}
+                  viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"
+                  strokeLinecap="round" strokeLinejoin="round"
+                >
+                  <polyline points="6 9 12 15 18 9"/>
+                </svg>
+              </button>
+            </>
+          )}
+        </>
       )}
     </div>
   )
