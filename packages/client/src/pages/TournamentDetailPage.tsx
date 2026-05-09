@@ -44,6 +44,7 @@ export function TournamentDetailPage() {
   const [showPremadeRegModal, setShowPremadeRegModal] = useState(false)
   const [statsOpen, setStatsOpen] = useState(false)
   const [rulesOpen, setRulesOpen] = useState(false)
+  const [descExpanded, setDescExpanded] = useState(false)
 
   // Live clock so check-in window opens/closes automatically without requiring a page reload
   const [now, setNow] = useState(() => new Date())
@@ -376,22 +377,51 @@ export function TournamentDetailPage() {
       )}
 
       {/* Description — full width above the grid */}
-      {tournament.description && (
-        <div className="rounded-xl border border-slate-700/40 bg-slate-800/20 overflow-hidden">
-          <div className="px-4 py-2.5 border-b border-slate-700/30 flex items-center justify-between">
-            <span className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">Descripción</span>
-            {tournament.rules && (
-              <button
-                onClick={() => setRulesOpen(true)}
-                className="text-[10px] text-slate-600 hover:text-slate-300 transition-colors"
+      {tournament.description && (() => {
+        const COLLAPSE_THRESHOLD = 280 // chars; below this we never show the toggle
+        const isLong = tournament.description.length > COLLAPSE_THRESHOLD
+        return (
+          <div className="rounded-xl border border-slate-700/40 bg-slate-800/20 overflow-hidden">
+            <div className="px-4 py-2.5 border-b border-slate-700/30 flex items-center justify-between">
+              <span className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">Descripción</span>
+              {tournament.rules && (
+                <button
+                  onClick={() => setRulesOpen(true)}
+                  className="text-[10px] text-slate-600 hover:text-slate-300 transition-colors"
+                >
+                  Ver reglas →
+                </button>
+              )}
+            </div>
+            <div className="relative">
+              <p
+                className={[
+                  'px-4 py-3.5 text-sm text-slate-400 leading-relaxed whitespace-pre-wrap transition-all duration-300',
+                  isLong && !descExpanded ? 'line-clamp-4' : '',
+                ].join(' ')}
               >
-                Ver reglas →
-              </button>
-            )}
+                {tournament.description}
+              </p>
+              {/* Fade + toggle only when text is long */}
+              {isLong && !descExpanded && (
+                <div className="absolute bottom-0 left-0 right-0 h-10 bg-gradient-to-t from-slate-800/60 to-transparent pointer-events-none" />
+              )}
+              {isLong && (
+                <button
+                  onClick={() => setDescExpanded(v => !v)}
+                  className="w-full px-4 py-2 text-[11px] text-slate-500 hover:text-slate-300 transition-colors border-t border-slate-700/30 flex items-center justify-center gap-1"
+                >
+                  {descExpanded ? (
+                    <><span>Ver menos</span><span className="opacity-60">↑</span></>
+                  ) : (
+                    <><span>Ver más</span><span className="opacity-60">↓</span></>
+                  )}
+                </button>
+              )}
+            </div>
           </div>
-          <p className="px-4 py-3.5 text-sm text-slate-400 leading-relaxed whitespace-pre-wrap">{tournament.description}</p>
-        </div>
-      )}
+        )
+      })()}
 
       {/* Rules-only button (when there's rules but no description) */}
       {!tournament.description && tournament.rules && (
