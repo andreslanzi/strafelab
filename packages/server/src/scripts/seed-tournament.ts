@@ -29,25 +29,26 @@ function fakeAvatar(index: number): string {
   return `https://randomuser.me/api/portraits/${gender}/${n}.jpg`
 }
 
-// ── Real CS2 major org logos (Clearbit CDN — always public) ──────────────────
-// Assigned round-robin to players so each captain gets a different org logo.
-const TEAM_ORGS: { name: string; avatar: string }[] = [
-  { name: 'Natus Vincere',     avatar: 'https://logo.clearbit.com/navi.gg' },
-  { name: 'FaZe Clan',         avatar: 'https://logo.clearbit.com/fazeclan.com' },
-  { name: 'G2 Esports',        avatar: 'https://logo.clearbit.com/g2esports.com' },
-  { name: 'Team Vitality',     avatar: 'https://logo.clearbit.com/teamvitality.gg' },
-  { name: 'Cloud9',            avatar: 'https://logo.clearbit.com/cloud9.gg' },
-  { name: 'Astralis',          avatar: 'https://logo.clearbit.com/astralis.gg' },
-  { name: 'Ninjas in Pyjamas', avatar: 'https://logo.clearbit.com/nip.gl' },
-  { name: 'ENCE',              avatar: 'https://logo.clearbit.com/ence.gg' },
-  { name: 'Team Liquid',       avatar: 'https://logo.clearbit.com/teamliquid.com' },
-  { name: 'Heroic',            avatar: 'https://logo.clearbit.com/heroic.gg' },
-  { name: 'BIG',               avatar: 'https://logo.clearbit.com/big.gg' },
-  { name: 'Team Spirit',       avatar: 'https://logo.clearbit.com/teamspirit.gg' },
-  { name: 'Complexity',        avatar: 'https://logo.clearbit.com/complexity.gg' },
-  { name: 'Eternal Fire',      avatar: 'https://logo.clearbit.com/eternalfire.gg' },
-  { name: 'Monte',             avatar: 'https://logo.clearbit.com/monteesports.com' },
-  { name: 'Apeks',             avatar: 'https://logo.clearbit.com/apeks.gg' },
+// ── Team orgs for seeding ─────────────────────────────────────────────────────
+// Logos: drop PNG/JPG files into packages/client/public/images/teams/
+// and set avatar to the matching URL, e.g. '/images/teams/navi.png'
+const TEAM_ORGS: { name: string; avatar: string | null }[] = [
+  { name: 'Natus Vincere',     avatar: '/images/teams/navi.png' },
+  { name: 'FaZe Clan',         avatar: '/images/teams/faze.png' },
+  { name: 'G2 Esports',        avatar: '/images/teams/g2.png' },
+  { name: 'Team Vitality',     avatar: '/images/teams/vitality.png' },
+  { name: 'Cloud9',            avatar: '/images/teams/cloud9.png' },
+  { name: 'Astralis',          avatar: '/images/teams/astralis.png' },
+  { name: 'Ninjas in Pyjamas', avatar: '/images/teams/nip.png' },
+  { name: 'ENCE',              avatar: '/images/teams/ence.png' },
+  { name: 'Team Liquid',       avatar: '/images/teams/liquid.png' },
+  { name: 'Heroic',            avatar: '/images/teams/heroic.png' },
+  { name: 'BIG',               avatar: '/images/teams/big.png' },
+  { name: 'Team Spirit',       avatar: '/images/teams/spirit.png' },
+  { name: 'Complexity',        avatar: '/images/teams/complexity.png' },
+  { name: 'Eternal Fire',      avatar: '/images/teams/eternalfire.png' },
+  { name: 'Monte',             avatar: '/images/teams/monte.png' },
+  { name: 'Apeks',             avatar: '/images/teams/apeks.png' },
 ]
 
 // Nombres estilo CS2
