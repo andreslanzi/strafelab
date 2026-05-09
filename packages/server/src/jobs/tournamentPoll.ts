@@ -481,32 +481,6 @@ async function promoteWaitlistedAfterCheckIn(): Promise<void> {
 //      (faceitMatchId null), find the matching drxft Match by player ID overlap.
 //   4. Fetch full match details + stats, import result, advance bracket.
 
-async function getMatchDetails(faceitMatchId: string): Promise<any | null> {
-  try {
-    const { data } = await axios.get(`${FACEIT_API}/matches/${faceitMatchId}`, {
-      headers: faceitHeaders(),
-      timeout: 10000,
-    })
-    return data
-  } catch (err: any) {
-    console.error(`[Championship Poll] Details fetch failed for ${faceitMatchId}:`, err?.response?.status)
-    return null
-  }
-}
-
-async function getMatchStats(faceitMatchId: string): Promise<any | null> {
-  try {
-    const { data } = await axios.get(`${FACEIT_API}/matches/${faceitMatchId}/stats`, {
-      headers: faceitHeaders(),
-      timeout: 10000,
-    })
-    return data
-  } catch (err: any) {
-    console.error(`[Championship Poll] Stats fetch failed for ${faceitMatchId}:`, err?.response?.status)
-    return null
-  }
-}
-
 export async function pollChampionshipMatches(): Promise<void> {
   // Load tournaments that are ONGOING and have a FACEIT championship linked
   const tournaments = await prisma.tournament.findMany({
@@ -522,6 +496,7 @@ export async function pollChampionshipMatches(): Promise<void> {
         where: { status: { not: 'COMPLETED' } },
         select: {
           id: true,
+          tournamentId: true,
           phase: true,
           matchOrder: true,
           format: true,
