@@ -1,6 +1,6 @@
-import { useParams, Link } from 'react-router-dom'
+import { useParams, Link, useLocation } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { api } from '../lib/api'
 import { useAuth } from '../hooks/useAuth'
@@ -17,17 +17,20 @@ const PHASE_LABELS: Record<string, string> = {
 
 export function BracketPage() {
   const { id: tournamentId } = useParams<{ id: string }>()
+  const location = useLocation()
   const { user } = useAuth()
   const queryClient = useQueryClient()
-  const [activeTab, setActiveTab] = useState<string>('bracket')
+
+  const isPlayoffsRoute = location.pathname.endsWith('/playoffs')
 
   const { data: tournament } = useQuery<Tournament>({
     queryKey: ['tournament', tournamentId],
     queryFn: () => api.get(`/tournaments/${tournamentId}`).then(r => r.data),
   })
 
-  const isSwiss = tournament?.type === 'SWISS'
-  const isAdmin = !!user?.isAdmin
+  const isSwiss      = tournament?.type === 'SWISS'
+  const isGroupStage = tournament?.type === 'GROUP_STAGE'
+  const isAdmin      = !!user?.isAdmin
 
   const { data: matches = [], isLoading } = useQuery<Match[]>({
     queryKey: ['matches', tournamentId],
@@ -49,20 +52,97 @@ export function BracketPage() {
 
   const [statsOpen, setStatsOpen] = useState(false)
 
-  // Reset to appropriate default tab when tournament type is known
-  useEffect(() => {
-    if (tournament) {
-      setActiveTab(tournament.type === 'GROUP_STAGE' ? 'groups' : 'bracket')
-    }
-  }, [tournament?.type])
+  // Keep ALL non-group/non-swiss matches (includes byes needed for bracket layout)
+  const groupMatches   = matches.filter(m => m.phase === 'GROUP')
+  const playoffMatches = matches.filter(m => m.phase !== 'GROUP' && m.phase !== 'SWISS')
+  const hasPlayoffs    = playoffMatches.length > 0
 
-  if (isLoading && !isSwiss) return <div className="animate-pulse card h-64" />
+  const invalidate = () => {
+    queryClient.invalidateQueries({ queryKey: ['matches', tournamentId] })
+    queryClient.invalidateQueries({ queryKey: ['player-stats', tournamentId] })
+  }
 
-  // ── Swiss view ────────────────────────────────────────────────────────────
+  const StatsModal = statsOpen ? createPortal(
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      style={{ background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(4px)' }}
+      onClick={() => setStatsOpen(false)}
+    >
+      <div
+        className="w-full max-w-3xl bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl overflow-hidden max-h-[80vh] flex flex-col"
+        onClick={e => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between px-5 py-3 border-b border-slate-800">
+          <h3 className="font-semibold text-slate-100">Estadísticas del torneo</h3>
+          <button onClick={() => setStatsOpen(false)} className="w-6 h-6 flex items-center justify-center rounded text-slate-500 hover:text-slate-200 hover:bg-slate-700 transition-colors">✕</button>
+        </div>
+        <div className="overflow-y-auto p-5">
+          <PlayerStatsTable stats={playerStats} />
+        </div>
+      </div>
+    </div>,
+    document.body
+  ) : null
+
+  // ── /playoffs route — shared for Swiss + GROUP_STAGE ────────────────────────
+  if (isPlayoffsRoute) {
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center justify-between flex-wrap gap-3">
+          <div>
+            <Link
+              to={`/tournaments/${tournamentId}/bracket`}
+              className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-300 mb-1 transition-colors"
+            >
+              ← {isSwiss ? 'Group play' : 'Fase de grupos'}
+            </Link>
+            <h1 className="text-2xl font-bold">Playoffs</h1>
+            <p className="text-sm text-slate-400 mt-0.5">Eliminación directa — {tournament?.name}</p>
+          </div>
+          <button onClick={() => setStatsOpen(true)} className="btn-secondary text-sm">Estadísticas</button>
+        </div>
+
+        {tournament?.status === 'COMPLETED' && (tournament as any).winners?.length > 0 && (
+          <TrophyBanner tournament={tournament as any} />
+        )}
+
+        {playoffMatches.length === 0 ? (
+          <div className="card text-center py-10 text-slate-500 text-sm">
+            Los playoffs se generan al finalizar la fase de grupos.
+          </div>
+        ) : (
+          <PlayoffBracket matches={playoffMatches} isAdmin={isAdmin} onResultSaved={invalidate} />
+        )}
+
+        {StatsModal}
+      </div>
+    )
+  }
+
+  // ── /bracket route ───────────────────────────────────────────────────────────
+
+  if (isLoading) return <div className="animate-pulse card h-64" />
+
+  // Shared playoffs CTA (shows when playoffs have been generated)
+  const PlayoffsCTA = hasPlayoffs ? (
+    <div className="flex items-center justify-between border-t border-slate-700/50 pt-5">
+      <p className="text-sm text-slate-400">
+        {playoffMatches.filter(m => m.status === 'COMPLETED').length}/{playoffMatches.filter(m => m.team1Id !== m.team2Id).length} partidos de playoffs completados
+      </p>
+      <Link
+        to={`/tournaments/${tournamentId}/playoffs`}
+        className="btn-primary text-sm flex items-center gap-2"
+      >
+        Ver playoffs
+        <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M5 12h14M12 5l7 7-7 7"/>
+        </svg>
+      </Link>
+    </div>
+  ) : null
+
+  // ── SWISS group stage ────────────────────────────────────────────────────────
   if (isSwiss) {
-    const playoffMatches = matches.filter(m => ['ELIMINATION', 'SEMI_FINAL', 'FINAL'].includes(m.phase))
-    const hasPlayoffs = playoffMatches.length > 0
-
     return (
       <div className="space-y-6">
         <div className="flex items-center justify-between flex-wrap gap-3">
@@ -70,243 +150,128 @@ export function BracketPage() {
             <Link to={`/tournaments/${tournamentId}`} className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-300 mb-1 transition-colors">
               ← Volver al torneo
             </Link>
-            <h1 className="text-2xl font-bold">{hasPlayoffs ? 'Swiss + Playoffs' : 'Group play'}</h1>
-            <p className="text-sm text-gray-500 dark:text-slate-400 mt-0.5">Swiss System — {tournament?.name}</p>
+            <h1 className="text-2xl font-bold">Group play</h1>
+            <p className="text-sm text-slate-400 mt-0.5">Swiss System — {tournament?.name}</p>
           </div>
-          <button
-            onClick={() => setStatsOpen(true)}
-            className="btn-secondary text-sm"
-          >
-            Estadísticas
-          </button>
+          <button onClick={() => setStatsOpen(true)} className="btn-secondary text-sm">Estadísticas</button>
         </div>
 
         {tournament?.status === 'COMPLETED' && (tournament as any).winners?.length > 0 && (
           <TrophyBanner tournament={tournament as any} />
         )}
 
-        <>
-          {/* Swiss group-play grid */}
-          <SwissBracketView tournamentId={tournamentId!} isAdmin={isAdmin} />
+        <SwissBracketView tournamentId={tournamentId!} isAdmin={isAdmin} />
 
-          {/* Direct-elimination playoffs (auto-generated after Swiss completes) */}
-          {hasPlayoffs && (
-            <section className="space-y-4 pt-2">
-              <div className="flex items-center gap-3 border-t border-slate-700/50 pt-4">
-                <h2 className="text-lg font-bold text-slate-200">Playoffs</h2>
-                <span className="text-xs text-slate-500 bg-slate-800 px-2 py-0.5 rounded-full">Eliminación directa</span>
-              </div>
-              {(['ELIMINATION', 'SEMI_FINAL', 'FINAL'] as const).map(phase => {
-                const phaseMatches = playoffMatches.filter(m => m.phase === phase)
-                if (!phaseMatches.length) return null
-                return (
-                  <div key={phase} className="space-y-2">
-                    <h3 className="text-sm text-slate-400 font-medium">{PHASE_LABELS[phase]}</h3>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      {phaseMatches.map(match => (
-                        <MatchCard key={match.id} match={match} isAdmin={user?.isAdmin ?? false}
-                          onResultSaved={() => {
-                            queryClient.invalidateQueries({ queryKey: ['matches', tournamentId] })
-                            queryClient.invalidateQueries({ queryKey: ['player-stats', tournamentId] })
-                          }}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                )
-              })}
-            </section>
-          )}
-        </>
-
-        {statsOpen && createPortal(
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center p-4"
-            style={{ background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(4px)' }}
-            onClick={() => setStatsOpen(false)}
-          >
-            <div
-              className="w-full max-w-3xl bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl overflow-hidden max-h-[80vh] flex flex-col"
-              onClick={e => e.stopPropagation()}
-            >
-              <div className="flex items-center justify-between px-5 py-3 border-b border-slate-800">
-                <h3 className="font-semibold text-slate-100">Estadísticas del torneo</h3>
-                <button onClick={() => setStatsOpen(false)} className="w-6 h-6 flex items-center justify-center rounded text-slate-500 hover:text-slate-200 hover:bg-slate-700 transition-colors">✕</button>
-              </div>
-              <div className="overflow-y-auto p-5">
-                <PlayerStatsTable stats={playerStats} />
-              </div>
-            </div>
-          </div>,
-          document.body
-        )}
+        {PlayoffsCTA}
+        {StatsModal}
       </div>
     )
   }
 
-  // ── Standard (non-Swiss) view ─────────────────────────────────────────────
-  const groupMatches = matches.filter(m => m.phase === 'GROUP')
-  // Keep ALL non-group matches, including byes (team1Id === team2Id).
-  // Filtering out byes breaks the bracket structure: a 27-player bracket needs
-  // 16 first-round slots (11 real + 5 byes). Without byes, the SVG Y-position
-  // algorithm sees only 11 matches in round 0 vs 8 in round 1, causing indices
-  // 11-15 to resolve as undefined and cards to stack up at y=0.
-  const playoffMatches = matches.filter(m => m.phase !== 'GROUP')
-  const hasGroups = tournament?.type === 'GROUP_STAGE'
+  // ── GROUP_STAGE group phase ──────────────────────────────────────────────────
+  if (isGroupStage) {
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center justify-between flex-wrap gap-3">
+          <div>
+            <Link to={`/tournaments/${tournamentId}`} className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-300 mb-1 transition-colors">
+              ← Volver al torneo
+            </Link>
+            <h1 className="text-2xl font-bold">{tournament?.name ?? 'Bracket'}</h1>
+            <p className="text-sm text-slate-400 mt-0.5">Fase de grupos</p>
+          </div>
+          <button onClick={() => setStatsOpen(true)} className="btn-secondary text-sm">Estadísticas</button>
+        </div>
 
-  const tabs = hasGroups
-    ? [
-        { id: 'groups', label: 'Grupos' },
-        { id: 'playoffs', label: 'Playoffs' },
-      ]
-    : [
-        { id: 'bracket', label: 'Bracket' },
-      ]
+        {tournament?.status === 'COMPLETED' && (tournament as any).winners?.length > 0 && (
+          <TrophyBanner tournament={tournament as any} />
+        )}
 
-  const invalidate = () => {
-    queryClient.invalidateQueries({ queryKey: ['matches', tournamentId] })
-    queryClient.invalidateQueries({ queryKey: ['player-stats', tournamentId] })
+        {standings.length > 0 && (
+          <section className="space-y-4">
+            <h2 className="text-lg font-semibold text-slate-300">Tabla de posiciones</h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+              {standings.map(({ zone, standings: rows }) => (
+                <div key={zone} className="card self-start">
+                  <h3 className="font-medium text-slate-300 mb-3">Zona {zone}</h3>
+                  <table className="w-full text-xs">
+                    <thead>
+                      <tr className="text-slate-500 border-b border-slate-700">
+                        <th className="text-left pb-2">Team</th>
+                        <th className="text-center pb-2">PJ</th>
+                        <th className="text-center pb-2">PG</th>
+                        <th className="text-center pb-2">PP</th>
+                        <th className="text-center pb-2">RF</th>
+                        <th className="text-center pb-2">RC</th>
+                        <th className="text-center pb-2">DIFF</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.map((row, i) => (
+                        <tr key={row.teamId} className={i < rows.length - 1 ? 'border-b border-slate-800' : ''}>
+                          <td className="py-1.5 font-medium text-slate-200">Team {row.teamNumber}</td>
+                          <td className="text-center text-slate-400">{row.played}</td>
+                          <td className="text-center text-green-400">{row.won}</td>
+                          <td className="text-center text-red-400">{row.lost}</td>
+                          <td className="text-center text-slate-300">{row.roundsFor}</td>
+                          <td className="text-center text-slate-300">{row.roundsAgainst}</td>
+                          <td className={`text-center font-medium ${row.roundDiff > 0 ? 'text-green-400' : row.roundDiff < 0 ? 'text-red-400' : 'text-slate-400'}`}>
+                            {row.roundDiff > 0 ? '+' : ''}{row.roundDiff}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        <section className="space-y-3">
+          <h2 className="text-lg font-semibold text-slate-300">Partidos de grupos</h2>
+          {groupMatches.length === 0 ? (
+            <p className="text-slate-500 text-sm">No hay partidos de grupos todavía.</p>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {groupMatches.map(match => (
+                <MatchCard key={match.id} match={match} isAdmin={isAdmin} onResultSaved={invalidate} />
+              ))}
+            </div>
+          )}
+        </section>
+
+        {PlayoffsCTA}
+        {StatsModal}
+      </div>
+    )
   }
 
+  // ── DIRECT_ELIMINATION — bracket tree directly on /bracket ──────────────────
   return (
     <div className="space-y-6">
-      {/* Header + tabs */}
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <Link to={`/tournaments/${tournamentId}`} className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-300 mb-1 transition-colors">
             ← Volver al torneo
           </Link>
           <h1 className="text-2xl font-bold">{tournament?.name ?? 'Bracket'}</h1>
-          <p className="text-sm text-gray-500 dark:text-slate-400 mt-0.5">
-            {hasGroups ? 'Fase de grupos + Playoffs' : 'Eliminación directa'}
-          </p>
+          <p className="text-sm text-slate-400 mt-0.5">Eliminación directa</p>
         </div>
-        <div className="flex items-center gap-2">
-          {tabs.length > 1 && (
-            <div className="flex rounded-lg overflow-hidden border border-gray-200 dark:border-slate-700">
-              {tabs.map(t => (
-                <button key={t.id} onClick={() => setActiveTab(t.id)}
-                  className={`px-4 py-2 text-sm transition-colors ${
-                    activeTab === t.id
-                      ? 'bg-brand-600 text-white'
-                      : 'text-gray-500 dark:text-slate-400 hover:text-gray-900 dark:hover:text-slate-100'
-                  }`}>
-                  {t.label}
-                </button>
-              ))}
-            </div>
-          )}
-          <button
-            onClick={() => setStatsOpen(true)}
-            className="btn-secondary text-sm"
-          >
-            Estadísticas
-          </button>
-        </div>
+        <button onClick={() => setStatsOpen(true)} className="btn-secondary text-sm">Estadísticas</button>
       </div>
 
       {tournament?.status === 'COMPLETED' && (tournament as any).winners?.length > 0 && (
         <TrophyBanner tournament={tournament as any} />
       )}
 
-      {/* Grupos tab — standings + group matches */}
-      {activeTab === 'groups' && (
-        <div className="space-y-6">
-          {standings.length > 0 && (
-            <section className="space-y-4">
-              <h2 className="text-lg font-semibold text-gray-800 dark:text-slate-300">Tabla de posiciones</h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
-                {standings.map(({ zone, standings: rows }) => (
-                  <div key={zone} className="card self-start">
-                    <h3 className="font-medium text-slate-300 mb-3">Zona {zone}</h3>
-                    <table className="w-full text-xs">
-                      <thead>
-                        <tr className="text-slate-500 border-b border-slate-700">
-                          <th className="text-left pb-2">Team</th>
-                          <th className="text-center pb-2">PJ</th>
-                          <th className="text-center pb-2">PG</th>
-                          <th className="text-center pb-2">PP</th>
-                          <th className="text-center pb-2">RF</th>
-                          <th className="text-center pb-2">RC</th>
-                          <th className="text-center pb-2">DIFF</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {rows.map((row, i) => (
-                          <tr key={row.teamId} className={i < rows.length - 1 ? 'border-b border-slate-800' : ''}>
-                            <td className="py-1.5 font-medium text-slate-200">Team {row.teamNumber}</td>
-                            <td className="text-center text-slate-400">{row.played}</td>
-                            <td className="text-center text-green-400">{row.won}</td>
-                            <td className="text-center text-red-400">{row.lost}</td>
-                            <td className="text-center text-slate-300">{row.roundsFor}</td>
-                            <td className="text-center text-slate-300">{row.roundsAgainst}</td>
-                            <td className={`text-center font-medium ${row.roundDiff > 0 ? 'text-green-400' : row.roundDiff < 0 ? 'text-red-400' : 'text-slate-400'}`}>
-                              {row.roundDiff > 0 ? '+' : ''}{row.roundDiff}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
-
-          <section className="space-y-3">
-            <h2 className="text-lg font-semibold text-gray-800 dark:text-slate-300">Partidos de grupos</h2>
-            {groupMatches.length === 0 ? (
-              <p className="text-slate-500 text-sm">No hay partidos de grupos todavía.</p>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {groupMatches.map(match => (
-                  <MatchCard key={match.id} match={match} isAdmin={user?.isAdmin ?? false} onResultSaved={invalidate} />
-                ))}
-              </div>
-            )}
-          </section>
-        </div>
+      {playoffMatches.length === 0 ? (
+        <div className="card text-center py-10 text-slate-500 text-sm">Aún no hay partidos generados.</div>
+      ) : (
+        <PlayoffBracket matches={playoffMatches} isAdmin={isAdmin} onResultSaved={invalidate} />
       )}
 
-      {/* Playoffs / Bracket tab — SVG tree + result cards */}
-      {(activeTab === 'playoffs' || activeTab === 'bracket') && (
-        <div className="space-y-6">
-          {playoffMatches.length === 0 ? (
-            <div className="card text-center py-10 text-slate-500 text-sm">
-              {hasGroups
-                ? 'Los playoffs se generan al finalizar la fase de grupos.'
-                : 'Aún no hay partidos generados.'}
-            </div>
-          ) : (
-            <>
-              {/* Visual bracket tree — click any card to enter result (admin) */}
-              <PlayoffBracket matches={playoffMatches} isAdmin={isAdmin} onResultSaved={invalidate} />
-            </>
-          )}
-        </div>
-      )}
-
-      {statsOpen && createPortal(
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          style={{ background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(4px)' }}
-          onClick={() => setStatsOpen(false)}
-        >
-          <div
-            className="w-full max-w-3xl bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl overflow-hidden max-h-[80vh] flex flex-col"
-            onClick={e => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between px-5 py-3 border-b border-slate-800">
-              <h3 className="font-semibold text-slate-100">Estadísticas del torneo</h3>
-              <button onClick={() => setStatsOpen(false)} className="w-6 h-6 flex items-center justify-center rounded text-slate-500 hover:text-slate-200 hover:bg-slate-700 transition-colors">✕</button>
-            </div>
-            <div className="overflow-y-auto p-5">
-              <PlayerStatsTable stats={playerStats} />
-            </div>
-          </div>
-        </div>,
-        document.body
-      )}
+      {StatsModal}
     </div>
   )
 }

@@ -27,6 +27,7 @@ export default function App() {
         <Route path="/tournaments/:id" element={<TournamentDetailPage />} />
         <Route path="/tournaments/:id/draft" element={<DraftRoomPage />} />
         <Route path="/tournaments/:id/bracket" element={<BracketPage />} />
+        <Route path="/tournaments/:id/playoffs" element={<BracketPage />} />
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/profile/:steamId" element={<ProfilePage />} />
         <Route path="/matchmaking" element={<MatchmakingPage />} />
