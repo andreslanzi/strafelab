@@ -2,6 +2,7 @@ import { Router, Response } from 'express'
 import { prisma } from '../lib/prisma'
 import { requireAuth, requireAdmin, optionalAuth, AuthRequest } from '../middleware/auth'
 import { faceitService } from '../services/faceit.service'
+import { getChampionship } from '../services/faceit-championship.service'
 import { getSwissTeamStats, generateEliminationFromPool } from '../services/bracket.service'
 import { confirmTeam } from '../services/draft.service'
 import { getSocketServer } from '../socket'
@@ -1281,4 +1282,78 @@ tournamentsRouter.get('/:id/checkin-status', requireAuth, async (req: AuthReques
     checkedIn,
     pending,
   })
+})
+
+// ── FACEIT Championship link ───────────────────────────────────────────────────
+//
+// PATCH /api/tournaments/:id/championship [ADMIN or CREATOR]
+//
+// Links or unlinks a FACEIT Championship to a tournament.
+// Once linked, the tournament poll job will auto-import results from the
+// championship's matches using the FACEIT Data API v4 (no scraping, no cookies).
+//
+// Body: { faceitChampionshipId: string | null }
+//   - Pass a UUID string to link a championship.
+//   - Pass null or "" to unlink.
+//
+// The endpoint validates the championship exists on FACEIT before saving.
+// Returns: { ok, faceitChampionshipId, championship: { name, status, game } | null }
+
+tournamentsRouter.patch('/:id/championship', requireAuth, async (req: AuthRequest, res: Response) => {
+  if (!await assertCanManage(req, res, req.params.id)) return
+
+  const tournament = await prisma.tournament.findUnique({ where: { id: req.params.id } })
+  if (!tournament) return res.status(404).json({ error: 'Tournament not found' })
+
+  const rawId = (req.body.faceitChampionshipId ?? '').toString().trim()
+  const championshipId = rawId || null
+
+  // If providing a new ID, verify it exists on FACEIT before storing
+  let championshipInfo: Awaited<ReturnType<typeof getChampionship>> = null
+  if (championshipId) {
+    try {
+      championshipInfo = await getChampionship(championshipId)
+    } catch {
+      return res.status(502).json({ error: 'No se pudo conectar con FACEIT. Intentá de nuevo.' })
+    }
+    if (!championshipInfo) {
+      return res.status(400).json({ error: 'Championship no encontrado en FACEIT. Verificá el ID.' })
+    }
+  }
+
+  await prisma.tournament.update({
+    where: { id: req.params.id },
+    data:  { faceitChampionshipId: championshipId },
+  })
+
+  console.log(`[Championship] Tournament ${req.params.id} linked to championship ${championshipId ?? '(unlinked)'}`)
+
+  res.json({
+    ok: true,
+    faceitChampionshipId: championshipId,
+    championship: championshipInfo
+      ? { name: championshipInfo.name, status: championshipInfo.status, game: championshipInfo.game }
+      : null,
+  })
+})
+
+// GET /api/tournaments/:id/championship [ADMIN or CREATOR]
+// Returns live status of the linked FACEIT championship (from FACEIT API).
+tournamentsRouter.get('/:id/championship', requireAuth, async (req: AuthRequest, res: Response) => {
+  if (!await assertCanManage(req, res, req.params.id)) return
+
+  const tournament = await prisma.tournament.findUnique({
+    where:  { id: req.params.id },
+    select: { faceitChampionshipId: true },
+  })
+  if (!tournament) return res.status(404).json({ error: 'Tournament not found' })
+  if (!tournament.faceitChampionshipId) return res.json({ linked: false })
+
+  try {
+    const info = await getChampionship(tournament.faceitChampionshipId)
+    if (!info) return res.json({ linked: true, error: 'Championship no encontrado en FACEIT (puede haber sido eliminado)' })
+    res.json({ linked: true, championship: info })
+  } catch {
+    res.status(502).json({ error: 'No se pudo conectar con FACEIT' })
+  }
 })

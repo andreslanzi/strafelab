@@ -43,6 +43,7 @@ export function TournamentDetailPage() {
   const [showRegistrantsModal, setShowRegistrantsModal] = useState(false)
   const [showPremadeRegModal, setShowPremadeRegModal] = useState(false)
   const [statsOpen, setStatsOpen] = useState(false)
+  const [rulesOpen, setRulesOpen] = useState(false)
 
   // Live clock so check-in window opens/closes automatically without requiring a page reload
   const [now, setNow] = useState(() => new Date())
@@ -194,7 +195,7 @@ export function TournamentDetailPage() {
         <div className="absolute inset-0 shadow-[inset_0_0_100px_rgba(0,0,0,0.35)]" />
 
         {/* Top-right admin actions */}
-        <div className="absolute top-3.5 right-3.5 flex gap-2 z-10">
+        <div className="absolute top-3.5 right-3.5 flex gap-2 z-20">
           {tournament.status === 'DRAFT' && !isSolo && (
             <Link to={`/tournaments/${id}/draft`} className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-black/70 border border-white/15 text-white hover:bg-black/90 hover:border-white/30 transition-all backdrop-blur-sm">
               {isPremade ? 'Configurar zonas' : 'Sala de Draft'}
@@ -374,11 +375,37 @@ export function TournamentDetailPage() {
         </div>
       )}
 
-      {/* Two-column layout: main content | description + rules */}
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_300px] gap-6 items-start">
+      {/* Description — full width above the grid */}
+      {tournament.description && (
+        <div className="rounded-xl border border-slate-700/40 bg-slate-800/20 overflow-hidden">
+          <div className="px-4 py-2.5 border-b border-slate-700/30 flex items-center justify-between">
+            <span className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">Descripción</span>
+            {tournament.rules && (
+              <button
+                onClick={() => setRulesOpen(true)}
+                className="text-[10px] text-slate-600 hover:text-slate-300 transition-colors"
+              >
+                Ver reglas →
+              </button>
+            )}
+          </div>
+          <p className="px-4 py-3.5 text-sm text-slate-400 leading-relaxed whitespace-pre-wrap">{tournament.description}</p>
+        </div>
+      )}
 
-        {/* ── Left: stats + event cards ── */}
-        <div className="space-y-5">
+      {/* Rules-only button (when there's rules but no description) */}
+      {!tournament.description && tournament.rules && (
+        <button
+          onClick={() => setRulesOpen(true)}
+          className="w-full text-left rounded-xl border border-slate-700/40 bg-slate-800/20 px-4 py-3 flex items-center justify-between gap-2 hover:bg-slate-800/40 hover:border-slate-600/50 transition-colors group"
+        >
+          <span className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500 group-hover:text-slate-400 transition-colors">Reglas</span>
+          <span className="text-[10px] text-slate-600 group-hover:text-slate-400 transition-colors">Ver →</span>
+        </button>
+      )}
+
+      {/* Main content — single column */}
+      <div className="space-y-5">
 
           {/* ── Stats Grid ─────────────────────────────────────────────── */}
           <div className="space-y-3">
@@ -721,31 +748,7 @@ export function TournamentDetailPage() {
             </div>
           )}
 
-        </div>{/* end left column */}
-
-        {/* ── Right column: description + rules ── */}
-        {(tournament.description || tournament.rules) && (
-          <div className="space-y-4 lg:sticky lg:top-6">
-            {tournament.description && (
-              <div className="rounded-xl border border-slate-700/40 bg-slate-800/20 overflow-hidden">
-                <div className="px-4 py-2.5 border-b border-slate-700/30">
-                  <span className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">Descripción</span>
-                </div>
-                <p className="px-4 py-3.5 text-sm text-slate-400 leading-relaxed whitespace-pre-wrap">{tournament.description}</p>
-              </div>
-            )}
-            {tournament.rules && (
-              <div className="rounded-xl border border-slate-700/40 bg-slate-800/20 overflow-hidden">
-                <div className="px-4 py-2.5 border-b border-slate-700/30">
-                  <span className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">Reglas</span>
-                </div>
-                <div className="px-4 py-3.5 text-sm text-slate-400 leading-relaxed whitespace-pre-wrap">{tournament.rules}</div>
-              </div>
-            )}
-          </div>
-        )}
-
-      </div>{/* end two-column grid */}
+        </div>{/* end main content */}
 
       {/* Admin/organizer panel */}
       {canManage && (
@@ -818,6 +821,28 @@ export function TournamentDetailPage() {
       />
 
       {/* Stats modal */}
+      {rulesOpen && createPortal(
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          style={{ background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(4px)' }}
+          onClick={() => setRulesOpen(false)}
+        >
+          <div
+            className="w-full max-w-2xl bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl overflow-hidden max-h-[80vh] flex flex-col"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-5 py-3 border-b border-slate-800 shrink-0">
+              <h3 className="font-semibold text-slate-100">Reglas</h3>
+              <button onClick={() => setRulesOpen(false)} className="w-6 h-6 flex items-center justify-center rounded text-slate-500 hover:text-slate-200 hover:bg-slate-700 transition-colors">✕</button>
+            </div>
+            <div className="overflow-y-auto px-5 py-4">
+              <p className="text-sm text-slate-400 leading-relaxed whitespace-pre-wrap">{tournament.rules}</p>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
       {statsOpen && createPortal(
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4"
@@ -1052,6 +1077,8 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
   const [editOpen, setEditOpen] = useState(false)
   const [showCloseConfirm, setShowCloseConfirm] = useState(false)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+  const [championshipInput, setChampionshipInput] = useState(tournament.faceitChampionshipId ?? '')
+  const [championshipResult, setChampionshipResult] = useState<{ name: string; status: string } | null>(null)
   const [editForm, setEditForm] = useState({
     name: tournament.name ?? '',
     bannerImageUrl: tournament.bannerImageUrl ?? '',
@@ -1096,6 +1123,15 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tournament', tournamentId] })
       setEditOpen(false)
+    },
+  })
+
+  const championshipMutation = useMutation({
+    mutationFn: (faceitChampionshipId: string | null) =>
+      api.patch(`/tournaments/${tournamentId}/championship`, { faceitChampionshipId }),
+    onSuccess: (data: any) => {
+      queryClient.invalidateQueries({ queryKey: ['tournament', tournamentId] })
+      setChampionshipResult(data?.championship ?? null)
     },
   })
 
@@ -1191,6 +1227,83 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
           >
             {editOpen ? 'Cancelar edición' : 'Editar torneo'}
           </button>
+        )}
+      </div>
+
+      {/* ── FACEIT Championship integration ─────────────────────────────────── */}
+      <div className="pt-2 border-t border-brand-700/50 space-y-2">
+        <div className="flex items-center gap-2">
+          <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+            FACEIT Championship
+          </p>
+          {tournament.faceitChampionshipId && (
+            <span className="text-[10px] bg-green-500/15 text-green-400 border border-green-500/30 px-2 py-0.5 rounded-full font-semibold">
+              Vinculado
+            </span>
+          )}
+        </div>
+
+        <p className="text-[11px] text-slate-500 leading-relaxed">
+          Vinculá un championship de FACEIT para que los resultados de cada partido se sincronicen automáticamente.
+          Creá el championship en <a href="https://www.faceit.com" target="_blank" rel="noopener" className="text-brand-400 underline underline-offset-2">faceit.com</a> y pegá el ID acá.
+        </p>
+
+        {/* Current linked championship */}
+        {tournament.faceitChampionshipId && (
+          <div className="flex items-center gap-2 bg-slate-800/40 border border-slate-700/40 rounded-lg px-3 py-2">
+            <span className="text-[10px] text-slate-500 font-mono break-all flex-1">
+              {tournament.faceitChampionshipId}
+            </span>
+            <a
+              href={`https://www.faceit.com/en/championship/${tournament.faceitChampionshipId}`}
+              target="_blank"
+              rel="noopener"
+              className="text-[10px] text-brand-400 hover:text-brand-300 whitespace-nowrap shrink-0"
+            >
+              Ver en FACEIT ↗
+            </a>
+          </div>
+        )}
+
+        {/* Success feedback after linking */}
+        {championshipResult && (
+          <div className="flex items-center gap-2 text-xs text-green-400 bg-green-500/10 border border-green-500/20 rounded-lg px-3 py-2">
+            <span>✓ Vinculado: <strong>{championshipResult.name}</strong></span>
+            <span className="text-green-600">({championshipResult.status})</span>
+          </div>
+        )}
+
+        {/* Link / unlink form */}
+        <div className="flex gap-2">
+          <input
+            className="input flex-1 text-xs font-mono"
+            placeholder="UUID del championship (ej: a1b2c3d4-…)"
+            value={championshipInput}
+            onChange={e => { setChampionshipInput(e.target.value); setChampionshipResult(null) }}
+          />
+          <button
+            type="button"
+            disabled={championshipMutation.isPending}
+            onClick={() => championshipMutation.mutate(championshipInput.trim() || null)}
+            className="btn-secondary text-xs whitespace-nowrap disabled:opacity-50"
+          >
+            {championshipMutation.isPending ? 'Guardando…' : (championshipInput.trim() ? 'Vincular' : 'Desvincular')}
+          </button>
+        </div>
+
+        {championshipMutation.isError && (
+          <p className="text-xs text-red-400">
+            {(championshipMutation.error as any)?.response?.data?.error ?? 'Error al vincular'}
+          </p>
+        )}
+
+        {tournament.faceitChampionshipId && (
+          <p className="text-[11px] text-slate-600">
+            💡 Configura el webhook de FACEIT para recibir resultados en tiempo real:
+            {' '}<code className="text-slate-500 bg-slate-800 px-1 rounded">
+              {window.location.origin}/api/matchmaking/webhook/faceit
+            </code>
+          </p>
         )}
       </div>
 

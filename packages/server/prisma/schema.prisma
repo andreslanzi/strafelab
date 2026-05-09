@@ -197,6 +197,7 @@ model Tournament {
   minFaceitLevel             Int?             // minimum FACEIT level to register (null = no restriction)
   maxFaceitLevel             Int?             // maximum FACEIT level to register (null = no restriction)
   isOfficial                 Boolean          @default(false)
+  faceitChampionshipId       String?          // FACEIT Championship UUID for hybrid auto-sync (Path A)
   status                     TournamentStatus @default(UPCOMING)
   creatorId             String?
   draftStartedAt        DateTime?
