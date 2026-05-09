@@ -387,6 +387,8 @@ export function AdminPage() {
     { id: 'skin-inventory', label: 'Skin Inventory & P&L' },
   ]
 
+  const platformWalletBalance: number | null = (user as any)?.platformWalletBalance ?? null
+
   return (
     <div className="max-w-7xl mx-auto px-4 py-8 space-y-6">
       {/* Header */}
@@ -395,12 +397,23 @@ export function AdminPage() {
           <h1 className="text-2xl font-bold text-slate-100">Panel de Transacciones</h1>
           <p className="text-sm text-slate-500 mt-0.5">Depósitos y retiros de usuarios</p>
         </div>
-        <button
-          onClick={() => refetch()}
-          className="btn-ghost text-sm"
-        >
-          ↻ Actualizar
-        </button>
+        <div className="flex items-center gap-3">
+          {platformWalletBalance != null && (
+            <div className="flex items-center gap-2 px-4 py-2 rounded-xl border border-yellow-500/20 bg-yellow-500/5">
+              <span className="text-yellow-400 text-sm">⚙️</span>
+              <div>
+                <p className="text-[11px] text-slate-500 leading-none mb-0.5">Wallet Plataforma</p>
+                <p className="text-sm font-bold text-yellow-400 tabular-nums">{platformWalletBalance.toLocaleString()} <span className="text-xs font-normal text-slate-500">coins</span></p>
+              </div>
+            </div>
+          )}
+          <button
+            onClick={() => refetch()}
+            className="btn-ghost text-sm"
+          >
+            ↻ Actualizar
+          </button>
+        </div>
       </div>
 
       {/* Tabs */}
