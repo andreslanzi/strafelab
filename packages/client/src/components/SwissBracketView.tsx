@@ -349,7 +349,6 @@ function SwissCell({
               teamId={t.teamId} name={t.name} teamNumber={t.teamNumber}
               won={false} lost={false} teamMeta={teamMeta}
             />
-            <span className="text-[10px] text-slate-600 ml-auto shrink-0">pendiente</span>
           </div>
         ))}
       </div>
