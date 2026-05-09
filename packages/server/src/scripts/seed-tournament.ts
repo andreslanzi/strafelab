@@ -29,6 +29,27 @@ function fakeAvatar(index: number): string {
   return `https://randomuser.me/api/portraits/${gender}/${n}.jpg`
 }
 
+// ── Real CS2 major org logos (Clearbit CDN — always public) ──────────────────
+// Assigned round-robin to players so each captain gets a different org logo.
+const TEAM_ORGS: { name: string; avatar: string }[] = [
+  { name: 'Natus Vincere',     avatar: 'https://logo.clearbit.com/navi.gg' },
+  { name: 'FaZe Clan',         avatar: 'https://logo.clearbit.com/fazeclan.com' },
+  { name: 'G2 Esports',        avatar: 'https://logo.clearbit.com/g2esports.com' },
+  { name: 'Team Vitality',     avatar: 'https://logo.clearbit.com/teamvitality.gg' },
+  { name: 'Cloud9',            avatar: 'https://logo.clearbit.com/cloud9.gg' },
+  { name: 'Astralis',          avatar: 'https://logo.clearbit.com/astralis.gg' },
+  { name: 'Ninjas in Pyjamas', avatar: 'https://logo.clearbit.com/nip.gl' },
+  { name: 'ENCE',              avatar: 'https://logo.clearbit.com/ence.gg' },
+  { name: 'Team Liquid',       avatar: 'https://logo.clearbit.com/teamliquid.com' },
+  { name: 'Heroic',            avatar: 'https://logo.clearbit.com/heroic.gg' },
+  { name: 'BIG',               avatar: 'https://logo.clearbit.com/big.gg' },
+  { name: 'Team Spirit',       avatar: 'https://logo.clearbit.com/teamspirit.gg' },
+  { name: 'Complexity',        avatar: 'https://logo.clearbit.com/complexity.gg' },
+  { name: 'Eternal Fire',      avatar: 'https://logo.clearbit.com/eternalfire.gg' },
+  { name: 'Monte',             avatar: 'https://logo.clearbit.com/monteesports.com' },
+  { name: 'Apeks',             avatar: 'https://logo.clearbit.com/apeks.gg' },
+]
+
 // Nombres estilo CS2
 const NAMES = [
   'xX_headshotr_Xx', 'devGOD', 'clutchmaster', 'awpOrNothing', 'rushB_cyka',
@@ -242,10 +263,17 @@ async function main() {
   const toRegister = players.filter(p => !alreadyIds.has(p.id))
 
   if (toRegister.length > 0) {
+    // Assign a real org logo to each player (round-robin). The captain of each
+    // team will carry their logo into the Swiss bracket via teamMeta lookup.
+    const orgFor = (playerIndex: number) =>
+      TEAM_ORGS[playerIndex % TEAM_ORGS.length]
+
     if (isPaid) {
       // Paid tournament: deduct entry fee per player and grow prizePool, same as the real registration flow
       console.log(`Cobrando ${tournament.entryFee.toLocaleString()} coins de entrada a ${toRegister.length} jugadores...`)
-      for (const player of toRegister) {
+      for (let idx = 0; idx < toRegister.length; idx++) {
+        const player = toRegister[idx]
+        const org    = orgFor(idx)
         await prisma.$transaction(async (tx) => {
           const updatedUser = await tx.user.update({
             where: { id: player.id },
@@ -263,24 +291,35 @@ async function main() {
             },
           })
           await tx.tournamentRegistration.create({
-            data: { userId: player.id, tournamentId: tournament.id, status: 'CONFIRMED' },
+            data: {
+              userId: player.id,
+              tournamentId: tournament.id,
+              status: 'CONFIRMED',
+              faceitTeamAvatar: org.avatar,
+              faceitTeamName:   org.name,
+            },
           })
           await tx.tournament.update({
             where: { id: tournament.id },
             data: { prizePool: { increment: tournament.entryFee } },
           })
         })
-        process.stdout.write(`  💰 ${player.steamUsername}\r`)
+        process.stdout.write(`  💰 ${player.steamUsername} [${org.name}]\r`)
       }
       console.log()
     } else {
-      // Free tournament: bulk insert
+      // Free tournament: bulk insert with org logos
       await prisma.tournamentRegistration.createMany({
-        data: toRegister.map(p => ({
-          userId: p.id,
-          tournamentId: tournament.id,
-          status: 'CONFIRMED',
-        })),
+        data: toRegister.map((p, idx) => {
+          const org = orgFor(idx)
+          return {
+            userId:           p.id,
+            tournamentId:     tournament.id,
+            status:           'CONFIRMED',
+            faceitTeamAvatar: org.avatar,
+            faceitTeamName:   org.name,
+          }
+        }),
         skipDuplicates: true,
       })
     }
