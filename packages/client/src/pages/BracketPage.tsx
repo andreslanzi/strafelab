@@ -123,22 +123,17 @@ export function BracketPage() {
 
   if (isLoading) return <div className="animate-pulse card h-64" />
 
-  // Shared playoffs CTA (shows when playoffs have been generated)
-  const PlayoffsCTA = hasPlayoffs ? (
-    <div className="flex items-center justify-between border-t border-slate-700/50 pt-5">
-      <p className="text-sm text-slate-400">
-        {playoffMatches.filter(m => m.status === 'COMPLETED').length}/{playoffMatches.filter(m => m.team1Id !== m.team2Id).length} partidos de playoffs completados
-      </p>
-      <Link
-        to={`/tournaments/${tournamentId}/playoffs`}
-        className="btn-primary text-sm flex items-center gap-2"
-      >
-        Ver playoffs
-        <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M5 12h14M12 5l7 7-7 7"/>
-        </svg>
-      </Link>
-    </div>
+  // Playoffs link button — shown in header when playoffs have been generated
+  const PlayoffsBtn = hasPlayoffs ? (
+    <Link
+      to={`/tournaments/${tournamentId}/playoffs`}
+      className="btn-primary text-sm flex items-center gap-1.5"
+    >
+      Playoffs
+      <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M5 12h14M12 5l7 7-7 7"/>
+      </svg>
+    </Link>
   ) : null
 
   // ── SWISS group stage ────────────────────────────────────────────────────────
@@ -153,7 +148,10 @@ export function BracketPage() {
             <h1 className="text-2xl font-bold">Group play</h1>
             <p className="text-sm text-slate-400 mt-0.5">Swiss System — {tournament?.name}</p>
           </div>
-          <button onClick={() => setStatsOpen(true)} className="btn-secondary text-sm">Estadísticas</button>
+          <div className="flex items-center gap-2">
+            {PlayoffsBtn}
+            <button onClick={() => setStatsOpen(true)} className="btn-secondary text-sm">Estadísticas</button>
+          </div>
         </div>
 
         {tournament?.status === 'COMPLETED' && (tournament as any).winners?.length > 0 && (
@@ -162,7 +160,6 @@ export function BracketPage() {
 
         <SwissBracketView tournamentId={tournamentId!} isAdmin={isAdmin} />
 
-        {PlayoffsCTA}
         {StatsModal}
       </div>
     )
@@ -180,7 +177,10 @@ export function BracketPage() {
             <h1 className="text-2xl font-bold">{tournament?.name ?? 'Bracket'}</h1>
             <p className="text-sm text-slate-400 mt-0.5">Fase de grupos</p>
           </div>
-          <button onClick={() => setStatsOpen(true)} className="btn-secondary text-sm">Estadísticas</button>
+          <div className="flex items-center gap-2">
+            {PlayoffsBtn}
+            <button onClick={() => setStatsOpen(true)} className="btn-secondary text-sm">Estadísticas</button>
+          </div>
         </div>
 
         {tournament?.status === 'COMPLETED' && (tournament as any).winners?.length > 0 && (
@@ -241,7 +241,6 @@ export function BracketPage() {
           )}
         </section>
 
-        {PlayoffsCTA}
         {StatsModal}
       </div>
     )
