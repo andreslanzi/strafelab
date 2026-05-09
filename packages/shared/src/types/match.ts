@@ -95,6 +95,8 @@ export interface SwissTeamStat {
   wins: number
   losses: number
   status: SwissTeamStatus
+  faceitTeamId:     string | null
+  faceitTeamAvatar: string | null
 }
 
 export interface SwissBucket {
@@ -109,4 +111,6 @@ export interface SwissStandings {
   lossesToEliminate: number
   buckets: SwissBucket[]
   matches: Match[]
+  /** teamId → faceit data, for avatar + profile link in cells and round rows */
+  teamMeta: Record<string, { faceitTeamId: string | null; faceitTeamAvatar: string | null }>
 }

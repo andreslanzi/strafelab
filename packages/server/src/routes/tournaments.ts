@@ -978,11 +978,40 @@ tournamentsRouter.get('/:id/swiss-standings', optionalAuth, async (req: AuthRequ
   if (!tournament) return res.status(404).json({ error: 'Tournament not found' })
   if (tournament.type !== 'SWISS') return res.status(400).json({ error: 'Not a Swiss tournament' })
 
+  // Build teamId → { faceitTeamId, faceitTeamAvatar } from TournamentRegistration
+  // DraftTeam.captainId links back to TournamentRegistration.userId
+  const [draftTeams, registrations] = await Promise.all([
+    prisma.draftTeam.findMany({
+      where: { tournamentId: req.params.id },
+      select: { id: true, captainId: true },
+    }),
+    prisma.tournamentRegistration.findMany({
+      where: { tournamentId: req.params.id },
+      select: { userId: true, faceitTeamId: true, faceitTeamAvatar: true },
+    }),
+  ])
+  const regByUser = new Map(registrations.map(r => [r.userId, r]))
+  const teamMeta: Record<string, { faceitTeamId: string | null; faceitTeamAvatar: string | null }> = {}
+  for (const dt of draftTeams) {
+    const reg = regByUser.get(dt.captainId)
+    teamMeta[dt.id] = {
+      faceitTeamId:     reg?.faceitTeamId     ?? null,
+      faceitTeamAvatar: reg?.faceitTeamAvatar ?? null,
+    }
+  }
+
   const teamStats = await getSwissTeamStats(req.params.id)
 
+  // Enrich teamStats with faceit data
+  const enrichedStats = teamStats.map(t => ({
+    ...t,
+    faceitTeamId:     teamMeta[t.teamId]?.faceitTeamId     ?? null,
+    faceitTeamAvatar: teamMeta[t.teamId]?.faceitTeamAvatar ?? null,
+  }))
+
   // Build buckets (only include valid W:L combinations)
-  const bucketMap = new Map<string, typeof teamStats>()
-  for (const team of teamStats) {
+  const bucketMap = new Map<string, typeof enrichedStats>()
+  for (const team of enrichedStats) {
     const key = `${team.wins}:${team.losses}`
     if (!bucketMap.has(key)) bucketMap.set(key, [])
     bucketMap.get(key)!.push(team)
@@ -1010,6 +1039,7 @@ tournamentsRouter.get('/:id/swiss-standings', optionalAuth, async (req: AuthRequ
     lossesToEliminate: tournament.swissLossesToEliminate,
     buckets,
     matches,
+    teamMeta,
   })
 })
 
