@@ -1079,6 +1079,8 @@ function PremadeTeamReview({
           const teamName = reg?.faceitTeamName ?? `Team ${captain.steamUsername}`
           const avgElo = reg?.faceitTeamAvgElo ?? null
           const isConfirming = confirmingId === reg?.id
+          // For PREMADE tournaments use the team's FACEIT avatar; fall back to captain's Steam avatar
+          const avatar = reg?.faceitTeamAvatar || captain.steamAvatar
 
           return (
             <div
@@ -1088,8 +1090,8 @@ function PremadeTeamReview({
             >
               <span className="text-xs font-bold text-slate-500 w-5 shrink-0">{i + 1}</span>
 
-              {captain.steamAvatar
-                ? <img src={captain.steamAvatar} alt="" className="w-8 h-8 rounded-full shrink-0" />
+              {avatar
+                ? <img src={avatar} alt="" className="w-8 h-8 rounded-full shrink-0 object-cover" />
                 : <div className="w-8 h-8 rounded-full bg-slate-700 shrink-0 flex items-center justify-center text-slate-500 text-xs">?</div>}
 
               <div className="flex-1 min-w-0">

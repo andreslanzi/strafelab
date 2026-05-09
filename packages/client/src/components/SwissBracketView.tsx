@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import { api } from '../lib/api'
 import { MatchResultModal } from './MatchResultModal'
 import type { SwissStandings, Match } from '@drxft/shared'
 
