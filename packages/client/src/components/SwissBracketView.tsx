@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { api } from '../lib/api'
 import { MatchResultModal } from './MatchResultModal'
 import type { SwissStandings, Match } from '@drxft/shared'
@@ -365,12 +365,24 @@ function RoundList({ matches, matchesByRound, tournamentId, isAdmin, teamMeta, o
   teamMeta: TeamMeta; onSaved: () => void
 }) {
   const queryClient = useQueryClient()
-  const [openRound, setOpenRound] = useState<number | null>(() => {
-    const rounds = [...matchesByRound.keys()]
-    return rounds.length > 0 ? Math.max(...rounds) : null
-  })
 
   const rounds = [...matchesByRound.keys()].sort((a, b) => a - b)
+
+  // Active round = first round with at least one non-COMPLETED match; fallback to last round
+  const activeRound = rounds.find(r =>
+    (matchesByRound.get(r) ?? []).some(m => m.status !== 'COMPLETED')
+  ) ?? (rounds.length > 0 ? rounds[rounds.length - 1] : null)
+
+  const [openRound, setOpenRound] = useState<number | null>(activeRound)
+
+  // When the active round advances (a round just completed), auto-switch
+  const prevActiveRef = useRef(activeRound)
+  useEffect(() => {
+    if (activeRound !== prevActiveRef.current) {
+      prevActiveRef.current = activeRound
+      setOpenRound(activeRound)
+    }
+  }, [activeRound])
 
   return (
     <div className="space-y-2.5">
