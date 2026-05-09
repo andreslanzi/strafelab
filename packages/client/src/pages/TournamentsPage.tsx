@@ -44,6 +44,13 @@ const STATUS_COLORS: Record<TournamentStatus, string> = {
   COMPLETED:         'bg-slate-800 text-slate-500',
 }
 
+type WinnerEntry = {
+  steamUsername: string
+  steamAvatar: string | null
+  faceitTeamName: string | null
+  faceitTeamAvatar: string | null
+}
+
 type TournamentWithCounts = Tournament & {
   confirmedCount: number
   waitlistedCount: number
@@ -51,6 +58,8 @@ type TournamentWithCounts = Tournament & {
   entryFee: number
   isRegistered: boolean
   isOfficial: boolean
+  winners?: WinnerEntry[]
+  runnerUp?: WinnerEntry[]
 }
 
 export function TournamentsPage() {
@@ -156,7 +165,27 @@ export function TournamentsPage() {
   )
 }
 
-function PlayerAvatarList({ players, label }: { players: { steamUsername: string; steamAvatar: string | null }[]; label: string }) {
+function PlayerAvatarList({ players, label, isPremade }: { players: WinnerEntry[]; label: string; isPremade?: boolean }) {
+  // For PREMADE: show team avatar + name from first player's team info
+  if (isPremade && players.length > 0 && players[0].faceitTeamName) {
+    const captain = players[0]
+    return (
+      <div className="mt-3 pt-3 border-t border-slate-700/50">
+        <p className="text-[10px] text-slate-500 uppercase tracking-wide mb-1.5">{label}</p>
+        <div className="flex items-center gap-2">
+          {captain.faceitTeamAvatar
+            ? <img src={captain.faceitTeamAvatar} alt={captain.faceitTeamName ?? ''} className="w-7 h-7 rounded-md object-cover shrink-0" />
+            : <div className="w-7 h-7 rounded-md bg-slate-700 shrink-0 flex items-center justify-center text-[10px] font-black text-slate-400">
+                {(captain.faceitTeamName ?? '?').slice(0, 2).toUpperCase()}
+              </div>
+          }
+          <span className="text-sm font-semibold text-slate-100 truncate">{captain.faceitTeamName}</span>
+        </div>
+      </div>
+    )
+  }
+
+  // Default: individual players
   return (
     <div className="mt-3 pt-3 border-t border-slate-700/50">
       <p className="text-[10px] text-slate-500 uppercase tracking-wide mb-1.5">{label}</p>
@@ -285,10 +314,10 @@ function TournamentCard({ tournament: t, highlight = false }: { tournament: Tour
       </div>
 
       {isCompleted && t.winners && t.winners.length > 0 && (
-        <PlayerAvatarList players={t.winners} label="🏆 Campeones" />
+        <PlayerAvatarList players={t.winners} label="🏆 Campeones" isPremade={t.format === 'PREMADE'} />
       )}
       {isCompleted && t.runnerUp && t.runnerUp.length > 0 && (
-        <PlayerAvatarList players={t.runnerUp} label="🥈 Subcampeones" />
+        <PlayerAvatarList players={t.runnerUp} label="🥈 Subcampeones" isPremade={t.format === 'PREMADE'} />
       )}
     </Link>
   )

@@ -512,14 +512,12 @@ export function TournamentDetailPage() {
                             ))}
                           </div>
                           {/* Prize */}
-                          {coinsWinner > 0 && (
-                            <div className="flex items-baseline gap-1.5">
-                              <span className="text-2xl font-black text-yellow-300 tabular-nums leading-none drop-shadow-[0_0_10px_rgba(234,179,8,0.5)]">
-                                {coinsWinner.toLocaleString()}
-                              </span>
-                              <span className="text-sm text-yellow-500/70 flex items-center gap-1">coins <FaCoins className="w-3 h-3" /></span>
-                            </div>
-                          )}
+                          <div className="flex items-baseline gap-1.5">
+                            <span className="text-2xl font-black text-yellow-300 tabular-nums leading-none drop-shadow-[0_0_10px_rgba(234,179,8,0.5)]">
+                              {coinsWinner.toLocaleString()}
+                            </span>
+                            <span className="text-sm text-yellow-500/70 flex items-center gap-1">coins <FaCoins className="w-3 h-3" /></span>
+                          </div>
                         </div>
                       </div>
                     ) : (
@@ -534,11 +532,9 @@ export function TournamentDetailPage() {
                               }
                               <div>
                                 <p className="text-sm font-bold text-yellow-100">{w.steamUsername}</p>
-                                {coinsWinner > 0 && (
-                                  <p className="text-xs text-yellow-400 flex items-center gap-1 mt-0.5">
-                                    {coinsWinner.toLocaleString()} <FaCoins className="w-2.5 h-2.5" />
-                                  </p>
-                                )}
+                                <p className="text-xs text-yellow-400 flex items-center gap-1 mt-0.5">
+                                  {coinsWinner.toLocaleString()} <FaCoins className="w-2.5 h-2.5" />
+                                </p>
                               </div>
                             </div>
                           </UserPopover>
@@ -583,12 +579,10 @@ export function TournamentDetailPage() {
                                 </UserPopover>
                               ))}
                             </div>
-                            {coinsRunnerUp > 0 && (
-                              <div className="flex items-baseline gap-1.5">
-                                <span className="text-xl font-black text-slate-300 tabular-nums leading-none">{coinsRunnerUp.toLocaleString()}</span>
-                                <span className="text-sm text-slate-500 flex items-center gap-1">coins <FaCoins className="w-3 h-3 text-yellow-500/50" /></span>
-                              </div>
-                            )}
+                            <div className="flex items-baseline gap-1.5">
+                              <span className="text-xl font-black text-slate-300 tabular-nums leading-none">{coinsRunnerUp.toLocaleString()}</span>
+                              <span className="text-sm text-slate-500 flex items-center gap-1">coins <FaCoins className="w-3 h-3 text-yellow-500/50" /></span>
+                            </div>
                           </div>
                         </div>
                       ) : (
@@ -602,11 +596,9 @@ export function TournamentDetailPage() {
                                 }
                                 <div>
                                   <p className="text-sm font-semibold text-slate-200">{u.steamUsername}</p>
-                                  {coinsRunnerUp > 0 && (
-                                    <p className="text-xs text-slate-500 flex items-center gap-1">
-                                      {coinsRunnerUp.toLocaleString()} <FaCoins className="w-2.5 h-2.5 text-yellow-500/50" />
-                                    </p>
-                                  )}
+                                  <p className="text-xs text-slate-500 flex items-center gap-1">
+                                    {coinsRunnerUp.toLocaleString()} <FaCoins className="w-2.5 h-2.5 text-yellow-500/50" />
+                                  </p>
                                 </div>
                               </div>
                             </UserPopover>

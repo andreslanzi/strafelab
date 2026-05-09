@@ -58,9 +58,21 @@ tournamentsRouter.get('/', optionalAuth, async (req: AuthRequest, res: Response)
   const medals = tournamentIds.length
     ? await prisma.medal.findMany({
         where: { tournamentId: { in: tournamentIds } },
-        include: { user: { select: { steamId: true, steamUsername: true, steamAvatar: true } } },
+        include: { user: { select: { id: true, steamId: true, steamUsername: true, steamAvatar: true } } },
       })
     : []
+
+  // Batch-fetch team info from registrations for PREMADE tournaments (to show team avatar/name in cards)
+  const premadeIds = tournaments.filter(t => t.format === 'PREMADE' && t.status === 'COMPLETED').map(t => t.id)
+  const medalUserIds = medals.map(m => m.user.id)
+  const teamRegs = premadeIds.length && medalUserIds.length
+    ? await prisma.tournamentRegistration.findMany({
+        where: { tournamentId: { in: premadeIds }, userId: { in: medalUserIds } },
+        select: { tournamentId: true, userId: true, faceitTeamName: true, faceitTeamAvatar: true },
+      })
+    : []
+  // key: `${tournamentId}:${userId}`
+  const teamRegMap = new Map(teamRegs.map(r => [`${r.tournamentId}:${r.userId}`, r]))
 
   // Batch-fetch the current user's registrations so we can flag isRegistered on each card
   const myRegs = req.userId && tournamentIds.length
@@ -79,8 +91,12 @@ tournamentsRouter.get('/', optionalAuth, async (req: AuthRequest, res: Response)
       where: { tournamentId: t.id, status: 'WAITLISTED' },
     })
     const tMedals = medals.filter(m => m.tournamentId === t.id)
-    const winners = tMedals.filter(m => m.placement === 1).map(m => m.user)
-    const runnerUp = tMedals.filter(m => m.placement === 2).map(m => m.user)
+    const enrichUser = (u: typeof medals[0]['user']) => {
+      const reg = teamRegMap.get(`${t.id}:${u.id}`)
+      return { ...u, faceitTeamName: reg?.faceitTeamName ?? null, faceitTeamAvatar: reg?.faceitTeamAvatar ?? null }
+    }
+    const winners = tMedals.filter(m => m.placement === 1).map(m => enrichUser(m.user))
+    const runnerUp = tMedals.filter(m => m.placement === 2).map(m => enrichUser(m.user))
     return { ...t, confirmedCount, waitlistedCount, winners, runnerUp, isRegistered: myTournamentIds.has(t.id) }
   }))
 
