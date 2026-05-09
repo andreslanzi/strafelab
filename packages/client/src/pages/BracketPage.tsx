@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom'
 import { api } from '../lib/api'
 import { useAuth } from '../hooks/useAuth'
 import { SwissBracketView } from '../components/SwissBracketView'
+import { MatchResultModal } from '../components/MatchResultModal'
 import type { Match, ZoneStanding, TournamentPlayerStat, Tournament } from '@drxft/shared'
 
 const PHASE_LABELS: Record<string, string> = {
@@ -382,176 +383,7 @@ function TrophyBanner({ tournament }: { tournament: any }) {
   )
 }
 
-// ─── ResultModal — portal overlay for entering match results ─────────────────
-
-function ResultModal({
-  match,
-  onClose,
-  onSaved,
-}: {
-  match: Match
-  onClose: () => void
-  onSaved: () => void
-}) {
-  const mapsCount = { BO1: 1, BO3: 3, BO5: 5 }[match.format] ?? 1
-  const isBO1 = match.format === 'BO1'
-  const isCompleted = match.status === 'COMPLETED'
-  const t1 = match.team1.name ?? `Team ${match.team1.teamNumber}`
-  const t2 = match.team2.name ?? `Team ${match.team2.teamNumber}`
-
-  const [inputMode, setInputMode] = useState<'faceit' | 'manual'>('faceit')
-  const [faceitUrl, setFaceitUrl] = useState(
-    match.faceitMatchId ? `https://www.faceit.com/en/cs2/room/${match.faceitMatchId}` : ''
-  )
-  const [mapInputs, setMapInputs] = useState(() =>
-    Array.from({ length: mapsCount }, (_, i) => ({
-      rounds1: match.mapResults[i]?.rounds1 ?? 0,
-      rounds2: match.mapResults[i]?.rounds2 ?? 0,
-    }))
-  )
-
-  const faceitMutation = useMutation({
-    mutationFn: () => api.post(`/matches/${match.id}/faceit-result`, { faceitMatchUrl: faceitUrl }),
-    onSuccess: () => { onSaved(); onClose() },
-  })
-  const manualMutation = useMutation({
-    mutationFn: () => api.put(`/matches/${match.id}/result`, {
-      mapResults: mapInputs.map((m, i) => ({ mapNumber: i + 1, ...m })),
-    }),
-    onSuccess: () => { onSaved(); onClose() },
-  })
-
-  return createPortal(
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)' }}
-      onClick={onClose}
-    >
-      <div
-        className="w-full max-w-sm bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl overflow-hidden"
-        onClick={e => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="px-4 pt-3 pb-2.5 border-b border-slate-800 bg-slate-800/60">
-          <div className="flex items-start justify-between gap-2">
-            <div className="flex-1 min-w-0 space-y-0.5">
-              <p className="text-xs font-bold text-slate-100 truncate leading-tight">{t1}</p>
-              <p className="text-[10px] font-semibold text-slate-500 uppercase tracking-widest leading-tight">vs</p>
-              <p className="text-xs font-bold text-slate-100 truncate leading-tight">{t2}</p>
-            </div>
-            <div className="flex items-center gap-1.5 shrink-0 pt-0.5">
-              <span className="text-[10px] font-bold text-brand-400 bg-brand-500/10 border border-brand-500/20 rounded px-1.5 py-0.5">
-                {match.format}
-              </span>
-              {isCompleted && (
-                <span className="text-[9px] font-semibold text-yellow-400 bg-yellow-500/10 border border-yellow-500/20 rounded px-1.5 py-0.5 uppercase tracking-wider">
-                  Editando
-                </span>
-              )}
-              <button
-                onClick={onClose}
-                className="w-5 h-5 flex items-center justify-center rounded text-slate-600 hover:text-slate-200 hover:bg-slate-700 transition-colors"
-              >
-                ✕
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Mode tabs */}
-        <div className="flex border-b border-slate-800">
-          {(['faceit', 'manual'] as const).map(m => (
-            <button
-              key={m}
-              onClick={() => setInputMode(m)}
-              className={`flex-1 py-2 text-xs font-semibold uppercase tracking-widest transition-colors ${
-                inputMode === m
-                  ? 'text-brand-400 border-b-2 border-brand-500 -mb-px bg-brand-500/5'
-                  : 'text-slate-500 hover:text-slate-300'
-              }`}
-            >
-              {m === 'faceit' ? 'FACEIT URL' : 'Manual'}
-            </button>
-          ))}
-        </div>
-
-        {/* Body */}
-        <div className="p-4 space-y-4">
-          {inputMode === 'faceit' ? (
-            <div className="space-y-3">
-              <input
-                type="text"
-                autoFocus
-                placeholder="https://www.faceit.com/en/cs2/room/..."
-                value={faceitUrl}
-                onChange={e => setFaceitUrl(e.target.value)}
-                className="input text-xs w-full"
-              />
-              {faceitMutation.isError && (
-                <p className="text-red-400 text-xs">{(faceitMutation.error as any)?.response?.data?.error ?? 'Error al importar'}</p>
-              )}
-              <div className="flex gap-2">
-                <button
-                  onClick={() => faceitMutation.mutate()}
-                  disabled={faceitMutation.isPending || !faceitUrl.trim()}
-                  className="btn-primary text-xs flex-1 disabled:opacity-50"
-                >
-                  {faceitMutation.isPending ? 'Importando…' : 'Importar resultado'}
-                </button>
-                <button onClick={onClose} className="btn-secondary text-xs">Cancelar</button>
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              <div className="flex items-center text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                <span className="w-14 shrink-0" />
-                <span className="flex-1 text-center truncate text-slate-400">{t1}</span>
-                <span className="w-5 shrink-0" />
-                <span className="flex-1 text-center truncate text-slate-400">{t2}</span>
-              </div>
-              <div className="space-y-2">
-                {mapInputs.map((map, i) => (
-                  <div key={i} className="flex items-center gap-1.5">
-                    <span className="text-[11px] text-slate-500 w-14 shrink-0 font-medium">
-                      {isBO1 ? 'Rondas' : `Mapa ${i + 1}`}
-                    </span>
-                    <input
-                      type="number" min={0} max={30}
-                      value={map.rounds1}
-                      onChange={e => setMapInputs(p => p.map((m, j) => j === i ? { ...m, rounds1: +e.target.value } : m))}
-                      className="input flex-1 text-center text-sm font-bold py-1.5 px-1"
-                    />
-                    <span className="text-slate-600 font-bold text-sm shrink-0">:</span>
-                    <input
-                      type="number" min={0} max={30}
-                      value={map.rounds2}
-                      onChange={e => setMapInputs(p => p.map((m, j) => j === i ? { ...m, rounds2: +e.target.value } : m))}
-                      className="input flex-1 text-center text-sm font-bold py-1.5 px-1"
-                    />
-                  </div>
-                ))}
-              </div>
-              {manualMutation.isError && (
-                <p className="text-red-400 text-xs">{(manualMutation.error as any)?.response?.data?.error ?? 'Error al guardar'}</p>
-              )}
-              <div className="flex gap-2 pt-1 border-t border-slate-800">
-                <button
-                  onClick={() => manualMutation.mutate()}
-                  disabled={manualMutation.isPending}
-                  className="btn-primary text-xs flex-1"
-                >
-                  {manualMutation.isPending ? 'Guardando…' : 'Guardar resultado'}
-                </button>
-                <button onClick={onClose} className="btn-secondary text-xs">Cancelar</button>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-    </div>,
-    document.body
-  )
-}
+// ResultModal is now the shared MatchResultModal component imported above.
 
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -658,7 +490,7 @@ function MatchCard({
       )}
 
       {showModal && (
-        <ResultModal
+        <MatchResultModal
           match={match}
           onClose={() => setShowModal(false)}
           onSaved={onResultSaved}
@@ -992,7 +824,7 @@ function BracketCard({ match, isAdmin, onResultSaved }: { match: Match; isAdmin:
       </div>
 
       {open && (
-        <ResultModal
+        <MatchResultModal
           match={match}
           onClose={() => setOpen(false)}
           onSaved={onResultSaved}

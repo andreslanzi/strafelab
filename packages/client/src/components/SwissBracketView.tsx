@@ -1,6 +1,6 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { api } from '../lib/api'
+import { MatchResultModal } from './MatchResultModal'
 import type { SwissStandings, Match } from '@drxft/shared'
 
 interface Props {
@@ -374,7 +374,6 @@ function RoundList({ matches, matchesByRound, tournamentId, isAdmin, teamMeta, o
                     key={m.id}
                     match={m}
                     isAdmin={isAdmin}
-                    tournamentId={tournamentId}
                     teamMeta={teamMeta}
                     onSaved={() => {
                       onSaved()
@@ -393,17 +392,10 @@ function RoundList({ matches, matchesByRound, tournamentId, isAdmin, teamMeta, o
 
 // ── Match row inside the round accordion ─────────────────────────────────────
 
-function RoundMatchRow({ match, isAdmin, tournamentId, teamMeta, onSaved }: {
-  match: Match; isAdmin: boolean; tournamentId: string
-  teamMeta: TeamMeta; onSaved: () => void
+function RoundMatchRow({ match, isAdmin, teamMeta, onSaved }: {
+  match: Match; isAdmin: boolean; teamMeta: TeamMeta; onSaved: () => void
 }) {
-  const mapsCount = ({ BO1: 1, BO3: 3, BO5: 5 } as Record<string, number>)[match.format] ?? 1
-  const [editing, setEditing]     = useState(false)
-  const [mode, setMode]           = useState<'faceit' | 'manual'>('faceit')
-  const [mapInputs, setMapInputs] = useState(
-    Array.from({ length: mapsCount }, () => ({ rounds1: '', rounds2: '' }))
-  )
-  const [faceitUrl, setFaceitUrl] = useState('')
+  const [modalOpen, setModalOpen] = useState(false)
 
   const isCompleted = match.status === 'COMPLETED'
   const isBO1       = match.format === 'BO1'
@@ -416,130 +408,55 @@ function RoundMatchRow({ match, isAdmin, tournamentId, teamMeta, onSaved }: {
       : `${match.mapResults.filter(r => r.rounds1 > r.rounds2).length}–${match.mapResults.filter(r => r.rounds2 > r.rounds1).length}`
     : null
 
-  const manualMutation = useMutation({
-    mutationFn: () =>
-      api.put(`/matches/${match.id}/result`, {
-        mapResults: mapInputs.map((m, i) => ({ mapNumber: i + 1, rounds1: Number(m.rounds1), rounds2: Number(m.rounds2) })),
-      }),
-    onSuccess: () => { setEditing(false); onSaved() },
-  })
-
-  const faceitMutation = useMutation({
-    mutationFn: () =>
-      api.post(`/matches/${match.id}/faceit-result`, { faceitMatchUrl: faceitUrl }),
-    onSuccess: () => { setEditing(false); setFaceitUrl(''); onSaved() },
-  })
-
-  const setMap = (i: number, key: 'rounds1' | 'rounds2', val: string) =>
-    setMapInputs(p => p.map((m, j) => j === i ? { ...m, [key]: val } : m))
-
-  const manualValid = mapInputs.some(m => m.rounds1 !== '' && m.rounds2 !== '')
-
   return (
-    <div className="px-4 py-3 space-y-2.5">
-      {/* Match row */}
-      <div className="flex items-center gap-3">
-        {/* Team 1 */}
-        <div className="flex-1 min-w-0">
+    <div className="px-4 py-3 flex items-center gap-3">
+      {/* Team 1 */}
+      <div className="flex-1 min-w-0">
+        <TeamCard
+          teamId={match.team1Id} name={match.team1?.name ?? null}
+          teamNumber={match.team1?.teamNumber ?? 0}
+          won={t1Won} lost={isCompleted && !t1Won} teamMeta={teamMeta}
+        />
+      </div>
+
+      {/* Score / action button */}
+      <div className="shrink-0 w-20 flex flex-col items-center gap-1">
+        {score
+          ? <span className="text-sm font-black tabular-nums text-slate-200">{score}</span>
+          : <span className="text-[10px] font-bold text-slate-500 bg-slate-800 border border-slate-700 px-1.5 py-0.5 rounded">
+              {match.format}
+            </span>
+        }
+        {isAdmin && (
+          <button
+            onClick={() => setModalOpen(true)}
+            className={[
+              'text-[10px] font-semibold transition-colors',
+              isCompleted ? 'text-slate-600 hover:text-slate-400' : 'text-brand-500 hover:text-brand-300',
+            ].join(' ')}
+          >
+            {isCompleted ? 'Editar' : 'Resultado'}
+          </button>
+        )}
+      </div>
+
+      {/* Team 2 */}
+      <div className="flex-1 min-w-0 flex justify-end">
+        <div className="w-full max-w-[160px]">
           <TeamCard
-            teamId={match.team1Id}
-            name={match.team1?.name ?? null}
-            teamNumber={match.team1?.teamNumber ?? 0}
-            won={t1Won} lost={isCompleted && !t1Won}
-            teamMeta={teamMeta}
+            teamId={match.team2Id} name={match.team2?.name ?? null}
+            teamNumber={match.team2?.teamNumber ?? 0}
+            won={t2Won} lost={isCompleted && !t2Won} teamMeta={teamMeta} flip
           />
-        </div>
-
-        {/* Score / format */}
-        <div className="shrink-0 w-14 text-center">
-          {score
-            ? <span className="text-sm font-black tabular-nums text-slate-200">{score}</span>
-            : <span className="text-[10px] font-bold text-slate-500 bg-slate-800 border border-slate-700 px-1.5 py-0.5 rounded">
-                {match.format}
-              </span>
-          }
-        </div>
-
-        {/* Team 2 */}
-        <div className="flex-1 min-w-0 flex justify-end">
-          <div className="w-full max-w-[160px]">
-            <TeamCard
-              teamId={match.team2Id}
-              name={match.team2?.name ?? null}
-              teamNumber={match.team2?.teamNumber ?? 0}
-              won={t2Won} lost={isCompleted && !t2Won}
-              teamMeta={teamMeta}
-              flip
-            />
-          </div>
         </div>
       </div>
 
-      {/* Admin result entry */}
-      {isAdmin && !isCompleted && !editing && (
-        <button
-          onClick={() => setEditing(true)}
-          className="w-full text-[11px] font-semibold text-brand-500 dark:text-brand-400 hover:text-brand-300 transition-colors text-left py-0.5"
-        >
-          + Ingresar resultado
-        </button>
-      )}
-
-      {isAdmin && editing && (
-        <div className="space-y-2 p-3 rounded-lg bg-slate-800/60 border border-slate-700/40">
-          <div className="flex rounded-lg overflow-hidden border border-slate-700 text-[11px]">
-            <button onClick={() => setMode('faceit')}
-              className={`flex-1 py-1.5 font-semibold transition-colors ${mode === 'faceit' ? 'bg-orange-600 text-white' : 'text-slate-400 hover:text-slate-200'}`}>
-              FACEIT
-            </button>
-            <button onClick={() => setMode('manual')}
-              className={`flex-1 py-1.5 font-semibold transition-colors ${mode === 'manual' ? 'bg-slate-600 text-white' : 'text-slate-400 hover:text-slate-200'}`}>
-              Manual
-            </button>
-          </div>
-
-          {mode === 'faceit' ? (
-            <div className="space-y-1.5">
-              <input className="input py-1 px-2.5 text-xs w-full"
-                placeholder="https://www.faceit.com/en/cs2/room/..."
-                value={faceitUrl} onChange={e => setFaceitUrl(e.target.value)} />
-              {faceitMutation.isError && (
-                <p className="text-red-400 text-[10px]">{(faceitMutation.error as any)?.response?.data?.error ?? 'Error al importar'}</p>
-              )}
-              <div className="flex gap-1.5">
-                <button onClick={() => faceitMutation.mutate()}
-                  disabled={faceitMutation.isPending || !faceitUrl.trim()}
-                  className="btn-primary py-1 px-3 text-xs flex-1">
-                  {faceitMutation.isPending ? 'Importando...' : 'Importar de FACEIT'}
-                </button>
-                <button onClick={() => setEditing(false)} className="btn-ghost text-xs py-1 px-3">Cancelar</button>
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-1.5">
-              {mapInputs.map((m, i) => (
-                <div key={i} className="flex items-center gap-2">
-                  {mapsCount > 1 && <span className="text-slate-500 text-[11px] w-12 shrink-0">Mapa {i + 1}</span>}
-                  <input type="number" min={0} max={30} placeholder="0"
-                    className="input py-0.5 px-2 text-center text-xs w-14"
-                    value={m.rounds1} onChange={e => setMap(i, 'rounds1', e.target.value)} />
-                  <span className="text-slate-500 text-xs">–</span>
-                  <input type="number" min={0} max={30} placeholder="0"
-                    className="input py-0.5 px-2 text-center text-xs w-14"
-                    value={m.rounds2} onChange={e => setMap(i, 'rounds2', e.target.value)} />
-                </div>
-              ))}
-              <div className="flex gap-1.5 mt-1">
-                <button onClick={() => manualMutation.mutate()}
-                  disabled={manualMutation.isPending || !manualValid}
-                  className="btn-primary py-1 px-3 text-xs flex-1">
-                  {manualMutation.isPending ? '...' : '✓ Guardar'}
-                </button>
-                <button onClick={() => setEditing(false)} className="btn-ghost text-xs py-1 px-3">Cancelar</button>
-              </div>
-            </div>
-          )}
-        </div>
+      {modalOpen && (
+        <MatchResultModal
+          match={match}
+          onClose={() => setModalOpen(false)}
+          onSaved={() => { setModalOpen(false); onSaved() }}
+        />
       )}
     </div>
   )
