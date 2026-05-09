@@ -768,17 +768,40 @@ export function TournamentDetailPage() {
                 <span className="text-[9px] bg-slate-700/40 text-slate-500 px-1.5 py-0.5 rounded font-semibold">ADMIN</span>
               </div>
               <div className="grid grid-cols-4 divide-x divide-slate-700/20">
-                {[
-                  { label: 'Campeón',    pct: tournament.championPct,  color: 'text-yellow-400/70' },
-                  { label: 'Subcampeón', pct: tournament.runnerUpPct,   color: 'text-slate-400' },
-                  { label: 'Organizador',pct: tournament.creatorPct,    color: 'text-brand-400/70' },
-                  { label: 'Plataforma', pct: 100 - tournament.championPct - tournament.runnerUpPct - tournament.creatorPct, color: 'text-slate-500' },
-                ].map(row => (
-                  <div key={row.label} className="px-2 py-2 text-center">
-                    <p className={`text-base font-black tabular-nums ${row.color}`}>{row.pct}%</p>
-                    <p className="text-[9px] text-slate-600 mt-0.5 leading-tight">{row.label}</p>
-                  </div>
-                ))}
+                {(() => {
+                  const aw  = (tournament as any).actualPrizeWinner   ?? 0
+                  const aru = (tournament as any).actualPrizeRunnerUp  ?? 0
+                  const ac  = (tournament as any).actualPrizeCreator   ?? 0
+                  const platPct = 100 - tournament.championPct - tournament.runnerUpPct - tournament.creatorPct
+                  const showCoins = isCompleted && aw > 0
+
+                  return [
+                    { label: 'Campeón',     pct: tournament.championPct, coins: aw,   color: 'text-yellow-400/70' },
+                    { label: 'Subcampeón',  pct: tournament.runnerUpPct, coins: aru,  color: 'text-slate-400' },
+                    { label: 'Organizador', pct: tournament.creatorPct,  coins: ac,   color: 'text-brand-400/70' },
+                    { label: 'Plataforma',  pct: platPct,                coins: null, color: 'text-slate-500' },
+                  ].map(row => (
+                    <div key={row.label} className="px-2 py-2 text-center">
+                      {showCoins && row.coins !== null ? (
+                        <>
+                          <p className={`text-sm font-black tabular-nums leading-tight ${row.color}`}>
+                            {row.coins.toLocaleString()}
+                          </p>
+                          <p className="text-[8px] text-slate-600 leading-none">coins</p>
+                          <p className="text-[8px] text-slate-700 mt-0.5">({row.pct}%)</p>
+                        </>
+                      ) : showCoins ? (
+                        <>
+                          <p className={`text-sm font-black tabular-nums leading-tight ${row.color}`}>—</p>
+                          <p className="text-[8px] text-slate-700 mt-0.5">({row.pct}%)</p>
+                        </>
+                      ) : (
+                        <p className={`text-base font-black tabular-nums ${row.color}`}>{row.pct}%</p>
+                      )}
+                      <p className="text-[9px] text-slate-600 mt-0.5 leading-tight">{row.label}</p>
+                    </div>
+                  ))
+                })()}
               </div>
             </div>
           )}
