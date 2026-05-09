@@ -14,7 +14,7 @@ import { UserPopover } from '../components/UserPopover'
 import { NumberInput } from '../components/NumberInput'
 import { Spinner } from '../components/Spinner'
 import { PlayerStatsTable } from './BracketPage'
-import type { TournamentPlayerStat } from '@drxft/shared'
+import type { TournamentPlayerStat, TournamentTeamStat } from '@drxft/shared'
 
 const FORMAT_LABELS: Record<string, string> = { BO1: 'BO1', BO3: 'BO3', BO5: 'BO5' }
 
@@ -42,8 +42,9 @@ export function TournamentDetailPage() {
   const [alertModal, setAlertModal] = useState<{ open: boolean; message: string }>({ open: false, message: '' })
   const [showRegistrantsModal, setShowRegistrantsModal] = useState(false)
   const [showPremadeRegModal, setShowPremadeRegModal] = useState(false)
-  const [statsOpen, setStatsOpen] = useState(false)
-  const [rulesOpen, setRulesOpen] = useState(false)
+  const [statsOpen, setStatsOpen]   = useState(false)
+  const [statsTab, setStatsTab]     = useState<'players' | 'teams'>('players')
+  const [rulesOpen, setRulesOpen]   = useState(false)
   const [descExpanded, setDescExpanded] = useState(false)
 
   // Live clock so check-in window opens/closes automatically without requiring a page reload
@@ -54,10 +55,20 @@ export function TournamentDetailPage() {
     queryFn: () => api.get(`/tournaments/${id}`).then(r => r.data),
   })
 
+  const statsEnabled = tournament?.status === 'ONGOING' || tournament?.status === 'COMPLETED'
+
   const { data: playerStats = [] } = useQuery<TournamentPlayerStat[]>({
     queryKey: ['player-stats', id],
     queryFn: () => api.get(`/tournaments/${id}/player-stats`).then(r => r.data),
-    enabled: tournament?.status === 'ONGOING' || tournament?.status === 'COMPLETED',
+    enabled: statsEnabled,
+  })
+
+  const isTeamFormat = tournament?.format === 'DRAFT' || tournament?.format === 'PREMADE'
+
+  const { data: teamStats = [] } = useQuery<TournamentTeamStat[]>({
+    queryKey: ['team-stats', id],
+    queryFn:  () => api.get(`/tournaments/${id}/team-stats`).then(r => r.data),
+    enabled:  statsEnabled && isTeamFormat,
   })
 
   // Cargar equipos FACEIT del usuario solo para torneos premade
@@ -880,20 +891,138 @@ export function TournamentDetailPage() {
           onClick={() => setStatsOpen(false)}
         >
           <div
-            className="w-full max-w-3xl bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl overflow-hidden max-h-[80vh] flex flex-col"
+            className="w-full max-w-4xl bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl overflow-hidden max-h-[85vh] flex flex-col"
             onClick={e => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between px-5 py-3 border-b border-slate-800">
+            {/* Header */}
+            <div className="flex items-center justify-between px-5 py-3 border-b border-slate-800 shrink-0">
               <h3 className="font-semibold text-slate-100">Estadísticas del torneo</h3>
               <button onClick={() => setStatsOpen(false)} className="w-6 h-6 flex items-center justify-center rounded text-slate-500 hover:text-slate-200 hover:bg-slate-700 transition-colors">✕</button>
             </div>
+
+            {/* Tabs — only show Equipos for DRAFT/PREMADE */}
+            {isTeamFormat && (
+              <div className="flex border-b border-slate-800 shrink-0">
+                {(['players', 'teams'] as const).map(tab => (
+                  <button
+                    key={tab}
+                    onClick={() => setStatsTab(tab)}
+                    className={[
+                      'px-5 py-2.5 text-xs font-bold uppercase tracking-widest transition-colors',
+                      statsTab === tab
+                        ? 'text-brand-400 border-b-2 border-brand-500 -mb-px bg-brand-500/5'
+                        : 'text-slate-500 hover:text-slate-300',
+                    ].join(' ')}
+                  >
+                    {tab === 'players' ? 'Jugadores' : 'Equipos'}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {/* Content */}
             <div className="overflow-y-auto p-5">
-              <PlayerStatsTable stats={playerStats} />
+              {statsTab === 'players' || !isTeamFormat
+                ? <PlayerStatsTable stats={playerStats} />
+                : <TeamStatsTable stats={teamStats} />
+              }
             </div>
           </div>
         </div>,
         document.body
       )}
+    </div>
+  )
+}
+
+// ── Team stats table ──────────────────────────────────────────────────────────
+
+type TeamSortKey = 'wins' | 'roundDiff' | 'roundsWon' | 'kd' | 'avgAdr' | 'matchesPlayed'
+
+function TeamStatsTable({ stats }: { stats: TournamentTeamStat[] }) {
+  const [sortBy, setSortBy] = useState<TeamSortKey>('wins')
+
+  if (!stats.length) {
+    return (
+      <div className="text-center py-12 text-slate-500 text-sm">
+        Sin estadísticas disponibles todavía
+      </div>
+    )
+  }
+
+  const sorted = [...stats].sort((a, b) => {
+    if (sortBy === 'wins')         return b.wins - a.wins || b.roundDiff - a.roundDiff
+    if (sortBy === 'roundDiff')    return b.roundDiff - a.roundDiff
+    if (sortBy === 'roundsWon')    return b.roundsWon - a.roundsWon
+    if (sortBy === 'kd')           return b.kd - a.kd
+    if (sortBy === 'avgAdr')       return b.avgAdr - a.avgAdr
+    if (sortBy === 'matchesPlayed') return b.matchesPlayed - a.matchesPlayed
+    return 0
+  })
+
+  const Th = ({ col, label }: { col: TeamSortKey; label: string }) => (
+    <th
+      className={`px-3 py-2 text-right text-[10px] font-black uppercase tracking-widest cursor-pointer select-none whitespace-nowrap transition-colors ${
+        sortBy === col ? 'text-brand-400' : 'text-slate-500 hover:text-slate-300'
+      }`}
+      onClick={() => setSortBy(col)}
+    >
+      {label} {sortBy === col && '↓'}
+    </th>
+  )
+
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm min-w-[560px]">
+        <thead>
+          <tr className="border-b border-slate-800">
+            <th className="px-3 py-2 text-left text-[10px] font-black uppercase tracking-widest text-slate-500 w-6">#</th>
+            <th className="px-3 py-2 text-left text-[10px] font-black uppercase tracking-widest text-slate-500">Equipo</th>
+            <Th col="matchesPlayed" label="M" />
+            <Th col="wins"          label="Record" />
+            <Th col="roundsWon"     label="RW" />
+            <th className="px-3 py-2 text-right text-[10px] font-black uppercase tracking-widest text-slate-500">RL</th>
+            <Th col="roundDiff"     label="RD" />
+            <Th col="kd"            label="K/D" />
+            <Th col="avgAdr"        label="ADR" />
+          </tr>
+        </thead>
+        <tbody>
+          {sorted.map((t, i) => {
+            const name = t.name ?? `Team ${t.teamNumber}`
+            const rdCls = t.roundDiff > 0 ? 'text-green-400' : t.roundDiff < 0 ? 'text-red-400' : 'text-slate-500'
+            return (
+              <tr key={t.teamId} className={`border-b border-slate-800/60 hover:bg-slate-800/30 transition-colors ${i === 0 ? 'bg-brand-500/5' : ''}`}>
+                <td className="px-3 py-2.5 text-slate-600 text-xs tabular-nums">{i + 1}</td>
+                <td className="px-3 py-2.5">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    {t.faceitTeamAvatar
+                      ? <img src={t.faceitTeamAvatar} alt={name} className="w-7 h-7 rounded-full shrink-0 object-cover ring-1 ring-slate-700" />
+                      : <div className="w-7 h-7 rounded-full bg-slate-700 flex items-center justify-center text-[9px] font-black text-slate-400 shrink-0">
+                          {name.slice(0, 2).toUpperCase()}
+                        </div>
+                    }
+                    <span className="font-semibold text-slate-100 truncate">{name}</span>
+                  </div>
+                </td>
+                <td className="px-3 py-2.5 text-right text-slate-400 tabular-nums">{t.matchesPlayed}</td>
+                <td className="px-3 py-2.5 text-right tabular-nums">
+                  <span className="text-green-400 font-bold">{t.wins}</span>
+                  <span className="text-slate-600 mx-0.5">–</span>
+                  <span className="text-red-400">{t.losses}</span>
+                </td>
+                <td className="px-3 py-2.5 text-right text-slate-400 tabular-nums">{t.roundsWon}</td>
+                <td className="px-3 py-2.5 text-right text-slate-400 tabular-nums">{t.roundsLost}</td>
+                <td className={`px-3 py-2.5 text-right font-bold tabular-nums ${rdCls}`}>
+                  {t.roundDiff > 0 ? '+' : ''}{t.roundDiff}
+                </td>
+                <td className="px-3 py-2.5 text-right text-slate-300 tabular-nums font-medium">{t.kd.toFixed(2)}</td>
+                <td className="px-3 py-2.5 text-right text-slate-300 tabular-nums">{t.avgAdr.toFixed(1)}</td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
     </div>
   )
 }

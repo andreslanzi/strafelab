@@ -1098,6 +1098,105 @@ tournamentsRouter.get('/:id/player-stats', optionalAuth, async (req: AuthRequest
   res.json(result)
 })
 
+// GET /api/tournaments/:id/team-stats
+tournamentsRouter.get('/:id/team-stats', optionalAuth, async (req: AuthRequest, res: Response) => {
+  const tournamentId = req.params.id
+
+  // Build teamId → faceitTeamAvatar via DraftTeam.captainId → TournamentRegistration
+  const [draftTeams, registrations] = await Promise.all([
+    prisma.draftTeam.findMany({
+      where: { tournamentId },
+      select: { id: true, teamNumber: true, name: true, captainId: true },
+    }),
+    prisma.tournamentRegistration.findMany({
+      where: { tournamentId },
+      select: { userId: true, faceitTeamAvatar: true },
+    }),
+  ])
+
+  const regByUser = new Map(registrations.map(r => [r.userId, r]))
+  const teamAvatar = new Map(
+    draftTeams.map(t => [t.id, regByUser.get(t.captainId)?.faceitTeamAvatar ?? null])
+  )
+
+  // All completed matches with map results + player stats
+  const matches = await prisma.match.findMany({
+    where: { tournamentId, status: 'COMPLETED' },
+    include: { mapResults: true },
+  })
+
+  const playerStats = await prisma.playerMatchStat.findMany({
+    where: { match: { tournamentId } },
+    select: { teamId: true, kills: true, deaths: true, adr: true },
+  })
+
+  type TeamAcc = {
+    teamId: string; teamNumber: number; name: string | null
+    matchesPlayed: number; wins: number; losses: number
+    roundsWon: number; roundsLost: number
+    kills: number; deaths: number; _adrSum: number; _adrCount: number
+  }
+
+  const acc = new Map<string, TeamAcc>()
+  const ensure = (t: { id: string; teamNumber: number; name: string | null }) => {
+    if (!acc.has(t.id))
+      acc.set(t.id, { teamId: t.id, teamNumber: t.teamNumber, name: t.name,
+        matchesPlayed: 0, wins: 0, losses: 0, roundsWon: 0, roundsLost: 0,
+        kills: 0, deaths: 0, _adrSum: 0, _adrCount: 0 })
+    return acc.get(t.id)!
+  }
+
+  // W/L and rounds from match results
+  for (const m of matches) {
+    const t1 = await prisma.draftTeam.findUnique({ where: { id: m.team1Id }, select: { id: true, teamNumber: true, name: true } })
+    const t2 = await prisma.draftTeam.findUnique({ where: { id: m.team2Id }, select: { id: true, teamNumber: true, name: true } })
+    if (!t1 || !t2) continue
+
+    const a1 = ensure(t1)
+    const a2 = ensure(t2)
+    a1.matchesPlayed++; a2.matchesPlayed++
+
+    if (m.winnerId === t1.id) { a1.wins++; a2.losses++ }
+    else                      { a2.wins++; a1.losses++ }
+
+    for (const mr of m.mapResults) {
+      a1.roundsWon  += mr.rounds1; a1.roundsLost += mr.rounds2
+      a2.roundsWon  += mr.rounds2; a2.roundsLost += mr.rounds1
+    }
+  }
+
+  // K/D/ADR from player stats aggregated to team level
+  for (const ps of playerStats) {
+    const a = acc.get(ps.teamId)
+    if (!a) continue
+    a.kills     += ps.kills
+    a.deaths    += ps.deaths
+    a._adrSum   += ps.adr
+    a._adrCount++
+  }
+
+  const result = [...acc.values()]
+    .map(a => ({
+      teamId:          a.teamId,
+      teamNumber:      a.teamNumber,
+      name:            a.name,
+      faceitTeamAvatar: teamAvatar.get(a.teamId) ?? null,
+      matchesPlayed:   a.matchesPlayed,
+      wins:            a.wins,
+      losses:          a.losses,
+      roundsWon:       a.roundsWon,
+      roundsLost:      a.roundsLost,
+      roundDiff:       a.roundsWon - a.roundsLost,
+      kills:           a.kills,
+      deaths:          a.deaths,
+      kd:              a.deaths > 0 ? +(a.kills / a.deaths).toFixed(2) : a.kills,
+      avgAdr:          a._adrCount > 0 ? +(a._adrSum / a._adrCount).toFixed(1) : 0,
+    }))
+    .sort((a, b) => b.wins - a.wins || b.roundDiff - a.roundDiff)
+
+  res.json(result)
+})
+
 // POST /api/tournaments/:id/teams/:teamId/verify-faceit [AUTH]
 // Verifies that a FACEIT team contains exactly the same 5 players as the draft team.
 // On success, also confirms the team so the status is broadcast via socket.

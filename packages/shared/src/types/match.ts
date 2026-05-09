@@ -26,6 +26,23 @@ export interface PlayerMatchStat {
   user?: { steamUsername: string; steamAvatar: string | null; faceitLevel: number | null } | null
 }
 
+export interface TournamentTeamStat {
+  teamId:          string
+  teamNumber:      number
+  name:            string | null
+  faceitTeamAvatar: string | null
+  matchesPlayed:   number
+  wins:            number
+  losses:          number
+  roundsWon:       number
+  roundsLost:      number
+  roundDiff:       number
+  kills:           number
+  deaths:          number
+  kd:              number
+  avgAdr:          number
+}
+
 export interface TournamentPlayerStat {
   faceitId: string
   nickname: string
