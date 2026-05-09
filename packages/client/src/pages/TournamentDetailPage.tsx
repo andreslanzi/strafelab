@@ -169,8 +169,9 @@ export function TournamentDetailPage() {
   if (isLoading) return <div className="animate-pulse card h-64" />
   if (!tournament) return <div className="text-slate-400">Torneo no encontrado.</div>
 
-  const isPremade = tournament.format === 'PREMADE'
-  const isSolo = tournament.format === 'SOLO'
+  const isPremade    = tournament.format === 'PREMADE'
+  const isSolo       = tournament.format === 'SOLO'
+  const isCompleted  = tournament.status === 'COMPLETED'
   // canManage: global admin always can; organizer can only manage their own tournaments
   const canManage = !!(user?.isAdmin || (user && tournament.creatorId === user.id))
   const isRegistered = !!tournament.myRegistration
@@ -448,90 +449,283 @@ export function TournamentDetailPage() {
       {/* Main content — single column */}
       <div className="space-y-5">
 
-          {/* ── Stats Grid ─────────────────────────────────────────────── */}
-          <div className="space-y-3">
-            {/* Prize pool hero card */}
-            {(tournament.entryFee > 0 || tournament.coinsWinner > 0) && (
-              <div className="relative overflow-hidden rounded-xl border border-yellow-500/25 bg-gradient-to-br from-yellow-950/50 via-yellow-900/10 to-transparent p-4">
-                <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(234,179,8,0.08),transparent_60%)] pointer-events-none" />
-                <div className="relative flex items-center justify-between gap-4 flex-wrap">
-                  <div>
-                    <p className="text-[10px] font-black uppercase tracking-[0.2em] text-yellow-500/70 mb-1">
-                      {tournament.entryFee > 0 ? 'Prize Pool Acumulado' : 'Premio 1° Lugar'}
-                    </p>
-                    <div className="flex items-baseline gap-2">
-                      <span className="text-3xl font-black text-yellow-300 tabular-nums leading-none drop-shadow-[0_0_12px_rgba(234,179,8,0.4)]">
-                        {(tournament.entryFee > 0 ? tournament.prizePool : tournament.coinsWinner).toLocaleString()}
-                      </span>
-                      <span className="text-sm font-semibold text-yellow-500/70 flex items-center gap-1">
-                        coins <FaCoins className="w-3.5 h-3.5" />
-                      </span>
+          {/* ── COMPLETED: Results showcase ───────────────────────────── */}
+          {isCompleted && tournament.winners?.length > 0 && (() => {
+            const isPaidT = tournament.entryFee > 0
+            const coinsWinner   = isPaidT
+              ? Math.floor(tournament.prizePool * tournament.championPct / 100)
+              : tournament.coinsWinner
+            const coinsRunnerUp = isPaidT
+              ? Math.floor(tournament.prizePool * tournament.runnerUpPct / 100)
+              : tournament.coinsRunnerUp
+
+            // For PREMADE: find the registration to get team avatar + name
+            const findReg = (players: any[]) =>
+              (tournament.registrations ?? []).find((r: any) =>
+                players?.some((p: any) => p.steamId === r.user?.steamId)
+              )
+            const winnerReg   = isPremade ? findReg(tournament.winners)  : null
+            const runnerUpReg = isPremade ? findReg(tournament.runnerUp) : null
+
+            return (
+              <div className="space-y-3">
+                {/* Champion card */}
+                <div className="relative overflow-hidden rounded-2xl border border-yellow-500/40 bg-gradient-to-br from-yellow-950/60 via-yellow-900/15 to-transparent">
+                  <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(234,179,8,0.1),transparent_60%)] pointer-events-none" />
+                  <div className="relative p-5">
+                    {/* Header row */}
+                    <div className="flex items-center gap-2 mb-4">
+                      <span className="text-xl leading-none">🏆</span>
+                      <span className="text-[11px] font-black uppercase tracking-[0.2em] text-yellow-500">Campeón</span>
+                      {tournament.trophyImageUrl && (
+                        <img src={tournament.trophyImageUrl} className="w-7 h-7 object-contain ml-auto drop-shadow-[0_0_8px_rgba(234,179,8,0.5)]" alt="" />
+                      )}
                     </div>
-                    {tournament.entryFee > 0 && (
-                      <p className="text-[11px] text-slate-500 mt-1">
-                        {tournament.confirmedCount} {isPremade ? `equipo${tournament.confirmedCount !== 1 ? 's' : ''}` : `jugador${tournament.confirmedCount !== 1 ? 'es' : ''}`} × {tournament.entryFee.toLocaleString()} coins entrada
-                      </p>
+
+                    {isPremade && winnerReg ? (
+                      /* PREMADE — team card */
+                      <div className="flex items-start gap-4 flex-wrap sm:flex-nowrap">
+                        {/* Team logo */}
+                        {winnerReg.faceitTeamAvatar
+                          ? <img src={winnerReg.faceitTeamAvatar} alt={winnerReg.faceitTeamName}
+                              className="w-16 h-16 rounded-xl ring-2 ring-yellow-500/50 object-cover shrink-0" />
+                          : <div className="w-16 h-16 rounded-xl bg-yellow-900/40 ring-2 ring-yellow-500/30 flex items-center justify-center text-2xl font-black text-yellow-400 shrink-0">
+                              {(winnerReg.faceitTeamName ?? '?').slice(0, 2).toUpperCase()}
+                            </div>
+                        }
+                        <div className="flex-1 min-w-0">
+                          <p className="text-xl font-black text-yellow-100 leading-tight truncate mb-2">
+                            {winnerReg.faceitTeamName ?? `Team ${tournament.winners[0]?.steamUsername}`}
+                          </p>
+                          {/* 5 players */}
+                          <div className="flex flex-wrap gap-1.5 mb-3">
+                            {tournament.winners.map((w: any) => (
+                              <UserPopover key={w.steamUsername} steamId={w.steamId} steamUsername={w.steamUsername} steamAvatar={w.steamAvatar}>
+                                <div className="flex items-center gap-1.5 bg-yellow-500/10 border border-yellow-500/20 rounded-lg px-2 py-1 hover:bg-yellow-500/20 transition-colors cursor-pointer">
+                                  {w.steamAvatar
+                                    ? <img src={w.steamAvatar} className="w-5 h-5 rounded-full shrink-0" alt="" />
+                                    : <div className="w-5 h-5 rounded-full bg-yellow-900/50 flex items-center justify-center text-[9px] font-bold text-yellow-400">{(w.steamUsername ?? '?').slice(0,1)}</div>
+                                  }
+                                  <span className="text-xs font-medium text-yellow-200">{w.steamUsername}</span>
+                                </div>
+                              </UserPopover>
+                            ))}
+                          </div>
+                          {/* Prize */}
+                          {coinsWinner > 0 && (
+                            <div className="flex items-baseline gap-1.5">
+                              <span className="text-2xl font-black text-yellow-300 tabular-nums leading-none drop-shadow-[0_0_10px_rgba(234,179,8,0.5)]">
+                                {coinsWinner.toLocaleString()}
+                              </span>
+                              <span className="text-sm text-yellow-500/70 flex items-center gap-1">coins <FaCoins className="w-3 h-3" /></span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    ) : (
+                      /* SOLO / DRAFT — individual players */
+                      <div className="flex flex-wrap gap-3">
+                        {tournament.winners.map((w: any) => (
+                          <UserPopover key={w.steamUsername} steamId={w.steamId} steamUsername={w.steamUsername} steamAvatar={w.steamAvatar}>
+                            <div className="flex items-center gap-3 bg-yellow-500/10 border border-yellow-500/25 rounded-xl px-3 py-2.5 hover:bg-yellow-500/20 transition-colors cursor-pointer">
+                              {w.steamAvatar
+                                ? <img src={w.steamAvatar} className="w-10 h-10 rounded-full ring-2 ring-yellow-500/60 shrink-0" alt="" />
+                                : <div className="w-10 h-10 rounded-full bg-yellow-900/50 border border-yellow-500/30 flex items-center justify-center text-sm font-bold text-yellow-400">{(w.steamUsername ?? '?').slice(0,1)}</div>
+                              }
+                              <div>
+                                <p className="text-sm font-bold text-yellow-100">{w.steamUsername}</p>
+                                {coinsWinner > 0 && (
+                                  <p className="text-xs text-yellow-400 flex items-center gap-1 mt-0.5">
+                                    {coinsWinner.toLocaleString()} <FaCoins className="w-2.5 h-2.5" />
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+                          </UserPopover>
+                        ))}
+                      </div>
                     )}
                   </div>
-                  {tournament.trophyImageUrl && (
-                    <img src={tournament.trophyImageUrl} className="w-14 h-14 object-contain shrink-0 drop-shadow-[0_0_16px_rgba(234,179,8,0.35)] opacity-80" alt="" />
-                  )}
                 </div>
-              </div>
-            )}
 
-            {/* Secondary stats row */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              <button
-                type="button"
-                onClick={() => tournament.registrations?.length > 0 && setShowRegistrantsModal(true)}
-                className={`rounded-xl border px-3 py-2.5 text-center transition-all duration-150 group
-                  ${tournament.registrations?.length > 0
-                    ? 'border-slate-700/60 bg-slate-800/50 hover:border-brand-500/40 hover:bg-brand-500/5 cursor-pointer'
-                    : 'border-slate-700/40 bg-slate-800/30 cursor-default'
-                  }`}
-              >
-                <div className="text-lg font-black text-slate-100 tabular-nums">
-                  {tournament.maxPlayers !== null
-                    ? isPremade ? `${tournament.confirmedCount}/${tournament.maxPlayers}` : `${tournament.confirmedCount}/${tournament.maxPlayers}`
-                    : `${tournament.confirmedCount}`}
-                </div>
-                <div className="text-[10px] text-slate-500 mt-0.5 uppercase tracking-wider">{isPremade ? 'Equipos' : 'Inscriptos'}</div>
-                {tournament.registrations?.length > 0 && (
-                  <div className="text-[9px] text-brand-400 opacity-0 group-hover:opacity-100 transition-opacity mt-0.5">Ver lista →</div>
+                {/* Runner-up card */}
+                {tournament.runnerUp?.length > 0 && (
+                  <div className="relative overflow-hidden rounded-2xl border border-slate-600/50 bg-gradient-to-br from-slate-800/50 to-transparent">
+                    <div className="relative p-5">
+                      <div className="flex items-center gap-2 mb-4">
+                        <span className="text-lg leading-none">🥈</span>
+                        <span className="text-[11px] font-black uppercase tracking-[0.2em] text-slate-400">Subcampeón</span>
+                      </div>
+
+                      {isPremade && runnerUpReg ? (
+                        <div className="flex items-start gap-4 flex-wrap sm:flex-nowrap">
+                          {runnerUpReg.faceitTeamAvatar
+                            ? <img src={runnerUpReg.faceitTeamAvatar} alt={runnerUpReg.faceitTeamName}
+                                className="w-14 h-14 rounded-xl ring-1 ring-slate-500/40 object-cover shrink-0 opacity-80" />
+                            : <div className="w-14 h-14 rounded-xl bg-slate-700/50 ring-1 ring-slate-600/30 flex items-center justify-center text-xl font-black text-slate-400 shrink-0">
+                                {(runnerUpReg.faceitTeamName ?? '?').slice(0, 2).toUpperCase()}
+                              </div>
+                          }
+                          <div className="flex-1 min-w-0">
+                            <p className="text-lg font-black text-slate-200 leading-tight truncate mb-2">
+                              {runnerUpReg.faceitTeamName ?? `Team ${tournament.runnerUp[0]?.steamUsername}`}
+                            </p>
+                            <div className="flex flex-wrap gap-1.5 mb-3">
+                              {tournament.runnerUp.map((u: any) => (
+                                <UserPopover key={u.steamUsername} steamId={u.steamId} steamUsername={u.steamUsername} steamAvatar={u.steamAvatar}>
+                                  <div className="flex items-center gap-1.5 bg-slate-700/50 border border-slate-600/40 rounded-lg px-2 py-1 hover:bg-slate-700/80 transition-colors cursor-pointer">
+                                    {u.steamAvatar
+                                      ? <img src={u.steamAvatar} className="w-5 h-5 rounded-full shrink-0" alt="" />
+                                      : <div className="w-5 h-5 rounded-full bg-slate-700 flex items-center justify-center text-[9px] font-bold text-slate-400">{(u.steamUsername ?? '?').slice(0,1)}</div>
+                                    }
+                                    <span className="text-xs font-medium text-slate-300">{u.steamUsername}</span>
+                                  </div>
+                                </UserPopover>
+                              ))}
+                            </div>
+                            {coinsRunnerUp > 0 && (
+                              <div className="flex items-baseline gap-1.5">
+                                <span className="text-xl font-black text-slate-300 tabular-nums leading-none">{coinsRunnerUp.toLocaleString()}</span>
+                                <span className="text-sm text-slate-500 flex items-center gap-1">coins <FaCoins className="w-3 h-3 text-yellow-500/50" /></span>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex flex-wrap gap-2">
+                          {tournament.runnerUp.map((u: any) => (
+                            <UserPopover key={u.steamUsername} steamId={u.steamId} steamUsername={u.steamUsername} steamAvatar={u.steamAvatar}>
+                              <div className="flex items-center gap-2.5 bg-slate-700/40 border border-slate-600/40 rounded-xl px-3 py-2 hover:bg-slate-700/70 transition-colors cursor-pointer">
+                                {u.steamAvatar
+                                  ? <img src={u.steamAvatar} className="w-8 h-8 rounded-full ring-1 ring-slate-500/50 shrink-0" alt="" />
+                                  : <div className="w-8 h-8 rounded-full bg-slate-700 border border-slate-600/40 flex items-center justify-center text-xs font-bold text-slate-400">{(u.steamUsername ?? '?').slice(0,1)}</div>
+                                }
+                                <div>
+                                  <p className="text-sm font-semibold text-slate-200">{u.steamUsername}</p>
+                                  {coinsRunnerUp > 0 && (
+                                    <p className="text-xs text-slate-500 flex items-center gap-1">
+                                      {coinsRunnerUp.toLocaleString()} <FaCoins className="w-2.5 h-2.5 text-yellow-500/50" />
+                                    </p>
+                                  )}
+                                </div>
+                              </div>
+                            </UserPopover>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
                 )}
-              </button>
 
-              <div className="rounded-xl border border-slate-700/40 bg-slate-800/30 px-3 py-2.5 text-center">
-                <div className="text-lg font-black text-slate-100 tabular-nums">{tournament.waitlistedCount || '—'}</div>
-                <div className="text-[10px] text-slate-500 mt-0.5 uppercase tracking-wider">En espera</div>
-              </div>
-
-              {tournament.entryFee > 0 ? (
-                <div className="rounded-xl border border-slate-700/40 bg-slate-800/30 px-3 py-2.5 text-center">
-                  <div className="text-lg font-black text-yellow-400 tabular-nums flex items-center justify-center gap-1">
-                    {tournament.entryFee.toLocaleString()} <FaCoins className="w-3 h-3 shrink-0" />
+                {/* Compact stats: participants + bracket type */}
+                <div className="grid grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => tournament.registrations?.length > 0 && setShowRegistrantsModal(true)}
+                    className="rounded-xl border border-slate-700/40 bg-slate-800/30 px-3 py-2.5 text-center hover:border-brand-500/30 hover:bg-brand-500/5 transition-all group"
+                  >
+                    <div className="text-lg font-black text-slate-100 tabular-nums">{tournament.confirmedCount}</div>
+                    <div className="text-[10px] text-slate-500 mt-0.5 uppercase tracking-wider">{isPremade ? 'Equipos' : 'Jugadores'}</div>
+                  </button>
+                  <div className="rounded-xl border border-slate-700/40 bg-slate-800/30 px-3 py-2.5 text-center">
+                    <div className="text-lg font-black text-slate-100">{bracketLabel.split(' ')[0]}</div>
+                    <div className="text-[10px] text-slate-500 mt-0.5 uppercase tracking-wider">Formato</div>
                   </div>
-                  <div className="text-[10px] text-slate-500 mt-0.5 uppercase tracking-wider">Fee entrada</div>
+                  <div className="rounded-xl border border-slate-700/40 bg-slate-800/30 px-3 py-2.5 text-center">
+                    <div className="text-lg font-black text-yellow-400 tabular-nums flex items-center justify-center gap-1">
+                      {coinsWinner.toLocaleString()} <FaCoins className="w-3 h-3 shrink-0" />
+                    </div>
+                    <div className="text-[10px] text-slate-500 mt-0.5 uppercase tracking-wider">Premio 1°</div>
+                  </div>
                 </div>
-              ) : (
-                <div className="rounded-xl border border-slate-700/40 bg-slate-800/30 px-3 py-2.5 text-center">
-                  <div className="text-lg font-black text-slate-300 tabular-nums flex items-center justify-center gap-1">
-                    {tournament.coinsRunnerUp.toLocaleString()} <FaCoins className="w-3 h-3 text-yellow-400 shrink-0" />
+              </div>
+            )
+          })()}
+
+          {/* ── NOT COMPLETED: normal stats grid ────────────────────────── */}
+          {!isCompleted && (() => (
+            <div className="space-y-3">
+              {/* Prize pool hero card */}
+              {(tournament.entryFee > 0 || tournament.coinsWinner > 0) && (
+                <div className="relative overflow-hidden rounded-xl border border-yellow-500/25 bg-gradient-to-br from-yellow-950/50 via-yellow-900/10 to-transparent p-4">
+                  <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(234,179,8,0.08),transparent_60%)] pointer-events-none" />
+                  <div className="relative flex items-center justify-between gap-4 flex-wrap">
+                    <div>
+                      <p className="text-[10px] font-black uppercase tracking-[0.2em] text-yellow-500/70 mb-1">
+                        {tournament.entryFee > 0 ? 'Prize Pool Acumulado' : 'Premio 1° Lugar'}
+                      </p>
+                      <div className="flex items-baseline gap-2">
+                        <span className="text-3xl font-black text-yellow-300 tabular-nums leading-none drop-shadow-[0_0_12px_rgba(234,179,8,0.4)]">
+                          {(tournament.entryFee > 0 ? tournament.prizePool : tournament.coinsWinner).toLocaleString()}
+                        </span>
+                        <span className="text-sm font-semibold text-yellow-500/70 flex items-center gap-1">
+                          coins <FaCoins className="w-3.5 h-3.5" />
+                        </span>
+                      </div>
+                      {tournament.entryFee > 0 && (
+                        <p className="text-[11px] text-slate-500 mt-1">
+                          {tournament.confirmedCount} {isPremade ? `equipo${tournament.confirmedCount !== 1 ? 's' : ''}` : `jugador${tournament.confirmedCount !== 1 ? 'es' : ''}`} × {tournament.entryFee.toLocaleString()} coins entrada
+                        </p>
+                      )}
+                    </div>
+                    {tournament.trophyImageUrl && (
+                      <img src={tournament.trophyImageUrl} className="w-14 h-14 object-contain shrink-0 drop-shadow-[0_0_16px_rgba(234,179,8,0.35)] opacity-80" alt="" />
+                    )}
                   </div>
-                  <div className="text-[10px] text-slate-500 mt-0.5 uppercase tracking-wider">Premio 2°</div>
                 </div>
               )}
 
-              <div className="rounded-xl border border-slate-700/40 bg-slate-800/30 px-3 py-2.5 text-center">
-                <div className="text-lg font-black text-slate-100">{bracketLabel.split(' ')[0]}</div>
-                <div className="text-[10px] text-slate-500 mt-0.5 uppercase tracking-wider">Bracket</div>
+              {/* Secondary stats row */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <button
+                  type="button"
+                  onClick={() => tournament.registrations?.length > 0 && setShowRegistrantsModal(true)}
+                  className={`rounded-xl border px-3 py-2.5 text-center transition-all duration-150 group
+                    ${tournament.registrations?.length > 0
+                      ? 'border-slate-700/60 bg-slate-800/50 hover:border-brand-500/40 hover:bg-brand-500/5 cursor-pointer'
+                      : 'border-slate-700/40 bg-slate-800/30 cursor-default'
+                    }`}
+                >
+                  <div className="text-lg font-black text-slate-100 tabular-nums">
+                    {tournament.maxPlayers !== null ? `${tournament.confirmedCount}/${tournament.maxPlayers}` : `${tournament.confirmedCount}`}
+                  </div>
+                  <div className="text-[10px] text-slate-500 mt-0.5 uppercase tracking-wider">{isPremade ? 'Equipos' : 'Inscriptos'}</div>
+                  {tournament.registrations?.length > 0 && (
+                    <div className="text-[9px] text-brand-400 opacity-0 group-hover:opacity-100 transition-opacity mt-0.5">Ver lista →</div>
+                  )}
+                </button>
+
+                <div className="rounded-xl border border-slate-700/40 bg-slate-800/30 px-3 py-2.5 text-center">
+                  <div className="text-lg font-black text-slate-100 tabular-nums">{tournament.waitlistedCount || '—'}</div>
+                  <div className="text-[10px] text-slate-500 mt-0.5 uppercase tracking-wider">En espera</div>
+                </div>
+
+                {tournament.entryFee > 0 ? (
+                  <div className="rounded-xl border border-slate-700/40 bg-slate-800/30 px-3 py-2.5 text-center">
+                    <div className="text-lg font-black text-yellow-400 tabular-nums flex items-center justify-center gap-1">
+                      {tournament.entryFee.toLocaleString()} <FaCoins className="w-3 h-3 shrink-0" />
+                    </div>
+                    <div className="text-[10px] text-slate-500 mt-0.5 uppercase tracking-wider">Fee entrada</div>
+                  </div>
+                ) : (
+                  <div className="rounded-xl border border-slate-700/40 bg-slate-800/30 px-3 py-2.5 text-center">
+                    <div className="text-lg font-black text-slate-300 tabular-nums flex items-center justify-center gap-1">
+                      {tournament.coinsRunnerUp.toLocaleString()} <FaCoins className="w-3 h-3 text-yellow-400 shrink-0" />
+                    </div>
+                    <div className="text-[10px] text-slate-500 mt-0.5 uppercase tracking-wider">Premio 2°</div>
+                  </div>
+                )}
+
+                <div className="rounded-xl border border-slate-700/40 bg-slate-800/30 px-3 py-2.5 text-center">
+                  <div className="text-lg font-black text-slate-100">{bracketLabel.split(' ')[0]}</div>
+                  <div className="text-[10px] text-slate-500 mt-0.5 uppercase tracking-wider">Bracket</div>
+                </div>
               </div>
             </div>
-          </div>
+          ))()}
 
-          {/* Prize placements — public */}
-          {tournament.entryFee > 0 && (
+          {/* Prize placements — only while not completed */}
+          {!isCompleted && tournament.entryFee > 0 && (
             <div className="rounded-xl border border-slate-700/40 bg-slate-800/20 overflow-hidden">
               <div className="px-4 py-2.5 border-b border-slate-700/30 flex items-center justify-between">
                 <span className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">Premios por puesto</span>
@@ -545,9 +739,7 @@ export function TournamentDetailPage() {
                     <p className="text-lg font-black text-yellow-300 tabular-nums leading-none">
                       {Math.floor(tournament.prizePool * tournament.championPct / 100).toLocaleString()}
                     </p>
-                    <p className="text-[10px] text-yellow-600/60 mt-0.5 flex items-center gap-0.5">
-                      coins <FaCoins className="w-2.5 h-2.5" />
-                    </p>
+                    <p className="text-[10px] text-yellow-600/60 mt-0.5 flex items-center gap-0.5">coins <FaCoins className="w-2.5 h-2.5" /></p>
                   </div>
                 </div>
                 <div className="px-4 py-3 flex items-center gap-3">
@@ -557,9 +749,7 @@ export function TournamentDetailPage() {
                     <p className="text-lg font-black text-slate-300 tabular-nums leading-none">
                       {Math.floor(tournament.prizePool * tournament.runnerUpPct / 100).toLocaleString()}
                     </p>
-                    <p className="text-[10px] text-slate-600 mt-0.5 flex items-center gap-0.5">
-                      coins <FaCoins className="w-2.5 h-2.5" />
-                    </p>
+                    <p className="text-[10px] text-slate-600 mt-0.5 flex items-center gap-0.5">coins <FaCoins className="w-2.5 h-2.5" /></p>
                   </div>
                 </div>
               </div>
@@ -589,44 +779,46 @@ export function TournamentDetailPage() {
             </div>
           )}
 
-          {/* Format */}
-          <div className="rounded-xl border border-slate-700/50 bg-slate-800/20 overflow-hidden">
-            <div className="px-4 py-2.5 border-b border-slate-700/40">
-              <span className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">Formato del torneo</span>
+          {/* Format — hidden when completed */}
+          {!isCompleted && (
+            <div className="rounded-xl border border-slate-700/50 bg-slate-800/20 overflow-hidden">
+              <div className="px-4 py-2.5 border-b border-slate-700/40">
+                <span className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">Formato del torneo</span>
+              </div>
+              <div className="divide-y divide-slate-700/30">
+                {[
+                  tournament.formatGroupStage  && { label: 'Fase de grupos',        value: FORMAT_LABELS[tournament.formatGroupStage] },
+                  tournament.formatElimination && { label: 'Rondas eliminatorias',  value: FORMAT_LABELS[tournament.formatElimination] },
+                                                 { label: 'Semifinales',            value: FORMAT_LABELS[tournament.formatSemiFinal] },
+                                                 { label: 'Final',                  value: FORMAT_LABELS[tournament.formatFinal] },
+                  (tournament.minFaceitLevel || tournament.maxFaceitLevel) && {
+                    label: 'Nivel FACEIT',
+                    value: tournament.minFaceitLevel && tournament.maxFaceitLevel
+                      ? `Lv. ${tournament.minFaceitLevel}–${tournament.maxFaceitLevel}`
+                      : tournament.minFaceitLevel ? `Lv. ${tournament.minFaceitLevel}+` : `Lv. ≤${tournament.maxFaceitLevel}`,
+                    accent: 'text-orange-400',
+                  },
+                  tournament.registrationDeadline && {
+                    label: 'Cierre de inscripción',
+                    value: new Date(tournament.registrationDeadline).toLocaleString('es-AR', { dateStyle: 'medium', timeStyle: 'short' }),
+                  },
+                  tournament.scheduledStartAt && {
+                    label: 'Inicio programado',
+                    value: new Date(tournament.scheduledStartAt).toLocaleString('es-AR', { dateStyle: 'medium', timeStyle: 'short' }),
+                    accent: 'text-brand-400',
+                  },
+                ].filter(Boolean).map((row: any) => (
+                  <div key={row.label} className="flex items-center justify-between px-4 py-2.5">
+                    <span className="text-xs text-slate-500">{row.label}</span>
+                    <span className={`text-xs font-semibold ${row.accent ?? 'text-slate-200'}`}>{row.value}</span>
+                  </div>
+                ))}
+              </div>
             </div>
-            <div className="divide-y divide-slate-700/30">
-              {[
-                tournament.formatGroupStage  && { label: 'Fase de grupos',        value: FORMAT_LABELS[tournament.formatGroupStage] },
-                tournament.formatElimination && { label: 'Rondas eliminatorias',  value: FORMAT_LABELS[tournament.formatElimination] },
-                                               { label: 'Semifinales',            value: FORMAT_LABELS[tournament.formatSemiFinal] },
-                                               { label: 'Final',                  value: FORMAT_LABELS[tournament.formatFinal] },
-                (tournament.minFaceitLevel || tournament.maxFaceitLevel) && {
-                  label: 'Nivel FACEIT',
-                  value: tournament.minFaceitLevel && tournament.maxFaceitLevel
-                    ? `Lv. ${tournament.minFaceitLevel}–${tournament.maxFaceitLevel}`
-                    : tournament.minFaceitLevel ? `Lv. ${tournament.minFaceitLevel}+` : `Lv. ≤${tournament.maxFaceitLevel}`,
-                  accent: 'text-orange-400',
-                },
-                tournament.registrationDeadline && {
-                  label: 'Cierre de inscripción',
-                  value: new Date(tournament.registrationDeadline).toLocaleString('es-AR', { dateStyle: 'medium', timeStyle: 'short' }),
-                },
-                tournament.scheduledStartAt && {
-                  label: 'Inicio programado',
-                  value: new Date(tournament.scheduledStartAt).toLocaleString('es-AR', { dateStyle: 'medium', timeStyle: 'short' }),
-                  accent: 'text-brand-400',
-                },
-              ].filter(Boolean).map((row: any) => (
-                <div key={row.label} className="flex items-center justify-between px-4 py-2.5">
-                  <span className="text-xs text-slate-500">{row.label}</span>
-                  <span className={`text-xs font-semibold ${row.accent ?? 'text-slate-200'}`}>{row.value}</span>
-                </div>
-              ))}
-            </div>
-          </div>
+          )}
 
-          {/* Trophy showcase */}
-          {tournament.trophyImageUrl && (
+          {/* Trophy showcase — hidden when completed (integrated into winner card) */}
+          {!isCompleted && tournament.trophyImageUrl && (
             <div className="relative overflow-hidden rounded-xl border border-yellow-500/20 bg-gradient-to-r from-yellow-950/40 to-transparent flex items-center gap-5 px-5 py-4">
               <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_left,rgba(234,179,8,0.06),transparent_60%)] pointer-events-none" />
               <img src={tournament.trophyImageUrl} alt="Trofeo" className="relative w-16 h-16 object-contain shrink-0 drop-shadow-[0_0_14px_rgba(234,179,8,0.45)]" />
@@ -638,8 +830,8 @@ export function TournamentDetailPage() {
             </div>
           )}
 
-          {/* Check-in banner */}
-          {tournament.checkInOpenAt && tournament.scheduledStartAt && (
+          {/* Check-in banner — hidden when tournament is over */}
+          {!isCompleted && tournament.checkInOpenAt && tournament.scheduledStartAt && (
             <div className={`card space-y-3 border ${
               isCheckInWindowOpen ? 'border-yellow-600/50 bg-yellow-900/10' : 'border-slate-700/50'
             }`}>
@@ -729,65 +921,7 @@ export function TournamentDetailPage() {
             </div>
           )}
 
-          {/* Champion + Runner-up banners */}
-          {tournament.status === 'COMPLETED' && tournament.winners?.length > 0 && (
-            <div className="space-y-2.5">
-              {/* ── Champion ── */}
-              <div className="relative overflow-hidden rounded-xl border border-yellow-500/40 bg-gradient-to-br from-yellow-950/70 via-yellow-900/20 to-transparent p-4">
-                <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(234,179,8,0.07),transparent_65%)] pointer-events-none" />
-                <div className="relative flex items-center gap-4">
-                  {tournament.trophyImageUrl && (
-                    <img src={tournament.trophyImageUrl} alt="Trofeo" className="w-16 h-16 object-contain shrink-0 drop-shadow-[0_0_16px_rgba(234,179,8,0.45)]" />
-                  )}
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-1.5 mb-2.5">
-                      <span className="text-base leading-none">🏆</span>
-                      <span className="text-[10px] font-black uppercase tracking-[0.18em] text-yellow-500">Campeón</span>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {tournament.winners.map((w: any) => (
-                        <UserPopover key={w.steamUsername} steamId={w.steamId} steamUsername={w.steamUsername} steamAvatar={w.steamAvatar}>
-                          <div className="flex items-center gap-2 bg-yellow-500/10 border border-yellow-500/25 rounded-lg px-2.5 py-1.5 hover:bg-yellow-500/20 transition-colors cursor-pointer">
-                            {w.steamAvatar
-                              ? <img src={w.steamAvatar} className="w-8 h-8 rounded-full ring-2 ring-yellow-500/60" alt="" />
-                              : <div className="w-8 h-8 rounded-full bg-yellow-900/50 border border-yellow-500/30 flex items-center justify-center text-[11px] font-bold text-yellow-400">{(w.steamUsername ?? '?').slice(0,1).toUpperCase()}</div>
-                            }
-                            <span className="text-sm font-semibold text-yellow-100">{w.steamUsername}</span>
-                          </div>
-                        </UserPopover>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* ── Runner-up ── */}
-              {tournament.runnerUp?.length > 0 && (
-                <div className="relative overflow-hidden rounded-xl border border-slate-600/50 bg-gradient-to-br from-slate-800/50 to-transparent p-4">
-                  <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(148,163,184,0.05),transparent_65%)] pointer-events-none" />
-                  <div className="relative">
-                    <div className="flex items-center gap-1.5 mb-2.5">
-                      <span className="text-sm leading-none">🥈</span>
-                      <span className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">Subcampeón</span>
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {tournament.runnerUp.map((u: any) => (
-                        <UserPopover key={u.steamUsername} steamId={u.steamId} steamUsername={u.steamUsername} steamAvatar={u.steamAvatar}>
-                          <div className="flex items-center gap-1.5 bg-slate-700/50 border border-slate-600/40 rounded-lg px-2 py-1 hover:bg-slate-700/80 transition-colors cursor-pointer">
-                            {u.steamAvatar
-                              ? <img src={u.steamAvatar} className="w-6 h-6 rounded-full ring-1 ring-slate-500/50" alt="" />
-                              : <div className="w-6 h-6 rounded-full bg-slate-700 border border-slate-600/40 flex items-center justify-center text-[10px] font-bold text-slate-400">{(u.steamUsername ?? '?').slice(0,1).toUpperCase()}</div>
-                            }
-                            <span className="text-xs font-medium text-slate-300">{u.steamUsername}</span>
-                          </div>
-                        </UserPopover>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
+          {/* Champion + Runner-up banners — replaced by CompletedShowcase above */}
 
         </div>{/* end main content */}
 
