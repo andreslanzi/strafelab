@@ -77,7 +77,13 @@ async function fetchCSFloat(name: string): Promise<number | null> {
     return median / 100  // cents → USD
   } catch (err: any) {
     const status = err?.response?.status
-    if (status === 429) {
+    if (status === 403) {
+      // 403 = API key invalid/revoked. Disable CSFloat for this process run to avoid
+      // spamming useless requests. Fix: regenerate key at csfloat.com → Developer and
+      // update CSFLOAT_API_KEY in Railway env vars, then redeploy.
+      csfloatCooldownUntil = Date.now() + 24 * 60 * 60 * 1000  // silence for 24h
+      console.error('[CSFloat] 403 Forbidden — API key is invalid or revoked. CSFloat disabled until restart. Update CSFLOAT_API_KEY env var and redeploy.')
+    } else if (status === 429) {
       csfloatConsec429++
       if (csfloatConsec429 >= CSFLOAT_TRIP_COUNT) {
         csfloatCooldownUntil = Date.now() + CSFLOAT_COOLDOWN_MS
