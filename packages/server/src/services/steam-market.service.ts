@@ -1,110 +1,218 @@
 import axios from 'axios'
 
-// Steam Community Market price overview endpoint.
-// Currency codes: 1 = USD, 34 = ARS, 5 = RUB, etc.
-// Returns: { success: bool, lowest_price: "$1.23", median_price: "$1.20", volume: "42" }
-//
-// NOTE: this endpoint is rate-limited fairly aggressively (~20 req/min from one IP).
-// We serialize requests with a 200ms delay and cache aggressively (30 min) to avoid
-// rate-limiting when many users load their inventories simultaneously.
+// ─── Types ───────────────────────────────────────────────────────────────────
 
-interface PriceResult {
+export interface PriceResult {
   lowestUSD: number | null
   medianUSD: number | null
-  volume: number | null
+  volume:    number | null
   fetchedAt: number
-  failed?: boolean // true when the fetch failed (rate-limit, network) — cache with short TTL
+  failed?:   boolean  // true = transient error (rate-limit/network), not "genuinely no price"
 }
 
-const CACHE = new Map<string, PriceResult>()
-const CACHE_TTL_MS       = 30 * 60 * 1000  // 30 min for successful fetches
-const CACHE_FAIL_TTL_MS  =      60 * 1000  // 1 min for failed/rate-limited fetches (so retry is fast)
-const RATE_LIMIT_MS = 500 // ~2 req/s — safer for burst inventory loads
-const MAX_RETRIES = 3
-const RETRY_DELAY_MS = 1_500
+// ─── Bulk price cache (ISteamEconomy/GetAssetPrices) ─────────────────────────
+//
+// ONE request returns all CS2 tradeable items with their USD prices.
+// Prices are in cents in the API response (e.g. "599" = $5.99).
+// Cached for 30 min; individual item lookups become instant Map gets.
 
-let lastRequestAt = 0
+const BULK_CACHE_TTL_MS  = 30 * 60 * 1000
+const ITEM_CACHE_TTL_MS  = 30 * 60 * 1000  // per-item fallback (successful)
+const ITEM_FAIL_TTL_MS   =       60 * 1000  // per-item fallback (failed) — retry fast
 
-/**
- * Parse a Steam price string like "$1,299.99", "1 299,99 €", etc. into a float USD number.
- * Strategy: strip everything that isn't a digit, period, or comma; then remove all commas
- * (they're always thousands separators in USD responses), then parseFloat.
- */
+let bulkPrices:   Map<string, number> | null = null
+let bulkFetchedAt = 0
+let bulkPromise:   Promise<void> | null = null
+
+// Per-item fallback cache for items missing from bulk data (very new skins, etc.)
+const itemCache = new Map<string, PriceResult>()
+
+// ─── Bulk fetch ───────────────────────────────────────────────────────────────
+
+async function refreshBulkPrices(): Promise<void> {
+  const key = process.env.STEAM_API_KEY
+  if (!key) {
+    console.warn('[SteamMarket] STEAM_API_KEY not set — bulk prices unavailable, falling back to per-item')
+    return
+  }
+
+  try {
+    console.log('[SteamMarket] Fetching bulk CS2 prices via GetAssetPrices…')
+    const { data } = await axios.get('https://api.steampowered.com/ISteamEconomy/GetAssetPrices/v1/', {
+      params: { appid: 730, currency: 1, key },
+      timeout: 30_000,
+    })
+
+    if (!data?.result?.success) {
+      console.warn('[SteamMarket] GetAssetPrices returned success:false')
+      return
+    }
+
+    const map = new Map<string, number>()
+    for (const asset of data.result.assets ?? []) {
+      const name     = asset.name as string | undefined
+      const usdCents = asset.prices?.USD as string | undefined
+      if (name && usdCents) {
+        const price = parseInt(usdCents, 10) / 100
+        if (price > 0) map.set(name, price)
+      }
+    }
+
+    bulkPrices   = map
+    bulkFetchedAt = Date.now()
+    console.log(`[SteamMarket] Bulk cache loaded: ${map.size} CS2 items`)
+  } catch (err: any) {
+    console.warn('[SteamMarket] Bulk price fetch failed:', err?.response?.status ?? err?.message)
+    // Don't clear existing cache — keep stale data if available
+  }
+}
+
+/** Get (or refresh) the bulk price map. Deduplicates concurrent refreshes. */
+async function getBulkPrices(): Promise<Map<string, number>> {
+  if (bulkPrices && Date.now() - bulkFetchedAt < BULK_CACHE_TTL_MS) {
+    return bulkPrices
+  }
+  // Deduplicate concurrent refreshes
+  if (!bulkPromise) {
+    bulkPromise = refreshBulkPrices().finally(() => { bulkPromise = null })
+  }
+  await bulkPromise
+  return bulkPrices ?? new Map()
+}
+
+/** Pre-warm the bulk cache at server startup. Fire-and-forget. */
+export function warmBulkPriceCache(): void {
+  getBulkPrices().catch(() => {})
+}
+
+/** Schedule automatic re-fetch every 30 min. */
+export function scheduleBulkPriceRefresh(): void {
+  setInterval(() => {
+    bulkFetchedAt = 0  // force refresh on next access
+    getBulkPrices().catch(() => {})
+  }, BULK_CACHE_TTL_MS)
+}
+
+// ─── Per-item fallback (priceoverview) ───────────────────────────────────────
+//
+// Used for items not in the bulk data (e.g. very new skins not yet in GetAssetPrices).
+// Rate-limited: ~1 req/s sustained.
+
+const RATE_LIMIT_MS = 600
+const MAX_RETRIES   = 2
+const RETRY_DELAY   = 1_500
+
+let lastReqAt = 0
+
 function parsePrice(raw: string | undefined): number | null {
   if (!raw) return null
-  // Keep only digits, dots and commas; then remove all commas (thousands sep in USD)
   const cleaned = raw.replace(/[^0-9.,]/g, '').replace(/,/g, '')
   const num = parseFloat(cleaned)
-  return isNaN(num) ? null : num
+  return isNaN(num) || num <= 0 ? null : num
 }
 
-async function fetchSteamMarketPrice(marketHashName: string, attempt = 0): Promise<PriceResult> {
-  // Throttle to avoid bans
-  const now = Date.now()
-  const wait = Math.max(0, lastRequestAt + RATE_LIMIT_MS - now)
+async function fetchPerItem(name: string, attempt = 0): Promise<PriceResult> {
+  const now  = Date.now()
+  const wait = Math.max(0, lastReqAt + RATE_LIMIT_MS - now)
   if (wait > 0) await new Promise(r => setTimeout(r, wait))
-  lastRequestAt = Date.now()
+  lastReqAt = Date.now()
 
   try {
     const { data } = await axios.get('https://steamcommunity.com/market/priceoverview/', {
-      params: {
-        appid: 730,
-        currency: 1, // USD
-        market_hash_name: marketHashName,
-      },
+      params: { appid: 730, currency: 1, market_hash_name: name },
       timeout: 12_000,
     })
 
     if (!data?.success) {
-      // Steam sometimes returns success:false for items with no listings (truly no price)
-      // Cache as a real "no price" result (full TTL) so we don't hammer it
+      // success:false = no listings (truly no price) — cache with full TTL
       return { lowestUSD: null, medianUSD: null, volume: null, fetchedAt: Date.now(), failed: false }
     }
 
     return {
       lowestUSD: parsePrice(data.lowest_price),
       medianUSD: parsePrice(data.median_price),
-      volume: data.volume ? parseInt(String(data.volume).replace(/,/g, '')) || 0 : 0,
+      volume:    data.volume ? parseInt(String(data.volume).replace(/,/g, '')) || 0 : 0,
       fetchedAt: Date.now(),
-      failed: false,
+      failed:    false,
     }
   } catch (err: any) {
     const status = err?.response?.status
-    console.warn(`[SteamMarket] fetch failed for "${marketHashName}" (attempt ${attempt + 1}): HTTP ${status ?? err?.message}`)
+    console.warn(`[SteamMarket] per-item fetch failed for "${name}" (attempt ${attempt + 1}): HTTP ${status ?? err?.message}`)
 
-    // 429 / 403 = rate limited → retry after a longer pause
     if ((status === 429 || status === 403) && attempt < MAX_RETRIES) {
-      await new Promise(r => setTimeout(r, RETRY_DELAY_MS * (attempt + 1)))
-      return fetchSteamMarketPrice(marketHashName, attempt + 1)
+      await new Promise(r => setTimeout(r, RETRY_DELAY * (attempt + 1)))
+      return fetchPerItem(name, attempt + 1)
     }
 
-    // Return a "failed" result — cached with short TTL so next inventory load retries
     return { lowestUSD: null, medianUSD: null, volume: null, fetchedAt: Date.now(), failed: true }
   }
 }
 
-export async function getMarketPrice(marketHashName: string): Promise<PriceResult> {
-  const cached = CACHE.get(marketHashName)
+// ─── Public API ───────────────────────────────────────────────────────────────
+
+/**
+ * Get price for a single item.
+ * Checks bulk cache first (instant), falls back to per-item priceoverview.
+ */
+export async function getMarketPrice(name: string): Promise<PriceResult> {
+  const bulk = await getBulkPrices()
+  if (bulk.has(name)) {
+    return { lowestUSD: bulk.get(name)!, medianUSD: null, volume: null, fetchedAt: bulkFetchedAt, failed: false }
+  }
+
+  // Not in bulk — check per-item cache
+  const cached = itemCache.get(name)
   if (cached) {
-    const ttl = cached.failed ? CACHE_FAIL_TTL_MS : CACHE_TTL_MS
+    const ttl = cached.failed ? ITEM_FAIL_TTL_MS : ITEM_CACHE_TTL_MS
     if (Date.now() - cached.fetchedAt < ttl) return cached
   }
-  const fresh = await fetchSteamMarketPrice(marketHashName)
-  CACHE.set(marketHashName, fresh)
+
+  const fresh = await fetchPerItem(name)
+  itemCache.set(name, fresh)
   return fresh
 }
 
-/** Force-refresh a single price, bypassing cache. Used by admin when re-validating before accepting trade. */
-export async function refreshMarketPrice(marketHashName: string): Promise<PriceResult> {
-  CACHE.delete(marketHashName)
-  return getMarketPrice(marketHashName)
+/**
+ * Batch price lookup — vastly faster than before:
+ * • Items found in bulk cache: instant (0 HTTP calls)
+ * • Items missing from bulk: sequential per-item calls (rare — only very new skins)
+ */
+export async function getMarketPriceBatch(names: string[]): Promise<Map<string, PriceResult>> {
+  const result  = new Map<string, PriceResult>()
+  const bulk    = await getBulkPrices()
+  const missing: string[] = []
+
+  for (const name of names) {
+    if (bulk.has(name)) {
+      result.set(name, { lowestUSD: bulk.get(name)!, medianUSD: null, volume: null, fetchedAt: bulkFetchedAt, failed: false })
+    } else {
+      // Check per-item cache before queuing a network request
+      const cached = itemCache.get(name)
+      if (cached) {
+        const ttl = cached.failed ? ITEM_FAIL_TTL_MS : ITEM_CACHE_TTL_MS
+        if (Date.now() - cached.fetchedAt < ttl) { result.set(name, cached); continue }
+      }
+      missing.push(name)
+    }
+  }
+
+  if (missing.length) {
+    console.log(`[SteamMarket] Bulk miss for ${missing.length} items — falling back to per-item: ${missing.join(', ')}`)
+    for (const name of missing) {
+      const r = await fetchPerItem(name)
+      itemCache.set(name, r)
+      result.set(name, r)
+    }
+  }
+
+  return result
 }
 
-export async function getMarketPriceBatch(names: string[]): Promise<Map<string, PriceResult>> {
-  const result = new Map<string, PriceResult>()
-  // Sequential due to rate limit. For ~20 items this takes ~4s if all uncached, ~instant if cached.
-  for (const name of names) {
-    result.set(name, await getMarketPrice(name))
-  }
-  return result
+/** Force-refresh a single price, bypassing all caches. Used by admin re-validation. */
+export async function refreshMarketPrice(name: string): Promise<PriceResult> {
+  itemCache.delete(name)
+  // Also check bulk (may have stale data for this item)
+  const fresh = await fetchPerItem(name)
+  itemCache.set(name, fresh)
+  return fresh
 }

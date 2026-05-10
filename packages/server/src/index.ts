@@ -25,6 +25,7 @@ import { startCheckInPurgeJob } from './jobs/checkInPurge'
 import { startLobbyJob } from './jobs/lobbyJob'
 import { startTournamentPollJob } from './jobs/tournamentPoll'
 import { startSkinDepositsJob } from './jobs/skinDeposits'
+import { warmBulkPriceCache, scheduleBulkPriceRefresh } from './services/steam-market.service'
 
 // Prevent the process from dying on unhandled async errors — log and keep running
 process.on('unhandledRejection', (reason, promise) => {
@@ -115,6 +116,10 @@ startCheckInPurgeJob()
 startLobbyJob()
 startTournamentPollJob()
 startSkinDepositsJob()
+
+// Pre-warm Steam Market bulk price cache on startup + schedule 30-min refresh
+warmBulkPriceCache()
+scheduleBulkPriceRefresh()
 
 /**
  * On startup, cancel any matches that were left in WAITING_ACCEPT state from a
