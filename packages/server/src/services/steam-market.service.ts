@@ -67,7 +67,14 @@ async function fetchCSFloat(name: string): Promise<number | null> {
     const listings: any[] = data?.data ?? []
     if (!listings.length) return null
 
-    return listings[0].price / 100  // cents → USD
+    // Median of available listings — avoids outlier low-ballers skewing the price
+    const prices = listings.map((l: any) => l.price as number).sort((a, b) => a - b)
+    const mid    = Math.floor(prices.length / 2)
+    const median = prices.length % 2 !== 0
+      ? prices[mid]
+      : (prices[mid - 1] + prices[mid]) / 2
+
+    return median / 100  // cents → USD
   } catch (err: any) {
     const status = err?.response?.status
     if (status === 429) {
