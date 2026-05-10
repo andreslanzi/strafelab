@@ -15,7 +15,12 @@ import {
 export const skinDepositsRouter = Router()
 
 const QUOTE_TTL_MS = 60 * 60 * 1000 // 1h
-const HOLD_DAYS = 8
+const HOLD_DAYS    = 8
+
+// 15 % price buffer — we discount every Steam Market price by this factor before
+// classification and coins calculation. Protects against price swings between
+// quote time and trade acceptance without changing the tier logic.
+const PRICE_BUFFER = 0.85
 
 // ─── User: get admin trade target (where to send the trade) ──────────────────
 skinDepositsRouter.get('/admin-target', requireAuth, async (_req: AuthRequest, res: Response) => {
@@ -72,7 +77,9 @@ skinDepositsRouter.post('/inventory', requireAuth, async (req: AuthRequest, res:
 
   const enriched = items.map(item => {
     const price = priceMap.get(item.marketHashName)
-    const lowestUSD = price?.lowestUSD ?? null
+    // Apply 15 % buffer before any classification or coins math.
+    // User sees the buffered price — not the raw Steam Market price.
+    const lowestUSD = price?.lowestUSD != null ? price.lowestUSD * PRICE_BUFFER : null
 
     // Transient price-fetch failure (rate-limit / network) — don't show as "Sin precio",
     // show a retryable error so the user knows to reload, not that the item is worthless.
@@ -170,7 +177,8 @@ skinDepositsRouter.post('/', requireAuth, async (req: AuthRequest, res: Response
       return res.status(400).json({ error: `Item ${assetId} no está en tu inventario o no es tradeable.` })
     }
     const price = await refreshMarketPrice(inv.marketHashName)
-    const lowestUSD = price.lowestUSD
+    // Same 15 % buffer as the inventory preview — quotes must be consistent with what user saw.
+    const lowestUSD = price.lowestUSD != null ? price.lowestUSD * PRICE_BUFFER : null
     const classification = classifyItem(inv.marketHashName, lowestUSD)
     if (!classification.accept) {
       return res.status(400).json({ error: `"${inv.marketHashName}" no es elegible: ${classification.rejectReason}` })
