@@ -1402,6 +1402,7 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
   const [editForm, setEditForm] = useState({
     name: tournament.name ?? '',
     bannerImageUrl: tournament.bannerImageUrl ?? '',
+    trophyImageUrl: tournament.trophyImageUrl ?? '',
     description: tournament.description ?? '',
     rules: tournament.rules ?? '',
     format: tournament.format ?? 'DRAFT',
@@ -1464,6 +1465,7 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
     const payload: Record<string, any> = {
       name: editForm.name,
       bannerImageUrl: editForm.bannerImageUrl.trim() || null,
+      trophyImageUrl: editForm.trophyImageUrl.trim() || null,
       description: editForm.description.trim() || null,
       rules: editForm.rules.trim() || null,
       format: editForm.format,
@@ -1525,6 +1527,7 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
               setEditForm({
                 name: tournament.name ?? '',
                 bannerImageUrl: tournament.bannerImageUrl ?? '',
+                trophyImageUrl: tournament.trophyImageUrl ?? '',
                 description: tournament.description ?? '',
                 rules: tournament.rules ?? '',
                 format: tournament.format ?? 'DRAFT',
@@ -1659,6 +1662,29 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
                 className="mt-1 w-full h-20 object-cover rounded-lg border border-slate-700"
                 onError={e => { (e.target as HTMLImageElement).style.display = 'none' }}
               />
+            )}
+          </div>
+
+          {/* Trofeo */}
+          <div>
+            <label className="block text-xs text-zinc-400 mb-1">Imagen del trofeo (URL)</label>
+            <input
+              type="url"
+              className="input w-full text-sm"
+              placeholder="https://..."
+              value={editForm.trophyImageUrl}
+              onChange={e => setEditForm(f => ({ ...f, trophyImageUrl: e.target.value }))}
+            />
+            {editForm.trophyImageUrl && (
+              <div className="mt-1 flex items-center gap-3 p-2 rounded-lg border border-slate-700 bg-slate-800/50">
+                <img
+                  src={editForm.trophyImageUrl}
+                  alt="Preview trofeo"
+                  className="w-12 h-12 object-contain drop-shadow-[0_0_8px_rgba(234,179,8,0.5)]"
+                  onError={e => { (e.target as HTMLImageElement).style.display = 'none' }}
+                />
+                <span className="text-xs text-slate-500">Preview del trofeo</span>
+              </div>
             )}
           </div>
 
