@@ -173,9 +173,9 @@ export function ProfilePage() {
                 title={`Ver perfil de FACEIT: ${profile.faceitNickname}`}
                 className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-[#ff5500]/10 hover:bg-[#ff5500]/20 border border-[#ff5500]/40 text-[#ff7733] hover:text-[#ff5500] transition-colors"
               >
-                {/* FACEIT "F" logo */}
-                <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M3 2h18v3.5H7v4.25h11V13H7v4.5h14V21H3V2z"/>
+                {/* FACEIT arrow logo */}
+                <svg className="w-3.5 h-3.5" viewBox="0 0 25 16" fill="currentColor">
+                  <path d="M 1.9 8 L 25 0 L 16.5 5.7 L 25 16 Z"/>
                 </svg>
                 {profile.faceitNickname}
               </a>
