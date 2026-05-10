@@ -967,7 +967,6 @@ export function MarketplacePage() {
             <span className="font-bold text-yellow-400 tabular-nums text-lg">
               {(user.coins ?? 0).toLocaleString()}
             </span>
-            <CoinIcon className="w-4 h-4 text-slate-500" />
           </div>
         )}
       </div>
