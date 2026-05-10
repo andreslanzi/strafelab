@@ -177,7 +177,6 @@ export function SkinDepositPage() {
   const sortedItems = useMemo(() => {
     if (!inventory) return []
     const accepted = inventory.items.filter(i => i.accept)
-    const rejected = inventory.items.filter(i => !i.accept)
 
     const sortAccepted = (a: InventoryItem, b: InventoryItem) => {
       if (sortKey === 'price-desc') return (b.steamMarketUSD ?? 0) - (a.steamMarketUSD ?? 0)
@@ -186,8 +185,10 @@ export function SkinDepositPage() {
       return 0
     }
 
-    return [...accepted.sort(sortAccepted), ...rejected]
+    return accepted.sort(sortAccepted)
   }, [inventory, sortKey])
+
+  const rejectedCount = useMemo(() => inventory?.items.filter(i => !i.accept).length ?? 0, [inventory])
 
   if (!user) {
     return (
@@ -264,7 +265,7 @@ export function SkinDepositPage() {
             <div>
               <h2 className="font-semibold text-slate-200">Tu inventario CS2</h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                {inventory.items.filter(i => i.accept).length} aceptados · {inventory.items.filter(i => !i.accept).length} rechazados
+                {sortedItems.length} items elegibles
               </p>
             </div>
             <div className="flex items-center gap-2 flex-wrap">
@@ -346,45 +347,13 @@ export function SkinDepositPage() {
             </div>
           )}
 
-          {/* ── Rejected items divider ─────────────────────────────────────── */}
-          {sortedItems.filter(i => !i.accept).length > 0 && (
-            <div className="space-y-3">
-              <div className="flex items-center gap-3">
-                <div className="h-px flex-1 bg-slate-800" />
-                <span className="text-xs font-semibold text-slate-600 uppercase tracking-wider">
-                  No aceptados ({sortedItems.filter(i => !i.accept).length})
-                </span>
-                <div className="h-px flex-1 bg-slate-800" />
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-                {sortedItems.filter(i => !i.accept).map(item => (
-                  <div
-                    key={item.assetId}
-                    className="relative rounded-xl border border-slate-800 bg-slate-900/40 p-3 flex flex-col gap-2 opacity-45 cursor-not-allowed"
-                    title={item.rejectReason ?? 'No aceptamos este tipo de item'}
-                  >
-                    <div className="absolute top-2 right-2">
-                      <span className="text-[10px] text-red-500/70 font-bold">✕</span>
-                    </div>
-                    <div className="aspect-[4/3] flex items-center justify-center bg-slate-900/60 rounded-lg overflow-hidden">
-                      {item.iconUrl && <img src={item.iconUrl} alt="" className="max-h-full max-w-full object-contain" />}
-                    </div>
-                    <div className="space-y-1">
-                      <p className="text-xs font-semibold text-slate-400 line-clamp-2 leading-tight">{item.marketHashName}</p>
-                      {item.exterior && <p className="text-[10px] text-slate-600">{item.exterior}</p>}
-                      {item.steamMarketUSD != null && (
-                        <p className="text-[11px] text-slate-600">Steam: ${item.steamMarketUSD.toFixed(2)} USD</p>
-                      )}
-                      {item.rejectReason && (
-                        <p className={`text-[10px] line-clamp-2 ${item.fetchError ? 'text-amber-400/80' : 'text-red-400/60'}`}>
-                          {item.rejectReason}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
+          {/* ── Eligibility note ───────────────────────────────────────────── */}
+          {rejectedCount > 0 && (
+            <p className="text-xs text-slate-600 text-center pt-1">
+              {rejectedCount} {rejectedCount === 1 ? 'item de tu inventario no aparece' : 'items de tu inventario no aparecen'} porque no {rejectedCount === 1 ? 'cumple' : 'cumplen'} los requisitos de depósito.
+              Solo aceptamos knives, gloves y skins de armas con un valor mínimo de ${inventory?.minValueUSD ?? 5} USD.
+              Items como cases, stickers, graffitis, agentes y music kits no son elegibles.
+            </p>
           )}
 
         </div>
