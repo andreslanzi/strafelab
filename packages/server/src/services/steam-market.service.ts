@@ -143,18 +143,43 @@ export function scheduleBulkPriceRefresh(): void {
   setInterval(() => { bulkFetchedAt = 0 }, BULK_CACHE_TTL)
 }
 
-// ─── Waterfall: CSFloat → CSGOTrader ─────────────────────────────────────────
+// ─── Waterfall: CSGOTrader pre-filter → CSFloat (if ≥ threshold) ─────────────
+//
+// Strategy: CSFloat requires 2 s between calls, so we must minimize how many
+// items hit it. The bulk DB resolves instantly (in-memory Map).
+//
+// Logic per item:
+//  1. Check bulk DB. If price < CSFLOAT_MIN_USD → return bulk price immediately.
+//     These items will be rejected by tier classification anyway ($5 minimum),
+//     so spending a CSFloat slot on them is wasteful.
+//  2. If bulk price ≥ CSFLOAT_MIN_USD (or not in bulk DB) → fetch CSFloat for
+//     real-time accuracy, then fall back to bulk if CSFloat has no listing.
+//
+// CSFLOAT_MIN_USD = MIN_VALUE_USD / PRICE_BUFFER = 5 / 0.85 ≈ 5.9
+// Using 6.0 as a round safe threshold.
+
+const CSFLOAT_MIN_USD = 6.0  // items below this go straight to bulk, skip CSFloat
 
 async function fetchPerItem(name: string): Promise<PriceResult> {
+  // Step 1 — bulk DB check (instant, no network call)
+  const bulkUSD = await getBulkPrice(name)
+
+  if (bulkUSD !== null && bulkUSD < CSFLOAT_MIN_USD) {
+    // Definitely too cheap after the 15% buffer — skip CSFloat entirely
+    console.log(`[CSGOTrader] "${name}" → $${bulkUSD.toFixed(2)} (below threshold, CSFloat skipped)`)
+    return { lowestUSD: bulkUSD, fetchedAt: Date.now(), failed: false }
+  }
+
+  // Step 2 — CSFloat for items that could be worth depositing
   const csfloatUSD = await fetchCSFloat(name)
   if (csfloatUSD !== null) {
     console.log(`[CSFloat] "${name}" → $${csfloatUSD.toFixed(2)}`)
     return { lowestUSD: csfloatUSD, fetchedAt: Date.now(), failed: false }
   }
 
-  const bulkUSD = await getBulkPrice(name)
+  // Step 3 — CSFloat had no listing, use bulk as fallback
   if (bulkUSD !== null) {
-    console.log(`[CSGOTrader] "${name}" → $${bulkUSD.toFixed(2)}`)
+    console.log(`[CSGOTrader] "${name}" → $${bulkUSD.toFixed(2)} (CSFloat had no listing)`)
     return { lowestUSD: bulkUSD, fetchedAt: Date.now(), failed: false }
   }
 
