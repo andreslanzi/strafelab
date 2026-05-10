@@ -158,7 +158,11 @@ export function scheduleBulkPriceRefresh(): void {
 // CSFLOAT_MIN_USD = MIN_VALUE_USD / PRICE_BUFFER = 5 / 0.85 ≈ 5.9
 // Using 6.0 as a round safe threshold.
 
-const CSFLOAT_MIN_USD = 6.0  // items below this go straight to bulk, skip CSFloat
+// Items below this bulk price are skipped for CSFloat (they'd be rejected anyway).
+// Must be well below MIN_VALUE_USD (5) to avoid cutting off borderline items:
+//   bulk $3 → after 15% buffer → $2.55 → always rejected → safe to skip CSFloat
+//   bulk $3–$6 zone → still sent to CSFloat for accurate real-time pricing
+const CSFLOAT_MIN_USD = 3.0
 
 async function fetchPerItem(name: string): Promise<PriceResult> {
   // Step 1 — bulk DB check (instant, no network call)
