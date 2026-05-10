@@ -136,15 +136,15 @@ function ItemCard({
   const floatVal = isSkin ? parseSkinFloat(item.description) : null
 
   return (
-    <div className="rounded-xl border border-slate-700/60 bg-slate-900 overflow-hidden flex flex-col hover:border-brand-500/40 transition-colors">
+    <div className="rounded-xl border border-slate-700/60 bg-slate-900 overflow-hidden flex flex-col h-full hover:border-brand-500/40 transition-colors">
 
-      {/* ── Image ── */}
-      <div className={`relative flex items-center justify-center shrink-0 ${isSkin ? 'aspect-[16/9] bg-gradient-to-b from-slate-800 to-slate-900' : 'aspect-[16/9] bg-slate-800'}`}>
+      {/* ── Image — fixed 160px so all cards align ── */}
+      <div className={`relative h-40 shrink-0 flex items-center justify-center ${isSkin ? 'bg-gradient-to-b from-slate-800 to-slate-900' : 'bg-slate-800/70'}`}>
         {item.imageUrl ? (
           <img
             src={item.imageUrl}
             alt={item.name}
-            className={`w-full h-full ${isSkin ? 'object-contain p-4' : 'object-cover'}`}
+            className="w-full h-full object-contain p-4"
           />
         ) : (
           <div className="flex flex-col items-center gap-2 text-slate-600">
@@ -162,8 +162,8 @@ function ItemCard({
       <div className="flex-1 flex flex-col p-4 gap-3">
 
         {isSkin ? (
-          /* CS2 skin: weapon · skin name · badges */
-          <div className="flex-1 space-y-2">
+          /* CS2 skin: weapon · skin name · badges — min-h so rows align */
+          <div className="flex-1 flex flex-col justify-between gap-2 min-h-[72px]">
             <div className="min-w-0">
               {weapon && (
                 <p className="text-[11px] font-medium text-slate-500 leading-none mb-1 truncate uppercase tracking-wider">
@@ -189,13 +189,10 @@ function ItemCard({
             </div>
           </div>
         ) : (
-          /* Gift card: simple name + description */
-          <div className="flex-1 space-y-1.5">
-            <span className={categoryBadge(item.category)}>{ITEM_CATEGORY_LABELS[item.category]}</span>
+          /* Gift card / FACEIT / Other: category badge + name */
+          <div className="flex-1 flex flex-col gap-1.5 min-h-[72px]">
+            <span className={`self-start ${categoryBadge(item.category)}`}>{ITEM_CATEGORY_LABELS[item.category]}</span>
             <h3 className="font-semibold text-slate-200 text-sm leading-tight">{item.name}</h3>
-            {item.description && (
-              <p className="text-xs text-slate-500 leading-relaxed">{item.description}</p>
-            )}
           </div>
         )}
 
@@ -1043,7 +1040,7 @@ export function MarketplacePage() {
                   <p>No hay items disponibles en esta categoría.</p>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 items-stretch">
                   {items.map(item => (
                     <ItemCard
                       key={item.id}
