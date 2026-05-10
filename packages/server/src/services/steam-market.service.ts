@@ -94,11 +94,12 @@ async function fetchCSFloat(name: string): Promise<number | null> {
 
 // ─── CSGOTrader bulk DB (fallback) ────────────────────────────────────────────
 
-// Primary bulk URL — if it fails we fall back to the GitHub mirror
-const BULK_URLS = [
-  'https://prices.csgotrader.app/latest/prices_v6.json',
-  'https://raw.githubusercontent.com/somespecialist/csgo-prices/master/prices.json', // mirror placeholder
-]
+// ─── Skinport public bulk API ─────────────────────────────────────────────────
+// GET https://api.skinport.com/v1/items?app_id=730&currency=USD
+// No auth required. Returns array of { market_hash_name, suggested_price, ... }.
+// Rate limit: 10 req/min — we only call once per hour so it's fine.
+
+const SKINPORT_URL   = 'https://api.skinport.com/v1/items?app_id=730&currency=USD'
 const BULK_CACHE_TTL = 60 * 60 * 1000
 
 let bulkPrices:   Map<string, number> | null = null
@@ -106,29 +107,34 @@ let bulkFetchedAt = 0
 let bulkPromise:   Promise<void> | null = null
 
 async function refreshBulkPrices(): Promise<void> {
-  console.log('[CSGOTrader] Fetching bulk price DB from', BULK_URLS[0])
+  console.log('[Skinport] Fetching bulk price DB…')
   try {
-    const { data, status } = await axios.get<Record<string, any>>(BULK_URLS[0], {
+    const { data, status } = await axios.get<any[]>(SKINPORT_URL, {
       timeout: 30_000,
-      // No Accept-Encoding: gzip — let axios handle it automatically to avoid decode issues
+      headers: { 'Accept': 'application/json' },
     })
-    console.log(`[CSGOTrader] HTTP ${status}, keys in response: ${Object.keys(data ?? {}).length}`)
+
+    if (!Array.isArray(data)) {
+      console.error(`[Skinport] Unexpected response (not array): HTTP ${status}`, String(data).slice(0, 200))
+      return
+    }
+
+    console.log(`[Skinport] HTTP ${status}, items in response: ${data.length}`)
 
     const map = new Map<string, number>()
-    for (const [name, val] of Object.entries(data)) {
-      const steam = val?.steam
-      const price: number | undefined =
-        steam?.last_7d ?? steam?.last_24h ?? steam?.last_30d ?? undefined
-      if (price && price > 0) map.set(name, price)
+    for (const item of data) {
+      const name  = item?.market_hash_name
+      // Use suggested_price (Skinport's weighted estimate), fall back to min_price
+      const price = item?.suggested_price ?? item?.min_price ?? null
+      if (name && price && price > 0) map.set(name, price)
     }
+
     bulkPrices    = map
     bulkFetchedAt = Date.now()
-    // Log a sample entry to confirm the name format matches Steam inventory names
-    const sample = [...map.entries()].find(([k]) => k.startsWith('AK-47'))
-    console.log(`[CSGOTrader] Bulk DB loaded: ${map.size} items. Sample: ${sample ? `"${sample[0]}" → $${sample[1]}` : 'no AK-47 found'}`)
+    const sample  = [...map.entries()].find(([k]) => k.startsWith('AK-47'))
+    console.log(`[Skinport] Bulk DB loaded: ${map.size} items. Sample: ${sample ? `"${sample[0]}" → $${sample[1].toFixed(2)}` : 'no AK-47 found'}`)
   } catch (err: any) {
-    console.error('[CSGOTrader] Bulk DB fetch FAILED:', err?.response?.status ?? err?.message)
-    // bulkPrices stays null — every lookup will return null until next retry
+    console.error('[Skinport] Bulk DB fetch FAILED:', err?.response?.status ?? err?.message)
   }
 }
 
@@ -140,15 +146,10 @@ async function getBulkPrice(name: string): Promise<number | null> {
     await bulkPromise
   }
   if (!bulkPrices) {
-    console.warn(`[CSGOTrader] Bulk DB not loaded — no price for "${name}"`)
+    console.warn(`[Skinport] Bulk DB not loaded — no price for "${name}"`)
     return null
   }
-  const price = bulkPrices.get(name) ?? null
-  if (price === null && name.includes('|')) {
-    // Weapon skin not found in bulk DB — log once for debugging
-    console.warn(`[CSGOTrader] Miss: "${name}" (DB has ${bulkPrices.size} items)`)
-  }
-  return price
+  return bulkPrices.get(name) ?? null
 }
 
 export function warmBulkPriceCache(): void {
@@ -188,7 +189,7 @@ async function fetchPerItem(name: string): Promise<PriceResult> {
 
   if (bulkUSD !== null && bulkUSD < CSFLOAT_MIN_USD) {
     // Definitely too cheap after the 15% buffer — skip CSFloat entirely
-    console.log(`[CSGOTrader] "${name}" → $${bulkUSD.toFixed(2)} (below threshold, CSFloat skipped)`)
+    console.log(`[Skinport] "${name}" → $${bulkUSD.toFixed(2)} (below threshold, CSFloat skipped)`)
     return { lowestUSD: bulkUSD, fetchedAt: Date.now(), failed: false }
   }
 
@@ -199,9 +200,9 @@ async function fetchPerItem(name: string): Promise<PriceResult> {
     return { lowestUSD: csfloatUSD, fetchedAt: Date.now(), failed: false }
   }
 
-  // Step 3 — CSFloat had no listing, use bulk as fallback
+  // Step 3 — CSFloat had no listing, use Skinport bulk as fallback
   if (bulkUSD !== null) {
-    console.log(`[CSGOTrader] "${name}" → $${bulkUSD.toFixed(2)} (CSFloat had no listing)`)
+    console.log(`[Skinport] "${name}" → $${bulkUSD.toFixed(2)} (CSFloat had no listing)`)
     return { lowestUSD: bulkUSD, fetchedAt: Date.now(), failed: false }
   }
 
@@ -236,7 +237,7 @@ export async function getMarketPriceBatch(names: string[]): Promise<Map<string, 
   }
 
   if (missing.length) {
-    const src = process.env.CSFLOAT_API_KEY ? 'CSFloat' : 'CSGOTrader'
+    const src = process.env.CSFLOAT_API_KEY ? 'CSFloat+Skinport' : 'Skinport'
     console.log(`[Pricing] ${missing.length} item(s) via ${src}: ${missing.slice(0, 5).join(', ')}${missing.length > 5 ? '…' : ''}`)
     for (const name of missing) {
       const r = await fetchPerItem(name)
