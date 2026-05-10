@@ -29,14 +29,21 @@ const itemCache = new Map<string, PriceResult>()
 // Requires CSFLOAT_API_KEY in .env. Without it the service falls straight
 // through to the CSGOTrader bulk DB fallback.
 
-const CSFLOAT_BASE  = 'https://csfloat.com/api/v1'
-const CSFLOAT_RL_MS = 600
+const CSFLOAT_BASE        = 'https://csfloat.com/api/v1'
+const CSFLOAT_RL_MS       = 2_000  // 0.5 req/s — conservative to avoid 429s
+const CSFLOAT_COOLDOWN_MS = 5 * 60 * 1000  // 5 min pause after circuit opens
+const CSFLOAT_TRIP_COUNT  = 3              // consecutive 429s before tripping
 
-let csfloatLastReq = 0
+let csfloatLastReq      = 0
+let csfloatConsec429    = 0       // consecutive 429 counter
+let csfloatCooldownUntil = 0      // epoch ms — circuit open until this time
 
 async function fetchCSFloat(name: string): Promise<number | null> {
   const apiKey = process.env.CSFLOAT_API_KEY
   if (!apiKey) return null
+
+  // Circuit breaker — skip CSFloat entirely while in cooldown
+  if (Date.now() < csfloatCooldownUntil) return null
 
   const wait = Math.max(0, csfloatLastReq + CSFLOAT_RL_MS - Date.now())
   if (wait > 0) await new Promise(r => setTimeout(r, wait))
@@ -55,6 +62,8 @@ async function fetchCSFloat(name: string): Promise<number | null> {
       timeout: 10_000,
     })
 
+    csfloatConsec429 = 0  // successful call resets the counter
+
     // { data: [{ price: <cents>, ... }, ...] }
     const listings: any[] = data?.data ?? []
     if (!listings.length) return null
@@ -62,7 +71,18 @@ async function fetchCSFloat(name: string): Promise<number | null> {
     return listings[0].price / 100  // cents → USD
   } catch (err: any) {
     const status = err?.response?.status
-    console.warn(`[CSFloat] fetch failed for "${name}": HTTP ${status ?? err?.message}`)
+    if (status === 429) {
+      csfloatConsec429++
+      if (csfloatConsec429 >= CSFLOAT_TRIP_COUNT) {
+        csfloatCooldownUntil = Date.now() + CSFLOAT_COOLDOWN_MS
+        console.warn(`[CSFloat] Rate-limited ${csfloatConsec429}× in a row — pausing CSFloat for 5 min, using CSGOTrader fallback`)
+        csfloatConsec429 = 0
+      } else {
+        console.warn(`[CSFloat] 429 for "${name}" (${csfloatConsec429}/${CSFLOAT_TRIP_COUNT} before cooldown)`)
+      }
+    } else {
+      console.warn(`[CSFloat] fetch failed for "${name}": HTTP ${status ?? err?.message}`)
+    }
     return null
   }
 }
