@@ -495,7 +495,7 @@ function AdminPanel() {
                 className="input text-sm"
                 value={itemForm.name}
                 onChange={e => setItemForm(f => ({ ...f, name: e.target.value }))}
-                placeholder={itemForm.category === 'CS2_SKIN' ? 'AK-47 | Redline' : 'Steam Gift Card $10'}
+                placeholder={itemForm.category === 'CS2_SKIN' ? 'AK-47 | Redline' : itemForm.category === 'FACEIT' ? 'FACEIT Premium 1 mes' : itemForm.category === 'OTHER' ? 'Nombre del item' : 'Steam Gift Card $10'}
               />
             </div>
             {itemForm.category === 'CS2_SKIN' && (
@@ -573,6 +573,8 @@ function AdminPanel() {
                 <select className="input text-sm" value={editForm.category ?? ''} onChange={e => setEditForm(f => ({ ...f, category: e.target.value as ItemCategory, exterior: '', floatValue: '' }))}>
                   <option value="GIFT_CARD">Steam Gift Card</option>
                   <option value="CS2_SKIN">CS2 Skin</option>
+                  <option value="FACEIT">FACEIT</option>
+                  <option value="OTHER">Otros</option>
                 </select>
               </div>
               <div className="space-y-1">
