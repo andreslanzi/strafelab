@@ -112,7 +112,8 @@ export function ProfilePage() {
     mutationFn: (tradeUrl: string | null) => api.put('/users/me', { tradeUrl }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['profile'] })
-      queryClient.invalidateQueries({ queryKey: ['me'] })
+      // NOTE: do NOT invalidate ['me'] here — that briefly sets user→undefined,
+      // disables the profile query, and causes the roles selector to flash open.
       setTradeUrlInput(null)
     },
   })
