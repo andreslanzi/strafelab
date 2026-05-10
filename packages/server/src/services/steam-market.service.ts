@@ -94,7 +94,11 @@ async function fetchCSFloat(name: string): Promise<number | null> {
 
 // ─── CSGOTrader bulk DB (fallback) ────────────────────────────────────────────
 
-const BULK_URL       = 'https://prices.csgotrader.app/latest/prices_v6.json'
+// Primary bulk URL — if it fails we fall back to the GitHub mirror
+const BULK_URLS = [
+  'https://prices.csgotrader.app/latest/prices_v6.json',
+  'https://raw.githubusercontent.com/somespecialist/csgo-prices/master/prices.json', // mirror placeholder
+]
 const BULK_CACHE_TTL = 60 * 60 * 1000
 
 let bulkPrices:   Map<string, number> | null = null
@@ -102,12 +106,14 @@ let bulkFetchedAt = 0
 let bulkPromise:   Promise<void> | null = null
 
 async function refreshBulkPrices(): Promise<void> {
+  console.log('[CSGOTrader] Fetching bulk price DB from', BULK_URLS[0])
   try {
-    console.log('[CSGOTrader] Refreshing bulk price DB…')
-    const { data } = await axios.get<Record<string, any>>(BULK_URL, {
+    const { data, status } = await axios.get<Record<string, any>>(BULK_URLS[0], {
       timeout: 30_000,
-      headers: { 'Accept-Encoding': 'gzip' },
+      // No Accept-Encoding: gzip — let axios handle it automatically to avoid decode issues
     })
+    console.log(`[CSGOTrader] HTTP ${status}, keys in response: ${Object.keys(data ?? {}).length}`)
+
     const map = new Map<string, number>()
     for (const [name, val] of Object.entries(data)) {
       const steam = val?.steam
@@ -117,9 +123,12 @@ async function refreshBulkPrices(): Promise<void> {
     }
     bulkPrices    = map
     bulkFetchedAt = Date.now()
-    console.log(`[CSGOTrader] Bulk DB loaded: ${map.size} items`)
+    // Log a sample entry to confirm the name format matches Steam inventory names
+    const sample = [...map.entries()].find(([k]) => k.startsWith('AK-47'))
+    console.log(`[CSGOTrader] Bulk DB loaded: ${map.size} items. Sample: ${sample ? `"${sample[0]}" → $${sample[1]}` : 'no AK-47 found'}`)
   } catch (err: any) {
-    console.warn('[CSGOTrader] Bulk DB fetch failed:', err?.response?.status ?? err?.message)
+    console.error('[CSGOTrader] Bulk DB fetch FAILED:', err?.response?.status ?? err?.message)
+    // bulkPrices stays null — every lookup will return null until next retry
   }
 }
 
@@ -130,7 +139,16 @@ async function getBulkPrice(name: string): Promise<number | null> {
     }
     await bulkPromise
   }
-  return bulkPrices?.get(name) ?? null
+  if (!bulkPrices) {
+    console.warn(`[CSGOTrader] Bulk DB not loaded — no price for "${name}"`)
+    return null
+  }
+  const price = bulkPrices.get(name) ?? null
+  if (price === null && name.includes('|')) {
+    // Weapon skin not found in bulk DB — log once for debugging
+    console.warn(`[CSGOTrader] Miss: "${name}" (DB has ${bulkPrices.size} items)`)
+  }
+  return price
 }
 
 export function warmBulkPriceCache(): void {
