@@ -29,10 +29,11 @@ usersRouter.put('/me', requireAuth, async (req: AuthRequest, res: Response) => {
     }
   }
 
-  const updateData: any = {
-    primaryRole: primaryRole ?? null,
-    secondaryRole: secondaryRole ?? null,
-  }
+  const updateData: any = {}
+  // Only overwrite roles when the field was explicitly sent in the request body.
+  // If the caller only changed tradeUrl (or billing fields), roles must be left untouched.
+  if (primaryRole !== undefined)   updateData.primaryRole   = primaryRole   ?? null
+  if (secondaryRole !== undefined) updateData.secondaryRole = secondaryRole ?? null
   if (tradeUrl !== undefined) updateData.tradeUrl = trimmedTradeUrl || null
 
   // Billing / personal info fields (optional, trimmed)

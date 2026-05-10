@@ -7,6 +7,7 @@ import { AiOutlineAim } from 'react-icons/ai'
 import { PiStrategyBold } from 'react-icons/pi'
 import { FaRunning, FaHandsHelping } from 'react-icons/fa'
 import { BiSolidHide } from 'react-icons/bi'
+import { MdEmail } from 'react-icons/md'
 
 // ── Role metadata ─────────────────────────────────────────────────────────────
 
@@ -170,7 +171,9 @@ export function RoleSelector({ onSaved, forceShowSave }: { onSaved?: () => void;
 
 // ── First-time onboarding modal (wraps RoleSelector) ─────────────────────────
 
-export function RoleOnboardingModal({ onClose }: { onClose?: () => void } = {}) {
+// onClose  = dismiss button (×) — optional, if omitted the modal has no exit button
+// onAfterSave = called after roles are successfully saved (separate from dismiss)
+export function RoleOnboardingModal({ onClose, onAfterSave }: { onClose?: () => void; onAfterSave?: () => void } = {}) {
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
       <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto">
@@ -186,7 +189,175 @@ export function RoleOnboardingModal({ onClose }: { onClose?: () => void } = {}) 
               <button onClick={onClose} className="text-gray-400 hover:text-gray-600 dark:hover:text-slate-200 text-2xl leading-none shrink-0 transition-colors">×</button>
             )}
           </div>
-          <RoleSelector onSaved={onClose} forceShowSave />
+          <RoleSelector onSaved={() => { onAfterSave?.(); onClose?.() }} forceShowSave />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ── Personal data onboarding modal ────────────────────────────────────────────
+// Shown once after roles are selected (or on first session if roles already set)
+// when the user has no email saved. Email is priority — needed for tournament notifs.
+
+// ── Validation helpers ────────────────────────────────────────────────────────
+
+const EMAIL_RE  = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
+const NAME_RE   = /^[a-zA-ZáéíóúÁÉÍÓÚüÜñÑ\s'\-]+$/
+const MAX_EMAIL = 100
+const MAX_NAME  = 50
+
+function validateEmail(v: string): string | null {
+  const t = v.trim()
+  if (!t) return null                          // optional — empty is allowed
+  if (t.length > MAX_EMAIL) return `Máximo ${MAX_EMAIL} caracteres`
+  if (!EMAIL_RE.test(t)) return 'Ingresá un email válido (ej: tu@email.com)'
+  return null
+}
+
+function validateName(v: string, label: string): string | null {
+  const t = v.trim()
+  if (!t) return null                          // optional
+  if (t.length < 2) return `El ${label} debe tener al menos 2 caracteres`
+  if (t.length > MAX_NAME) return `Máximo ${MAX_NAME} caracteres`
+  if (!NAME_RE.test(t)) return `El ${label} solo puede contener letras, espacios y guiones`
+  return null
+}
+
+export function PersonalDataModal({ onClose }: { onClose: () => void }) {
+  const queryClient = useQueryClient()
+  const [email, setEmail]         = useState('')
+  const [firstName, setFirstName] = useState('')
+  const [lastName, setLastName]   = useState('')
+  const [touched, setTouched]     = useState({ email: false, firstName: false, lastName: false })
+
+  const emailErr     = validateEmail(email)
+  const firstNameErr = validateName(firstName, 'nombre')
+  const lastNameErr  = validateName(lastName, 'apellido')
+  const hasErrors    = !!(emailErr || firstNameErr || lastNameErr)
+
+  const saveMutation = useMutation({
+    mutationFn: () => api.put('/users/me', {
+      email:     email.trim()     || undefined,
+      firstName: firstName.trim() || undefined,
+      lastName:  lastName.trim()  || undefined,
+    }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['me'] })
+      queryClient.invalidateQueries({ queryKey: ['profile'] })
+      onClose()
+    },
+  })
+
+
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+      <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-2xl shadow-2xl w-full max-w-md">
+        <div className="p-6 space-y-5">
+          {/* Header */}
+          <div>
+            <h2 className="text-xl font-bold text-gray-900 dark:text-slate-100">Un último paso</h2>
+            <p className="text-sm text-gray-500 dark:text-slate-400 mt-1">
+              Completá tus datos para que podamos contactarte sobre torneos, premios y novedades de la plataforma.
+            </p>
+          </div>
+
+          {/* Email — highlighted as priority */}
+          <div className="rounded-xl border border-brand-400 bg-brand-50 dark:bg-brand-950/30 p-4 space-y-2">
+            <label className="flex items-center gap-2 text-sm font-semibold text-brand-700 dark:text-brand-300">
+              <MdEmail className="text-base shrink-0" />
+              Email
+              <span className="ml-auto text-[10px] font-medium bg-brand-500 text-white px-2 py-0.5 rounded-full uppercase tracking-wide">
+                Recomendado
+              </span>
+            </label>
+            <input
+              type="email"
+              value={email}
+              onChange={e => setEmail(e.target.value)}
+              onBlur={() => setTouched(t => ({ ...t, email: true }))}
+              placeholder="tu@email.com"
+              maxLength={MAX_EMAIL}
+              className={`w-full rounded-lg border px-3 py-2 text-sm bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 placeholder-gray-400 dark:placeholder-slate-500 outline-none focus:ring-2 transition
+                ${touched.email && emailErr
+                  ? 'border-red-400 focus:ring-red-400/30'
+                  : 'border-gray-300 dark:border-slate-600 focus:ring-brand-400/40 focus:border-brand-400'
+                }`}
+            />
+            {touched.email && emailErr && (
+              <p className="text-xs text-red-500">{emailErr}</p>
+            )}
+            <p className="text-xs text-brand-600 dark:text-brand-400">
+              Te avisamos cuando hay torneos, resultados y cuando te acreditan coins. Nunca spam.
+            </p>
+          </div>
+
+          {/* Name fields */}
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-gray-600 dark:text-slate-400">Nombre</label>
+              <input
+                type="text"
+                value={firstName}
+                onChange={e => setFirstName(e.target.value)}
+                onBlur={() => setTouched(t => ({ ...t, firstName: true }))}
+                placeholder="Ej: Andrés"
+                maxLength={MAX_NAME}
+                className={`w-full rounded-lg border px-3 py-2 text-sm bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 placeholder-gray-400 dark:placeholder-slate-500 outline-none focus:ring-2 transition
+                  ${touched.firstName && firstNameErr
+                    ? 'border-red-400 focus:ring-red-400/30'
+                    : 'border-gray-300 dark:border-slate-600 focus:ring-brand-400/40 focus:border-brand-400'
+                  }`}
+              />
+              {touched.firstName && firstNameErr && (
+                <p className="text-xs text-red-500">{firstNameErr}</p>
+              )}
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-gray-600 dark:text-slate-400">Apellido</label>
+              <input
+                type="text"
+                value={lastName}
+                onChange={e => setLastName(e.target.value)}
+                onBlur={() => setTouched(t => ({ ...t, lastName: true }))}
+                placeholder="Ej: García"
+                maxLength={MAX_NAME}
+                className={`w-full rounded-lg border px-3 py-2 text-sm bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 placeholder-gray-400 dark:placeholder-slate-500 outline-none focus:ring-2 transition
+                  ${touched.lastName && lastNameErr
+                    ? 'border-red-400 focus:ring-red-400/30'
+                    : 'border-gray-300 dark:border-slate-600 focus:ring-brand-400/40 focus:border-brand-400'
+                  }`}
+              />
+              {touched.lastName && lastNameErr && (
+                <p className="text-xs text-red-500">{lastNameErr}</p>
+              )}
+            </div>
+          </div>
+
+          {saveMutation.isError && (
+            <p className="text-xs text-red-500">{(saveMutation.error as any)?.response?.data?.error ?? 'Error al guardar'}</p>
+          )}
+
+          {/* Actions */}
+          <div className="flex gap-3 pt-1">
+            <button
+              onClick={onClose}
+              className="flex-1 py-2.5 rounded-xl border border-gray-200 dark:border-slate-700 text-sm text-gray-500 dark:text-slate-400 hover:bg-gray-50 dark:hover:bg-slate-800 transition"
+            >
+              Omitir por ahora
+            </button>
+            <button
+              onClick={() => {
+                // Mark all fields touched so errors become visible on submit attempt
+                setTouched({ email: true, firstName: true, lastName: true })
+                if (!hasErrors) saveMutation.mutate()
+              }}
+              disabled={saveMutation.isPending}
+              className="flex-2 flex-grow py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-sm font-semibold disabled:opacity-50 transition"
+            >
+              {saveMutation.isPending ? 'Guardando...' : 'Guardar datos'}
+            </button>
+          </div>
         </div>
       </div>
     </div>

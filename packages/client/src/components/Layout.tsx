@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { FaCoins } from 'react-icons/fa6'
 import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom'
-import { RoleOnboardingModal } from './RoleOnboardingModal'
+import { RoleOnboardingModal, PersonalDataModal } from './RoleOnboardingModal'
 import { useAuth } from '../hooks/useAuth'
 import { useT } from '../hooks/useT'
 import { useThemeStore } from '../stores/theme.store'
@@ -441,6 +441,40 @@ export function Layout() {
 
   const [loggingOut, setLoggingOut] = useState(false)
 
+  // ── Roles modal guard ────────────────────────────────────────────────────────
+  // Once we've confirmed the user has a primaryRole (even once), we permanently
+  // suppress the roles modal for this session. This prevents it from flashing
+  // open due to any transient refetch state where primaryRole appears null.
+  const [rolesConfirmed, setRolesConfirmed] = useState(false)
+  useEffect(() => {
+    if (user?.primaryRole) setRolesConfirmed(true)
+  }, [user?.primaryRole])
+
+  // ── Personal data modal ───────────────────────────────────────────────────────
+  // Shown once per session when user has roles but no email saved.
+  const PERSONAL_DATA_KEY = 'pd_modal_shown'
+  const [showPersonalData, setShowPersonalData] = useState(false)
+
+  // Trigger for users who already have roles but haven't filled their email yet.
+  useEffect(() => {
+    if (!user) return
+    if (user.primaryRole && !user.email && !sessionStorage.getItem(PERSONAL_DATA_KEY)) {
+      setShowPersonalData(true)
+    }
+  }, [user?.id, user?.primaryRole, user?.email])
+
+  function handlePersonalDataClose() {
+    sessionStorage.setItem(PERSONAL_DATA_KEY, '1')
+    setShowPersonalData(false)
+  }
+
+  // Called after roles are saved — chain to personal data modal if no email yet.
+  function handleRolesSaved() {
+    if (!user?.email && !sessionStorage.getItem(PERSONAL_DATA_KEY)) {
+      setShowPersonalData(true)
+    }
+  }
+
   async function handleLogout() {
     setLoggingOut(true)
     setMenuOpen(false)
@@ -463,7 +497,8 @@ export function Layout() {
 
   return (
     <div className="min-h-screen flex flex-col">
-      {user && !user.primaryRole && <RoleOnboardingModal />}
+      {user && !user.primaryRole && !rolesConfirmed && <RoleOnboardingModal onAfterSave={handleRolesSaved} />}
+      {user && showPersonalData && <PersonalDataModal onClose={handlePersonalDataClose} />}
       {user && <CheckInToast />}
 
       {user && !user.faceitHubMember && (
