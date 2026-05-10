@@ -110,7 +110,6 @@ skinDepositsRouter.post('/inventory', requireAuth, async (req: AuthRequest, res:
         accept: true as const,
         // NOTE: tier and marginPct intentionally omitted from response — internal only
         steamMarketUSD: lowestUSD,
-        steamMarketVolume: price?.volume ?? null,
         coinsOffer,
       }
     }
