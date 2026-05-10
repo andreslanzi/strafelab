@@ -291,17 +291,17 @@ function PurchaseModal({
         <div className="space-y-1 text-sm">
           <div className="flex justify-between text-slate-400">
             <span>Balance actual</span>
-            <span className="font-medium text-slate-200 tabular-nums">{userCoins.toLocaleString()} coins</span>
+            <span className="font-medium text-slate-200 tabular-nums flex items-center gap-1">{userCoins.toLocaleString()} <CoinIcon className="w-3.5 h-3.5 text-yellow-400" /></span>
           </div>
           <div className="flex justify-between text-slate-400">
             <span>Costo</span>
-            <span className="font-medium text-red-400 tabular-nums">−{item.priceCoins.toLocaleString()} coins</span>
+            <span className="font-medium text-red-400 tabular-nums flex items-center gap-1">−{item.priceCoins.toLocaleString()} <CoinIcon className="w-3.5 h-3.5 text-red-400" /></span>
           </div>
           <div className="border-t border-slate-700 my-1.5" />
           <div className="flex justify-between">
             <span className="text-slate-400">Balance después</span>
-            <span className={`font-bold tabular-nums ${balanceAfter < 0 ? 'text-red-400' : 'text-yellow-400'}`}>
-              {balanceAfter.toLocaleString()} coins
+            <span className={`font-bold tabular-nums flex items-center gap-1 ${balanceAfter < 0 ? 'text-red-400' : 'text-yellow-400'}`}>
+              {balanceAfter.toLocaleString()} <CoinIcon className={`w-3.5 h-3.5 ${balanceAfter < 0 ? 'text-red-400' : 'text-yellow-400'}`} />
             </span>
           </div>
         </div>
@@ -967,7 +967,7 @@ export function MarketplacePage() {
             <span className="font-bold text-yellow-400 tabular-nums text-lg">
               {(user.coins ?? 0).toLocaleString()}
             </span>
-            <span className="text-slate-500 text-sm">coins</span>
+            <CoinIcon className="w-4 h-4 text-slate-500" />
           </div>
         )}
       </div>
