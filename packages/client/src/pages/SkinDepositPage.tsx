@@ -295,9 +295,13 @@ export function SkinDepositPage() {
             </div>
           </div>
 
-          {sortedItems.length === 0 && (
-            <div className="text-center text-slate-500 py-8 text-sm">
-              Tu inventario CS2 está vacío o es privado.
+          {sortedItems.length === 0 && !inventoryError && (
+            <div className="text-center text-slate-500 py-8 text-sm space-y-1">
+              <p>No tenés skins elegibles para depositar.</p>
+              <p className="text-xs text-slate-600">
+                Solo aceptamos knives, gloves y skins de armas con valor mínimo ${inventory?.minValueUSD ?? 5} USD y que estén disponibles para tradear.
+                Si tus items tienen trade hold activo no aparecerán hasta que expire.
+              </p>
             </div>
           )}
 

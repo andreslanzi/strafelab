@@ -48,10 +48,11 @@ export async function getInventory(steamId: string, bypassCache = false): Promis
     if (cached) return cached
   }
   try {
-    const { data } = await axios.get(`${STEAM_INVENTORY_URL}/${steamId}/${CS2_APP_ID}/${INVENTORY_CONTEXT}`, {
+    const url = `${STEAM_INVENTORY_URL}/${steamId}/${CS2_APP_ID}/${INVENTORY_CONTEXT}`
+    console.log(`[SteamInventory] Fetching ${url}`)
+    const { data } = await axios.get(url, {
       params: { l: 'english', count: 2000 },
       timeout: 15_000,
-      // Some users get 401 without these headers — Steam serves a different endpoint to bots vs real browsers
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
         'Accept': 'application/json,text/javascript,*/*;q=0.01',
@@ -59,7 +60,12 @@ export async function getInventory(steamId: string, bypassCache = false): Promis
       },
     })
 
+    console.log(`[SteamInventory] Response — success:${data?.success} assets:${data?.assets?.length ?? 0} descriptions:${data?.descriptions?.length ?? 0}`)
+
     if (!data || data.success === false) {
+      // Steam returns success:false for private inventories AND when rate-limiting
+      // server IPs. Log the raw response to distinguish them.
+      console.warn(`[SteamInventory] success=false for steamId=${steamId} — raw:`, JSON.stringify(data)?.slice(0, 200))
       throw new InventoryFetchError('PRIVATE', 'Inventario privado o vacío')
     }
 
@@ -72,13 +78,13 @@ export async function getInventory(steamId: string, bypassCache = false): Promis
       descMap.set(`${d.classid}_${d.instanceid}`, d)
     }
 
+    let nonTradable = 0
     const items: SteamInventoryItem[] = []
     for (const a of assets) {
       const desc = descMap.get(`${a.classid}_${a.instanceid}`)
       if (!desc) continue
-      // Skip non-tradable items (in trade hold, untradeable, etc)
-      if (desc.tradable !== 1) continue
       if (!desc.market_hash_name) continue
+      if (desc.tradable !== 1) { nonTradable++; continue }
 
       const tags: any[] = desc.tags ?? []
       const exteriorTag = tags.find((t: any) => t.category === 'Exterior')
@@ -88,7 +94,7 @@ export async function getInventory(steamId: string, bypassCache = false): Promis
         classId: String(a.classid),
         marketHashName: String(desc.market_hash_name),
         iconUrl: desc.icon_url ? `${ICON_BASE}${desc.icon_url}` : '',
-        tradable: desc.tradable === 1,
+        tradable: true,
         marketable: desc.marketable === 1,
         type: desc.type ?? '',
         exterior: exteriorTag?.localized_tag_name ?? exteriorTag?.name ?? null,
@@ -100,15 +106,16 @@ export async function getInventory(steamId: string, bypassCache = false): Promis
       })
     }
 
+    console.log(`[SteamInventory] steamId=${steamId} — ${items.length} tradable items (${nonTradable} skipped: non-tradable/hold)`)
     INVENTORY_CACHE.set(steamId, { items, fetchedAt: Date.now() })
     return items
   } catch (err: any) {
     if (err instanceof InventoryFetchError) throw err
     const status = err?.response?.status
+    console.error(`[SteamInventory] HTTP ${status ?? err?.message} for steamId=${steamId}`)
     if (status === 403) throw new InventoryFetchError('PRIVATE', 'Tu inventario de Steam debe ser público')
     if (status === 429) throw new InventoryFetchError('RATE_LIMITED', 'Steam rate-limited — intentá en unos minutos')
     if (status === 404) throw new InventoryFetchError('NOT_FOUND', 'Inventario no encontrado')
-    console.error(`[SteamInventory] error for steamId=${steamId}:`, status, err?.message)
     throw new InventoryFetchError('NETWORK', 'Error consultando inventario de Steam')
   }
 }
