@@ -461,6 +461,8 @@ enum CoinTxType {
 enum ItemCategory {
   GIFT_CARD
   CS2_SKIN
+  FACEIT
+  OTHER
 }
 
 enum OrderStatus {

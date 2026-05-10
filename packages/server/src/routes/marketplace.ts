@@ -37,7 +37,7 @@ marketplaceRouter.post('/items', requireAuth, requireAdmin, async (req: AuthRequ
   if (!name || typeof name !== 'string') {
     return res.status(400).json({ error: 'Nombre requerido' })
   }
-  if (category !== 'GIFT_CARD' && category !== 'CS2_SKIN') {
+  if (!['GIFT_CARD', 'CS2_SKIN', 'FACEIT', 'OTHER'].includes(category)) {
     return res.status(400).json({ error: 'Categoría inválida' })
   }
   if (!priceCoins || priceCoins < 1) {
@@ -74,7 +74,7 @@ marketplaceRouter.put('/items/:id', requireAuth, requireAdmin, async (req: AuthR
   if (description !== undefined) data.description = description?.trim() || null
   if (imageUrl !== undefined) data.imageUrl = imageUrl?.trim() || null
   if (category !== undefined) {
-    if (category !== 'GIFT_CARD' && category !== 'CS2_SKIN') {
+    if (!['GIFT_CARD', 'CS2_SKIN', 'FACEIT', 'OTHER'].includes(category)) {
       return res.status(400).json({ error: 'Categoría inválida' })
     }
     data.category = category

@@ -32,6 +32,23 @@ function SkinIcon() {
   )
 }
 
+function FaceitIcon() {
+  return (
+    <svg className="w-8 h-8 text-[#FF5500]" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M3 3h8v2H5v4h6v2H5v6h6v2H3V3Zm10 0h8v2h-6v14h6v2h-8V3Z" />
+    </svg>
+  )
+}
+
+function OtherIcon() {
+  return (
+    <svg className="w-8 h-8 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 8v4l3 3" />
+    </svg>
+  )
+}
+
 function CoinIcon({ className = 'w-4 h-4' }: { className?: string }) {
   return <FaCoins className={className} />
 }
@@ -48,11 +65,54 @@ function statusBadge(status: OrderStatus) {
 function categoryBadge(category: ItemCategory) {
   const base = 'text-xs px-2 py-0.5 rounded-full font-medium border'
   if (category === 'GIFT_CARD') return `${base} bg-green-500/10 text-green-400 border-green-500/30`
-  return `${base} bg-orange-500/10 text-orange-400 border-orange-500/30`
+  if (category === 'CS2_SKIN')  return `${base} bg-orange-500/10 text-orange-400 border-orange-500/30`
+  if (category === 'FACEIT')    return `${base} bg-[#FF5500]/10 text-[#FF5500] border-[#FF5500]/30`
+  return `${base} bg-slate-500/10 text-slate-400 border-slate-500/30`
+}
+
+function CategoryIcon({ category }: { category: ItemCategory }) {
+  if (category === 'GIFT_CARD') return <GiftCardIcon />
+  if (category === 'CS2_SKIN')  return <SkinIcon />
+  if (category === 'FACEIT')    return <FaceitIcon />
+  return <OtherIcon />
 }
 
 function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })
+}
+
+// ── CS2 skin name helpers ─────────────────────────────────────────────────────
+
+const SKIN_EXTERIOR_RE = /\s*\((Factory New|Minimal Wear|Field-Tested|Well-Worn|Battle-Scarred)\)$/
+
+function parseSkinName(name: string) {
+  const isStatTrak = name.startsWith('StatTrak™')
+  const base       = name.replace(/^StatTrak™\s*/, '')
+  const extMatch   = SKIN_EXTERIOR_RE.exec(base)
+  const exterior   = extMatch?.[1] ?? null
+  const noExt      = extMatch ? base.slice(0, extMatch.index) : base
+  const pipe       = noExt.indexOf(' | ')
+  return {
+    isStatTrak,
+    weapon:   pipe >= 0 ? noExt.slice(0, pipe) : noExt,
+    skinName: pipe >= 0 ? noExt.slice(pipe + 3) : '',
+    exterior,
+  }
+}
+
+function parseSkinFloat(description: string | null | undefined): string | null {
+  return /^Float:\s*([\d.]+)/.exec(description ?? '')?.[1] ?? null
+}
+
+function exteriorBadge(exterior: string): string {
+  switch (exterior) {
+    case 'Factory New':    return 'text-green-400 bg-green-500/10 border-green-500/30'
+    case 'Minimal Wear':   return 'text-sky-400 bg-sky-500/10 border-sky-500/30'
+    case 'Field-Tested':   return 'text-yellow-400 bg-yellow-500/10 border-yellow-500/30'
+    case 'Well-Worn':      return 'text-orange-400 bg-orange-500/10 border-orange-500/30'
+    case 'Battle-Scarred': return 'text-red-400 bg-red-500/10 border-red-500/30'
+    default:               return 'text-slate-400 bg-slate-500/10 border-slate-500/30'
+  }
 }
 
 // ── Item Card ─────────────────────────────────────────────────────────────────
@@ -67,49 +127,100 @@ function ItemCard({
   onBuy: (item: MarketplaceItem) => void
 }) {
   const canAfford = userCoins != null && userCoins >= item.priceCoins
-  const lowStock = item.stock <= 3
+  const lowStock  = item.stock <= 3
+  const isSkin    = item.category === 'CS2_SKIN'
+
+  const { isStatTrak, weapon, skinName, exterior } = isSkin
+    ? parseSkinName(item.name)
+    : { isStatTrak: false, weapon: '', skinName: '', exterior: null }
+  const floatVal = isSkin ? parseSkinFloat(item.description) : null
 
   return (
-    <div className="card flex flex-col gap-3 hover:border-brand-500/40 transition-colors">
-      {/* Image / placeholder */}
-      <div className="aspect-video rounded-lg bg-slate-800 overflow-hidden flex items-center justify-center">
+    <div className="rounded-xl border border-slate-700/60 bg-slate-900 overflow-hidden flex flex-col hover:border-brand-500/40 transition-colors">
+
+      {/* ── Image ── */}
+      <div className={`relative flex items-center justify-center shrink-0 ${isSkin ? 'aspect-[16/9] bg-gradient-to-b from-slate-800 to-slate-900' : 'aspect-[16/9] bg-slate-800'}`}>
         {item.imageUrl ? (
-          <img src={item.imageUrl} alt={item.name} className="w-full h-full object-cover" />
+          <img
+            src={item.imageUrl}
+            alt={item.name}
+            className={`w-full h-full ${isSkin ? 'object-contain p-4' : 'object-cover'}`}
+          />
         ) : (
           <div className="flex flex-col items-center gap-2 text-slate-600">
-            {item.category === 'GIFT_CARD' ? <GiftCardIcon /> : <SkinIcon />}
+            <CategoryIcon category={item.category} />
           </div>
         )}
-      </div>
-
-      {/* Info */}
-      <div className="flex-1 space-y-1.5">
-        <h3 className="font-semibold text-slate-200 text-sm leading-tight">{item.name}</h3>
-        <span className={categoryBadge(item.category)}>{ITEM_CATEGORY_LABELS[item.category]}</span>
-        {item.description && (
-          <p className="text-xs text-slate-500 leading-relaxed">{item.description}</p>
+        {isSkin && isStatTrak && (
+          <span className="absolute top-2.5 left-2.5 text-[10px] font-bold tracking-wide px-1.5 py-0.5 rounded bg-orange-500/20 text-orange-400 border border-orange-500/30">
+            StatTrak™
+          </span>
         )}
       </div>
 
-      {/* Footer */}
-      <div className="flex items-center justify-between pt-1 border-t border-slate-800">
-        <div className="flex items-center gap-1.5">
-          <CoinIcon className="w-4 h-4 text-yellow-400" />
-          <span className="font-bold text-yellow-400 tabular-nums">{item.priceCoins.toLocaleString()}</span>
-        </div>
-        <span className={`text-xs ${lowStock ? 'text-red-400' : 'text-slate-500'}`}>
-          {item.stock} disponible{item.stock !== 1 ? 's' : ''}
-        </span>
-      </div>
+      {/* ── Content ── */}
+      <div className="flex-1 flex flex-col p-4 gap-3">
 
-      <button
-        onClick={() => onBuy(item)}
-        disabled={!canAfford || item.stock === 0}
-        className="btn-primary text-sm py-1.5 disabled:opacity-40"
-        title={!canAfford ? `Necesitás ${item.priceCoins.toLocaleString()} coins` : undefined}
-      >
-        {item.stock === 0 ? 'Sin stock' : !canAfford ? 'Coins insuficientes' : 'Canjear'}
-      </button>
+        {isSkin ? (
+          /* CS2 skin: weapon · skin name · badges */
+          <div className="flex-1 space-y-2">
+            <div className="min-w-0">
+              {weapon && (
+                <p className="text-[11px] font-medium text-slate-500 leading-none mb-1 truncate uppercase tracking-wider">
+                  {weapon}
+                </p>
+              )}
+              <h3 className="font-bold text-slate-100 text-sm leading-snug truncate">
+                {skinName || item.name}
+              </h3>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5 items-center">
+              {exterior && (
+                <span className={`inline-flex items-center text-[11px] font-medium px-2 py-0.5 rounded-full border ${exteriorBadge(exterior)}`}>
+                  {exterior}
+                </span>
+              )}
+              {floatVal && (
+                <span className="inline-flex items-center gap-1 text-[11px] font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700/80">
+                  <span className="text-slate-600 text-[9px]">◆</span>{floatVal}
+                </span>
+              )}
+            </div>
+          </div>
+        ) : (
+          /* Gift card: simple name + description */
+          <div className="flex-1 space-y-1.5">
+            <span className={categoryBadge(item.category)}>{ITEM_CATEGORY_LABELS[item.category]}</span>
+            <h3 className="font-semibold text-slate-200 text-sm leading-tight">{item.name}</h3>
+            {item.description && (
+              <p className="text-xs text-slate-500 leading-relaxed">{item.description}</p>
+            )}
+          </div>
+        )}
+
+        {/* ── Footer ── */}
+        <div className="space-y-2.5 pt-3 border-t border-slate-800">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-1.5">
+              <CoinIcon className="w-4 h-4 text-yellow-400" />
+              <span className="font-bold text-yellow-400 tabular-nums text-sm">{item.priceCoins.toLocaleString()}</span>
+            </div>
+            <span className={`text-xs tabular-nums ${lowStock ? 'text-red-400' : 'text-slate-500'}`}>
+              {item.stock} disp{item.stock !== 1 ? 's.' : '.'}
+            </span>
+          </div>
+          <button
+            onClick={() => onBuy(item)}
+            disabled={!canAfford || item.stock === 0}
+            className="w-full btn-primary text-sm py-1.5 disabled:opacity-40"
+            title={!canAfford ? `Necesitás ${item.priceCoins.toLocaleString()} coins` : undefined}
+          >
+            {item.stock === 0 ? 'Sin stock' : !canAfford ? 'Coins insuficientes' : 'Canjear'}
+          </button>
+        </div>
+
+      </div>
     </div>
   )
 }
@@ -142,22 +253,42 @@ function PurchaseModal({
         <h2 className="text-lg font-bold text-slate-200">Confirmar canje</h2>
 
         {/* Item preview */}
-        <div className="flex items-center gap-3 p-3 bg-slate-800 rounded-xl">
-          <div className="w-12 h-12 rounded-lg bg-slate-700 flex items-center justify-center shrink-0 overflow-hidden">
-            {item.imageUrl
-              ? <img src={item.imageUrl} alt={item.name} className="w-full h-full object-cover" />
-              : item.category === 'GIFT_CARD' ? <GiftCardIcon /> : <SkinIcon />
-            }
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="font-semibold text-slate-200 text-sm truncate">{item.name}</p>
-            <p className="text-xs text-slate-500">{ITEM_CATEGORY_LABELS[item.category]}</p>
-          </div>
-          <div className="flex items-center gap-1 shrink-0">
-            <CoinIcon className="w-4 h-4 text-yellow-400" />
-            <span className="font-bold text-yellow-400">{item.priceCoins.toLocaleString()}</span>
-          </div>
-        </div>
+        {(() => {
+          const isSkin = item.category === 'CS2_SKIN'
+          const { isStatTrak, weapon, skinName, exterior } = isSkin ? parseSkinName(item.name) : { isStatTrak: false, weapon: '', skinName: '', exterior: null }
+          const floatVal = isSkin ? parseSkinFloat(item.description) : null
+          return (
+            <div className="flex items-center gap-3 p-3 bg-slate-800 rounded-xl">
+              <div className={`w-14 h-14 rounded-lg flex items-center justify-center shrink-0 overflow-hidden ${isSkin ? 'bg-slate-700/60' : 'bg-slate-700'}`}>
+                {item.imageUrl
+                  ? <img src={item.imageUrl} alt={item.name} className={`w-full h-full ${isSkin ? 'object-contain p-1' : 'object-cover'}`} />
+                  : <CategoryIcon category={item.category} />
+                }
+              </div>
+              <div className="flex-1 min-w-0">
+                {isSkin ? (
+                  <>
+                    {weapon && <p className="text-[10px] font-medium text-slate-500 uppercase tracking-wider leading-none mb-0.5 truncate">{weapon}{isStatTrak && <span className="ml-1.5 text-orange-400">· StatTrak™</span>}</p>}
+                    <p className="font-semibold text-slate-200 text-sm truncate">{skinName || item.name}</p>
+                    <div className="flex gap-1.5 mt-1 flex-wrap">
+                      {exterior && <span className={`text-[10px] font-medium px-1.5 py-px rounded-full border ${exteriorBadge(exterior)}`}>{exterior}</span>}
+                      {floatVal && <span className="text-[10px] font-mono px-1.5 py-px rounded-full bg-slate-900 text-slate-400 border border-slate-700">◆ {floatVal}</span>}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <p className="font-semibold text-slate-200 text-sm truncate">{item.name}</p>
+                    <p className="text-xs text-slate-500">{ITEM_CATEGORY_LABELS[item.category]}</p>
+                  </>
+                )}
+              </div>
+              <div className="flex items-center gap-1 shrink-0">
+                <CoinIcon className="w-4 h-4 text-yellow-400" />
+                <span className="font-bold text-yellow-400 tabular-nums">{item.priceCoins.toLocaleString()}</span>
+              </div>
+            </div>
+          )
+        })()}
 
         {/* Balance */}
         <div className="space-y-1 text-sm">
@@ -253,12 +384,46 @@ function AdminPanel() {
     },
   })
 
+  // ── CS2 skin helpers ────────────────────────────────────────────────────────
+  const EXTERIORS = ['Factory New', 'Minimal Wear', 'Field-Tested', 'Well-Worn', 'Battle-Scarred'] as const
+  const EXTERIOR_RE = /\s*\((Factory New|Minimal Wear|Field-Tested|Well-Worn|Battle-Scarred)\)$/
+
+  /** Strip existing exterior suffix then append the new one (if any). */
+  function composeName(base: string, exterior: string): string {
+    const stripped = base.replace(EXTERIOR_RE, '').trim()
+    return exterior ? `${stripped} (${exterior})` : stripped
+  }
+
+  /** Prepend float value to description (if provided). */
+  function composeDescription(floatValue: string, description: string): string {
+    const f = floatValue.trim()
+    const d = description.trim()
+    if (!f) return d
+    return d ? `Float: ${f} | ${d}` : `Float: ${f}`
+  }
+
+  /** Parse exterior from a name like "AK-47 | Foo (Field-Tested)". */
+  function parseExterior(name: string): string {
+    return EXTERIOR_RE.exec(name)?.[1] ?? ''
+  }
+
+  /** Parse float value from description like "Float: 0.02 | Some text". */
+  function parseFloatValue(description: string): string { // eslint-disable-line @typescript-eslint/no-shadow
+    const m = /^Float:\s*([\d.]+)/.exec(description ?? '')
+    return m?.[1] ?? ''
+  }
+
+  /** Strip float prefix from description for editing. */
+  function stripFloatPrefix(description: string): string {
+    return (description ?? '').replace(/^Float:\s*[\d.]+\s*\|\s*/, '').replace(/^Float:\s*[\d.]+$/, '')
+  }
+
   const createItemMutation = useMutation({
     mutationFn: (data: any) => api.post('/marketplace/items', data),
     onSuccess: () => {
       invalidateItems()
       setShowItemForm(false)
-      setItemForm({ name: '', description: '', imageUrl: '', category: 'GIFT_CARD', priceCoins: 1000, stock: 1 })
+      setItemForm({ name: '', description: '', imageUrl: '', category: 'GIFT_CARD', priceCoins: 1000, stock: 1, exterior: '', floatValue: '' })
     },
   })
 
@@ -277,19 +442,23 @@ function AdminPanel() {
     category: 'GIFT_CARD' as ItemCategory,
     priceCoins: 1000,
     stock: 1,
+    exterior: '',
+    floatValue: '',
   })
-  const [editForm, setEditForm] = useState<Partial<MarketplaceItem & { isActive: boolean }>>({})
+  const [editForm, setEditForm] = useState<Partial<MarketplaceItem & { isActive: boolean; exterior: string; floatValue: string }>>({})
 
   function openEdit(item: MarketplaceItem) {
     setEditingItem(item)
     setEditForm({
       name: item.name,
       category: item.category,
-      description: item.description ?? '',
+      description: stripFloatPrefix(item.description ?? ''),
       imageUrl: item.imageUrl ?? '',
       priceCoins: item.priceCoins,
       stock: item.stock,
       isActive: item.isActive,
+      exterior: parseExterior(item.name),
+      floatValue: parseFloatValue(item.description ?? ''),
     })
   }
 
@@ -307,21 +476,59 @@ function AdminPanel() {
         <div className="card space-y-3 border-brand-500/40">
           <h3 className="font-semibold text-slate-200 text-sm">Nuevo item</h3>
           <div className="grid grid-cols-2 gap-3">
-            <div className="col-span-2 space-y-1">
-              <label className="label text-xs">Nombre *</label>
-              <input className="input text-sm" value={itemForm.name} onChange={e => setItemForm(f => ({ ...f, name: e.target.value }))} placeholder="Gift Card Steam $10" />
-            </div>
             <div className="space-y-1">
               <label className="label text-xs">Categoría *</label>
-              <select className="input text-sm" value={itemForm.category} onChange={e => setItemForm(f => ({ ...f, category: e.target.value as ItemCategory }))}>
-                <option value="GIFT_CARD">Steam</option>
+              <select className="input text-sm" value={itemForm.category} onChange={e => setItemForm(f => ({ ...f, category: e.target.value as ItemCategory, exterior: '', floatValue: '' }))}>
+                <option value="GIFT_CARD">Steam Gift Card</option>
                 <option value="CS2_SKIN">CS2 Skin</option>
+                <option value="FACEIT">FACEIT</option>
+                <option value="OTHER">Otros</option>
               </select>
             </div>
             <div className="space-y-1">
               <label className="label text-xs">Precio (coins) *</label>
               <NumberInput value={itemForm.priceCoins} min={1} step={100} onChange={v => setItemForm(f => ({ ...f, priceCoins: Number(v) }))} />
             </div>
+            <div className="col-span-2 space-y-1">
+              <label className="label text-xs">Nombre *</label>
+              <input
+                className="input text-sm"
+                value={itemForm.name}
+                onChange={e => setItemForm(f => ({ ...f, name: e.target.value }))}
+                placeholder={itemForm.category === 'CS2_SKIN' ? 'AK-47 | Redline' : 'Steam Gift Card $10'}
+              />
+            </div>
+            {itemForm.category === 'CS2_SKIN' && (
+              <>
+                <div className="space-y-1">
+                  <label className="label text-xs">Exterior</label>
+                  <select
+                    className="input text-sm"
+                    value={itemForm.exterior}
+                    onChange={e => setItemForm(f => ({ ...f, exterior: e.target.value }))}
+                  >
+                    <option value="">— Sin exterior —</option>
+                    {EXTERIORS.map(ex => <option key={ex} value={ex}>{ex}</option>)}
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <label className="label text-xs">Float value</label>
+                  <input
+                    className="input text-sm font-mono"
+                    value={itemForm.floatValue}
+                    onChange={e => setItemForm(f => ({ ...f, floatValue: e.target.value }))}
+                    placeholder="0.0241"
+                  />
+                </div>
+                {(itemForm.exterior || itemForm.floatValue) && (
+                  <div className="col-span-2 rounded-lg bg-slate-800/60 border border-slate-700 px-3 py-2 text-xs text-slate-400 space-y-0.5">
+                    <span className="text-slate-500">Preview: </span>
+                    <span className="text-slate-200 font-medium">{composeName(itemForm.name || '…', itemForm.exterior)}</span>
+                    {itemForm.floatValue && <span className="ml-2 text-orange-400/80">· Float {itemForm.floatValue}</span>}
+                  </div>
+                )}
+              </>
+            )}
             <div className="space-y-1">
               <label className="label text-xs">Stock *</label>
               <NumberInput value={itemForm.stock} min={0} onChange={v => setItemForm(f => ({ ...f, stock: Number(v) }))} />
@@ -339,7 +546,14 @@ function AdminPanel() {
             <p className="text-xs text-red-400">{(createItemMutation.error as any)?.response?.data?.error ?? 'Error'}</p>
           )}
           <button
-            onClick={() => createItemMutation.mutate(itemForm)}
+            onClick={() => createItemMutation.mutate({
+              name: composeName(itemForm.name, itemForm.exterior),
+              description: composeDescription(itemForm.floatValue, itemForm.description),
+              imageUrl: itemForm.imageUrl,
+              category: itemForm.category,
+              priceCoins: itemForm.priceCoins,
+              stock: itemForm.stock,
+            })}
             disabled={createItemMutation.isPending || !itemForm.name}
             className="btn-primary text-sm disabled:opacity-50"
           >
@@ -355,16 +569,40 @@ function AdminPanel() {
             <h3 className="font-semibold text-slate-200">Editar item</h3>
             <div className="space-y-3">
               <div className="space-y-1">
-                <label className="label text-xs">Nombre</label>
-                <input className="input text-sm" value={editForm.name ?? ''} onChange={e => setEditForm(f => ({ ...f, name: e.target.value }))} />
-              </div>
-              <div className="space-y-1">
                 <label className="label text-xs">Categoría</label>
-                <select className="input text-sm" value={editForm.category ?? ''} onChange={e => setEditForm(f => ({ ...f, category: e.target.value as ItemCategory }))}>
-                  <option value="GIFT_CARD">Steam</option>
+                <select className="input text-sm" value={editForm.category ?? ''} onChange={e => setEditForm(f => ({ ...f, category: e.target.value as ItemCategory, exterior: '', floatValue: '' }))}>
+                  <option value="GIFT_CARD">Steam Gift Card</option>
                   <option value="CS2_SKIN">CS2 Skin</option>
                 </select>
               </div>
+              <div className="space-y-1">
+                <label className="label text-xs">Nombre</label>
+                <input className="input text-sm" value={editForm.name ?? ''} onChange={e => setEditForm(f => ({ ...f, name: e.target.value }))} />
+              </div>
+              {editForm.category === 'CS2_SKIN' && (
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="label text-xs">Exterior</label>
+                    <select
+                      className="input text-sm"
+                      value={editForm.exterior ?? ''}
+                      onChange={e => setEditForm(f => ({ ...f, exterior: e.target.value }))}
+                    >
+                      <option value="">— Sin exterior —</option>
+                      {EXTERIORS.map(ex => <option key={ex} value={ex}>{ex}</option>)}
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="label text-xs">Float value</label>
+                    <input
+                      className="input text-sm font-mono"
+                      value={editForm.floatValue ?? ''}
+                      onChange={e => setEditForm(f => ({ ...f, floatValue: e.target.value }))}
+                      placeholder="0.0241"
+                    />
+                  </div>
+                </div>
+              )}
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="label text-xs">Precio (coins)</label>
@@ -393,7 +631,20 @@ function AdminPanel() {
             )}
             <div className="flex gap-3">
               <button
-                onClick={() => updateItemMutation.mutate({ id: editingItem.id, ...editForm })}
+                onClick={() => updateItemMutation.mutate({
+                  id: editingItem.id,
+                  name: editForm.category === 'CS2_SKIN'
+                    ? composeName(editForm.name ?? '', editForm.exterior ?? '')
+                    : editForm.name,
+                  description: editForm.category === 'CS2_SKIN'
+                    ? composeDescription(editForm.floatValue ?? '', editForm.description ?? '')
+                    : editForm.description,
+                  imageUrl: editForm.imageUrl,
+                  category: editForm.category,
+                  priceCoins: editForm.priceCoins,
+                  stock: editForm.stock,
+                  isActive: editForm.isActive,
+                })}
                 disabled={updateItemMutation.isPending}
                 className="flex-1 btn-primary text-sm disabled:opacity-50"
               >
@@ -658,7 +909,7 @@ export function MarketplacePage() {
   const { user } = useAuth()
   const queryClient = useQueryClient()
 
-  const [activeTab, setActiveTab] = useState<'all' | 'GIFT_CARD' | 'CS2_SKIN' | 'orders'>('all')
+  const [activeTab, setActiveTab] = useState<'all' | 'GIFT_CARD' | 'CS2_SKIN' | 'FACEIT' | 'OTHER' | 'orders'>('all')
   const [sortPrice, setSortPrice] = useState<'asc' | 'desc' | null>(null)
   const [selectedItem, setSelectedItem] = useState<MarketplaceItem | null>(null)
   const [purchaseError, setPurchaseError] = useState<string | null>(null)
@@ -695,10 +946,12 @@ export function MarketplacePage() {
   })
 
   const tabs: { key: typeof activeTab; label: string }[] = [
-    { key: 'all', label: 'Todos' },
+    { key: 'all',       label: 'Todos' },
     { key: 'GIFT_CARD', label: 'Steam' },
-    { key: 'CS2_SKIN', label: 'CS2 Skins' },
-    { key: 'orders', label: 'Mis órdenes' },
+    { key: 'CS2_SKIN',  label: 'CS2 Skins' },
+    { key: 'FACEIT',    label: 'FACEIT' },
+    { key: 'OTHER',     label: 'Otros' },
+    { key: 'orders',    label: 'Mis órdenes' },
   ]
 
   return (
