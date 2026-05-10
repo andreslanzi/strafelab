@@ -17,7 +17,7 @@ marketplaceRouter.get('/items', async (req: AuthRequest, res: Response) => {
     where.isActive = true
     where.stock = { gt: 0 }
   }
-  if (category && (category === 'GIFT_CARD' || category === 'CS2_SKIN')) {
+  if (category && ['GIFT_CARD', 'CS2_SKIN', 'FACEIT', 'OTHER'].includes(category as string)) {
     where.category = category
   }
 
