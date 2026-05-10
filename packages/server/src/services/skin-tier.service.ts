@@ -72,23 +72,23 @@ export function classifyItem(marketHashName: string, priceUSD: number | null): C
 
   // Knives & gloves → tier S
   if (isKnife(marketHashName) || isGloves(marketHashName)) {
-    return { accept: true, tier: 'S', marginPct: 78 }
+    return { accept: true, tier: 'S', marginPct: 85 }
   }
 
   // Anything ≥ $50 → tier S regardless of weapon family
   if (priceUSD >= 50) {
-    return { accept: true, tier: 'S', marginPct: 78 }
+    return { accept: true, tier: 'S', marginPct: 85 }
   }
 
   // Popular weapons in $5-$50 → tier A
   if (isPopularWeapon(marketHashName)) {
-    return { accept: true, tier: 'A', marginPct: 72 }
+    return { accept: true, tier: 'A', marginPct: 80 }
   }
 
   // Other weapon skins > $5 → tier B
   // We do a soft check that it looks like a weapon skin (contains | and parens for exterior)
   if (marketHashName.includes('|')) {
-    return { accept: true, tier: 'B', marginPct: 65 }
+    return { accept: true, tier: 'B', marginPct: 72 }
   }
 
   return { accept: false, rejectReason: 'Tipo de item no aceptado' }
