@@ -55,8 +55,7 @@ async function fetchCSFloat(name: string): Promise<number | null> {
       params: {
         market_hash_name: name,
         type:    'buy_now',
-        sort_by: 'price',
-        order:   'asc',
+        sort_by: 'lowest_price',
         limit:   5,
       },
       timeout: 10_000,
