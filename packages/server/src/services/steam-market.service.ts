@@ -37,9 +37,12 @@ let csfloatLastReq       = 0
 let csfloatConsec429     = 0
 let csfloatCooldownUntil = 0
 
-// Warn once at startup if key is missing so it's obvious in Railway logs.
-if (!process.env.CSFLOAT_API_KEY) {
+// Log key status at startup so it's visible in Railway logs.
+const _startupKey = process.env.CSFLOAT_API_KEY
+if (!_startupKey) {
   console.warn('[CSFloat] CSFLOAT_API_KEY is not set — all prices will use CSGOTrader fallback. Add the key in Railway → Variables.')
+} else {
+  console.log(`[CSFloat] API key loaded: ${_startupKey.slice(0, 6)}… (${_startupKey.length} chars)`)
 }
 
 async function fetchCSFloat(name: string): Promise<number | null> {
