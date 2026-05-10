@@ -399,7 +399,7 @@ export function TournamentDetailPage() {
               {tournament.rules && (
                 <button
                   onClick={() => setRulesOpen(true)}
-                  className="text-[10px] text-slate-600 hover:text-slate-300 transition-colors"
+                  className="text-[10px] text-brand-400 hover:text-brand-300 transition-colors"
                 >
                   Ver reglas →
                 </button>

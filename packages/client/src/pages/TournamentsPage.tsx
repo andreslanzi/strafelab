@@ -257,6 +257,9 @@ function PrizeRow({ tournament: t, isCompleted }: { tournament: TournamentWithCo
 
 function TournamentCard({ tournament: t, highlight = false }: { tournament: TournamentWithCounts; highlight?: boolean }) {
   const isCompleted = t.status === 'COMPLETED'
+  const spotsLeft   = t.maxPlayers !== null ? t.maxPlayers - t.confirmedCount : null
+  const isPaid      = t.entryFee > 0
+
   return (
     <Link
       to={`/tournaments/${t.id}`}
@@ -266,53 +269,105 @@ function TournamentCard({ tournament: t, highlight = false }: { tournament: Tour
           : ''
       }`}
     >
-      {/* Subtle top accent line for highlighted cards */}
       {highlight && (
         <div className="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-transparent via-brand-500 to-transparent" />
       )}
 
-      <div className="flex items-start justify-between mb-2 gap-2">
+      {/* ── Header: name + status ── */}
+      <div className="flex items-start justify-between mb-3 gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <h2 className={`font-semibold truncate ${highlight ? 'text-brand-100' : 'text-slate-100'}`}>{t.name}</h2>
+          <h2 className={`font-bold truncate ${highlight ? 'text-brand-100' : 'text-slate-100'}`}>{t.name}</h2>
           {t.isOfficial && (
             <span className="shrink-0 inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-yellow-500/15 border border-yellow-500/40 text-yellow-400 uppercase tracking-wider">
               🏅 Oficial
             </span>
           )}
         </div>
-        <span className={`text-xs px-2 py-0.5 rounded-full ml-1 shrink-0 ${STATUS_COLORS[t.status]}`}>
+        <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ml-1 shrink-0 ${STATUS_COLORS[t.status]}`}>
           {STATUS_LABELS[t.status]}
         </span>
       </div>
 
-      {/* Modality badges */}
-      <div className="flex flex-wrap gap-1.5 mb-3">
-        <span className={`text-[11px] font-medium px-2 py-0.5 rounded-full ${TYPE_COLORS[t.type] ?? 'bg-slate-700 text-slate-300'}`}>
-          {TYPE_LABELS[t.type] ?? t.type}
-        </span>
-        <span className={`text-[11px] font-medium px-2 py-0.5 rounded-full ${FORMAT_COLORS[t.format] ?? 'bg-slate-700 text-slate-300'}`}>
+      {/* ── Format + Type badges ── */}
+      <div className="flex flex-wrap gap-1.5 mb-4">
+        <span className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${
+          t.format === 'DRAFT'   ? 'bg-purple-500/10 text-purple-300 border-purple-500/30' :
+          t.format === 'PREMADE' ? 'bg-teal-500/10 text-teal-300 border-teal-500/30' :
+                                   'bg-slate-700/60 text-slate-300 border-slate-600/40'
+        }`}>
           {FORMAT_LABELS[t.format] ?? t.format}
         </span>
+        <span className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${
+          t.type === 'GROUP_STAGE'        ? 'bg-blue-500/10 text-blue-300 border-blue-500/30' :
+          t.type === 'DIRECT_ELIMINATION' ? 'bg-orange-500/10 text-orange-300 border-orange-500/30' :
+                                            'bg-brand-500/10 text-brand-300 border-brand-500/30'
+        }`}>
+          {TYPE_LABELS[t.type] ?? t.type}
+        </span>
       </div>
 
-      <div className="space-y-1 text-xs text-slate-400">
-        {!isCompleted && (
-          <div className="flex justify-between">
-            <span>Inscriptos</span>
-            <span className="text-slate-200">
-              {t.maxPlayers !== null ? `${t.confirmedCount}/${t.maxPlayers}` : t.confirmedCount}
+      {/* ── Key stats row ── */}
+      {!isCompleted && (
+        <div className="grid grid-cols-3 gap-2 mb-3">
+          {/* Slots */}
+          <div className="flex flex-col items-center gap-0.5 rounded-lg bg-slate-800/60 border border-slate-700/50 px-2 py-2">
+            <span className="text-[10px] text-slate-500 uppercase tracking-wide leading-none">Cupos</span>
+            <span className={`text-sm font-bold tabular-nums leading-tight ${
+              spotsLeft === 0 ? 'text-red-400' : spotsLeft !== null && spotsLeft <= 5 ? 'text-orange-400' : 'text-slate-200'
+            }`}>
+              {t.maxPlayers !== null
+                ? `${t.confirmedCount}/${t.maxPlayers}`
+                : t.confirmedCount}
             </span>
+            {spotsLeft !== null && spotsLeft > 0 && (
+              <span className="text-[9px] text-slate-500 leading-none">{spotsLeft} libres</span>
+            )}
+            {spotsLeft === 0 && (
+              <span className="text-[9px] text-red-400 leading-none">Completo</span>
+            )}
           </div>
-        )}
-        {!isCompleted && t.waitlistedCount > 0 && (
-          <div className="flex justify-between">
-            <span>Lista de espera</span>
-            <span className="text-yellow-400">{t.waitlistedCount}</span>
-          </div>
-        )}
-        <PrizeRow tournament={t} isCompleted={isCompleted} />
-      </div>
 
+          {/* Prize */}
+          <div className="flex flex-col items-center gap-0.5 rounded-lg bg-slate-800/60 border border-slate-700/50 px-2 py-2">
+            <span className="text-[10px] text-slate-500 uppercase tracking-wide leading-none">Premio</span>
+            {isPaid ? (
+              <span className="text-sm font-bold text-yellow-400 tabular-nums leading-tight flex items-center gap-0.5">
+                <FaCoins className="w-3 h-3" />{t.prizePool > 0 ? t.prizePool.toLocaleString() : '—'}
+              </span>
+            ) : t.coinsWinner > 0 ? (
+              <span className="text-sm font-bold text-yellow-400 tabular-nums leading-tight flex items-center gap-0.5">
+                <FaCoins className="w-3 h-3" />{t.coinsWinner.toLocaleString()}
+              </span>
+            ) : (
+              <span className="text-sm font-bold text-slate-500 leading-tight">—</span>
+            )}
+            {isPaid && t.prizePool < (t.entryFee * (t.maxPlayers ?? 0)) && (
+              <span className="text-[9px] text-slate-500 leading-none">creciendo</span>
+            )}
+          </div>
+
+          {/* Entry fee */}
+          <div className="flex flex-col items-center gap-0.5 rounded-lg bg-slate-800/60 border border-slate-700/50 px-2 py-2">
+            <span className="text-[10px] text-slate-500 uppercase tracking-wide leading-none">Entrada</span>
+            {isPaid ? (
+              <span className="text-sm font-bold text-slate-200 tabular-nums leading-tight flex items-center gap-0.5">
+                <FaCoins className="w-3 h-3 text-yellow-400" />{t.entryFee.toLocaleString()}
+              </span>
+            ) : (
+              <span className="text-sm font-bold text-green-400 leading-tight">Gratis</span>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Waitlist */}
+      {!isCompleted && t.waitlistedCount > 0 && (
+        <p className="text-[11px] text-yellow-500/80 mb-2">
+          +{t.waitlistedCount} en lista de espera
+        </p>
+      )}
+
+      {/* Completed: winners */}
       {isCompleted && t.winners && t.winners.length > 0 && (
         <PlayerAvatarList players={t.winners} label="🏆 Campeones" isPremade={t.format === 'PREMADE'} />
       )}
