@@ -305,97 +305,185 @@ export function TournamentDetailPage() {
         </div>
       )}
 
-      {/* ── Registration CTA ─────────────────────────────────────────── */}
-      {canRegister && user && (
-        <div className={`relative overflow-hidden rounded-xl border px-5 py-4 flex items-center justify-between gap-4 flex-wrap
-          ${isRegistered
-            ? 'border-green-500/25 bg-green-500/[0.05]'
-            : 'border-brand-500/30 bg-gradient-to-r from-brand-950/40 to-transparent'
-          }`}
-        >
-          {/* Left: status / info */}
-          <div className="flex-1 min-w-0">
-            {isRegistered ? (
-              <div className="flex items-center gap-3 flex-wrap">
-                <div className="flex items-center gap-2">
-                  {isWaitlisted
-                    ? <><span className="w-2 h-2 rounded-full bg-yellow-400 animate-pulse" /><span className="text-sm font-semibold text-yellow-300">En lista de espera</span></>
-                    : <><span className="w-2 h-2 rounded-full bg-green-400" /><span className="text-sm font-bold text-green-300">Inscripto</span></>
-                  }
-                  {isPremade && tournament.myRegistration?.faceitTeamName && (
-                    <span className="text-xs text-slate-500">— {tournament.myRegistration.faceitTeamName}</span>
-                  )}
-                </div>
-                {unregisterMutation.isError && (
-                  <p className="text-xs text-red-400">{(unregisterMutation.error as any)?.response?.data?.error ?? 'Error al desinscribirse.'}</p>
-                )}
-              </div>
-            ) : (
-              <div>
-                <p className="text-sm font-semibold text-slate-200">
-                  {isFull && isPaid
-                    ? 'Sin cupos disponibles'
-                    : isFull
-                      ? 'Sin cupos — podés anotarte a la lista de espera'
-                      : slotsLeft !== null
-                        ? <><span className="text-white font-bold">{slotsLeft}</span> <span className="text-slate-400">cupo{slotsLeft !== 1 ? 's' : ''} disponible{slotsLeft !== 1 ? 's' : ''}</span></>
-                        : 'Inscripciones abiertas'}
-                </p>
-                {isPaid && !isFull && (
-                  <p className="text-xs text-slate-500 mt-0.5 flex items-center gap-1">
-                    <FaCoins className="w-2.5 h-2.5 text-yellow-500 shrink-0" /> Fee reembolsable mientras las inscripciones estén abiertas
-                  </p>
-                )}
-                {registerMutation.isError && (() => {
-                  const errMsg = (registerMutation.error as any)?.response?.data?.error ?? 'Error al inscribirse.'
-                  const isFaceitIdErr = errMsg.includes('Sincronizar FACEIT')
-                  return (
-                    <div className="text-xs text-red-400 mt-1 space-y-0.5">
-                      <p>⚠ {errMsg}</p>
-                      {isFaceitIdErr && <Link to="/profile" className="inline-flex items-center gap-1 font-semibold underline underline-offset-2 hover:opacity-80">Ir a mi perfil →</Link>}
+      {/* ── Info grid + CTA (non-completed only) ────────────────────── */}
+      {!isCompleted && (
+        <div className="space-y-3">
+
+          {/* CTA row: inscriptos counter + register button */}
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            {/* Inscriptos counter */}
+            <button
+              type="button"
+              onClick={() => tournament.registrations?.length > 0 && setShowRegistrantsModal(true)}
+              className={`flex items-center gap-2.5 px-4 py-2.5 rounded-xl border transition-all duration-150 group
+                ${tournament.registrations?.length > 0
+                  ? 'border-slate-700/60 bg-slate-800/50 hover:border-brand-500/40 hover:bg-brand-500/5 cursor-pointer'
+                  : 'border-slate-700/40 bg-slate-800/30 cursor-default'
+                }`}
+            >
+              <span className="text-base font-black text-slate-100 tabular-nums">
+                {tournament.maxPlayers !== null
+                  ? `${tournament.confirmedCount}/${tournament.maxPlayers}`
+                  : `${tournament.confirmedCount}`}
+              </span>
+              <span className="text-xs text-slate-500 uppercase tracking-wider">
+                {isPremade ? 'Equipos' : 'Inscriptos'}
+              </span>
+              {tournament.registrations?.length > 0 && (
+                <span className="text-[10px] text-brand-400 opacity-0 group-hover:opacity-100 transition-opacity">→</span>
+              )}
+            </button>
+
+            {/* CTA */}
+            <div className="flex items-center gap-3 flex-wrap justify-end">
+              {canRegister && user ? (
+                isRegistered ? (
+                  <>
+                    <div className="flex items-center gap-2">
+                      {isWaitlisted
+                        ? <><span className="w-2 h-2 rounded-full bg-yellow-400 animate-pulse shrink-0" /><span className="text-sm font-semibold text-yellow-300">En lista de espera</span></>
+                        : <><span className="w-2 h-2 rounded-full bg-green-400 shrink-0" /><span className="text-sm font-bold text-green-300">Inscripto</span></>
+                      }
+                      {isPremade && tournament.myRegistration?.faceitTeamName && (
+                        <span className="text-xs text-slate-500">— {tournament.myRegistration.faceitTeamName}</span>
+                      )}
                     </div>
-                  )
-                })()}
+                    <button onClick={() => unregisterMutation.mutate()} disabled={unregisterMutation.isPending}
+                      className="text-xs font-semibold px-3.5 py-1.5 rounded-lg border border-amber-500/30 text-amber-400/80 hover:text-amber-300 hover:border-amber-400/50 hover:bg-amber-500/10 transition-all duration-100 disabled:opacity-40">
+                      {unregisterMutation.isPending ? '...' : 'Desinscribirse'}
+                    </button>
+                  </>
+                ) : isPremade ? (
+                  <button onClick={() => setShowPremadeRegModal(true)}
+                    className="font-bold text-sm px-6 py-2.5 rounded-xl bg-brand-500 border border-brand-400 text-white hover:bg-brand-400 hover:shadow-[0_0_20px_rgba(6,182,212,0.35)] active:scale-[0.98] transition-all duration-150">
+                    Inscribir equipo →
+                  </button>
+                ) : (
+                  <button onClick={() => registerMutation.mutate()} disabled={registerMutation.isPending || (isFull && isPaid)}
+                    className={`font-bold text-sm px-6 py-2.5 rounded-xl border transition-all duration-150 active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed
+                      ${isFull && isPaid
+                        ? 'border-slate-600/50 text-slate-500 bg-transparent'
+                        : 'bg-brand-500 border-brand-400 text-white hover:bg-brand-400 hover:shadow-[0_0_20px_rgba(6,182,212,0.35)]'
+                      }`}
+                  >
+                    {registerMutation.isPending ? '...'
+                      : isFull ? (isPaid ? 'Sin cupos' : 'Anotarme a espera')
+                      : isPaid
+                        ? <span className="flex items-center gap-1.5">Inscribirme <span className="opacity-60">·</span> {tournament.entryFee.toLocaleString()} <FaCoins className="w-3 h-3 text-yellow-300" /></span>
+                        : 'Inscribirme'}
+                  </button>
+                )
+              ) : canRegister && !user ? (
+                <SteamLoginButton className="font-bold text-sm px-5 py-2.5 rounded-xl bg-brand-500 border border-brand-400 text-white hover:bg-brand-400 hover:shadow-[0_0_20px_rgba(6,182,212,0.3)] transition-all duration-150">
+                  Iniciar sesión
+                </SteamLoginButton>
+              ) : null}
+            </div>
+          </div>
+
+          {/* Errors inline */}
+          {registerMutation.isError && (() => {
+            const errMsg = (registerMutation.error as any)?.response?.data?.error ?? 'Error al inscribirse.'
+            const isFaceitIdErr = errMsg.includes('Sincronizar FACEIT')
+            return (
+              <div className="text-xs text-red-400 flex items-start gap-1.5">
+                <span>⚠ {errMsg}</span>
+                {isFaceitIdErr && <Link to="/profile" className="font-semibold underline underline-offset-2 hover:opacity-80">Ir a mi perfil →</Link>}
               </div>
-            )}
+            )
+          })()}
+          {unregisterMutation.isError && (
+            <p className="text-xs text-red-400">⚠ {(unregisterMutation.error as any)?.response?.data?.error ?? 'Error al desinscribirse.'}</p>
+          )}
+
+          {/* FORMATO DEL TORNEO grid */}
+          <div>
+            <p className="text-[10px] font-black uppercase tracking-[0.22em] text-slate-500 px-0.5 mb-2">Formato del torneo</p>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+
+              {/* 1 — Formato (modalidad) */}
+              <div className="rounded-xl border border-slate-700/40 bg-slate-800/30 px-3 py-3">
+                <p className="text-sm font-black text-slate-100">{formatLabel}</p>
+                <p className="text-[10px] text-slate-500 uppercase tracking-wider mt-1.5">Formato</p>
+              </div>
+
+              {/* 2 — Bracket */}
+              <div className="rounded-xl border border-slate-700/40 bg-slate-800/30 px-3 py-3">
+                <p className="text-sm font-black text-slate-100 leading-snug">
+                  {tournament.type === 'GROUP_STAGE'
+                    ? 'Grupos + Playoff'
+                    : tournament.type === 'DIRECT_ELIMINATION'
+                      ? 'Elim. directa'
+                      : bracketLabel}
+                </p>
+                <p className="text-[10px] text-slate-500 uppercase tracking-wider mt-1.5">Bracket</p>
+              </div>
+
+              {/* 3 — Equipos */}
+              <div className="rounded-xl border border-slate-700/40 bg-slate-800/30 px-3 py-3">
+                <p className="text-sm font-black text-slate-100">
+                  {isSolo ? '1v1' : isPremade ? '5v5 Premade' : '5v5 Draft'}
+                </p>
+                <p className="text-[10px] text-slate-500 uppercase tracking-wider mt-1.5">Equipos</p>
+              </div>
+
+              {/* 4 — Fecha */}
+              <div className="rounded-xl border border-slate-700/40 bg-slate-800/30 px-3 py-3">
+                {scheduledStartAt ? (
+                  <>
+                    <p className="text-sm font-black text-brand-300 leading-none">
+                      {scheduledStartAt.toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' })}
+                    </p>
+                    <p className="text-xs font-semibold text-slate-400 mt-0.5">
+                      {scheduledStartAt.toLocaleString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false })} hs
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-sm font-black text-slate-500">Por confirmar</p>
+                )}
+                <p className="text-[10px] text-slate-500 uppercase tracking-wider mt-1.5">Fecha</p>
+              </div>
+
+              {/* 5 — Check-in */}
+              <div className="rounded-xl border border-slate-700/40 bg-slate-800/30 px-3 py-3">
+                {tournament.checkInOpenAt ? (
+                  <>
+                    <div className="flex items-center gap-1.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-green-400 shrink-0" />
+                      <p className="text-sm font-black text-green-300">Sí</p>
+                    </div>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      desde las {new Date(tournament.checkInOpenAt).toLocaleString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false })} hs
+                    </p>
+                  </>
+                ) : (
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-slate-600 shrink-0" />
+                    <p className="text-sm font-black text-slate-500">No</p>
+                  </div>
+                )}
+                <p className="text-[10px] text-slate-500 uppercase tracking-wider mt-1.5">Check-in</p>
+              </div>
+
+              {/* 6 — Min / Máx jugadores */}
+              <div className="rounded-xl border border-slate-700/40 bg-slate-800/30 px-3 py-3">
+                <p className="text-sm font-black text-slate-100">
+                  {tournament.minPlayers && tournament.maxPlayers
+                    ? `${tournament.minPlayers} – ${tournament.maxPlayers}`
+                    : tournament.maxPlayers
+                      ? `Máx. ${tournament.maxPlayers}`
+                      : tournament.minPlayers
+                        ? `Mín. ${tournament.minPlayers}`
+                        : '—'}
+                </p>
+                <p className="text-[10px] text-slate-500 uppercase tracking-wider mt-1.5">
+                  {isPremade ? 'Min/Máx equipos' : 'Min/Máx jugadores'}
+                </p>
+              </div>
+
+            </div>
           </div>
 
-          {/* Right: CTA button */}
-          <div className="shrink-0">
-            {isRegistered ? (
-              <button onClick={() => unregisterMutation.mutate()} disabled={unregisterMutation.isPending}
-                className="text-xs font-semibold px-3.5 py-1.5 rounded-lg border border-amber-500/30 text-amber-400/80 hover:text-amber-300 hover:border-amber-400/50 hover:bg-amber-500/10 transition-all duration-100 disabled:opacity-40">
-                {unregisterMutation.isPending ? '...' : 'Desinscribirse'}
-              </button>
-            ) : isPremade ? (
-              <button onClick={() => setShowPremadeRegModal(true)}
-                className="font-bold text-sm px-6 py-2.5 rounded-xl bg-brand-500 border border-brand-400 text-white hover:bg-brand-400 hover:shadow-[0_0_20px_rgba(6,182,212,0.35)] active:scale-[0.98] transition-all duration-150">
-                Inscribir equipo →
-              </button>
-            ) : (
-              <button onClick={() => registerMutation.mutate()} disabled={registerMutation.isPending || (isFull && isPaid)}
-                className={`font-bold text-sm px-6 py-2.5 rounded-xl border transition-all duration-150 active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed
-                  ${isFull && isPaid
-                    ? 'border-slate-600/50 text-slate-500 bg-transparent'
-                    : 'bg-brand-500 border-brand-400 text-white hover:bg-brand-400 hover:shadow-[0_0_20px_rgba(6,182,212,0.35)]'
-                  }`}
-              >
-                {registerMutation.isPending ? '...'
-                  : isFull ? (isPaid ? 'Sin cupos' : 'Anotarme a espera')
-                  : isPaid ? <span className="flex items-center gap-1.5">Inscribirme <span className="opacity-70">·</span> {tournament.entryFee.toLocaleString()} <FaCoins className="w-3 h-3 text-yellow-300" /></span>
-                  : 'Inscribirme'}
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-
-      {!user && canRegister && (
-        <div className="relative overflow-hidden rounded-xl border border-brand-500/30 bg-gradient-to-r from-brand-950/40 to-transparent px-5 py-4 flex items-center justify-between gap-4">
-          <p className="text-sm text-slate-400">Iniciá sesión con Steam para inscribirte en el torneo.</p>
-          <SteamLoginButton className="font-bold text-sm px-5 py-2.5 rounded-xl bg-brand-500 border border-brand-400 text-white hover:bg-brand-400 hover:shadow-[0_0_20px_rgba(6,182,212,0.3)] transition-all duration-150 shrink-0">
-            Iniciar sesión
-          </SteamLoginButton>
         </div>
       )}
 
@@ -458,9 +546,8 @@ export function TournamentDetailPage() {
         </div>
       )}
 
-      {/* Main content — left col + format table right */}
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_260px] gap-5 items-start">
-        <div className="space-y-5">
+      {/* Main content */}
+      <div className="space-y-5">
 
           {/* ── COMPLETED: Results showcase ───────────────────────────── */}
           {isCompleted && tournament.winners?.length > 0 && (() => {
@@ -722,43 +809,6 @@ export function TournamentDetailPage() {
                 </div>
               )}
 
-              {/* Secondary stats row: Inscriptos · Modalidad · Formato */}
-              <div className="grid grid-cols-3 gap-2 items-stretch">
-                {/* Inscriptos */}
-                <button
-                  type="button"
-                  onClick={() => tournament.registrations?.length > 0 && setShowRegistrantsModal(true)}
-                  className={`rounded-xl border px-3 py-3 flex flex-col items-center justify-between transition-all duration-150 group
-                    ${tournament.registrations?.length > 0
-                      ? 'border-slate-700/60 bg-slate-800/50 hover:border-brand-500/40 hover:bg-brand-500/5 cursor-pointer'
-                      : 'border-slate-700/40 bg-slate-800/30 cursor-default'
-                    }`}
-                >
-                  <div className="text-lg font-black text-slate-100 tabular-nums">
-                    {tournament.maxPlayers !== null ? `${tournament.confirmedCount}/${tournament.maxPlayers}` : `${tournament.confirmedCount}`}
-                  </div>
-                  <div className="text-[10px] text-slate-500 uppercase tracking-wider mt-1">{isPremade ? 'Equipos' : 'Inscriptos'}</div>
-                  {tournament.registrations?.length > 0 && (
-                    <div className="text-[9px] text-brand-400 opacity-0 group-hover:opacity-100 transition-opacity mt-0.5">Ver lista →</div>
-                  )}
-                </button>
-
-                {/* Modalidad */}
-                <div className="rounded-xl border border-slate-700/40 bg-slate-800/30 px-3 py-3 flex flex-col items-center justify-between">
-                  <div className="text-lg font-black text-slate-100">{formatLabel}</div>
-                  <div className="text-[10px] text-slate-500 uppercase tracking-wider mt-1">Modalidad</div>
-                </div>
-
-                {/* Formato */}
-                <div className="rounded-xl border border-slate-700/40 bg-slate-800/30 px-3 py-3 flex flex-col items-center justify-between">
-                  <div className="text-sm font-black text-slate-100 leading-snug text-center">
-                    {tournament.type === 'GROUP_STAGE' ? 'Grupos + Playoff' :
-                     tournament.type === 'DIRECT_ELIMINATION' ? 'Elim. directa' :
-                     bracketLabel}
-                  </div>
-                  <div className="text-[10px] text-slate-500 uppercase tracking-wider mt-1">Formato</div>
-                </div>
-              </div>
             </div>
           ))()}
 
@@ -844,47 +894,7 @@ export function TournamentDetailPage() {
             </div>
           )}
 
-        </div>{/* end left column */}
-
-        {/* Right column — format table (not completed only) */}
-        {!isCompleted && (
-          <div className="sticky top-4 rounded-xl border border-slate-700/50 bg-slate-800/20 overflow-hidden">
-            <div className="px-4 py-2.5 border-b border-slate-700/40">
-              <span className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">Formato del torneo</span>
-            </div>
-            <div className="divide-y divide-slate-700/30">
-              {[
-                tournament.formatGroupStage  && { label: 'Fase de grupos',       value: FORMAT_LABELS[tournament.formatGroupStage] },
-                tournament.formatElimination && { label: 'Rondas elim.',         value: FORMAT_LABELS[tournament.formatElimination] },
-                                               { label: 'Semifinales',           value: FORMAT_LABELS[tournament.formatSemiFinal] },
-                                               { label: 'Final',                 value: FORMAT_LABELS[tournament.formatFinal] },
-                (tournament.minFaceitLevel || tournament.maxFaceitLevel) && {
-                  label: 'Nivel FACEIT',
-                  value: tournament.minFaceitLevel && tournament.maxFaceitLevel
-                    ? `Lv. ${tournament.minFaceitLevel}–${tournament.maxFaceitLevel}`
-                    : tournament.minFaceitLevel ? `Lv. ${tournament.minFaceitLevel}+` : `Lv. ≤${tournament.maxFaceitLevel}`,
-                  accent: 'text-orange-400',
-                },
-                tournament.registrationDeadline && {
-                  label: 'Cierre inscripción',
-                  value: new Date(tournament.registrationDeadline).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }),
-                },
-                tournament.scheduledStartAt && {
-                  label: 'Inicio programado',
-                  value: new Date(tournament.scheduledStartAt).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }),
-                  accent: 'text-brand-400',
-                },
-              ].filter(Boolean).map((row: any) => (
-                <div key={row.label} className="flex items-center justify-between px-4 py-2.5 gap-2">
-                  <span className="text-xs text-slate-500 shrink-0">{row.label}</span>
-                  <span className={`text-xs font-semibold text-right ${row.accent ?? 'text-slate-200'}`}>{row.value}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-      </div>{/* end 2-col grid */}
+      </div>{/* end main content */}
 
       {/* Description — bottom */}
       {tournament.description && (() => {
