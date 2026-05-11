@@ -232,9 +232,9 @@ export function TournamentDetailPage() {
         {/* Trophy — prominent, glowing, right side of banner */}
         {tournament.trophyImageUrl && (
           <a href={tournament.trophyImageUrl} target="_blank" rel="noopener noreferrer"
-            className="absolute top-1/2 right-8 -translate-y-1/2 z-[5] group pointer-events-auto">
+            className="absolute top-1/2 right-8 -translate-y-1/2 z-[5] pointer-events-auto">
             <img src={tournament.trophyImageUrl} alt=""
-              className="w-56 h-56 object-contain transition-all duration-300 group-hover:scale-105 group-hover:drop-shadow-[0_0_60px_rgba(234,179,8,0.9)]" />
+              className="w-56 h-56 object-contain transition-all duration-300 hover:scale-105 hover:drop-shadow-[0_0_60px_rgba(234,179,8,0.9)]" />
           </a>
         )}
 
