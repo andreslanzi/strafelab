@@ -184,7 +184,8 @@ export function TournamentDetailPage() {
   // Check-in state — `now` is a reactive state that ticks every 30s (see useEffect above)
   const checkInOpenAt = tournament.checkInOpenAt ? new Date(tournament.checkInOpenAt) : null
   const scheduledStartAt = tournament.scheduledStartAt ? new Date(tournament.scheduledStartAt) : null
-  const isCheckInWindowOpen = !!(checkInOpenAt && scheduledStartAt && now >= checkInOpenAt && now < scheduledStartAt)
+  const checkInCloseAt = scheduledStartAt ? new Date(scheduledStartAt.getTime() - 5 * 60 * 1000) : null
+  const isCheckInWindowOpen = !!(checkInOpenAt && checkInCloseAt && now >= checkInOpenAt && now < checkInCloseAt)
   const isCheckInUpcoming = !!(checkInOpenAt && now < checkInOpenAt)
   const alreadyCheckedIn = !!tournament.myRegistration?.checkedIn
 
