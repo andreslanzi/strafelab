@@ -160,10 +160,10 @@ function getRoundLabel(matchCount: number): string {
   return `${teams}vos de final`
 }
 
-const CARD_H = 68    // height of each bracket match card (px)
-const CARD_W = 230   // width of each bracket match card (px)
-const COL_GAP = 80   // horizontal space between rounds (where connector lines go)
-const FIRST_SLOT = CARD_H + 44  // slot height in round 0: card + gap (room for floating result form)
+const CARD_H = 72    // height of each bracket match card (px)
+const CARD_W = 260   // width of each bracket match card (px)
+const COL_GAP = 100  // horizontal space between rounds (where connector lines go)
+const FIRST_SLOT = CARD_H + 36  // slot height in round 0: card + gap
 
 function BracketMatchCard({ match, isAdmin, onSaved }: { match: Match; isAdmin: boolean; onSaved: () => void }) {
   const team1Won = match.winnerId === match.team1Id
@@ -198,7 +198,8 @@ function BracketMatchCard({ match, isAdmin, onSaved }: { match: Match; isAdmin: 
   })
 
   return (
-    <div style={{ position: 'relative', zIndex: open ? 40 : 'auto', width: '100%', height: '100%' }}>
+    <>
+      {/* Card */}
       <div
         className={`w-full h-full rounded-lg border overflow-hidden bg-slate-900 shadow-md text-xs transition-colors ${
           isAdmin && !isCompleted
@@ -208,7 +209,7 @@ function BracketMatchCard({ match, isAdmin, onSaved }: { match: Match; isAdmin: 
         onClick={() => isAdmin && !isCompleted && setOpen(o => !o)}
       >
         {/* Team 1 row */}
-        <div className={`flex items-center justify-between px-2.5 border-b border-slate-700/60 ${team1Won ? 'bg-green-950/50' : ''}`} style={{ height: '50%' }}>
+        <div className={`flex items-center justify-between px-3 border-b border-slate-700/60 ${team1Won ? 'bg-green-950/50' : ''}`} style={{ height: '50%' }}>
           <span className={`font-semibold truncate flex-1 ${team1Won ? 'text-green-300' : 'text-slate-200'}`}>
             {team1Won && <span className="mr-1 text-green-400">›</span>}{t1}
           </span>
@@ -217,7 +218,7 @@ function BracketMatchCard({ match, isAdmin, onSaved }: { match: Match; isAdmin: 
           </span>
         </div>
         {/* Team 2 row */}
-        <div className={`flex items-center justify-between px-2.5 ${team2Won ? 'bg-green-950/50' : ''}`} style={{ height: '50%' }}>
+        <div className={`flex items-center justify-between px-3 ${team2Won ? 'bg-green-950/50' : ''}`} style={{ height: '50%' }}>
           <span className={`font-semibold truncate flex-1 ${team2Won ? 'text-green-300' : 'text-slate-200'}`}>
             {team2Won && <span className="mr-1 text-green-400">›</span>}{t2}
           </span>
@@ -227,63 +228,99 @@ function BracketMatchCard({ match, isAdmin, onSaved }: { match: Match; isAdmin: 
         </div>
       </div>
 
+      {/* Result modal — fixed overlay, never clipped by bracket container */}
       {open && (
         <div
-          style={{ position: 'absolute', top: '100%', left: 0, minWidth: CARD_W + 40, zIndex: 50 }}
-          className="mt-1 bg-slate-900 border border-slate-600 rounded-lg p-3 shadow-2xl space-y-2.5"
-          onClick={e => e.stopPropagation()}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          onClick={() => setOpen(false)}
         >
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] text-slate-400 uppercase tracking-wide font-semibold">{t1} vs {t2} · {match.format}</span>
-            <button onClick={() => setOpen(false)} className="text-slate-600 hover:text-slate-300 text-xs ml-2">✕</button>
-          </div>
-          <div className="flex gap-0 border-b border-slate-700 text-xs">
-            {(['faceit', 'manual'] as const).map(m => (
-              <button key={m} onClick={() => setInputMode(m)}
-                className={`px-3 py-1 transition-colors ${inputMode === m ? 'text-brand-400 border-b-2 border-brand-500 -mb-px' : 'text-slate-500 hover:text-slate-300'}`}>
-                {m === 'faceit' ? 'FACEIT URL' : 'Manual'}
-              </button>
-            ))}
-          </div>
-          {inputMode === 'faceit' ? (
-            <div className="space-y-2">
-              <input type="text" placeholder="https://www.faceit.com/en/cs2/room/..."
-                value={faceitUrl} onChange={e => setFaceitUrl(e.target.value)}
-                className="input text-xs w-full" />
-              <div className="flex gap-2">
-                <button onClick={() => faceitMut.mutate()} disabled={faceitMut.isPending || !faceitUrl.trim()}
-                  className="btn-primary text-xs flex-1 disabled:opacity-50">
-                  {faceitMut.isPending ? '...' : 'Importar'}
-                </button>
-                <button onClick={() => setOpen(false)} className="btn-secondary text-xs">Cancelar</button>
+          {/* Backdrop */}
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
+
+          {/* Dialog */}
+          <div
+            className="relative bg-slate-900 border border-slate-600 rounded-2xl shadow-2xl w-full max-w-sm p-5 space-y-4"
+            onClick={e => e.stopPropagation()}
+          >
+            {/* Header */}
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-widest text-slate-500 mb-0.5">Resultado</p>
+                <p className="text-sm font-semibold text-slate-200 leading-snug">{t1} <span className="text-slate-500">vs</span> {t2}</p>
+                <p className="text-[10px] text-slate-600 mt-0.5">{match.format}</p>
               </div>
+              <button onClick={() => setOpen(false)} className="text-slate-600 hover:text-slate-300 text-lg leading-none mt-0.5 shrink-0">✕</button>
             </div>
-          ) : (
-            <div className="space-y-2">
-              {mapInputs.map((map, i) => (
-                <div key={i} className="flex items-center gap-2 text-xs">
-                  <span className="text-slate-500 w-12 shrink-0">Mapa {i + 1}</span>
-                  <input type="number" min={0} max={30} value={map.rounds1}
-                    onChange={e => setMapInputs(p => p.map((m, j) => j === i ? { ...m, rounds1: +e.target.value } : m))}
-                    className="input w-14 text-center text-xs py-1" />
-                  <span className="text-slate-600">:</span>
-                  <input type="number" min={0} max={30} value={map.rounds2}
-                    onChange={e => setMapInputs(p => p.map((m, j) => j === i ? { ...m, rounds2: +e.target.value } : m))}
-                    className="input w-14 text-center text-xs py-1" />
-                </div>
+
+            {/* Mode tabs */}
+            <div className="flex border-b border-slate-700/60 text-xs -mx-5 px-5">
+              {(['faceit', 'manual'] as const).map(m => (
+                <button key={m} onClick={() => setInputMode(m)}
+                  className={`px-4 py-2 font-semibold transition-colors ${
+                    inputMode === m
+                      ? 'text-brand-400 border-b-2 border-brand-500 -mb-px'
+                      : 'text-slate-500 hover:text-slate-300'
+                  }`}>
+                  {m === 'faceit' ? 'FACEIT URL' : 'Manual'}
+                </button>
               ))}
-              <div className="flex gap-2">
-                <button onClick={() => manualMut.mutate()} disabled={manualMut.isPending}
-                  className="btn-primary text-xs flex-1">
-                  {manualMut.isPending ? '...' : 'Guardar'}
-                </button>
-                <button onClick={() => setOpen(false)} className="btn-secondary text-xs">Cancelar</button>
-              </div>
             </div>
-          )}
+
+            {/* FACEIT URL */}
+            {inputMode === 'faceit' ? (
+              <div className="space-y-3">
+                <input type="text" placeholder="https://www.faceit.com/en/cs2/room/..."
+                  value={faceitUrl} onChange={e => setFaceitUrl(e.target.value)}
+                  className="input text-sm w-full" />
+                {faceitMut.isError && (
+                  <p className="text-xs text-red-400">{(faceitMut.error as any)?.response?.data?.error ?? 'Error al importar'}</p>
+                )}
+                <div className="flex gap-2">
+                  <button onClick={() => faceitMut.mutate()} disabled={faceitMut.isPending || !faceitUrl.trim()}
+                    className="btn-primary text-sm flex-1 disabled:opacity-50">
+                    {faceitMut.isPending ? 'Importando...' : 'Importar'}
+                  </button>
+                  <button onClick={() => setOpen(false)} className="btn-secondary text-sm">Cancelar</button>
+                </div>
+              </div>
+            ) : (
+              /* Manual score */
+              <div className="space-y-3">
+                {/* Column headers */}
+                <div className="grid grid-cols-[1fr_auto_auto_auto] gap-x-3 items-center text-[10px] font-bold uppercase tracking-widest text-slate-600 pr-1">
+                  <span />
+                  <span className="w-16 text-center truncate">{t1}</span>
+                  <span className="w-4 text-center" />
+                  <span className="w-16 text-center truncate">{t2}</span>
+                </div>
+                {mapInputs.map((map, i) => (
+                  <div key={i} className="grid grid-cols-[1fr_auto_auto_auto] gap-x-3 items-center">
+                    <span className="text-xs text-slate-500">Mapa {i + 1}</span>
+                    <input type="number" min={0} max={30} value={map.rounds1}
+                      onChange={e => setMapInputs(p => p.map((m, j) => j === i ? { ...m, rounds1: +e.target.value } : m))}
+                      className="input w-16 text-center text-sm py-1.5" />
+                    <span className="text-slate-600 text-sm font-bold text-center w-4">:</span>
+                    <input type="number" min={0} max={30} value={map.rounds2}
+                      onChange={e => setMapInputs(p => p.map((m, j) => j === i ? { ...m, rounds2: +e.target.value } : m))}
+                      className="input w-16 text-center text-sm py-1.5" />
+                  </div>
+                ))}
+                {manualMut.isError && (
+                  <p className="text-xs text-red-400">{(manualMut.error as any)?.response?.data?.error ?? 'Error al guardar'}</p>
+                )}
+                <div className="flex gap-2 pt-1">
+                  <button onClick={() => manualMut.mutate()} disabled={manualMut.isPending}
+                    className="btn-primary text-sm flex-1">
+                    {manualMut.isPending ? 'Guardando...' : 'Guardar resultado'}
+                  </button>
+                  <button onClick={() => setOpen(false)} className="btn-secondary text-sm">Cancelar</button>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       )}
-    </div>
+    </>
   )
 }
 
