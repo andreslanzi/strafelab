@@ -46,6 +46,7 @@ export function TournamentDetailPage() {
   const [statsTab, setStatsTab]     = useState<'players' | 'teams'>('players')
   const [rulesOpen, setRulesOpen]   = useState(false)
   const [descExpanded, setDescExpanded] = useState(false)
+  const [checkInListModal, setCheckInListModal] = useState<'confirmed' | 'pending' | null>(null)
 
   // Live clock so check-in window opens/closes automatically without requiring a page reload
   const [now, setNow] = useState(() => new Date())
@@ -428,8 +429,12 @@ export function TournamentDetailPage() {
           {canManage && checkInStatus && (
             <div className="border-t border-slate-700/50 pt-3 space-y-2">
               <div className="flex items-center gap-3 text-xs flex-wrap">
-                <span className="text-green-400 font-semibold">{checkInStatus.checkedInCount} confirmados</span>
-                <span className="text-red-400 font-semibold">{checkInStatus.pendingCount} sin check-in</span>
+                <button onClick={() => setCheckInListModal('confirmed')} className="text-green-400 font-semibold hover:text-green-300 hover:underline transition-colors">
+                  {checkInStatus.checkedInCount} confirmados
+                </button>
+                <button onClick={() => setCheckInListModal('pending')} className="text-red-400 font-semibold hover:text-red-300 hover:underline transition-colors">
+                  {checkInStatus.pendingCount} sin check-in
+                </button>
                 <button onClick={() => refetchCheckIn()} className="text-slate-500 hover:text-slate-300 text-[10px] underline">Actualizar</button>
                 {checkInStatus.pendingCount > 0 && (
                   <button onClick={() => bulkCheckInMutation.mutate()} disabled={bulkCheckInMutation.isPending}
@@ -440,21 +445,6 @@ export function TournamentDetailPage() {
                 )}
                 {bulkCheckInMutation.isSuccess && <span className="text-[10px] text-green-400">✓ {(bulkCheckInMutation.data as any)?.data?.updated ?? ''} check-ins forzados</span>}
               </div>
-              {checkInStatus.pending.length > 0 && (
-                <div className="space-y-1">
-                  <p className="text-[10px] text-slate-500 uppercase tracking-wider">Sin check-in:</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {checkInStatus.pending.map((r: any) => (
-                      <UserPopover key={r.id} steamId={r.user.steamId} steamUsername={r.user.steamUsername} steamAvatar={r.user.steamAvatar}>
-                        <div className="flex items-center gap-1 text-xs bg-red-900/20 border border-red-800/30 rounded px-2 py-0.5 hover:border-red-700/50 transition-colors">
-                          {r.user.steamAvatar && <img src={r.user.steamAvatar} className="w-4 h-4 rounded-full" alt="" />}
-                          <span className="text-red-300">{r.user.steamUsername}</span>
-                        </div>
-                      </UserPopover>
-                    ))}
-                  </div>
-                </div>
-              )}
             </div>
           )}
         </div>
@@ -938,6 +928,60 @@ export function TournamentDetailPage() {
       {/* Admin/organizer panel */}
       {canManage && (
         <AdminPanel tournamentId={id!} tournament={tournament} isGlobalAdmin={!!user?.isAdmin} />
+      )}
+
+      {/* Check-in list modal */}
+      {checkInListModal && checkInStatus && createPortal(
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4" onClick={() => setCheckInListModal(null)}>
+          <div className="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-sm max-h-[70vh] flex flex-col" onClick={e => e.stopPropagation()}>
+            {/* Header */}
+            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-800 shrink-0">
+              <div className="flex items-center gap-2">
+                <span className={`w-2 h-2 rounded-full ${checkInListModal === 'confirmed' ? 'bg-green-400' : 'bg-red-400'}`} />
+                <h2 className="text-sm font-bold text-slate-100">
+                  {checkInListModal === 'confirmed'
+                    ? `Confirmados (${checkInStatus.checkedInCount})`
+                    : `Sin check-in (${checkInStatus.pendingCount})`}
+                </h2>
+              </div>
+              <button onClick={() => setCheckInListModal(null)} className="w-7 h-7 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition-colors text-lg">×</button>
+            </div>
+            {/* List */}
+            <div className="overflow-y-auto p-4 bracket-scroll">
+              {(() => {
+                const list = checkInListModal === 'confirmed' ? checkInStatus.checkedIn : checkInStatus.pending
+                if (!list || list.length === 0) {
+                  return <p className="text-sm text-slate-500 text-center py-6">No hay jugadores en esta categoría.</p>
+                }
+                return (
+                  <div className="space-y-1.5">
+                    {list.map((r: any) => (
+                      <UserPopover key={r.id} steamId={r.user.steamId} steamUsername={r.user.steamUsername} steamAvatar={r.user.steamAvatar}>
+                        <div className={`flex items-center gap-3 px-3 py-2 rounded-lg cursor-pointer transition-colors ${
+                          checkInListModal === 'confirmed'
+                            ? 'bg-green-500/5 border border-green-500/15 hover:bg-green-500/10'
+                            : 'bg-red-500/5 border border-red-500/15 hover:bg-red-500/10'
+                        }`}>
+                          {r.user.steamAvatar
+                            ? <img src={r.user.steamAvatar} className="w-8 h-8 rounded-full shrink-0" alt="" />
+                            : <div className="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center text-xs font-bold text-slate-400 shrink-0">{(r.user.steamUsername ?? '?').slice(0,1)}</div>
+                          }
+                          <span className={`text-sm font-medium ${checkInListModal === 'confirmed' ? 'text-green-200' : 'text-red-200'}`}>
+                            {r.user.steamUsername}
+                          </span>
+                          <span className={`ml-auto text-[10px] font-bold uppercase ${checkInListModal === 'confirmed' ? 'text-green-500' : 'text-red-500'}`}>
+                            {checkInListModal === 'confirmed' ? '✓' : '—'}
+                          </span>
+                        </div>
+                      </UserPopover>
+                    ))}
+                  </div>
+                )
+              })()}
+            </div>
+          </div>
+        </div>,
+        document.body
       )}
 
       {/* Registrants modal */}
