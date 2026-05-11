@@ -715,7 +715,7 @@ tournamentsRouter.patch('/:id/registrations/:registrationId/promote', requireAut
     await prisma.$transaction(async (tx) => {
       await tx.tournamentRegistration.update({
         where: { id: registration.id },
-        data: { status: 'CONFIRMED' },
+        data: { status: 'CONFIRMED', checkedIn: true, checkedInAt: new Date() },
       })
 
       if (isPaid) {
