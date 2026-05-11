@@ -173,12 +173,19 @@ async function syncPlayer(steamId: string, userId: string, force = false): Promi
 
     const faceitId = playerData.player_id
     const faceitNickname = playerData.nickname
-    const faceitLevel = playerData.games?.cs2?.skill_level ?? null
-    const faceitElo = playerData.games?.cs2?.faceit_elo ?? null
+    const isCalibrating = playerData.games?.cs2?.is_calibrating === true
+    // If the player is in calibration keep the previously stored level so a seasonal
+    // reset doesn't lower their level and block them from tournaments they earned access to.
+    const faceitLevel = isCalibrating
+      ? (user.faceitLevel ?? playerData.games?.cs2?.skill_level ?? null)
+      : (playerData.games?.cs2?.skill_level ?? null)
+    const faceitElo = isCalibrating
+      ? (user.faceitElo ?? playerData.games?.cs2?.faceit_elo ?? null)
+      : (playerData.games?.cs2?.faceit_elo ?? null)
     const region = playerData.games?.cs2?.region ?? null
     // Personal data available from FACEIT profile
     const country = playerData.country ?? null
-    console.log(`[FACEIT Sync] player=${faceitId} nickname=${faceitNickname} elo=${faceitElo} region=${region}`)
+    console.log(`[FACEIT Sync] player=${faceitId} nickname=${faceitNickname} elo=${faceitElo} region=${region} calibrating=${isCalibrating}`)
 
     // Ranking requires a separate API call — not included in the /players response
     const faceitRanking = region ? await getPlayerRanking(faceitId, region) : null
