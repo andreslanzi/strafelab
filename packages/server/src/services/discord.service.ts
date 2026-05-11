@@ -366,6 +366,44 @@ async function fetchImageAsBase64(url: string): Promise<string | undefined> {
 
 // ── Global platform announcement ────────────────────────────────────────────
 
+/** Fires when the check-in window opens — sent to the platform's main channel. */
+export async function notifyCheckInOpen(t: {
+  id: string
+  name: string
+  checkInOpenAt: Date
+  scheduledStartAt: Date | null
+  confirmedCount: number
+  discordWebhookUrl: string | null
+}): Promise<void> {
+  const url = t.discordWebhookUrl ?? PLATFORM_WEBHOOK ?? null
+  if (!url) return
+
+  const startTs = t.scheduledStartAt
+    ? `<t:${Math.floor(t.scheduledStartAt.getTime() / 1000)}:t>` // short time, e.g. "21:30"
+    : null
+  const closeTs = t.scheduledStartAt
+    ? `<t:${Math.floor((t.scheduledStartAt.getTime() - 15 * 60 * 1000) / 1000)}:t>` // closes 15 min before start
+    : null
+
+  const lines = [
+    `✅ El **check-in** para **${t.name}** ya está abierto.`,
+    `👥 **${t.confirmedCount}** jugadores inscriptos.`,
+    ...(startTs && closeTs ? [`⏰ Cierra a las **${closeTs}** hs · Torneo a las **${startTs}** hs.`] : []),
+    `\n📋 Entrá y confirmá tu asistencia antes de que cierre.`,
+  ]
+
+  await send(url, {
+    embeds: [{
+      color:       0xF59E0B,
+      title:       `🟡  ${t.name} — ¡Check-in abierto!`,
+      description: lines.join('\n'),
+      url:         link(t.id),
+      footer:      footer(),
+      timestamp:   new Date().toISOString(),
+    }],
+  })
+}
+
 /** Announces a newly opened tournament to the platform's main Discord channel. */
 export async function announceNewTournament(t: TournamentForNotify): Promise<void> {
   if (!PLATFORM_WEBHOOK) return

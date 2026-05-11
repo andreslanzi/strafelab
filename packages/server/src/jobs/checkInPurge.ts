@@ -1,6 +1,7 @@
 import cron from 'node-cron'
 import { prisma } from '../lib/prisma'
 import { getSocketServer } from '../socket'
+import { notifyCheckInOpen } from '../services/discord.service'
 
 // Track tournaments already notified this process lifetime to avoid duplicate events
 const notifiedCheckInOpen = new Set<string>()
@@ -36,6 +37,18 @@ export async function runCheckInPurge(): Promise<void> {
     if (notifiedCheckInOpen.has(t.id)) continue
     notifiedCheckInOpen.add(t.id)
     console.log(`[CheckIn] Check-in opened for "${t.name}" — notifying ${t.registrations.length} players`)
+
+    // Discord platform webhook
+    void notifyCheckInOpen({
+      id:             t.id,
+      name:           t.name,
+      checkInOpenAt:  t.checkInOpenAt!,
+      scheduledStartAt: t.scheduledStartAt,
+      confirmedCount: t.registrations.length,
+      discordWebhookUrl: t.discordWebhookUrl,
+    })
+
+    // In-app socket notifications
     for (const reg of t.registrations) {
       io.to(`matchmaking:${reg.userId}`).emit('tournament:checkin_open', {
         tournamentId: t.id,
