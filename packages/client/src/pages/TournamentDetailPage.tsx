@@ -1192,7 +1192,7 @@ export function TournamentDetailPage() {
                     Toda la coordinación del torneo se hace por Discord. Es <strong className="text-slate-200">obligatorio estar presente</strong> en el servidor durante el evento.
                   </p>
                   <a
-                    href="https://discord.gg/jQeA9AuZ9"
+                    href="https://discord.gg/njeh9p6ne"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white transition-colors"

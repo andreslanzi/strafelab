@@ -807,7 +807,7 @@ export function Layout() {
           </span>
           <div className="flex items-center gap-4">
             <a
-              href="https://discord.gg/jQeA9AuZ9"
+              href="https://discord.gg/njeh9p6ne"
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center gap-1.5 text-xs text-gray-400 dark:text-slate-500 hover:text-[#5865F2] dark:hover:text-[#8b9cf4] transition-colors font-medium"
