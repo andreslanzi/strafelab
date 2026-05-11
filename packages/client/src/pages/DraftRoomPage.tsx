@@ -2917,6 +2917,38 @@ export function DraftRoomPage() {
     }
   }, [tournamentId, queryClient])
 
+  // When the page loads into an already-DRAFT tournament (e.g. after a page refresh),
+  // the wizard never ran so zoneConfigs is still the 1-zone default.
+  // Restore it from tournament.numZones so generate-bracket sends the right number of zones.
+  useEffect(() => {
+    if (
+      tournament?.status === 'DRAFT' &&
+      tournament?.type === 'GROUP_STAGE' &&
+      tournament?.numZones != null &&
+      tournament.numZones > 1 &&
+      zoneConfigs.length === 1   // still at default — wizard didn't run this session
+    ) {
+      const totalTeams = (tournament as any).draftTeams?.length
+        ?? liveDraftData?.teams?.length
+        ?? undefined
+      const numZones = tournament.numZones
+      if (totalTeams && totalTeams >= numZones * 2) {
+        const base = Math.floor(totalTeams / numZones)
+        const rem  = totalTeams % numZones
+        setZoneConfigs(
+          Array.from({ length: numZones }, (_, i) => {
+            const teams = base + (i < rem ? 1 : 0)
+            return { teams, advancing: Math.max(1, Math.floor(teams / 2)) }
+          })
+        )
+      } else {
+        // totalTeams not available yet — just set the right zone count with placeholder teams
+        setZoneConfigs(Array.from({ length: numZones }, () => ({ teams: 4, advancing: 2 })))
+      }
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tournament?.status, tournament?.type, tournament?.numZones, liveDraftData?.teams?.length])
+
   if (isLoading) return <div className="animate-pulse card h-64" />
 
   const isOngoing = tournament?.status === 'ONGOING' || tournament?.status === 'COMPLETED'

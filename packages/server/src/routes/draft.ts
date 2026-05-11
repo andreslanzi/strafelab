@@ -355,20 +355,37 @@ draftRouter.post('/:id/draft/generate-bracket', requireAuth, async (req: AuthReq
   let zoneConfigs: ZoneConfig[] | undefined
 
   if (tournament.type === 'GROUP_STAGE') {
-    const { zones } = req.body as { zones: ZoneConfig[] }
-    if (!Array.isArray(zones) || zones.length < 1) {
+    const { zones } = req.body as { zones?: ZoneConfig[] }
+
+    if (Array.isArray(zones) && zones.length >= 1) {
+      // Client sent explicit zones — validate and use them
+      for (const z of zones) {
+        if (!z.teams || z.teams < 2) return res.status(400).json({ error: 'Cada zona necesita al menos 2 equipos' })
+        if (!z.advancing || z.advancing < 1) return res.status(400).json({ error: 'Cada zona necesita al menos 1 clasificado' })
+        if (z.advancing >= z.teams) return res.status(400).json({ error: 'Los equipos que clasifican deben ser menos que los equipos de la zona' })
+      }
+      zoneConfigs = zones
+    } else if (tournament.numZones && tournament.numZones >= 1) {
+      // Client didn't send zones (e.g. page was refreshed after setup).
+      // Auto-derive equal zones from the persisted numZones + actual team count.
+      const teamCount = await prisma.draftTeam.count({ where: { tournamentId: tournament.id } })
+      if (teamCount < 2) return res.status(400).json({ error: 'No hay equipos suficientes para generar el bracket' })
+      const numZones = tournament.numZones
+      const base = Math.floor(teamCount / numZones)
+      const remainder = teamCount % numZones
+      zoneConfigs = Array.from({ length: numZones }, (_, i) => {
+        const teams = base + (i < remainder ? 1 : 0)   // distribute remainder to first zones
+        const advancing = Math.max(1, Math.floor(teams / 2))
+        return { teams, advancing }
+      })
+    } else {
       return res.status(400).json({ error: 'zones[] requerido para torneos de fase de grupos' })
     }
-    for (const z of zones) {
-      if (!z.teams || z.teams < 2) return res.status(400).json({ error: 'Cada zona necesita al menos 2 equipos' })
-      if (!z.advancing || z.advancing < 1) return res.status(400).json({ error: 'Cada zona necesita al menos 1 clasificado' })
-      if (z.advancing >= z.teams) return res.status(400).json({ error: 'Los equipos que clasifican deben ser menos que los equipos de la zona' })
-    }
-    zoneConfigs = zones
+
     // persist numZones for reference
     tournament = await prisma.tournament.update({
       where: { id: req.params.id },
-      data: { numZones: zones.length },
+      data: { numZones: zoneConfigs.length },
     })
   }
 
