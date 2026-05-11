@@ -454,6 +454,80 @@ export function TournamentDetailPage() {
         </div>
       )}
 
+      {/* ── Check-in card — above tabs, full prominence when open ─────── */}
+      {!isCompleted && tournament.checkInOpenAt && tournament.scheduledStartAt && (isConfirmed || canManage) && (
+        <div className={`rounded-xl border overflow-hidden transition-colors ${
+          isCheckInWindowOpen
+            ? 'border-green-600/35 bg-green-950/20'
+            : alreadyCheckedIn
+              ? 'border-green-800/25 bg-green-950/10'
+              : 'border-slate-800/40 bg-slate-900/15'
+        }`}>
+          {/* Header row */}
+          <div className={`flex items-center justify-between px-4 py-2 border-b ${
+            isCheckInWindowOpen ? 'border-green-700/25' : alreadyCheckedIn ? 'border-green-800/20' : 'border-slate-800/30'
+          }`}>
+            <span className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-500">Check-in</span>
+            {isCheckInWindowOpen
+              ? <span className="inline-flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-green-500/12 text-green-400 border border-green-500/25 animate-pulse">
+                  <span className="w-1 h-1 rounded-full bg-green-400" />Abierto
+                </span>
+              : isCheckInUpcoming
+                ? <span className="text-[9px] font-semibold text-slate-600">Próximamente</span>
+                : <span className="text-[9px] font-semibold text-slate-700">Cerrado</span>
+            }
+          </div>
+
+          {/* Body */}
+          <div className="px-4 py-3 flex items-center gap-4 flex-wrap">
+            {isConfirmed && (
+              alreadyCheckedIn ? (
+                <div className="flex items-center gap-2 text-green-400/90 text-sm font-semibold">
+                  <span className="w-2 h-2 rounded-full bg-green-400 shrink-0" />
+                  Asistencia confirmada
+                </div>
+              ) : isCheckInWindowOpen ? (
+                <div className="flex items-center gap-4 flex-wrap flex-1">
+                  <button
+                    onClick={() => checkInMutation.mutate()}
+                    disabled={checkInMutation.isPending}
+                    className="font-bold text-base px-10 py-3.5 rounded-2xl bg-green-600 border border-green-500/60 text-white tracking-wide hover:bg-green-500 hover:shadow-[0_0_40px_rgba(34,197,94,0.35)] active:scale-[0.97] transition-all duration-150 disabled:opacity-50">
+                    {checkInMutation.isPending ? 'Confirmando...' : 'Confirmar asistencia ✓'}
+                  </button>
+                  <p className="text-xs text-slate-500 leading-snug">
+                    Confirmá antes de las <strong className="text-slate-300">{new Date(tournament.scheduledStartAt).toLocaleTimeString('es-AR', { timeStyle: 'short' })}</strong> o serás removido.
+                  </p>
+                </div>
+              ) : isCheckInUpcoming ? (
+                <p className="text-sm text-slate-500">
+                  Abre en {(() => {
+                    const totalMin = Math.ceil((checkInOpenAt!.getTime() - now.getTime()) / 60000)
+                    if (totalMin <= 120) return `${totalMin} min.`
+                    const d = Math.floor(totalMin / 1440), h = Math.floor((totalMin % 1440) / 60), m = totalMin % 60
+                    return [d > 0 && `${d}d`, `${String(h).padStart(2,'0')}h`, `${String(m).padStart(2,'0')}m`].filter(Boolean).join(' ')
+                  })()}
+                </p>
+              ) : null
+            )}
+
+            {/* Admin controls */}
+            {canManage && checkInStatus && (
+              <div className={`flex items-center gap-3 flex-wrap ml-auto ${isConfirmed && !alreadyCheckedIn && isCheckInWindowOpen ? 'pl-4 border-l border-slate-800/40' : ''}`}>
+                <button onClick={() => setCheckInListModal('confirmed')} className="text-[11px] text-green-400/70 font-semibold hover:text-green-300 transition-colors">{checkInStatus.checkedInCount} ✓</button>
+                <button onClick={() => setCheckInListModal('pending')} className="text-[11px] text-red-400/60 font-semibold hover:text-red-300 transition-colors">{checkInStatus.pendingCount} pendientes</button>
+                <button onClick={() => refetchCheckIn()} className="text-[10px] text-slate-700 hover:text-slate-500">↺</button>
+                {checkInStatus.pendingCount > 0 && (
+                  <button onClick={() => bulkCheckInMutation.mutate()} disabled={bulkCheckInMutation.isPending}
+                    className="text-[10px] px-2 py-0.5 rounded bg-green-900/20 border border-green-700/28 text-green-400/60 hover:bg-green-900/35 transition-colors disabled:opacity-50 font-semibold">
+                    🧪 {bulkCheckInMutation.isPending ? '...' : `Forzar (${checkInStatus.pendingCount})`}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* ── TABS (non-completed) ─────────────────────────────────────── */}
       {!isCompleted && (() => {
         const hasMatchFormat = !!(tournament.formatGroupStage || tournament.formatElimination || tournament.formatSemiFinal || tournament.formatFinal)
@@ -517,68 +591,7 @@ export function TournamentDetailPage() {
                     })}
                   </div>
 
-                  {/* Check-in action — only for confirmed players or admins, below the spec list */}
-                  {tournament.checkInOpenAt && tournament.scheduledStartAt && (isConfirmed || canManage) && (
-                    <div className={`rounded-xl border overflow-hidden ${
-                      isCheckInWindowOpen ? 'border-yellow-600/25 bg-yellow-950/15' : 'border-slate-800/40 bg-slate-900/15'
-                    }`}>
-                      <div className={`flex items-center justify-between px-4 py-2 border-b ${
-                        isCheckInWindowOpen ? 'border-yellow-700/20' : 'border-slate-800/30'
-                      }`}>
-                        <span className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-600">Check-in</span>
-                        {isCheckInWindowOpen
-                          ? <span className="inline-flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-yellow-500/10 text-yellow-400 border border-yellow-600/18 animate-pulse">
-                              <span className="w-1 h-1 rounded-full bg-yellow-400" />Abierto
-                            </span>
-                          : isCheckInUpcoming
-                            ? <span className="text-[9px] font-semibold text-slate-600">Próximamente</span>
-                            : <span className="text-[9px] font-semibold text-slate-700">Cerrado</span>
-                        }
-                      </div>
-                      <div className="px-4 py-3 space-y-2.5">
-                        {isConfirmed && (
-                          alreadyCheckedIn ? (
-                            <div className="flex items-center gap-2 text-green-400/85 text-xs font-semibold">
-                              <span className="w-1.5 h-1.5 rounded-full bg-green-400 shrink-0" />
-                              Check-in confirmado
-                            </div>
-                          ) : isCheckInWindowOpen ? (
-                            <>
-                              <button onClick={() => checkInMutation.mutate()} disabled={checkInMutation.isPending}
-                                className="w-full py-2 rounded-lg text-xs font-bold uppercase tracking-wider bg-green-600/85 hover:bg-green-500 text-white transition-colors disabled:opacity-50">
-                                {checkInMutation.isPending ? 'Confirmando...' : 'Confirmar asistencia ✓'}
-                              </button>
-                              <p className="text-[11px] text-yellow-500/55 leading-snug">
-                                Confirmá antes de las <strong className="text-yellow-400/75">{new Date(tournament.scheduledStartAt).toLocaleTimeString('es-AR', { timeStyle: 'short' })}</strong> o serás removido.
-                              </p>
-                            </>
-                          ) : isCheckInUpcoming ? (
-                            <p className="text-[11px] text-slate-600">
-                              Abre en {(() => {
-                                const totalMin = Math.ceil((checkInOpenAt!.getTime() - now.getTime()) / 60000)
-                                if (totalMin <= 120) return `${totalMin} min.`
-                                const d = Math.floor(totalMin / 1440), h = Math.floor((totalMin % 1440) / 60), m = totalMin % 60
-                                return [d > 0 && `${d}d`, `${String(h).padStart(2,'0')}h`, `${String(m).padStart(2,'0')}m`].filter(Boolean).join(' ')
-                              })()}
-                            </p>
-                          ) : null
-                        )}
-                        {canManage && checkInStatus && (
-                          <div className={`flex items-center gap-3 flex-wrap ${isConfirmed ? 'pt-2.5 border-t border-slate-800/30' : ''}`}>
-                            <button onClick={() => setCheckInListModal('confirmed')} className="text-[11px] text-green-400/70 font-semibold hover:text-green-300 transition-colors">{checkInStatus.checkedInCount} ✓</button>
-                            <button onClick={() => setCheckInListModal('pending')} className="text-[11px] text-red-400/60 font-semibold hover:text-red-300 transition-colors">{checkInStatus.pendingCount} pendientes</button>
-                            <button onClick={() => refetchCheckIn()} className="text-[10px] text-slate-700 hover:text-slate-500 ml-auto">↺</button>
-                            {checkInStatus.pendingCount > 0 && (
-                              <button onClick={() => bulkCheckInMutation.mutate()} disabled={bulkCheckInMutation.isPending}
-                                className="text-[10px] px-2 py-0.5 rounded bg-yellow-900/20 border border-yellow-700/28 text-yellow-400/60 hover:bg-yellow-900/35 transition-colors disabled:opacity-50 font-semibold">
-                                🧪 {bulkCheckInMutation.isPending ? '...' : `Forzar (${checkInStatus.pendingCount})`}
-                              </button>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  )}
+                  {/* (check-in card moved above tabs) */}
 
                 </div>
               )
