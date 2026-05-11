@@ -42,6 +42,7 @@ export function TournamentDetailPage() {
   const [alertModal, setAlertModal] = useState<{ open: boolean; message: string }>({ open: false, message: '' })
   const [showRegistrantsModal, setShowRegistrantsModal] = useState(false)
   const [showPremadeRegModal, setShowPremadeRegModal] = useState(false)
+  const [showRegInfoModal, setShowRegInfoModal] = useState(false)
   const [statsOpen, setStatsOpen]   = useState(false)
   const [statsTab, setStatsTab]     = useState<'players' | 'teams'>('players')
   const [checkInListModal, setCheckInListModal] = useState<'confirmed' | 'pending' | null>(null)
@@ -409,7 +410,7 @@ export function TournamentDetailPage() {
                   </button>
                 ) : (
                   <button
-                    onClick={() => registerMutation.mutate()}
+                    onClick={() => !(isFull && isPaid) && setShowRegInfoModal(true)}
                     disabled={registerMutation.isPending || (isFull && isPaid)}
                     className={`font-bold text-base px-10 py-3.5 rounded-2xl border tracking-wide transition-all duration-150 active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed
                       ${isFull && isPaid
@@ -1089,6 +1090,91 @@ export function TournamentDetailPage() {
                 )}
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Registration info modal ──────────────────────────────────────────── */}
+      {showRegInfoModal && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4" onClick={() => setShowRegInfoModal(false)}>
+          <div className="bg-slate-900 border border-slate-700/60 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden" onClick={e => e.stopPropagation()}>
+
+            {/* Header */}
+            <div className="px-6 pt-6 pb-4 border-b border-slate-800/60">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-[10px] font-black uppercase tracking-[0.2em] text-brand-400 mb-1">Antes de inscribirte</p>
+                  <h3 className="text-lg font-bold text-slate-100 leading-snug">{tournament.name}</h3>
+                </div>
+                <button onClick={() => setShowRegInfoModal(false)} className="text-slate-600 hover:text-slate-300 text-xl leading-none mt-0.5 shrink-0">✕</button>
+              </div>
+            </div>
+
+            {/* Body */}
+            <div className="px-6 py-5 space-y-4">
+
+              {/* Check-in warning */}
+              <div className="flex gap-3 p-3.5 rounded-xl border border-yellow-600/30 bg-yellow-950/25">
+                <span className="text-xl shrink-0 mt-0.5">⏰</span>
+                <div className="space-y-1">
+                  <p className="text-sm font-bold text-yellow-300">Check-in obligatorio</p>
+                  <p className="text-xs text-slate-400 leading-relaxed">
+                    El check-in abre <strong className="text-slate-200">1 hora antes del inicio</strong>. Si no lo hacés a tiempo, quedás removido del torneo y <strong className="text-slate-200">no podrás jugar</strong>.
+                  </p>
+                </div>
+              </div>
+
+              {/* Early check-in tip */}
+              <div className="flex gap-3 p-3.5 rounded-xl border border-brand-600/30 bg-brand-950/20">
+                <span className="text-xl shrink-0 mt-0.5">⚡</span>
+                <div className="space-y-1">
+                  <p className="text-sm font-bold text-brand-300">Hacelo lo antes posible</p>
+                  <p className="text-xs text-slate-400 leading-relaxed">
+                    Los primeros en hacer check-in aseguran su lugar. Si el torneo está lleno,{' '}
+                    <strong className="text-slate-200">el orden de check-in define quién entra</strong>.
+                  </p>
+                </div>
+              </div>
+
+              {/* Discord */}
+              <div className="flex gap-3 p-3.5 rounded-xl border border-indigo-600/30 bg-indigo-950/20">
+                <span className="text-xl shrink-0 mt-0.5">💬</span>
+                <div className="space-y-2">
+                  <p className="text-sm font-bold text-indigo-300">Discord oficial obligatorio</p>
+                  <p className="text-xs text-slate-400 leading-relaxed">
+                    Toda la coordinación del torneo se hace por Discord. Es <strong className="text-slate-200">obligatorio estar presente</strong> en el servidor durante el evento.
+                  </p>
+                  <a
+                    href="https://discord.gg/jQeA9AuZ9"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white transition-colors"
+                    onClick={e => e.stopPropagation()}
+                  >
+                    <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03z"/></svg>
+                    Unirte al Discord →
+                  </a>
+                </div>
+              </div>
+            </div>
+
+            {/* Footer */}
+            <div className="px-6 pb-6 flex gap-3">
+              <button
+                onClick={() => { setShowRegInfoModal(false); registerMutation.mutate() }}
+                disabled={registerMutation.isPending}
+                className="flex-1 font-bold text-sm py-3 rounded-xl bg-brand-500 border border-brand-400/60 text-white hover:bg-brand-400 hover:shadow-[0_0_32px_rgba(6,182,212,0.35)] active:scale-[0.98] transition-all duration-150 disabled:opacity-50"
+              >
+                {registerMutation.isPending ? 'Inscribiendo...' : isFull ? 'Entendido, a la lista de espera →' : 'Entendido, inscribirme →'}
+              </button>
+              <button
+                onClick={() => setShowRegInfoModal(false)}
+                className="px-4 py-3 rounded-xl border border-slate-700/50 text-slate-400 hover:text-slate-200 hover:border-slate-600/60 transition-colors text-sm font-semibold"
+              >
+                Cancelar
+              </button>
+            </div>
+
           </div>
         </div>
       )}
