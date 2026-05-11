@@ -1,4 +1,5 @@
 import { Router, Request, Response } from 'express'
+import { TournamentFormat } from '@prisma/client'
 import { prisma } from '../lib/prisma'
 
 export const leaderboardRouter = Router()
@@ -6,8 +7,10 @@ export const leaderboardRouter = Router()
 // GET /api/leaderboard?format=DRAFT|PREMADE|SOLO — stats for official completed tournaments
 leaderboardRouter.get('/', async (req: Request, res: Response) => {
   const rawFormat = (req.query.format as string | undefined)?.toUpperCase()
-  const allowedFormats = ['DRAFT', 'PREMADE', 'SOLO']
-  const format = rawFormat && allowedFormats.includes(rawFormat) ? rawFormat : undefined
+  const allowedFormats: TournamentFormat[] = ['DRAFT', 'PREMADE', 'SOLO']
+  const format = rawFormat && allowedFormats.includes(rawFormat as TournamentFormat)
+    ? rawFormat as TournamentFormat
+    : undefined
 
   try {
     // 1. All PlayerMatchStat from official completed tournaments, for registered users
