@@ -71,12 +71,15 @@ export async function getDraftState(tournamentId: string): Promise<DraftState | 
     orderBy: { teamNumber: 'asc' },
   })
 
-  // Pool = confirmed registrations that are not captains
+  // Pool = confirmed registrations that are not captains.
+  // If the tournament uses check-in, only include players who actually checked in.
+  const checkInRequired = !!tournament.checkInOpenAt
   const captainIds = teams.map(t => t.captainId)
   const registrations = await prisma.tournamentRegistration.findMany({
     where: {
       tournamentId,
       status: 'CONFIRMED',
+      ...(checkInRequired ? { checkedIn: true } : {}),
       userId: { notIn: captainIds },
     },
     include: { user: { select: PLAYER_SELECT } },

@@ -56,17 +56,23 @@ draftRouter.post('/:id/draft/start', requireAuth, async (req: AuthRequest, res: 
     return res.status(400).json({ error: `Must provide exactly ${numTeams} captainIds` })
   }
 
-  // Validate all captains are confirmed registrants
+  // Validate all captains are confirmed registrants (and checked-in if the tournament requires it)
+  const checkInRequired = !!tournament.checkInOpenAt
   const validRegistrations = await prisma.tournamentRegistration.findMany({
     where: {
       tournamentId: req.params.id,
       userId: { in: captainIds },
       status: 'CONFIRMED',
+      ...(checkInRequired ? { checkedIn: true } : {}),
     },
   })
 
   if (validRegistrations.length !== numTeams) {
-    return res.status(400).json({ error: 'All captains must be confirmed registrants' })
+    return res.status(400).json({
+      error: checkInRequired
+        ? 'All captains must be confirmed registrants who completed check-in'
+        : 'All captains must be confirmed registrants',
+    })
   }
 
   // Fetch captain usernames to set team names
@@ -159,10 +165,15 @@ draftRouter.post('/:id/draft/setup-and-generate', requireAuth, async (req: AuthR
   let isPremade = tournament.format === 'PREMADE'
 
   // Premade registrations always include faceitTeamId; draft signups do not.
-  // If format was mis-stored but all confirmed players have FACEIT teams, treat as premade.
+  // If format was mis-stored but all confirmed (+ checked-in if required) players have FACEIT teams, treat as premade.
+  const _checkInRequiredForDetect = !!tournament.checkInOpenAt
   if (!isPremade && (!teams || teams.length === 0)) {
     const confirmed = await prisma.tournamentRegistration.findMany({
-      where: { tournamentId: tournament.id, status: 'CONFIRMED' },
+      where: {
+        tournamentId: tournament.id,
+        status: 'CONFIRMED',
+        ...(_checkInRequiredForDetect ? { checkedIn: true } : {}),
+      },
       select: { faceitTeamId: true },
     })
     if (
@@ -201,15 +212,24 @@ draftRouter.post('/:id/draft/setup-and-generate', requireAuth, async (req: AuthR
 
   try {
     if (isPremade) {
-      // ── PREMADE: auto-build teams from confirmed registrations ─────────────
+      // ── PREMADE: auto-build teams from confirmed (+ checked-in if required) registrations ─
+      const checkInRequired = !!tournament.checkInOpenAt
       const regs = await prisma.tournamentRegistration.findMany({
-        where: { tournamentId: req.params.id, status: 'CONFIRMED' },
+        where: {
+          tournamentId: req.params.id,
+          status: 'CONFIRMED',
+          ...(checkInRequired ? { checkedIn: true } : {}),
+        },
         include: { user: { select: { id: true, steamUsername: true } } },
         orderBy: { registeredAt: 'asc' },
       })
 
       if (regs.length < 2) {
-        return res.status(400).json({ error: 'Se necesitan al menos 2 equipos inscritos' })
+        return res.status(400).json({
+          error: checkInRequired
+            ? 'Se necesitan al menos 2 equipos que hayan completado el check-in'
+            : 'Se necesitan al menos 2 equipos inscritos',
+        })
       }
 
       if (tournament.type === 'GROUP_STAGE' && zoneConfigs) {
@@ -236,13 +256,23 @@ draftRouter.post('/:id/draft/setup-and-generate', requireAuth, async (req: AuthR
       )
     } else {
       // ── DRAFT: validate players + create teams from client-provided arrays ─
+      const checkInRequired = !!tournament.checkInOpenAt
       const allPlayerIds = (teams as string[][]).flat()
       const validRegs = await prisma.tournamentRegistration.findMany({
-        where: { tournamentId: req.params.id, userId: { in: allPlayerIds }, status: 'CONFIRMED' },
+        where: {
+          tournamentId: req.params.id,
+          userId: { in: allPlayerIds },
+          status: 'CONFIRMED',
+          ...(checkInRequired ? { checkedIn: true } : {}),
+        },
         select: { userId: true },
       })
       if (validRegs.length !== allPlayerIds.length) {
-        return res.status(400).json({ error: 'All players must be confirmed registrants' })
+        return res.status(400).json({
+          error: checkInRequired
+            ? 'All players must be confirmed registrants who completed check-in'
+            : 'All players must be confirmed registrants',
+        })
       }
 
       if (tournament.type === 'GROUP_STAGE' && zoneConfigs) {

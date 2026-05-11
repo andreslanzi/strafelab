@@ -5,10 +5,11 @@ import type { DraftState, TournamentRegistration } from '@drxft/shared'
 
 interface Props {
   tournamentId: string
+  hasCheckIn?: boolean
   onStarted: (state: DraftState) => void
 }
 
-export function DraftStartModal({ tournamentId, onStarted }: Props) {
+export function DraftStartModal({ tournamentId, hasCheckIn = false, onStarted }: Props) {
   const [numTeams, setNumTeams] = useState(4)
   const [captainIds, setCaptainIds] = useState<string[]>([])
 
@@ -17,7 +18,10 @@ export function DraftStartModal({ tournamentId, onStarted }: Props) {
     queryFn: () => api.get(`/tournaments/${tournamentId}/registrations`).then(r => r.data),
   })
 
-  const confirmed = registrations.filter(r => r.status === 'CONFIRMED')
+  // If the tournament uses check-in, only eligible players are those who actually checked in.
+  const confirmed = registrations.filter(r =>
+    r.status === 'CONFIRMED' && (!hasCheckIn || r.checkedIn)
+  )
 
   const startMutation = useMutation({
     mutationFn: () => api.post(`/tournaments/${tournamentId}/draft/start`, { numTeams, captainIds }),

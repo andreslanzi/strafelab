@@ -2564,8 +2564,10 @@ export function DraftRoomPage() {
   }
 
   // ── Player pool from confirmed registrations ──────────────────────────────
+  // If the tournament uses check-in, only include players who actually checked in.
+  const checkInRequired = !!tournament?.checkInOpenAt
   const allPlayers: PoolPlayer[] = (tournament?.registrations ?? [])
-    .filter((r: any) => r.status === 'CONFIRMED')
+    .filter((r: any) => r.status === 'CONFIRMED' && (!checkInRequired || r.checkedIn))
     .map((r: any) => r.user as PoolPlayer)
 
   const assignedIds = new Set(teamPlayers.flat().map(p => p.id))
