@@ -663,7 +663,7 @@ export function TournamentDetailPage() {
                       })
                       .map(reg => isPremade
                         ? <PremadeTeamCard key={reg.id} reg={reg} tournamentId={id!} isAdmin={canManage} />
-                        : <DraftPlayerCard key={reg.id} reg={reg} tournamentId={id!} isAdmin={canManage} />
+                        : <DraftPlayerCard key={reg.id} reg={reg} tournamentId={id!} isAdmin={canManage} checkInStarted={!!(checkInOpenAt && now >= checkInOpenAt)} />
                       )}
                   </div>
                 ) : (
@@ -1591,7 +1591,7 @@ function PremadeTeamCard({ reg, tournamentId, isAdmin }: { reg: RegistrationWith
   )
 }
 
-function DraftPlayerCard({ reg, tournamentId, isAdmin }: { reg: RegistrationWithUser; tournamentId: string; isAdmin: boolean }) {
+function DraftPlayerCard({ reg, tournamentId, isAdmin, checkInStarted = false }: { reg: RegistrationWithUser; tournamentId: string; isAdmin: boolean; checkInStarted?: boolean }) {
   const regTime   = reg.registeredAt ? new Date(reg.registeredAt).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : null
   const checkTime = reg.checkedInAt  ? new Date(reg.checkedInAt).toLocaleString('es-AR',  { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : null
   const profileUrl = `/profile/${reg.user.steamId}`
@@ -1623,7 +1623,7 @@ function DraftPlayerCard({ reg, tournamentId, isAdmin }: { reg: RegistrationWith
           {regTime && <span className="text-[9px] text-slate-600">📝 {regTime}</span>}
           {checkTime
             ? <span className="text-[9px] text-green-600">✓ {checkTime}</span>
-            : reg.checkedIn === false && <span className="text-[9px] text-red-700">Sin check-in</span>
+            : (checkInStarted && reg.checkedIn === false) && <span className="text-[9px] text-red-700">Sin check-in</span>
           }
           {isWaitlisted && <span className="text-[9px] text-yellow-500 font-semibold">Espera</span>}
         </div>
