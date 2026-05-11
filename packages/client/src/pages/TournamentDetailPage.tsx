@@ -46,6 +46,7 @@ export function TournamentDetailPage() {
   const [statsOpen, setStatsOpen]   = useState(false)
   const [statsTab, setStatsTab]     = useState<'players' | 'teams'>('players')
   const [checkInListModal, setCheckInListModal] = useState<'confirmed' | 'pending' | null>(null)
+  const [trophyHovered, setTrophyHovered] = useState(false)
   const [activeTab, setActiveTab] = useState<'info' | 'participants' | 'rewards' | 'rules' | 'format'>('info')
 
   // Live clock so check-in window opens/closes automatically without requiring a page reload
@@ -233,8 +234,13 @@ export function TournamentDetailPage() {
         {tournament.trophyImageUrl && (
           <a href={tournament.trophyImageUrl} target="_blank" rel="noopener noreferrer"
             className="absolute top-1/2 right-8 -translate-y-1/2 z-[5] pointer-events-auto">
-            <img src={tournament.trophyImageUrl} alt=""
-              className="w-56 h-56 object-contain transition-all duration-300 hover:scale-105 hover:drop-shadow-[0_0_60px_rgba(234,179,8,0.9)]" />
+            <img
+              src={tournament.trophyImageUrl} alt=""
+              onMouseEnter={() => setTrophyHovered(true)}
+              onMouseLeave={() => setTrophyHovered(false)}
+              style={{ filter: trophyHovered ? 'drop-shadow(0 0 60px rgba(234,179,8,0.9))' : 'none' }}
+              className={`w-56 h-56 object-contain transition-all duration-300 ${trophyHovered ? 'scale-105' : ''}`}
+            />
           </a>
         )}
 
@@ -693,11 +699,6 @@ export function TournamentDetailPage() {
                           </p>
                         )}
                       </div>
-                      {tournament.trophyImageUrl && (
-                        <a href={tournament.trophyImageUrl} target="_blank" rel="noopener noreferrer" className="shrink-0 group">
-                          <img src={tournament.trophyImageUrl} className="w-16 h-16 object-contain drop-shadow-[0_0_18px_rgba(234,179,8,0.4)] opacity-90 transition-all duration-200 group-hover:scale-110 group-hover:opacity-100 group-hover:drop-shadow-[0_0_26px_rgba(234,179,8,0.7)]" alt="" />
-                        </a>
-                      )}
                     </div>
                   </div>
                 )}
@@ -749,6 +750,34 @@ export function TournamentDetailPage() {
                           </p>
                           <p className="text-[10px] text-slate-700 mt-0.5">coins · {tournament.runnerUpPct}%</p>
                         </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Trophy showcase card */}
+                {tournament.trophyImageUrl && (
+                  <div className="relative overflow-hidden rounded-2xl border border-yellow-600/25 bg-gradient-to-br from-yellow-950/40 via-slate-900/60 to-slate-900/80">
+                    <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(234,179,8,0.07),transparent_70%)] pointer-events-none" />
+                    <div className="relative flex items-center gap-6 px-6 py-5">
+                      {/* Trophy image */}
+                      <div className="shrink-0 flex items-center justify-center">
+                        <img
+                          src={tournament.trophyImageUrl}
+                          alt="Trofeo del Campeón"
+                          style={{ filter: 'drop-shadow(0 0 28px rgba(234,179,8,0.65))' }}
+                          className="w-28 h-28 object-contain"
+                        />
+                      </div>
+                      {/* Text */}
+                      <div className="flex-1 min-w-0 space-y-1.5">
+                        <p className="text-[10px] font-black uppercase tracking-[0.22em] text-yellow-600/70">Trofeo del Campeón</p>
+                        <p className="text-lg font-black text-yellow-200 leading-snug">{tournament.name}</p>
+                        <p className="text-xs text-slate-400 leading-relaxed">
+                          El equipo campeón recibirá este trofeo en su{' '}
+                          <span className="text-yellow-300/80 font-semibold">Vitrina de Trofeos</span>{' '}
+                          — una insignia permanente visible en su perfil público.
+                        </p>
                       </div>
                     </div>
                   </div>
@@ -833,9 +862,6 @@ export function TournamentDetailPage() {
                     <div className="flex items-center gap-2 mb-4">
                       <span className="text-xl leading-none">🏆</span>
                       <span className="text-[11px] font-black uppercase tracking-[0.2em] text-yellow-500">Campeón</span>
-                      {tournament.trophyImageUrl && (
-                        <img src={tournament.trophyImageUrl} className="w-7 h-7 object-contain ml-auto drop-shadow-[0_0_8px_rgba(234,179,8,0.5)]" alt="" />
-                      )}
                     </div>
 
                     {isPremade && winnerReg ? (
