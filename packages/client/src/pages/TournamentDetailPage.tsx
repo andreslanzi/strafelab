@@ -704,10 +704,10 @@ export function TournamentDetailPage() {
                           : 0)
                     if (runnerUpCoins <= 0) return null
                     return (
-                      <div className="relative overflow-hidden rounded-xl border border-slate-500/20 bg-gradient-to-br from-slate-700/30 via-slate-800/20 to-transparent px-5 py-3">
+                      <div className="relative overflow-hidden rounded-xl border border-slate-500/20 bg-gradient-to-br from-slate-700/30 via-slate-800/20 to-transparent px-5 py-4">
                         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(148,163,184,0.07),transparent_60%)] pointer-events-none" />
-                        <div className="relative flex items-center justify-between gap-4 w-full">
-                          <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400/70">Premio 2° Lugar</p>
+                        <div className="relative">
+                          <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400/70 mb-1">Premio 2° Lugar</p>
                           <div className="flex items-baseline gap-1.5">
                             <span className="text-xl font-black text-slate-300 tabular-nums leading-none drop-shadow-[0_0_8px_rgba(148,163,184,0.25)]">
                               {runnerUpCoins.toLocaleString()}
