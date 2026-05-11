@@ -491,7 +491,7 @@ export function TournamentDetailPage() {
           }`}>
             <span className={`text-[9px] font-black uppercase tracking-[0.2em] ${
               isCheckInUpcoming || alreadyCheckedIn ? 'text-green-600' : 'text-slate-500'
-            }`}>Check-in</span>
+            }`}>Check-in Obligatorio</span>
             {isCheckInWindowOpen
               ? <span className="inline-flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-green-500/20 text-green-400 border border-green-500/40 animate-pulse">
                   <span className="w-1.5 h-1.5 rounded-full bg-green-400" />Abierto ahora
