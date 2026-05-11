@@ -208,6 +208,14 @@ export function TournamentDetailPage() {
         <div className="absolute inset-0 bg-gradient-to-r from-black/60 via-black/20 to-transparent" />
         <div className="absolute inset-0 shadow-[inset_0_0_100px_rgba(0,0,0,0.35)]" />
 
+        {/* VER IMAGEN — bottom-right corner of the banner */}
+        {tournament.bannerImageUrl && (
+          <a href={tournament.bannerImageUrl} target="_blank" rel="noopener noreferrer"
+            className="absolute bottom-3 right-3.5 z-20 text-[9px] font-black uppercase tracking-widest text-white/40 hover:text-white/80 transition-colors backdrop-blur-sm">
+            Ver imagen ↗
+          </a>
+        )}
+
         {/* Top-right admin actions */}
         <div className="absolute top-3.5 right-3.5 flex gap-2 z-20">
           {tournament.status === 'DRAFT' && !isSolo && (
@@ -659,13 +667,6 @@ export function TournamentDetailPage() {
                   {/* 1st place — big yellow hero */}
                   <div className="relative overflow-hidden rounded-xl border border-yellow-500/25 bg-gradient-to-br from-yellow-950/50 via-yellow-900/10 to-transparent px-5 py-4">
                     <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(234,179,8,0.08),transparent_60%)] pointer-events-none" />
-                    {/* VER IMAGEN — top-right corner (links to tournament banner) */}
-                    {tournament.bannerImageUrl && (
-                      <a href={tournament.bannerImageUrl} target="_blank" rel="noopener noreferrer"
-                        className="absolute top-2.5 right-3 z-10 text-[9px] font-black uppercase tracking-widest text-yellow-500/50 hover:text-yellow-400 transition-colors">
-                        Ver imagen ↗
-                      </a>
-                    )}
                     <div className="relative flex items-center justify-between gap-4">
                       <div>
                         <p className="text-[10px] font-black uppercase tracking-[0.2em] text-yellow-500/70 mb-1">
