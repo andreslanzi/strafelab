@@ -81,15 +81,25 @@ function getValue(p: PlayerEntry, key: SortKey, rank: number): number {
   return 0
 }
 
-// ─── Shared leaderboard content (used in TournamentsPage tab + standalone route) ──
+// ─── Format tab config ────────────────────────────────────────────────────────
 
-export function LeaderboardContent() {
+type FormatTab = 'DRAFT' | 'PREMADE' | 'SOLO'
+
+const FORMAT_TABS: { key: FormatTab; label: string; desc: string }[] = [
+  { key: 'DRAFT',   label: 'Draft',   desc: 'Torneos con draft de jugadores' },
+  { key: 'PREMADE', label: 'Premade', desc: 'Torneos con equipos armados' },
+  { key: 'SOLO',    label: '1v1',     desc: 'Torneos individuales 1v1' },
+]
+
+// ─── Single-format leaderboard table ─────────────────────────────────────────
+
+function FormatLeaderboard({ format }: { format: FormatTab }) {
   const [sortKey, setSortKey] = useState<SortKey>('totalKills')
   const [sortDesc, setSortDesc] = useState(true)
 
   const { data, isLoading } = useQuery<LeaderboardData>({
-    queryKey: ['leaderboard'],
-    queryFn: () => api.get('/leaderboard').then(r => r.data),
+    queryKey: ['leaderboard', format],
+    queryFn: () => api.get(`/leaderboard?format=${format}`).then(r => r.data),
     staleTime: 2 * 60_000,
   })
 
@@ -149,7 +159,7 @@ export function LeaderboardContent() {
           <KpiCard label="Jugadores" value={data.players.length} />
           <KpiCard label="Torneos oficiales" value={data.officialTournaments.length} />
           <KpiCard label="Kills totales" value={data.players.reduce((s, p) => s + p.totalKills, 0).toLocaleString()} />
-          <KpiCard label="Partidas totales" value={Math.max(...data.players.map(p => p.matchesPlayed), 0)} />
+          <KpiCard label="Partidas totales" value={data.players.length > 0 ? Math.max(...data.players.map(p => p.matchesPlayed), 0) : 0} />
         </div>
       )}
 
@@ -160,7 +170,7 @@ export function LeaderboardContent() {
         ) : !data || data.players.length === 0 ? (
           <div className="py-16 text-center space-y-2">
             <p className="text-slate-400 text-base">Todavía no hay datos disponibles.</p>
-            <p className="text-slate-600 text-sm">Los stats se llenarán automáticamente cuando finalice el primer torneo oficial.</p>
+            <p className="text-slate-600 text-sm">Los stats se llenarán automáticamente cuando finalice el primer torneo oficial de este formato.</p>
           </div>
         ) : (
           <>
@@ -227,6 +237,36 @@ export function LeaderboardContent() {
   )
 }
 
+// ─── Shared leaderboard content (used in TournamentsPage tab + standalone route) ──
+
+export function LeaderboardContent() {
+  const [activeTab, setActiveTab] = useState<FormatTab>('DRAFT')
+
+  return (
+    <div className="space-y-6">
+      {/* Format tabs */}
+      <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-800/60 border border-slate-700/50 w-fit">
+        {FORMAT_TABS.map(tab => (
+          <button
+            key={tab.key}
+            onClick={() => setActiveTab(tab.key)}
+            title={tab.desc}
+            className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all ${
+              activeTab === tab.key
+                ? 'bg-brand-500 text-white shadow-sm'
+                : 'text-slate-400 hover:text-slate-200 hover:bg-slate-700/50'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      <FormatLeaderboard key={activeTab} format={activeTab} />
+    </div>
+  )
+}
+
 // ─── Standalone page (route /leaderboard kept for direct linking) ──────────────
 
 export function LeaderboardPage() {
@@ -234,7 +274,7 @@ export function LeaderboardPage() {
     <div className="space-y-4 max-w-7xl mx-auto">
       <div>
         <h1 className="text-2xl font-bold text-slate-100 flex items-center gap-2">🏅 Leaderboard Oficial</h1>
-        <p className="text-sm text-slate-400 mt-1">Estadísticas acumuladas de torneos oficiales de la plataforma.</p>
+        <p className="text-sm text-slate-400 mt-1">Estadísticas acumuladas por formato — torneos oficiales de la plataforma.</p>
       </div>
       <LeaderboardContent />
     </div>

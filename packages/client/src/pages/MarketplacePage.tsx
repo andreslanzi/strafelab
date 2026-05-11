@@ -203,9 +203,11 @@ function ItemCard({
               <CoinIcon className="w-4 h-4 text-yellow-400" />
               <span className="font-bold text-yellow-400 tabular-nums text-sm">{item.priceCoins.toLocaleString()}</span>
             </div>
-            <span className={`text-xs tabular-nums ${lowStock ? 'text-red-400' : 'text-slate-500'}`}>
-              {item.stock} disp{item.stock !== 1 ? 's.' : '.'}
-            </span>
+            {isSkin && (
+              <span className={`text-xs tabular-nums ${lowStock ? 'text-red-400' : 'text-slate-500'}`}>
+                {item.stock} disp{item.stock !== 1 ? 's.' : '.'}
+              </span>
+            )}
           </div>
           <button
             onClick={() => onBuy(item)}

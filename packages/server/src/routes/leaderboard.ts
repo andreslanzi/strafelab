@@ -3,8 +3,12 @@ import { prisma } from '../lib/prisma'
 
 export const leaderboardRouter = Router()
 
-// GET /api/leaderboard — global stats across all official completed tournaments
-leaderboardRouter.get('/', async (_req: Request, res: Response) => {
+// GET /api/leaderboard?format=DRAFT|PREMADE|SOLO — stats for official completed tournaments
+leaderboardRouter.get('/', async (req: Request, res: Response) => {
+  const rawFormat = (req.query.format as string | undefined)?.toUpperCase()
+  const allowedFormats = ['DRAFT', 'PREMADE', 'SOLO']
+  const format = rawFormat && allowedFormats.includes(rawFormat) ? rawFormat : undefined
+
   try {
     // 1. All PlayerMatchStat from official completed tournaments, for registered users
     const stats = await prisma.playerMatchStat.findMany({
@@ -14,6 +18,7 @@ leaderboardRouter.get('/', async (_req: Request, res: Response) => {
           tournament: {
             isOfficial: true,
             status: 'COMPLETED',
+            ...(format ? { format } : {}),
           },
         },
       },
@@ -152,7 +157,7 @@ leaderboardRouter.get('/', async (_req: Request, res: Response) => {
 
     // 4. Official tournaments summary for metadata
     const officialTournaments = await prisma.tournament.findMany({
-      where: { isOfficial: true, status: 'COMPLETED' },
+      where: { isOfficial: true, status: 'COMPLETED', ...(format ? { format } : {}) },
       select: { id: true, name: true, completedAt: true, format: true },
       orderBy: { completedAt: 'desc' },
     })
