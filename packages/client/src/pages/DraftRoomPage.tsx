@@ -2377,6 +2377,181 @@ function LiveDraftRoom({
   )
 }
 
+// ─── PlayerRosterStep ────────────────────────────────────────────────────────
+
+function PlayerRosterStep({
+  tournamentId,
+  registrations,
+  checkInRequired,
+  onNext,
+  onRefresh,
+}: {
+  tournamentId: string
+  registrations: any[]
+  checkInRequired: boolean
+  onNext: () => void
+  onRefresh: () => void
+}) {
+  const queryClient = useQueryClient()
+  const [confirmId, setConfirmId] = useState<string | null>(null)
+  const [search, setSearch] = useState('')
+
+  const removeMut = useMutation({
+    mutationFn: (regId: string) =>
+      api.delete(`/tournaments/${tournamentId}/registrations/${regId}`),
+    onSuccess: () => {
+      setConfirmId(null)
+      queryClient.invalidateQueries({ queryKey: ['tournament', tournamentId] })
+      onRefresh()
+    },
+  })
+
+  // Eligible players: confirmed + checked-in if required
+  const eligible = registrations.filter(
+    (r: any) => r.status === 'CONFIRMED' && (!checkInRequired || r.checkedIn)
+  )
+
+  const filtered = eligible.filter((r: any) =>
+    search === '' ||
+    r.user?.steamUsername?.toLowerCase().includes(search.toLowerCase()) ||
+    r.user?.faceitNickname?.toLowerCase().includes(search.toLowerCase())
+  )
+
+  const total = eligible.length
+  const remainder = total % 5
+  const teamsOf5 = Math.floor(total / 5)
+
+  return (
+    <div className="space-y-4 max-w-2xl">
+      <div className="flex items-center justify-between flex-wrap gap-2">
+        <div>
+          <h2 className="text-base font-semibold text-slate-200">Paso 1 — Revisión de jugadores</h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Eliminá el excedente antes de configurar los equipos.
+          </p>
+        </div>
+        <Link to={`/tournaments/${tournamentId}`} className="btn-secondary text-sm">← Volver</Link>
+      </div>
+
+      {/* Stats bar */}
+      <div className={`rounded-xl border px-4 py-3 flex items-center gap-6 flex-wrap ${
+        remainder === 0 ? 'border-green-700/30 bg-green-950/15' : 'border-yellow-700/30 bg-yellow-950/15'
+      }`}>
+        <div>
+          <div className="text-2xl font-black text-slate-100 tabular-nums leading-none">{total}</div>
+          <div className="text-[10px] font-semibold uppercase tracking-widest text-slate-500 mt-0.5">jugadores</div>
+        </div>
+        <div>
+          <div className="text-2xl font-black text-brand-400 tabular-nums leading-none">{teamsOf5}</div>
+          <div className="text-[10px] font-semibold uppercase tracking-widest text-slate-500 mt-0.5">equipos posibles</div>
+        </div>
+        {remainder === 0 ? (
+          <div className="flex items-center gap-2 text-green-400 text-sm font-semibold ml-auto">
+            <span className="w-2 h-2 rounded-full bg-green-400" />
+            Número exacto ✓
+          </div>
+        ) : (
+          <div className="ml-auto text-right">
+            <div className="text-sm font-bold text-yellow-400">
+              Sobran {remainder} jugadores
+            </div>
+            <div className="text-[10px] text-yellow-600">
+              Necesitás remover {remainder} para que cierre en {teamsOf5} equipos de 5.
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Search */}
+      <input
+        type="text"
+        placeholder="Buscar jugador..."
+        value={search}
+        onChange={e => setSearch(e.target.value)}
+        className="input w-full text-sm"
+      />
+
+      {/* Player list */}
+      <div className="space-y-1.5 max-h-[55vh] overflow-y-auto bracket-scroll pr-1">
+        {filtered.length === 0 && (
+          <p className="text-sm text-slate-500 text-center py-8">Sin resultados.</p>
+        )}
+        {filtered.map((r: any, i: number) => (
+          <div key={r.id} className="flex items-center gap-3 px-3 py-2 rounded-lg border border-slate-800/60 bg-slate-900/30 hover:border-slate-700/50 transition-colors">
+            {/* Position number */}
+            <span className="text-[10px] text-slate-700 w-5 text-right shrink-0 tabular-nums">{i + 1}</span>
+
+            {/* Avatar */}
+            {r.user?.steamAvatar
+              ? <img src={r.user.steamAvatar} className="w-8 h-8 rounded-full shrink-0" alt="" />
+              : <div className="w-8 h-8 rounded-full bg-slate-700 shrink-0 flex items-center justify-center text-xs font-bold text-slate-400">
+                  {(r.user?.steamUsername ?? '?').slice(0, 1)}
+                </div>
+            }
+
+            {/* Name + check-in badge */}
+            <div className="flex-1 min-w-0">
+              <span className="text-sm font-medium text-slate-100 truncate block">
+                {r.user?.steamUsername ?? '—'}
+              </span>
+              {r.user?.faceitNickname && (
+                <span className="text-[10px] text-slate-500 truncate block">{r.user.faceitNickname}</span>
+              )}
+            </div>
+
+            {/* Faceit level */}
+            {r.user?.faceitLevel && <FaceitLevelBadge level={r.user.faceitLevel} size="sm" />}
+
+            {/* Check-in indicator */}
+            {checkInRequired && (
+              <span className={`text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded shrink-0 ${
+                r.checkedIn ? 'text-green-400 bg-green-500/10' : 'text-red-400 bg-red-500/10'
+              }`}>
+                {r.checkedIn ? '✓ check-in' : 'sin check-in'}
+              </span>
+            )}
+
+            {/* Remove */}
+            {confirmId === r.id ? (
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  onClick={() => removeMut.mutate(r.id)}
+                  disabled={removeMut.isPending}
+                  className="text-[10px] px-2 py-0.5 rounded bg-red-700 text-white font-semibold hover:bg-red-600 disabled:opacity-50"
+                >
+                  {removeMut.isPending ? '...' : 'Sí, remover'}
+                </button>
+                <button
+                  onClick={() => setConfirmId(null)}
+                  className="text-[10px] px-2 py-0.5 rounded bg-slate-700 text-slate-300 hover:bg-slate-600"
+                >
+                  No
+                </button>
+              </div>
+            ) : (
+              <button
+                onClick={() => setConfirmId(r.id)}
+                className="text-[10px] px-2 py-0.5 rounded border border-red-800/40 text-red-500/60 hover:bg-red-900/20 hover:text-red-400 hover:border-red-700/50 transition-colors shrink-0"
+              >
+                Remover
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+
+      {/* Footer */}
+      <button
+        onClick={onNext}
+        className="btn-primary w-full"
+      >
+        Siguiente → Configurar equipos ({teamsOf5} equipos de 5)
+        {remainder > 0 && <span className="ml-2 text-yellow-300 font-normal text-xs">⚠ {remainder} sin equipo</span>}
+      </button>
+    </div>
+  )
+}
+
 // ─── DraftRoomPage ────────────────────────────────────────────────────────────
 
 export function DraftRoomPage() {
@@ -2386,7 +2561,8 @@ export function DraftRoomPage() {
   const navigate = useNavigate()
 
   // ── Wizard state ─────────────────────────────────────────────────────────
-  const [wizardStep, setWizardStep] = useState<1 | 2 | 3>(1)
+  // step 0 = player roster review (new), 1 = zone/team config, 2 = draft mode, 3 = confirm
+  const [wizardStep, setWizardStep] = useState<0 | 1 | 2 | 3>(0)
   const [zoneConfigs, setZoneConfigs] = useState<ZoneConfig[]>([{ teams: 4, advancing: 2 }])
   const [numTeamsDirect, setNumTeamsDirect] = useState(4)
   const [teamPlayers, setTeamPlayers] = useState<PoolPlayer[][]>([])
@@ -2939,8 +3115,8 @@ export function DraftRoomPage() {
     )
   }
 
-  // ── Admin wizard: Steps 1–3 ───────────────────────────────────────────────
-  const totalSteps = isGroupStage ? 3 : 3
+  // ── Admin wizard: Steps 0–3 ───────────────────────────────────────────────
+  const totalSteps = 4
 
   return (
     <div className="space-y-5">
@@ -2948,8 +3124,21 @@ export function DraftRoomPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">{pageTitle}</h1>
-        <StepIndicator current={wizardStep} total={totalSteps} />
+        <StepIndicator current={wizardStep + 1} total={totalSteps} />
       </div>
+
+      {/* ────────────────────────────────────────────────────────────────── */}
+      {/* Step 0: Player roster review — remove excess before setup          */}
+      {/* ────────────────────────────────────────────────────────────────── */}
+      {wizardStep === 0 && (
+        <PlayerRosterStep
+          tournamentId={tournamentId!}
+          registrations={(tournament?.registrations ?? []) as any[]}
+          checkInRequired={checkInRequired}
+          onNext={() => setWizardStep(1)}
+          onRefresh={() => queryClient.invalidateQueries({ queryKey: ['tournament', tournamentId] })}
+        />
+      )}
 
       {/* ────────────────────────────────────────────────────────────────── */}
       {/* Step 1: Zone / team count config                                   */}
@@ -2958,11 +3147,9 @@ export function DraftRoomPage() {
         <div className="space-y-4 max-w-md">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-semibold text-slate-200">
-              {isGroupStage ? 'Paso 1 — Configurar zonas' : 'Paso 1 — Configurar equipos'}
+              {isGroupStage ? 'Paso 2 — Configurar zonas' : 'Paso 2 — Configurar equipos'}
             </h2>
-            <Link to={`/tournaments/${tournamentId}`} className="btn-secondary text-sm">
-              ← Volver
-            </Link>
+            <button onClick={() => setWizardStep(0)} className="btn-secondary text-sm">← Volver</button>
           </div>
 
           {isGroupStage ? (
@@ -3114,7 +3301,7 @@ export function DraftRoomPage() {
       {wizardStep === 2 && !isPremade && draftMode === null && (
         <div className="space-y-4 max-w-md">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold text-slate-200">Paso 2 — Modo de armado</h2>
+            <h2 className="text-base font-semibold text-slate-200">Paso 3 — Modo de armado</h2>
             <button onClick={() => setWizardStep(1)} className="btn-secondary text-sm">← Volver</button>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
