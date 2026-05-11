@@ -228,12 +228,12 @@ export function TournamentDetailPage() {
         {/* 4. Ambient brand glow — barely-there hint of warmth in the content zone */}
         <div className="absolute bottom-0 left-0 w-3/5 h-1/2 bg-[radial-gradient(ellipse_at_bottom_left,rgba(6,182,212,0.045),transparent_65%)] pointer-events-none" />
 
-        {/* Trophy — large atmospheric watermark floating on the right, barely visible */}
+        {/* Trophy — prominent, glowing, right side of banner */}
         {tournament.trophyImageUrl && (
           <a href={tournament.trophyImageUrl} target="_blank" rel="noopener noreferrer"
-            className="absolute top-1/2 right-10 -translate-y-1/2 z-[5] group pointer-events-auto">
+            className="absolute top-1/2 right-8 -translate-y-1/2 z-[5] group pointer-events-auto">
             <img src={tournament.trophyImageUrl} alt=""
-              className="w-40 h-40 object-contain opacity-[0.13] drop-shadow-[0_0_60px_rgba(234,179,8,0.28)] transition-all duration-700 group-hover:opacity-[0.32] group-hover:drop-shadow-[0_0_80px_rgba(234,179,8,0.55)] group-hover:scale-105" />
+              className="w-56 h-56 object-contain drop-shadow-[0_0_40px_rgba(234,179,8,0.7)] transition-all duration-300 group-hover:scale-105 group-hover:drop-shadow-[0_0_60px_rgba(234,179,8,0.95)]" />
           </a>
         )}
 
