@@ -2390,6 +2390,8 @@ function RosterPlayerRow({
   checkInRequired,
   draggable = false,
   promoteMut,
+  selected,
+  onToggleSelect,
 }: {
   reg: any
   index: number
@@ -2400,6 +2402,8 @@ function RosterPlayerRow({
   checkInRequired: boolean
   draggable?: boolean
   promoteMut?: { mutate: (id: string) => void; isPending: boolean; variables?: string }
+  selected?: boolean
+  onToggleSelect?: (id: string) => void
 }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: reg.id, disabled: !draggable })
 
@@ -2410,12 +2414,22 @@ function RosterPlayerRow({
       className={`flex items-center gap-2 px-3 py-2 rounded-lg border transition-colors select-none ${
         isDragging
           ? 'opacity-40 border-brand-500/50 bg-brand-950/20'
-          : 'border-slate-800/60 bg-slate-900/30 hover:border-slate-700/50'
+          : selected
+            ? 'border-red-700/40 bg-red-950/20'
+            : 'border-slate-800/60 bg-slate-900/30 hover:border-slate-700/50'
       } ${draggable ? 'cursor-grab active:cursor-grabbing' : ''}`}
     >
-      {/* Drag handle / index */}
+      {/* Drag handle / checkbox / index */}
       {draggable ? (
         <span className="text-slate-600 shrink-0 text-sm leading-none">⠿</span>
+      ) : onToggleSelect ? (
+        <input
+          type="checkbox"
+          checked={!!selected}
+          onChange={() => onToggleSelect(reg.id)}
+          onClick={e => e.stopPropagation()}
+          className="w-3.5 h-3.5 shrink-0 accent-red-500 cursor-pointer"
+        />
       ) : (
         <span className="text-[10px] text-slate-700 w-5 text-right shrink-0 tabular-nums">{index + 1}</span>
       )}
@@ -2528,6 +2542,8 @@ function PlayerRosterStep({
   const queryClient = useQueryClient()
   const [confirmId, setConfirmId] = useState<string | null>(null)
   const [activeDragId, setActiveDragId] = useState<string | null>(null)
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [bulkConfirm, setBulkConfirm] = useState(false)
 
   const removeMut = useMutation({
     mutationFn: (regId: string) =>
@@ -2538,6 +2554,31 @@ function PlayerRosterStep({
       onRefresh()
     },
   })
+
+  const bulkRemoveMut = useMutation({
+    mutationFn: (ids: string[]) =>
+      Promise.all(ids.map(id => api.delete(`/tournaments/${tournamentId}/registrations/${id}`))),
+    onSuccess: () => {
+      setSelectedIds(new Set())
+      setBulkConfirm(false)
+      queryClient.invalidateQueries({ queryKey: ['tournament', tournamentId] })
+      onRefresh()
+    },
+  })
+
+  function toggleSelect(id: string) {
+    setSelectedIds(prev => {
+      const next = new Set(prev)
+      next.has(id) ? next.delete(id) : next.add(id)
+      return next
+    })
+  }
+
+  function toggleSelectAll(ids: string[]) {
+    setSelectedIds(prev =>
+      prev.size === ids.length ? new Set() : new Set(ids)
+    )
+  }
 
   const promoteMut = useMutation({
     mutationFn: (regId: string) =>
@@ -2638,7 +2679,18 @@ function PlayerRosterStep({
           {/* LEFT — Confirmed / Habilitados — entire panel is the drop zone */}
           <DropZone id="confirmed-zone" isEmpty={confirmed.length === 0}>
             <div className="space-y-2 p-2">
+              {/* Header row with select-all */}
               <div className="flex items-center gap-2">
+                {confirmed.length > 0 && (
+                  <input
+                    type="checkbox"
+                    checked={selectedIds.size === confirmed.length && confirmed.length > 0}
+                    ref={el => { if (el) el.indeterminate = selectedIds.size > 0 && selectedIds.size < confirmed.length }}
+                    onChange={() => toggleSelectAll(confirmed.map((r: any) => r.id))}
+                    className="w-3.5 h-3.5 accent-red-500 cursor-pointer shrink-0"
+                    title="Seleccionar todos"
+                  />
+                )}
                 <span className="text-xs font-semibold uppercase tracking-widest text-slate-500">
                   Habilitados
                 </span>
@@ -2646,6 +2698,49 @@ function PlayerRosterStep({
                   {confirmed.length}
                 </span>
               </div>
+
+              {/* Bulk remove banner */}
+              {selectedIds.size > 0 && (
+                <div className="flex items-center gap-2 px-3 py-2 rounded-lg border border-red-700/40 bg-red-950/20">
+                  <span className="text-xs text-red-400 font-semibold flex-1">
+                    {selectedIds.size} seleccionado{selectedIds.size !== 1 ? 's' : ''}
+                  </span>
+                  {bulkConfirm ? (
+                    <>
+                      <span className="text-[10px] text-red-300/70">¿Seguro?</span>
+                      <button
+                        onClick={() => bulkRemoveMut.mutate(Array.from(selectedIds))}
+                        disabled={bulkRemoveMut.isPending}
+                        className="text-[10px] px-2 py-0.5 rounded bg-red-700 text-white font-semibold hover:bg-red-600 disabled:opacity-50"
+                      >
+                        {bulkRemoveMut.isPending ? '...' : 'Sí, remover'}
+                      </button>
+                      <button
+                        onClick={() => setBulkConfirm(false)}
+                        className="text-[10px] px-2 py-0.5 rounded bg-slate-700 text-slate-300 hover:bg-slate-600"
+                      >
+                        Cancelar
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        onClick={() => setSelectedIds(new Set())}
+                        className="text-[10px] text-slate-500 hover:text-slate-300 transition-colors"
+                      >
+                        Limpiar
+                      </button>
+                      <button
+                        onClick={() => setBulkConfirm(true)}
+                        className="text-[10px] px-2.5 py-1 rounded border border-red-700/50 text-red-400 font-semibold hover:bg-red-900/30 hover:border-red-600/60 transition-colors"
+                      >
+                        Remover {selectedIds.size}
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+
               <div className="space-y-1.5 max-h-[55vh] overflow-y-auto bracket-scroll pr-1">
                 {confirmed.length === 0 && (
                   <p className="text-xs text-slate-600 text-center py-6">
@@ -2663,6 +2758,8 @@ function PlayerRosterStep({
                     isRemoving={removeMut.isPending && (removeMut.variables as string) === r.id}
                     checkInRequired={checkInRequired}
                     draggable={false}
+                    selected={selectedIds.has(r.id)}
+                    onToggleSelect={toggleSelect}
                   />
                 ))}
               </div>
