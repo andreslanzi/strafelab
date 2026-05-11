@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, useDroppable, useDraggable } from '@dnd-kit/core'
@@ -2379,6 +2379,139 @@ function LiveDraftRoom({
 
 // ─── PlayerRosterStep ────────────────────────────────────────────────────────
 
+/** Sub-row used inside the two-column DnD roster */
+function RosterPlayerRow({
+  reg,
+  index,
+  confirmId,
+  setConfirmId,
+  onRemove,
+  isRemoving,
+  checkInRequired,
+  draggable = false,
+  promoteMut,
+}: {
+  reg: any
+  index: number
+  confirmId: string | null
+  setConfirmId: (id: string | null) => void
+  onRemove?: (id: string) => void
+  isRemoving?: boolean
+  checkInRequired: boolean
+  draggable?: boolean
+  promoteMut?: { mutate: (id: string) => void; isPending: boolean; variables?: string }
+}) {
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: reg.id, disabled: !draggable })
+
+  return (
+    <div
+      ref={setNodeRef}
+      {...(draggable ? { ...listeners, ...attributes } : {})}
+      className={`flex items-center gap-2 px-3 py-2 rounded-lg border transition-colors select-none ${
+        isDragging
+          ? 'opacity-40 border-brand-500/50 bg-brand-950/20'
+          : 'border-slate-800/60 bg-slate-900/30 hover:border-slate-700/50'
+      } ${draggable ? 'cursor-grab active:cursor-grabbing' : ''}`}
+    >
+      {/* Drag handle / index */}
+      {draggable ? (
+        <span className="text-slate-600 shrink-0 text-sm leading-none">⠿</span>
+      ) : (
+        <span className="text-[10px] text-slate-700 w-5 text-right shrink-0 tabular-nums">{index + 1}</span>
+      )}
+
+      {/* Avatar */}
+      {reg.user?.steamAvatar
+        ? <img src={reg.user.steamAvatar} className="w-7 h-7 rounded-full shrink-0" alt="" />
+        : <div className="w-7 h-7 rounded-full bg-slate-700 shrink-0 flex items-center justify-center text-xs font-bold text-slate-400">
+            {(reg.user?.steamUsername ?? '?').slice(0, 1)}
+          </div>
+      }
+
+      {/* Name */}
+      <div className="flex-1 min-w-0">
+        <span className="text-sm font-medium text-slate-100 truncate block">
+          {reg.user?.steamUsername ?? '—'}
+        </span>
+        {reg.user?.faceitNickname && (
+          <span className="text-[10px] text-slate-500 truncate block">{reg.user.faceitNickname}</span>
+        )}
+      </div>
+
+      {/* Faceit level */}
+      {reg.user?.faceitLevel && <FaceitLevelBadge level={reg.user.faceitLevel} size="sm" />}
+
+      {/* Check-in indicator (confirmed column) */}
+      {checkInRequired && !draggable && (
+        <span className={`text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded shrink-0 ${
+          reg.checkedIn ? 'text-green-400 bg-green-500/10' : 'text-red-400 bg-red-500/10'
+        }`}>
+          {reg.checkedIn ? '✓' : '✗'}
+        </span>
+      )}
+
+      {/* Promote button (waitlist column) */}
+      {draggable && promoteMut && (
+        <button
+          onPointerDown={e => e.stopPropagation()} // don't start drag
+          onClick={() => promoteMut.mutate(reg.id)}
+          disabled={promoteMut.isPending && promoteMut.variables === reg.id}
+          className="text-[10px] px-2 py-0.5 rounded border border-brand-700/40 text-brand-400/70 hover:bg-brand-900/20 hover:text-brand-300 hover:border-brand-600/50 transition-colors shrink-0"
+        >
+          {promoteMut.isPending && promoteMut.variables === reg.id ? '...' : '← Confirmar'}
+        </button>
+      )}
+
+      {/* Remove button (confirmed column) */}
+      {!draggable && onRemove && (
+        confirmId === reg.id ? (
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              onClick={() => onRemove(reg.id)}
+              disabled={isRemoving}
+              className="text-[10px] px-2 py-0.5 rounded bg-red-700 text-white font-semibold hover:bg-red-600 disabled:opacity-50"
+            >
+              {isRemoving ? '...' : 'Sí'}
+            </button>
+            <button
+              onClick={() => setConfirmId(null)}
+              className="text-[10px] px-2 py-0.5 rounded bg-slate-700 text-slate-300 hover:bg-slate-600"
+            >
+              No
+            </button>
+          </div>
+        ) : (
+          <button
+            onClick={() => setConfirmId(reg.id)}
+            className="text-[10px] px-2 py-0.5 rounded border border-red-800/40 text-red-500/60 hover:bg-red-900/20 hover:text-red-400 hover:border-red-700/50 transition-colors shrink-0"
+          >
+            Remover
+          </button>
+        )
+      )}
+    </div>
+  )
+}
+
+/** Droppable zone wrapper */
+function DropZone({ id, children, isEmpty }: { id: string; children: React.ReactNode; isEmpty: boolean }) {
+  const { setNodeRef, isOver } = useDroppable({ id })
+  return (
+    <div
+      ref={setNodeRef}
+      className={`flex-1 min-h-[120px] rounded-xl border-2 border-dashed transition-colors p-1 ${
+        isOver
+          ? 'border-green-500/60 bg-green-950/15'
+          : isEmpty
+            ? 'border-slate-700/40 bg-slate-900/10'
+            : 'border-slate-800/30 bg-transparent'
+      }`}
+    >
+      {children}
+    </div>
+  )
+}
+
 function PlayerRosterStep({
   tournamentId,
   registrations,
@@ -2394,7 +2527,7 @@ function PlayerRosterStep({
 }) {
   const queryClient = useQueryClient()
   const [confirmId, setConfirmId] = useState<string | null>(null)
-  const [search, setSearch] = useState('')
+  const [activeDragId, setActiveDragId] = useState<string | null>(null)
 
   const removeMut = useMutation({
     mutationFn: (regId: string) =>
@@ -2406,149 +2539,197 @@ function PlayerRosterStep({
     },
   })
 
-  // Eligible players: confirmed + checked-in if required
-  const eligible = registrations.filter(
-    (r: any) => r.status === 'CONFIRMED' && (!checkInRequired || r.checkedIn)
-  )
+  const promoteMut = useMutation({
+    mutationFn: (regId: string) =>
+      api.patch(`/tournaments/${tournamentId}/registrations/${regId}/promote`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tournament', tournamentId] })
+      onRefresh()
+    },
+  })
 
-  const filtered = eligible.filter((r: any) =>
-    search === '' ||
-    r.user?.steamUsername?.toLowerCase().includes(search.toLowerCase()) ||
-    r.user?.faceitNickname?.toLowerCase().includes(search.toLowerCase())
-  )
+  // Eligible (confirmed + check-in if required), sorted by registeredAt
+  const eligible = [...registrations]
+    .filter((r: any) => r.status === 'CONFIRMED' && (!checkInRequired || r.checkedIn))
+    .sort((a: any, b: any) => new Date(a.registeredAt).getTime() - new Date(b.registeredAt).getTime())
+
+  // Waitlisted, sorted by registeredAt (queue order)
+  const waitlisted = [...registrations]
+    .filter((r: any) => r.status === 'WAITLISTED')
+    .sort((a: any, b: any) => new Date(a.registeredAt).getTime() - new Date(b.registeredAt).getTime())
 
   const total = eligible.length
   const remainder = total % 5
   const teamsOf5 = Math.floor(total / 5)
 
+  const activeDragReg = activeDragId ? waitlisted.find((r: any) => r.id === activeDragId) : null
+
+  function handleDragStart(event: DragStartEvent) {
+    setActiveDragId(event.active.id as string)
+  }
+
+  function handleDragEnd(event: DragEndEvent) {
+    setActiveDragId(null)
+    if (event.over?.id === 'confirmed-zone') {
+      const regId = event.active.id as string
+      promoteMut.mutate(regId)
+    }
+  }
+
   return (
-    <div className="space-y-4 max-w-2xl">
-      <div className="flex items-center justify-between flex-wrap gap-2">
-        <div>
-          <h2 className="text-base font-semibold text-slate-200">Paso 1 — Revisión de jugadores</h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Eliminá el excedente antes de configurar los equipos.
-          </p>
-        </div>
-        <Link to={`/tournaments/${tournamentId}`} className="btn-secondary text-sm">← Volver</Link>
-      </div>
-
-      {/* Stats bar */}
-      <div className={`rounded-xl border px-4 py-3 flex items-center gap-6 flex-wrap ${
-        remainder === 0 ? 'border-green-700/30 bg-green-950/15' : 'border-yellow-700/30 bg-yellow-950/15'
-      }`}>
-        <div>
-          <div className="text-2xl font-black text-slate-100 tabular-nums leading-none">{total}</div>
-          <div className="text-[10px] font-semibold uppercase tracking-widest text-slate-500 mt-0.5">jugadores</div>
-        </div>
-        <div>
-          <div className="text-2xl font-black text-brand-400 tabular-nums leading-none">{teamsOf5}</div>
-          <div className="text-[10px] font-semibold uppercase tracking-widest text-slate-500 mt-0.5">equipos posibles</div>
-        </div>
-        {remainder === 0 ? (
-          <div className="flex items-center gap-2 text-green-400 text-sm font-semibold ml-auto">
-            <span className="w-2 h-2 rounded-full bg-green-400" />
-            Número exacto ✓
+    <DndContext onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
+      <div className="space-y-4">
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <div>
+            <h2 className="text-base font-semibold text-slate-200">Paso 1 — Revisión de jugadores</h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Mové jugadores de la lista de espera, o eliminá el excedente antes de configurar equipos.
+            </p>
           </div>
-        ) : (
-          <div className="ml-auto text-right">
-            <div className="text-sm font-bold text-yellow-400">
-              Sobran {remainder} jugadores
-            </div>
-            <div className="text-[10px] text-yellow-600">
-              Necesitás remover {remainder} para que cierre en {teamsOf5} equipos de 5.
-            </div>
+          <Link to={`/tournaments/${tournamentId}`} className="btn-secondary text-sm">← Volver</Link>
+        </div>
+
+        {/* Stats bar */}
+        <div className={`rounded-xl border px-4 py-3 flex items-center gap-6 flex-wrap ${
+          remainder === 0 ? 'border-green-700/30 bg-green-950/15' : 'border-yellow-700/30 bg-yellow-950/15'
+        }`}>
+          <div>
+            <div className="text-2xl font-black text-slate-100 tabular-nums leading-none">{total}</div>
+            <div className="text-[10px] font-semibold uppercase tracking-widest text-slate-500 mt-0.5">confirmados</div>
           </div>
-        )}
-      </div>
+          <div>
+            <div className="text-2xl font-black text-brand-400 tabular-nums leading-none">{teamsOf5}</div>
+            <div className="text-[10px] font-semibold uppercase tracking-widest text-slate-500 mt-0.5">equipos posibles</div>
+          </div>
+          {waitlisted.length > 0 && (
+            <div>
+              <div className="text-2xl font-black text-yellow-400 tabular-nums leading-none">{waitlisted.length}</div>
+              <div className="text-[10px] font-semibold uppercase tracking-widest text-slate-500 mt-0.5">en espera</div>
+            </div>
+          )}
+          {remainder === 0 ? (
+            <div className="flex items-center gap-2 text-green-400 text-sm font-semibold ml-auto">
+              <span className="w-2 h-2 rounded-full bg-green-400" />
+              Número exacto ✓
+            </div>
+          ) : (
+            <div className="ml-auto text-right">
+              <div className="text-sm font-bold text-yellow-400">Sobran {remainder} jugador{remainder !== 1 ? 'es' : ''}</div>
+              <div className="text-[10px] text-yellow-600">
+                Necesitás remover {remainder} para {teamsOf5} equipos de 5
+              </div>
+            </div>
+          )}
+        </div>
 
-      {/* Search */}
-      <input
-        type="text"
-        placeholder="Buscar jugador..."
-        value={search}
-        onChange={e => setSearch(e.target.value)}
-        className="input w-full text-sm"
-      />
-
-      {/* Player list */}
-      <div className="space-y-1.5 max-h-[55vh] overflow-y-auto bracket-scroll pr-1">
-        {filtered.length === 0 && (
-          <p className="text-sm text-slate-500 text-center py-8">Sin resultados.</p>
-        )}
-        {filtered.map((r: any, i: number) => (
-          <div key={r.id} className="flex items-center gap-3 px-3 py-2 rounded-lg border border-slate-800/60 bg-slate-900/30 hover:border-slate-700/50 transition-colors">
-            {/* Position number */}
-            <span className="text-[10px] text-slate-700 w-5 text-right shrink-0 tabular-nums">{i + 1}</span>
-
-            {/* Avatar */}
-            {r.user?.steamAvatar
-              ? <img src={r.user.steamAvatar} className="w-8 h-8 rounded-full shrink-0" alt="" />
-              : <div className="w-8 h-8 rounded-full bg-slate-700 shrink-0 flex items-center justify-center text-xs font-bold text-slate-400">
-                  {(r.user?.steamUsername ?? '?').slice(0, 1)}
-                </div>
-            }
-
-            {/* Name + check-in badge */}
-            <div className="flex-1 min-w-0">
-              <span className="text-sm font-medium text-slate-100 truncate block">
-                {r.user?.steamUsername ?? '—'}
+        {/* Two-column DnD layout */}
+        <div className="grid grid-cols-2 gap-4">
+          {/* LEFT — Confirmed / Habilitados */}
+          <div className="space-y-2">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-semibold uppercase tracking-widest text-slate-500">
+                Habilitados
               </span>
-              {r.user?.faceitNickname && (
-                <span className="text-[10px] text-slate-500 truncate block">{r.user.faceitNickname}</span>
+              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-green-500/10 text-green-400">
+                {total}
+              </span>
+            </div>
+            <DropZone id="confirmed-zone" isEmpty={eligible.length === 0}>
+              <div className="space-y-1.5 max-h-[55vh] overflow-y-auto bracket-scroll pr-1">
+                {eligible.length === 0 && (
+                  <p className="text-xs text-slate-600 text-center py-6">
+                    Sin jugadores confirmados.
+                  </p>
+                )}
+                {eligible.map((r: any, i: number) => (
+                  <RosterPlayerRow
+                    key={r.id}
+                    reg={r}
+                    index={i}
+                    confirmId={confirmId}
+                    setConfirmId={setConfirmId}
+                    onRemove={(id) => removeMut.mutate(id)}
+                    isRemoving={removeMut.isPending && (removeMut.variables as string) === r.id}
+                    checkInRequired={checkInRequired}
+                    draggable={false}
+                  />
+                ))}
+              </div>
+            </DropZone>
+          </div>
+
+          {/* RIGHT — Waitlist */}
+          <div className="space-y-2">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-semibold uppercase tracking-widest text-slate-500">
+                Lista de espera
+              </span>
+              {waitlisted.length > 0 && (
+                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-yellow-500/10 text-yellow-400">
+                  {waitlisted.length}
+                </span>
               )}
             </div>
-
-            {/* Faceit level */}
-            {r.user?.faceitLevel && <FaceitLevelBadge level={r.user.faceitLevel} size="sm" />}
-
-            {/* Check-in indicator */}
-            {checkInRequired && (
-              <span className={`text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded shrink-0 ${
-                r.checkedIn ? 'text-green-400 bg-green-500/10' : 'text-red-400 bg-red-500/10'
-              }`}>
-                {r.checkedIn ? '✓ check-in' : 'sin check-in'}
-              </span>
-            )}
-
-            {/* Remove */}
-            {confirmId === r.id ? (
-              <div className="flex items-center gap-1 shrink-0">
-                <button
-                  onClick={() => removeMut.mutate(r.id)}
-                  disabled={removeMut.isPending}
-                  className="text-[10px] px-2 py-0.5 rounded bg-red-700 text-white font-semibold hover:bg-red-600 disabled:opacity-50"
-                >
-                  {removeMut.isPending ? '...' : 'Sí, remover'}
-                </button>
-                <button
-                  onClick={() => setConfirmId(null)}
-                  className="text-[10px] px-2 py-0.5 rounded bg-slate-700 text-slate-300 hover:bg-slate-600"
-                >
-                  No
-                </button>
+            <div className="rounded-xl border border-slate-800/40 bg-slate-900/10 p-1">
+              <div className="space-y-1.5 max-h-[55vh] overflow-y-auto bracket-scroll pr-1">
+                {waitlisted.length === 0 && (
+                  <p className="text-xs text-slate-600 text-center py-6">
+                    Sin jugadores en espera.
+                  </p>
+                )}
+                {waitlisted.map((r: any, i: number) => (
+                  <RosterPlayerRow
+                    key={r.id}
+                    reg={r}
+                    index={i}
+                    confirmId={confirmId}
+                    setConfirmId={setConfirmId}
+                    checkInRequired={checkInRequired}
+                    draggable={true}
+                    promoteMut={{
+                      mutate: (id) => promoteMut.mutate(id),
+                      isPending: promoteMut.isPending,
+                      variables: promoteMut.variables as string | undefined,
+                    }}
+                  />
+                ))}
               </div>
-            ) : (
-              <button
-                onClick={() => setConfirmId(r.id)}
-                className="text-[10px] px-2 py-0.5 rounded border border-red-800/40 text-red-500/60 hover:bg-red-900/20 hover:text-red-400 hover:border-red-700/50 transition-colors shrink-0"
-              >
-                Remover
-              </button>
+            </div>
+            {waitlisted.length > 0 && (
+              <p className="text-[10px] text-slate-600 text-center">
+                Arrastrá hacia la izquierda o usá ← Confirmar
+              </p>
             )}
           </div>
-        ))}
+        </div>
+
+        {/* Footer */}
+        <button
+          onClick={onNext}
+          className="btn-primary w-full"
+        >
+          Siguiente → Configurar equipos ({teamsOf5} equipo{teamsOf5 !== 1 ? 's' : ''} de 5)
+          {remainder > 0 && <span className="ml-2 text-yellow-300 font-normal text-xs">⚠ {remainder} sin equipo</span>}
+        </button>
       </div>
 
-      {/* Footer */}
-      <button
-        onClick={onNext}
-        className="btn-primary w-full"
-      >
-        Siguiente → Configurar equipos ({teamsOf5} equipos de 5)
-        {remainder > 0 && <span className="ml-2 text-yellow-300 font-normal text-xs">⚠ {remainder} sin equipo</span>}
-      </button>
-    </div>
+      {/* DragOverlay — ghost card while dragging */}
+      <DragOverlay>
+        {activeDragReg && (
+          <div className="flex items-center gap-2 px-3 py-2 rounded-lg border border-brand-500/50 bg-slate-900 shadow-xl opacity-90 pointer-events-none w-56">
+            {activeDragReg.user?.steamAvatar
+              ? <img src={activeDragReg.user.steamAvatar} className="w-7 h-7 rounded-full shrink-0" alt="" />
+              : <div className="w-7 h-7 rounded-full bg-slate-700 shrink-0 flex items-center justify-center text-xs font-bold text-slate-400">
+                  {(activeDragReg.user?.steamUsername ?? '?').slice(0, 1)}
+                </div>
+            }
+            <span className="text-sm font-medium text-slate-100 truncate">
+              {activeDragReg.user?.steamUsername ?? '—'}
+            </span>
+          </div>
+        )}
+      </DragOverlay>
+    </DndContext>
   )
 }
 

@@ -222,10 +222,18 @@ async function main() {
   const n = nArg ?? tournament.minPlayers
   const isPaid = tournament.entryFee > 0
 
+  // How many confirmed slots remain before we hit maxPlayers
+  const currentConfirmed = await prisma.tournamentRegistration.count({
+    where: { tournamentId: tournament.id, status: 'CONFIRMED' },
+  })
+  const maxSlots = tournament.maxPlayers ?? Infinity
+  const slotsLeft = Math.max(0, maxSlots - currentConfirmed)
+
   console.log(`\n📋 Torneo: "${tournament.name}" (${tournament.id})`)
-  console.log(`   Status: ${tournament.status} | Min: ${tournament.minPlayers} | Max: ${tournament.maxPlayers} jugadores`)
+  console.log(`   Status: ${tournament.status} | Min: ${tournament.minPlayers} | Max: ${tournament.maxPlayers ?? '∞'} jugadores`)
   console.log(`   Entry fee: ${isPaid ? `${tournament.entryFee.toLocaleString()} coins` : 'Gratis'}`)
-  console.log(`   Creando: ${n} jugadores seed\n`)
+  console.log(`   Confirmados actuales: ${currentConfirmed}${tournament.maxPlayers ? ` / ${tournament.maxPlayers}` : ''}`)
+  console.log(`   Creando: ${n} jugadores seed (${Math.min(n, slotsLeft)} CONFIRMED + ${Math.max(0, n - slotsLeft)} WAITLISTED)\n`)
 
   // ── Abrir registro si está UPCOMING ───────────────────────────────────────
   if (tournament.status === 'UPCOMING') {
@@ -237,13 +245,12 @@ async function main() {
   }
 
   // ── Crear o reusar jugadores falsos ───────────────────────────────────────
-  const toCreate = Math.min(n, tournament.maxPlayers)
   // For paid tournaments give each player plenty of coins to cover the fee
   const startingCoins = isPaid ? tournament.entryFee * 3 : 0
-  console.log(`Creando/actualizando ${toCreate} jugadores seed${isPaid ? ` (${startingCoins.toLocaleString()} coins cada uno)` : ''}...`)
+  console.log(`Creando/actualizando ${n} jugadores seed${isPaid ? ` (${startingCoins.toLocaleString()} coins cada uno)` : ''}...`)
 
   const players = []
-  for (let i = 1; i <= toCreate; i++) {
+  for (let i = 1; i <= n; i++) {
     const data = { ...fakePlayer(i), coins: startingCoins }
     const user = await prisma.user.upsert({
       where: { steamId: data.steamId },
@@ -251,7 +258,7 @@ async function main() {
       create: data,
     })
     players.push(user)
-    process.stdout.write(`  ${i}/${toCreate} ${user.steamUsername}\r`)
+    process.stdout.write(`  ${i}/${n} ${user.steamUsername}\r`)
   }
   console.log(`\n✓ ${players.length} jugadores listos`)
 
@@ -264,74 +271,122 @@ async function main() {
   const toRegister = players.filter(p => !alreadyIds.has(p.id))
 
   if (toRegister.length > 0) {
-    // Assign a real org logo to each player (round-robin). The captain of each
-    // team will carry their logo into the Swiss bracket via teamMeta lookup.
+    // Assign a real org logo to each player (round-robin).
     const orgFor = (playerIndex: number) =>
       TEAM_ORGS[playerIndex % TEAM_ORGS.length]
 
+    // Re-count confirmed inside the registration loop so the slot counter stays
+    // accurate even when some players were already registered before this run.
+    let confirmedSoFar = currentConfirmed
+
     if (isPaid) {
-      // Paid tournament: deduct entry fee per player and grow prizePool, same as the real registration flow
-      console.log(`Cobrando ${tournament.entryFee.toLocaleString()} coins de entrada a ${toRegister.length} jugadores...`)
+      // Paid tournament: deduct entry fee only for CONFIRMED players; WAITLISTED pay later when promoted
+      let confirmedCount = 0
+      let waitlistedCount = 0
       for (let idx = 0; idx < toRegister.length; idx++) {
         const player = toRegister[idx]
         const org    = orgFor(idx)
-        await prisma.$transaction(async (tx) => {
-          const updatedUser = await tx.user.update({
-            where: { id: player.id },
-            data: { coins: { decrement: tournament.entryFee } },
-            select: { coins: true },
+        const status = confirmedSoFar < maxSlots ? 'CONFIRMED' : 'WAITLISTED'
+
+        if (status === 'CONFIRMED') {
+          await prisma.$transaction(async (tx) => {
+            const updatedUser = await tx.user.update({
+              where: { id: player.id },
+              data: { coins: { decrement: tournament.entryFee } },
+              select: { coins: true },
+            })
+            await tx.coinTransaction.create({
+              data: {
+                userId: player.id,
+                type: 'TOURNAMENT_ENTRY_FEE',
+                amount: -tournament.entryFee,
+                balance: updatedUser.coins,
+                description: `Fee de entrada — ${tournament.name} [seed]`,
+                tournamentId: tournament.id,
+              },
+            })
+            await tx.tournamentRegistration.create({
+              data: {
+                userId: player.id,
+                tournamentId: tournament.id,
+                status: 'CONFIRMED',
+                faceitTeamAvatar: org.avatar,
+                faceitTeamName:   org.name,
+              },
+            })
+            await tx.tournament.update({
+              where: { id: tournament.id },
+              data: { prizePool: { increment: tournament.entryFee } },
+            })
           })
-          await tx.coinTransaction.create({
+          confirmedSoFar++
+          confirmedCount++
+          process.stdout.write(`  💰 [CONFIRMED] ${player.steamUsername} [${org.name}]\r`)
+        } else {
+          await prisma.tournamentRegistration.create({
             data: {
               userId: player.id,
-              type: 'TOURNAMENT_ENTRY_FEE',
-              amount: -tournament.entryFee,
-              balance: updatedUser.coins,
-              description: `Fee de entrada — ${tournament.name} [seed]`,
               tournamentId: tournament.id,
-            },
-          })
-          await tx.tournamentRegistration.create({
-            data: {
-              userId: player.id,
-              tournamentId: tournament.id,
-              status: 'CONFIRMED',
+              status: 'WAITLISTED',
               faceitTeamAvatar: org.avatar,
               faceitTeamName:   org.name,
             },
           })
-          await tx.tournament.update({
-            where: { id: tournament.id },
-            data: { prizePool: { increment: tournament.entryFee } },
-          })
-        })
-        process.stdout.write(`  💰 ${player.steamUsername} [${org.name}]\r`)
+          waitlistedCount++
+          process.stdout.write(`  ⏳ [WAITLISTED] ${player.steamUsername}\r`)
+        }
       }
-      console.log()
+      console.log(`\n  → ${confirmedCount} CONFIRMED, ${waitlistedCount} WAITLISTED`)
     } else {
-      // Free tournament: bulk insert with org logos
-      await prisma.tournamentRegistration.createMany({
-        data: toRegister.map((p, idx) => {
-          const org = orgFor(idx)
-          return {
-            userId:           p.id,
-            tournamentId:     tournament.id,
-            status:           'CONFIRMED',
-            faceitTeamAvatar: org.avatar,
-            faceitTeamName:   org.name,
-          }
-        }),
-        skipDuplicates: true,
-      })
+      // Free tournament: bulk insert, first N get CONFIRMED, rest WAITLISTED
+      const confirmed  = toRegister.slice(0, Math.max(0, maxSlots - confirmedSoFar))
+      const waitlisted = toRegister.slice(confirmed.length)
+
+      if (confirmed.length > 0) {
+        await prisma.tournamentRegistration.createMany({
+          data: confirmed.map((p, idx) => {
+            const org = orgFor(idx)
+            return {
+              userId:           p.id,
+              tournamentId:     tournament.id,
+              status:           'CONFIRMED' as const,
+              faceitTeamAvatar: org.avatar,
+              faceitTeamName:   org.name,
+            }
+          }),
+          skipDuplicates: true,
+        })
+      }
+      if (waitlisted.length > 0) {
+        await prisma.tournamentRegistration.createMany({
+          data: waitlisted.map((p, idx) => {
+            const org = orgFor(confirmed.length + idx)
+            return {
+              userId:           p.id,
+              tournamentId:     tournament.id,
+              status:           'WAITLISTED' as const,
+              faceitTeamAvatar: org.avatar,
+              faceitTeamName:   org.name,
+            }
+          }),
+          skipDuplicates: true,
+        })
+        console.log(`  → ${confirmed.length} CONFIRMED, ${waitlisted.length} WAITLISTED`)
+      }
     }
   }
 
   const totalRegistered = alreadyIds.size + toRegister.length
+  const newConfirmed = toRegister.filter((_, idx) => (currentConfirmed + idx) < maxSlots).length
+  const newWaitlisted = toRegister.length - newConfirmed
   const updatedTournament = await prisma.tournament.findUnique({
     where: { id: tournament.id },
     select: { prizePool: true },
   })
   console.log(`✓ ${toRegister.length} nuevas registraciones (${totalRegistered} total en el torneo)`)
+  if (newWaitlisted > 0) {
+    console.log(`  📋 ${newConfirmed} confirmados + ${newWaitlisted} en lista de espera`)
+  }
   if (isPaid) {
     console.log(`💰 Prize pool acumulado: ${(updatedTournament?.prizePool ?? 0).toLocaleString()} coins`)
   }
@@ -344,7 +399,7 @@ async function main() {
   URL:       http://localhost:5173/tournaments/${tournament.id}
   Fee:       ${isPaid ? `${tournament.entryFee.toLocaleString()} coins` : 'Gratis'}
   Prize pool: ${(updatedTournament?.prizePool ?? 0).toLocaleString()} coins
-
+  ${newWaitlisted > 0 ? `\n  ⏳ ${newWaitlisted} jugadores en lista de espera (podés probar el DnD en el Draft Room)` : ''}
   Próximos pasos:
   1. Abrí la URL arriba (logueado como admin)
   2. Abrí el Draft Room e iniciá el draft

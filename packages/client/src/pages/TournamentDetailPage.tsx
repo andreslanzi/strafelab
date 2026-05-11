@@ -368,8 +368,12 @@ export function TournamentDetailPage() {
                 </span>
               )}
               {isFull && canRegister && (
-                <span className="text-xs font-bold text-red-300/80 bg-red-500/12 border border-red-500/20 px-3 py-1.5 rounded-full">
-                  LLENO
+                <span className={`text-xs font-bold px-3 py-1.5 rounded-full border ${
+                  isPaid
+                    ? 'text-red-300/80 bg-red-500/12 border-red-500/20'
+                    : 'text-yellow-300/80 bg-yellow-500/10 border-yellow-500/20'
+                }`}>
+                  {isPaid ? 'LLENO' : 'LLENO — lista de espera'}
                 </span>
               )}
 

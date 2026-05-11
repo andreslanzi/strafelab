@@ -514,16 +514,13 @@ tournamentsRouter.post('/:id/register', requireAuth, async (req: AuthRequest, re
       })
       const isFull = tournament.maxPlayers !== null && confirmedCount >= tournament.maxPlayers
 
-      // Paid tournaments never go to waitlist — the entry fee must only be charged
-      // when a confirmed spot is guaranteed.
-      if (isFull && isPaid) {
-        throw new ClientError('El torneo está completo. No quedan lugares disponibles.')
-      }
-
+      // When full, always waitlist regardless of whether the tournament is paid or free.
+      // For paid tournaments the fee is deferred until the admin promotes the player.
+      // For free tournaments no payment is ever involved, so it just changes status.
       const regStatus = isFull ? 'WAITLISTED' : 'CONFIRMED'
 
-      if (isPaid) {
-        // Only reached when regStatus === 'CONFIRMED' (guarded above)
+      if (isPaid && regStatus === 'CONFIRMED') {
+        // Only charge coins when securing a confirmed spot
         const updatedPlayer = await tx.user.update({
           where: { id: req.userId! },
           data: { coins: { decrement: tournament.entryFee } },
@@ -587,14 +584,15 @@ tournamentsRouter.delete('/:id/register', requireAuth, async (req: AuthRequest, 
   })
   if (!registration) return res.status(404).json({ error: 'Not registered' })
 
-  // Paid tournaments: only allow deregistration while REGISTRATION_OPEN
-  if (tournament.entryFee > 0 && tournament.status !== 'REGISTRATION_OPEN') {
+  // Paid + CONFIRMED players: only allow deregistration while REGISTRATION_OPEN
+  // (Waitlisted players on a paid tournament never paid, so they can always cancel)
+  if (tournament.entryFee > 0 && registration.status === 'CONFIRMED' && tournament.status !== 'REGISTRATION_OPEN') {
     return res.status(400).json({ error: 'No es posible desinscribirse de un torneo de pago que ya no está en inscripción abierta.' })
   }
 
   await prisma.$transaction(async (tx) => {
-    // Refund entry fee if paid
-    if (tournament.entryFee > 0) {
+    // Refund entry fee only if they actually paid (i.e. status was CONFIRMED, not WAITLISTED)
+    if (tournament.entryFee > 0 && registration.status === 'CONFIRMED') {
       const updatedPlayer = await tx.user.update({
         where: { id: req.userId! },
         data: { coins: { increment: tournament.entryFee } },
@@ -650,8 +648,9 @@ tournamentsRouter.delete('/:id/registrations/:registrationId', requireAuth, asyn
   }
 
   await prisma.$transaction(async (tx) => {
-    // Refund entry fee if paid (admin force-removes always trigger refund)
-    if (tournament.entryFee > 0) {
+    // Refund only if player was CONFIRMED (i.e. they actually paid the fee).
+    // Waitlisted players never paid so they get no refund.
+    if (tournament.entryFee > 0 && registration.status === 'CONFIRMED') {
       const updatedPlayer = await tx.user.update({
         where: { id: registration.userId },
         data: { coins: { increment: tournament.entryFee } },
@@ -689,6 +688,68 @@ tournamentsRouter.delete('/:id/registrations/:registrationId', requireAuth, asyn
       }
     }
   })
+
+  res.json({ ok: true })
+})
+
+// PATCH /api/tournaments/:id/registrations/:registrationId/promote [ADMIN or CREATOR]
+// Promotes a WAITLISTED player to CONFIRMED. Charges entry fee if paid tournament.
+tournamentsRouter.patch('/:id/registrations/:registrationId/promote', requireAuth, async (req: AuthRequest, res: Response) => {
+  if (!await assertCanManage(req, res, req.params.id)) return
+  const tournament = await prisma.tournament.findUnique({ where: { id: req.params.id } })
+  if (!tournament) return res.status(404).json({ error: 'Tournament not found' })
+
+  const registration = await prisma.tournamentRegistration.findUnique({
+    where: { id: req.params.registrationId },
+  })
+  if (!registration || registration.tournamentId !== req.params.id) {
+    return res.status(404).json({ error: 'Registration not found' })
+  }
+  if (registration.status !== 'WAITLISTED') {
+    return res.status(400).json({ error: 'El jugador ya está confirmado o no está en lista de espera' })
+  }
+
+  const isPaid = tournament.entryFee > 0
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      await tx.tournamentRegistration.update({
+        where: { id: registration.id },
+        data: { status: 'CONFIRMED' },
+      })
+
+      if (isPaid) {
+        const user = await tx.user.findUnique({ where: { id: registration.userId }, select: { coins: true } })
+        if (!user || user.coins < tournament.entryFee) {
+          throw new Error('INSUFFICIENT_COINS')
+        }
+        const updated = await tx.user.update({
+          where: { id: registration.userId },
+          data: { coins: { decrement: tournament.entryFee } },
+          select: { coins: true },
+        })
+        await tx.coinTransaction.create({
+          data: {
+            userId: registration.userId,
+            type: 'TOURNAMENT_ENTRY_FEE',
+            amount: -tournament.entryFee,
+            balance: updated.coins,
+            description: `Fee de entrada (promovido de lista de espera) — ${tournament.name}`,
+            tournamentId: tournament.id,
+          },
+        })
+        await tx.tournament.update({
+          where: { id: tournament.id },
+          data: { prizePool: { increment: tournament.entryFee } },
+        })
+      }
+    })
+  } catch (err: any) {
+    if (err?.message === 'INSUFFICIENT_COINS') {
+      return res.status(400).json({ error: 'El jugador no tiene suficientes coins para pagar el fee de entrada' })
+    }
+    throw err
+  }
 
   res.json({ ok: true })
 })
