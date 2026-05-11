@@ -659,9 +659,9 @@ export function TournamentDetailPage() {
                   {/* 1st place — big yellow hero */}
                   <div className="relative overflow-hidden rounded-xl border border-yellow-500/25 bg-gradient-to-br from-yellow-950/50 via-yellow-900/10 to-transparent px-5 py-4">
                     <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(234,179,8,0.08),transparent_60%)] pointer-events-none" />
-                    {/* VER IMAGEN — top-right corner */}
-                    {tournament.trophyImageUrl && (
-                      <a href={tournament.trophyImageUrl} target="_blank" rel="noopener noreferrer"
+                    {/* VER IMAGEN — top-right corner (links to tournament banner) */}
+                    {tournament.bannerImageUrl && (
+                      <a href={tournament.bannerImageUrl} target="_blank" rel="noopener noreferrer"
                         className="absolute top-2.5 right-3 z-10 text-[9px] font-black uppercase tracking-widest text-yellow-500/50 hover:text-yellow-400 transition-colors">
                         Ver imagen ↗
                       </a>
@@ -686,10 +686,9 @@ export function TournamentDetailPage() {
                         )}
                       </div>
                       {tournament.trophyImageUrl && (
-                        <div className="flex flex-col items-center gap-1 shrink-0">
-                          <img src={tournament.trophyImageUrl} className="w-14 h-14 object-contain drop-shadow-[0_0_16px_rgba(234,179,8,0.4)] opacity-90" alt="" />
-                          <span className="text-[8px] font-black uppercase tracking-wider text-yellow-500/55 text-center leading-tight">Trofeo<br/>Campeón</span>
-                        </div>
+                        <a href={tournament.trophyImageUrl} target="_blank" rel="noopener noreferrer" className="shrink-0 group">
+                          <img src={tournament.trophyImageUrl} className="w-14 h-14 object-contain drop-shadow-[0_0_16px_rgba(234,179,8,0.4)] opacity-90 transition-all duration-200 group-hover:scale-110 group-hover:opacity-100 group-hover:drop-shadow-[0_0_22px_rgba(234,179,8,0.7)]" alt="" />
+                        </a>
                       )}
                     </div>
                   </div>
