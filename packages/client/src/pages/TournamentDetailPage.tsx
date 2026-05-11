@@ -396,19 +396,20 @@ export function TournamentDetailPage() {
             <p className="text-xs text-red-400">⚠ {(unregisterMutation.error as any)?.response?.data?.error ?? 'Error al desinscribirse.'}</p>
           )}
 
-          {/* FORMATO DEL TORNEO grid */}
+          {/* CARACTERÍSTICAS DEL TORNEO grid */}
           <div>
-            <p className="text-[10px] font-black uppercase tracking-[0.22em] text-slate-500 px-0.5 mb-2">Formato del torneo</p>
+            <p className="text-[10px] font-black uppercase tracking-[0.22em] text-slate-500 px-0.5 mb-2">Características del torneo</p>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
 
               {/* 1 — Formato (modalidad) */}
               <div className="rounded-xl border border-slate-700/40 bg-slate-800/30 px-3 py-3">
+                <p className="text-[10px] text-slate-500 uppercase tracking-wider mb-1.5">Formato</p>
                 <p className="text-sm font-black text-slate-100">{formatLabel}</p>
-                <p className="text-[10px] text-slate-500 uppercase tracking-wider mt-1.5">Formato</p>
               </div>
 
               {/* 2 — Bracket */}
               <div className="rounded-xl border border-slate-700/40 bg-slate-800/30 px-3 py-3">
+                <p className="text-[10px] text-slate-500 uppercase tracking-wider mb-1.5">Bracket</p>
                 <p className="text-sm font-black text-slate-100 leading-snug">
                   {tournament.type === 'GROUP_STAGE'
                     ? 'Grupos + Playoff'
@@ -416,19 +417,19 @@ export function TournamentDetailPage() {
                       ? 'Elim. directa'
                       : bracketLabel}
                 </p>
-                <p className="text-[10px] text-slate-500 uppercase tracking-wider mt-1.5">Bracket</p>
               </div>
 
               {/* 3 — Equipos */}
               <div className="rounded-xl border border-slate-700/40 bg-slate-800/30 px-3 py-3">
+                <p className="text-[10px] text-slate-500 uppercase tracking-wider mb-1.5">Equipos</p>
                 <p className="text-sm font-black text-slate-100">
                   {isSolo ? '1v1' : isPremade ? '5v5 Premade' : '5v5 Draft'}
                 </p>
-                <p className="text-[10px] text-slate-500 uppercase tracking-wider mt-1.5">Equipos</p>
               </div>
 
               {/* 4 — Fecha */}
               <div className="rounded-xl border border-slate-700/40 bg-slate-800/30 px-3 py-3">
+                <p className="text-[10px] text-slate-500 uppercase tracking-wider mb-1.5">Fecha</p>
                 {scheduledStartAt ? (
                   <>
                     <p className="text-sm font-black text-brand-300 leading-none">
@@ -441,11 +442,11 @@ export function TournamentDetailPage() {
                 ) : (
                   <p className="text-sm font-black text-slate-500">Por confirmar</p>
                 )}
-                <p className="text-[10px] text-slate-500 uppercase tracking-wider mt-1.5">Fecha</p>
               </div>
 
               {/* 5 — Check-in */}
               <div className="rounded-xl border border-slate-700/40 bg-slate-800/30 px-3 py-3">
+                <p className="text-[10px] text-slate-500 uppercase tracking-wider mb-1.5">Check-in</p>
                 {tournament.checkInOpenAt ? (
                   <>
                     <div className="flex items-center gap-1.5">
@@ -462,11 +463,13 @@ export function TournamentDetailPage() {
                     <p className="text-sm font-black text-slate-500">No</p>
                   </div>
                 )}
-                <p className="text-[10px] text-slate-500 uppercase tracking-wider mt-1.5">Check-in</p>
               </div>
 
               {/* 6 — Min / Máx jugadores */}
               <div className="rounded-xl border border-slate-700/40 bg-slate-800/30 px-3 py-3">
+                <p className="text-[10px] text-slate-500 uppercase tracking-wider mb-1.5">
+                  {isPremade ? 'Min/Máx equipos' : 'Min/Máx jugadores'}
+                </p>
                 <p className="text-sm font-black text-slate-100">
                   {tournament.minPlayers && tournament.maxPlayers
                     ? `${tournament.minPlayers} – ${tournament.maxPlayers}`
@@ -475,9 +478,6 @@ export function TournamentDetailPage() {
                       : tournament.minPlayers
                         ? `Mín. ${tournament.minPlayers}`
                         : '—'}
-                </p>
-                <p className="text-[10px] text-slate-500 uppercase tracking-wider mt-1.5">
-                  {isPremade ? 'Min/Máx equipos' : 'Min/Máx jugadores'}
                 </p>
               </div>
 
