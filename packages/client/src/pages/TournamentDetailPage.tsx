@@ -396,29 +396,29 @@ export function TournamentDetailPage() {
                 ) : isPremade ? (
                   <button
                     onClick={() => setShowPremadeRegModal(true)}
-                    className="font-bold text-sm px-8 py-3 rounded-xl bg-brand-500 border border-brand-400/55 text-white hover:bg-brand-400 hover:shadow-[0_0_32px_rgba(6,182,212,0.32)] active:scale-[0.98] transition-all duration-150">
+                    className="font-bold text-base px-10 py-3.5 rounded-2xl bg-brand-500 border border-brand-400/60 text-white tracking-wide hover:bg-brand-400 hover:shadow-[0_0_48px_rgba(6,182,212,0.45)] active:scale-[0.97] transition-all duration-150">
                     Inscribir equipo →
                   </button>
                 ) : (
                   <button
                     onClick={() => registerMutation.mutate()}
                     disabled={registerMutation.isPending || (isFull && isPaid)}
-                    className={`font-bold text-sm px-8 py-3 rounded-xl border transition-all duration-150 active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed
+                    className={`font-bold text-base px-10 py-3.5 rounded-2xl border tracking-wide transition-all duration-150 active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed
                       ${isFull && isPaid
                         ? 'border-white/[0.07] text-white/22 bg-white/[0.02]'
-                        : 'bg-brand-500 border-brand-400/55 text-white hover:bg-brand-400 hover:shadow-[0_0_32px_rgba(6,182,212,0.32)]'
+                        : 'bg-brand-500 border-brand-400/60 text-white hover:bg-brand-400 hover:shadow-[0_0_48px_rgba(6,182,212,0.45)]'
                       }`}
                   >
                     {registerMutation.isPending ? '...'
                       : isFull ? (isPaid ? 'Sin cupos' : 'Lista de espera')
                       : isPaid
-                        ? <span className="flex items-center gap-2">Inscribirme <span className="opacity-35">·</span> {tournament.entryFee.toLocaleString()} <FaCoins className="w-3 h-3 text-yellow-300" /></span>
+                        ? <span className="flex items-center gap-2.5">Inscribirme <span className="opacity-35">·</span> {tournament.entryFee.toLocaleString()} <FaCoins className="w-3.5 h-3.5 text-yellow-300" /></span>
                         : 'Inscribirme →'}
                   </button>
                 )
               ) : canRegister && !user ? (
                 <SteamLoginButton
-                  className="font-bold text-sm px-8 py-3 rounded-xl bg-brand-500 border border-brand-400/55 text-white hover:bg-brand-400 hover:shadow-[0_0_32px_rgba(6,182,212,0.32)] transition-all duration-150">
+                  className="font-bold text-base px-10 py-3.5 rounded-2xl bg-brand-500 border border-brand-400/60 text-white tracking-wide hover:bg-brand-400 hover:shadow-[0_0_48px_rgba(6,182,212,0.45)] transition-all duration-150">
                   Iniciar sesión →
                 </SteamLoginButton>
               ) : null}
