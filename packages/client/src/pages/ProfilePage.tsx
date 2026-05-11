@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { RoleSelector, ROLE_META, ROLE_DESCRIPTIONS } from '../components/RoleOnboardingModal'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useParams, useNavigate, Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
 import axios from 'axios'
@@ -370,8 +370,13 @@ export function ProfilePage() {
               <h2 className="font-semibold text-slate-200">Vitrina de Trofeos</h2>
               <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
                 {profile.medals.map((medal: any) => (
-                  <div key={medal.id} className="flex flex-col items-center gap-1.5 group">
-                    <div className={`relative w-16 h-16 rounded-xl flex items-center justify-center border-2 transition-transform group-hover:scale-105 ${
+                  <Link
+                    key={medal.id}
+                    to={`/tournaments/${medal.tournamentId}`}
+                    className="flex flex-col items-center gap-1.5 group"
+                    title={medal.tournamentName}
+                  >
+                    <div className={`relative w-16 h-16 rounded-xl flex items-center justify-center border-2 transition-transform group-hover:scale-105 group-hover:border-brand-500/60 ${
                       medal.placement === 1
                         ? 'border-yellow-500/60 bg-yellow-900/20'
                         : 'border-slate-500/40 bg-slate-700/30'
@@ -393,10 +398,10 @@ export function ProfilePage() {
                         {medal.placement === 1 ? '1' : '2'}
                       </span>
                     </div>
-                    <p className="text-[10px] text-slate-400 text-center leading-tight line-clamp-2 w-full px-0.5">
+                    <p className="text-[10px] text-slate-400 group-hover:text-brand-400 text-center leading-tight line-clamp-2 w-full px-0.5 transition-colors">
                       {medal.tournamentName}
                     </p>
-                  </div>
+                  </Link>
                 ))}
               </div>
             </div>
