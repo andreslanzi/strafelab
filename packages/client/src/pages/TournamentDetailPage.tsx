@@ -461,24 +461,36 @@ export function TournamentDetailPage() {
 
       {/* ── Check-in card — above tabs, full prominence when open ─────── */}
       {!isCompleted && tournament.checkInOpenAt && tournament.scheduledStartAt && (isConfirmed || isWaitlisted || canManage) && (
-        <div className={`rounded-xl border overflow-hidden transition-colors ${
+        <div className={`rounded-xl border overflow-hidden transition-all ${
           isCheckInWindowOpen
-            ? 'border-green-600/35 bg-green-950/20'
+            ? 'border-green-500/60 bg-green-950/30 shadow-[0_0_24px_rgba(34,197,94,0.12)]'
             : alreadyCheckedIn
-              ? 'border-green-800/25 bg-green-950/10'
-              : 'border-slate-800/40 bg-slate-900/15'
+              ? 'border-green-700/40 bg-green-950/15'
+              : isCheckInUpcoming
+                ? 'border-green-800/50 bg-green-950/20'
+                : 'border-slate-800/40 bg-slate-900/15'
         }`}>
           {/* Header row */}
           <div className={`flex items-center justify-between px-4 py-2 border-b ${
-            isCheckInWindowOpen ? 'border-green-700/25' : alreadyCheckedIn ? 'border-green-800/20' : 'border-slate-800/30'
+            isCheckInWindowOpen
+              ? 'border-green-600/40'
+              : alreadyCheckedIn
+                ? 'border-green-800/30'
+                : isCheckInUpcoming
+                  ? 'border-green-800/30'
+                  : 'border-slate-800/30'
           }`}>
-            <span className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-500">Check-in</span>
+            <span className={`text-[9px] font-black uppercase tracking-[0.2em] ${
+              isCheckInUpcoming || alreadyCheckedIn ? 'text-green-600' : 'text-slate-500'
+            }`}>Check-in</span>
             {isCheckInWindowOpen
-              ? <span className="inline-flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-green-500/12 text-green-400 border border-green-500/25 animate-pulse">
-                  <span className="w-1 h-1 rounded-full bg-green-400" />Abierto
+              ? <span className="inline-flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-green-500/20 text-green-400 border border-green-500/40 animate-pulse">
+                  <span className="w-1.5 h-1.5 rounded-full bg-green-400" />Abierto ahora
                 </span>
               : isCheckInUpcoming
-                ? <span className="text-[9px] font-semibold text-slate-600">Próximamente</span>
+                ? <span className="inline-flex items-center gap-1.5 text-[9px] font-semibold px-2 py-0.5 rounded-full bg-green-900/30 text-green-500/80 border border-green-700/30">
+                    Próximamente
+                  </span>
                 : <span className="text-[9px] font-semibold text-slate-700">Cerrado</span>
             }
           </div>
@@ -502,22 +514,25 @@ export function TournamentDetailPage() {
                     className="font-bold text-base px-10 py-3.5 rounded-2xl bg-green-600 border border-green-500/60 text-white tracking-wide hover:bg-green-500 hover:shadow-[0_0_40px_rgba(34,197,94,0.35)] active:scale-[0.97] transition-all duration-150 disabled:opacity-50">
                     {checkInMutation.isPending ? 'Confirmando...' : 'Confirmar asistencia ✓'}
                   </button>
-                  <p className="text-xs text-slate-500 leading-snug">
+                  <p className="text-xs text-slate-400 leading-snug">
                     {isWaitlisted
                       ? <>Estás en lista de espera. Hacé check-in — si hay un lugar libre, <strong className="text-yellow-300/80">entrás al instante</strong>.</>
-                      : <>Confirmá antes de las <strong className="text-slate-300">{checkInCloseAt!.toLocaleTimeString('es-AR', { timeStyle: 'short' })}</strong> <span className="text-slate-600">(5 min antes del inicio)</span> o serás removido.</>
+                      : <>Confirmá antes de las <strong className="text-green-300">{checkInCloseAt!.toLocaleTimeString('es-AR', { timeStyle: 'short' })}</strong> <span className="text-slate-500">(5 min antes del inicio)</span> o serás removido.</>
                     }
                   </p>
                 </div>
               ) : isCheckInUpcoming ? (
-                <p className="text-sm text-slate-500">
+                <div className="flex items-center gap-3">
+                  <span className="w-2 h-2 rounded-full bg-green-600 shrink-0" />
+                  <p className="text-sm font-semibold text-green-400/80">
                   Abre en {(() => {
                     const totalMin = Math.ceil((checkInOpenAt!.getTime() - now.getTime()) / 60000)
                     if (totalMin <= 120) return `${totalMin} min.`
                     const d = Math.floor(totalMin / 1440), h = Math.floor((totalMin % 1440) / 60), m = totalMin % 60
                     return [d > 0 && `${d}d`, `${String(h).padStart(2,'0')}h`, `${String(m).padStart(2,'0')}m`].filter(Boolean).join(' ')
                   })()}
-                </p>
+                  </p>
+                </div>
               ) : null
             )}
 
