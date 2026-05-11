@@ -338,20 +338,40 @@ async function main() {
         })
       }
 
-      // ── WAITLISTED: bulk insert, no coins involved ────────────────────────────
+      // ── WAITLISTED: deduct coins + coinTransaction + registration in parallel ──
+      // Everyone pays at registration; WAITLISTED get a refund if they don't make it in.
       if (waitlistedPlayers.length > 0) {
-        await prisma.tournamentRegistration.createMany({
-          data: waitlistedPlayers.map((player, idx) => {
-            const org = orgFor(confirmedPlayers.length + idx)
-            return {
+        await Promise.all(waitlistedPlayers.map(async (player, idx) => {
+          const org = orgFor(confirmedPlayers.length + idx)
+          const updatedUser = await prisma.user.update({
+            where: { id: player.id },
+            data:  { coins: { decrement: tournament.entryFee } },
+            select: { coins: true },
+          })
+          await prisma.coinTransaction.create({
+            data: {
+              userId:       player.id,
+              type:         'TOURNAMENT_ENTRY_FEE',
+              amount:       -tournament.entryFee,
+              balance:      updatedUser.coins,
+              description:  `Fee de entrada (lista de espera) — ${tournament.name} [seed]`,
+              tournamentId: tournament.id,
+            },
+          })
+          await prisma.tournamentRegistration.create({
+            data: {
               userId:           player.id,
               tournamentId:     tournament.id,
-              status:           'WAITLISTED' as const,
+              status:           'WAITLISTED',
               faceitTeamAvatar: org.avatar,
               faceitTeamName:   org.name,
-            }
-          }),
-          skipDuplicates: true,
+            },
+          })
+        }))
+        // Increment prizePool for waitlisted players too (refunded at check-in settle if they don't get in)
+        await prisma.tournament.update({
+          where: { id: tournament.id },
+          data:  { prizePool: { increment: tournament.entryFee * waitlistedPlayers.length } },
         })
       }
 

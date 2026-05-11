@@ -460,7 +460,7 @@ export function TournamentDetailPage() {
       )}
 
       {/* ── Check-in card — above tabs, full prominence when open ─────── */}
-      {!isCompleted && tournament.checkInOpenAt && tournament.scheduledStartAt && (isConfirmed || canManage) && (
+      {!isCompleted && tournament.checkInOpenAt && tournament.scheduledStartAt && (isConfirmed || isWaitlisted || canManage) && (
         <div className={`rounded-xl border overflow-hidden transition-colors ${
           isCheckInWindowOpen
             ? 'border-green-600/35 bg-green-950/20'
@@ -485,11 +485,14 @@ export function TournamentDetailPage() {
 
           {/* Body */}
           <div className="px-4 py-3 flex items-center gap-4 flex-wrap">
-            {isConfirmed && (
+            {(isConfirmed || isWaitlisted) && (
               alreadyCheckedIn ? (
-                <div className="flex items-center gap-2 text-green-400/90 text-sm font-semibold">
+                <div className="flex items-center gap-2 text-sm font-semibold">
                   <span className="w-2 h-2 rounded-full bg-green-400 shrink-0" />
-                  Asistencia confirmada
+                  {isWaitlisted
+                    ? <span className="text-yellow-300/90">Check-in hecho — esperando lugar disponible</span>
+                    : <span className="text-green-400/90">Asistencia confirmada</span>
+                  }
                 </div>
               ) : isCheckInWindowOpen ? (
                 <div className="flex items-center gap-4 flex-wrap flex-1">
@@ -500,7 +503,10 @@ export function TournamentDetailPage() {
                     {checkInMutation.isPending ? 'Confirmando...' : 'Confirmar asistencia ✓'}
                   </button>
                   <p className="text-xs text-slate-500 leading-snug">
-                    Confirmá antes de las <strong className="text-slate-300">{new Date(tournament.scheduledStartAt).toLocaleTimeString('es-AR', { timeStyle: 'short' })}</strong> o serás removido.
+                    {isWaitlisted
+                      ? <>Estás en lista de espera. Hacé check-in — si hay un lugar libre, <strong className="text-yellow-300/80">entrás al instante</strong>.</>
+                      : <>Confirmá antes de las <strong className="text-slate-300">{new Date(tournament.scheduledStartAt).toLocaleTimeString('es-AR', { timeStyle: 'short' })}</strong> o serás removido.</>
+                    }
                   </p>
                 </div>
               ) : isCheckInUpcoming ? (

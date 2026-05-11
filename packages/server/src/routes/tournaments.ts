@@ -514,13 +514,12 @@ tournamentsRouter.post('/:id/register', requireAuth, async (req: AuthRequest, re
       })
       const isFull = tournament.maxPlayers !== null && confirmedCount >= tournament.maxPlayers
 
-      // When full, always waitlist regardless of whether the tournament is paid or free.
-      // For paid tournaments the fee is deferred until the admin promotes the player.
-      // For free tournaments no payment is ever involved, so it just changes status.
+      // Everyone pays at registration (CONFIRMED and WAITLISTED alike).
+      // Check-in is the mechanism that determines final spots — first to check in wins.
+      // Waitlisted players who don't get a spot are refunded by the purge job.
       const regStatus = isFull ? 'WAITLISTED' : 'CONFIRMED'
 
-      if (isPaid && regStatus === 'CONFIRMED') {
-        // Only charge coins when securing a confirmed spot
+      if (isPaid) {
         const updatedPlayer = await tx.user.update({
           where: { id: req.userId! },
           data: { coins: { decrement: tournament.entryFee } },
@@ -530,7 +529,7 @@ tournamentsRouter.post('/:id/register', requireAuth, async (req: AuthRequest, re
           data: {
             userId: req.userId!,
             type: 'TOURNAMENT_ENTRY_FEE',
-            amount: -tournament.entryFee,   // negative = deduction
+            amount: -tournament.entryFee,
             balance: updatedPlayer.coins,
             description: `Fee de entrada — ${tournament.name}`,
             tournamentId: tournament.id,
@@ -584,15 +583,14 @@ tournamentsRouter.delete('/:id/register', requireAuth, async (req: AuthRequest, 
   })
   if (!registration) return res.status(404).json({ error: 'Not registered' })
 
-  // Paid + CONFIRMED players: only allow deregistration while REGISTRATION_OPEN
-  // (Waitlisted players on a paid tournament never paid, so they can always cancel)
-  if (tournament.entryFee > 0 && registration.status === 'CONFIRMED' && tournament.status !== 'REGISTRATION_OPEN') {
+  // All paid players can only cancel while REGISTRATION_OPEN (everyone paid at registration)
+  if (tournament.entryFee > 0 && tournament.status !== 'REGISTRATION_OPEN') {
     return res.status(400).json({ error: 'No es posible desinscribirse de un torneo de pago que ya no está en inscripción abierta.' })
   }
 
   await prisma.$transaction(async (tx) => {
-    // Refund entry fee only if they actually paid (i.e. status was CONFIRMED, not WAITLISTED)
-    if (tournament.entryFee > 0 && registration.status === 'CONFIRMED') {
+    // Always refund — everyone paid at registration regardless of CONFIRMED/WAITLISTED
+    if (tournament.entryFee > 0) {
       const updatedPlayer = await tx.user.update({
         where: { id: req.userId! },
         data: { coins: { increment: tournament.entryFee } },
@@ -648,9 +646,8 @@ tournamentsRouter.delete('/:id/registrations/:registrationId', requireAuth, asyn
   }
 
   await prisma.$transaction(async (tx) => {
-    // Refund only if player was CONFIRMED (i.e. they actually paid the fee).
-    // Waitlisted players never paid so they get no refund.
-    if (tournament.entryFee > 0 && registration.status === 'CONFIRMED') {
+    // Always refund — everyone paid at registration regardless of CONFIRMED/WAITLISTED
+    if (tournament.entryFee > 0) {
       const updatedPlayer = await tx.user.update({
         where: { id: registration.userId },
         data: { coins: { increment: tournament.entryFee } },
@@ -711,45 +708,11 @@ tournamentsRouter.patch('/:id/registrations/:registrationId/promote', requireAut
 
   const isPaid = tournament.entryFee > 0
 
-  try {
-    await prisma.$transaction(async (tx) => {
-      await tx.tournamentRegistration.update({
-        where: { id: registration.id },
-        data: { status: 'CONFIRMED', checkedIn: true, checkedInAt: new Date() },
-      })
-
-      if (isPaid) {
-        const user = await tx.user.findUnique({ where: { id: registration.userId }, select: { coins: true } })
-        if (!user || user.coins < tournament.entryFee) {
-          throw new Error('INSUFFICIENT_COINS')
-        }
-        const updated = await tx.user.update({
-          where: { id: registration.userId },
-          data: { coins: { decrement: tournament.entryFee } },
-          select: { coins: true },
-        })
-        await tx.coinTransaction.create({
-          data: {
-            userId: registration.userId,
-            type: 'TOURNAMENT_ENTRY_FEE',
-            amount: -tournament.entryFee,
-            balance: updated.coins,
-            description: `Fee de entrada (promovido de lista de espera) — ${tournament.name}`,
-            tournamentId: tournament.id,
-          },
-        })
-        await tx.tournament.update({
-          where: { id: tournament.id },
-          data: { prizePool: { increment: tournament.entryFee } },
-        })
-      }
-    })
-  } catch (err: any) {
-    if (err?.message === 'INSUFFICIENT_COINS') {
-      return res.status(400).json({ error: 'El jugador no tiene suficientes coins para pagar el fee de entrada' })
-    }
-    throw err
-  }
+  // Everyone paid at registration — just promote, no coin operations needed
+  await prisma.tournamentRegistration.update({
+    where: { id: registration.id },
+    data: { status: 'CONFIRMED', checkedIn: true, checkedInAt: new Date() },
+  })
 
   res.json({ ok: true })
 })
@@ -1447,7 +1410,7 @@ tournamentsRouter.post('/:id/bulk-checkin', requireAuth, async (req: AuthRequest
   if (!tournament) return res.status(404).json({ error: 'Tournament not found' })
 
   const result = await prisma.tournamentRegistration.updateMany({
-    where: { tournamentId: req.params.id, status: 'CONFIRMED', checkedIn: false },
+    where: { tournamentId: req.params.id, status: { in: ['CONFIRMED', 'WAITLISTED'] }, checkedIn: false },
     data: { checkedIn: true, checkedInAt: new Date() },
   })
 
@@ -1476,15 +1439,37 @@ tournamentsRouter.post('/:id/checkin', requireAuth, async (req: AuthRequest, res
     where: { userId_tournamentId: { userId: req.userId!, tournamentId: req.params.id } },
   })
   if (!registration) return res.status(404).json({ error: 'No estás inscripto en este torneo' })
-  if (registration.status !== 'CONFIRMED') return res.status(400).json({ error: 'Solo los jugadores confirmados pueden hacer check-in' })
-  if (registration.checkedIn) return res.status(200).json({ ok: true, alreadyCheckedIn: true })
+  if (registration.status !== 'CONFIRMED' && registration.status !== 'WAITLISTED') {
+    return res.status(400).json({ error: 'No podés hacer check-in con tu estado actual' })
+  }
+  if (registration.checkedIn) return res.status(200).json({ ok: true, alreadyCheckedIn: true, promoted: false })
 
-  await prisma.tournamentRegistration.update({
-    where: { id: registration.id },
-    data: { checkedIn: true, checkedInAt: now },
+  // Check-in is open to ALL registered players (CONFIRMED + WAITLISTED).
+  // If WAITLISTED and a confirmed spot is available, promote instantly.
+  let promoted = false
+  await prisma.$transaction(async (tx) => {
+    await tx.tournamentRegistration.update({
+      where: { id: registration.id },
+      data: { checkedIn: true, checkedInAt: now },
+    })
+
+    if (registration.status === 'WAITLISTED' && tournament.maxPlayers !== null) {
+      // Count how many CONFIRMED players have already checked in
+      const checkedInConfirmed = await tx.tournamentRegistration.count({
+        where: { tournamentId: tournament.id, status: 'CONFIRMED', checkedIn: true },
+      })
+      if (checkedInConfirmed < tournament.maxPlayers) {
+        // Spot available — promote immediately (no coin charge: everyone paid at registration)
+        await tx.tournamentRegistration.update({
+          where: { id: registration.id },
+          data: { status: 'CONFIRMED' },
+        })
+        promoted = true
+      }
+    }
   })
 
-  res.json({ ok: true })
+  res.json({ ok: true, promoted })
 })
 
 // GET /api/tournaments/:id/checkin-status — admin or creator: see who checked in
@@ -1494,7 +1479,7 @@ tournamentsRouter.get('/:id/checkin-status', requireAuth, async (req: AuthReques
   if (!tournament) return res.status(404).json({ error: 'Torneo no encontrado' })
 
   const registrations = await prisma.tournamentRegistration.findMany({
-    where: { tournamentId: req.params.id, status: 'CONFIRMED' },
+    where: { tournamentId: req.params.id, status: { in: ['CONFIRMED', 'WAITLISTED'] } },
     include: { user: { select: { id: true, steamId: true, steamUsername: true, steamAvatar: true, faceitNickname: true } } },
     orderBy: [{ checkedIn: 'desc' }, { registeredAt: 'asc' }],
   })
