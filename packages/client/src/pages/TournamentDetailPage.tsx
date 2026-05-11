@@ -273,11 +273,11 @@ export function TournamentDetailPage() {
           )}
         </div>
 
-        {/* ── Hero content — left-anchored column, right side is pure atmosphere ── */}
-        <div className="relative z-10 flex flex-col justify-end px-8 pb-8 pt-32 max-w-[720px]">
+        {/* ── Hero content — full-width, stacks on mobile, breathes on desktop ── */}
+        <div className="relative z-10 flex flex-col justify-end px-8 pb-8 pt-32">
 
           {/* Status badge */}
-          <div className="mb-3.5">
+          <div className="mb-4">
             {(() => {
               const cfg: Record<string, { label: string; cls: string; pulse?: boolean }> = {
                 UPCOMING:          { label: 'Próximamente',           cls: 'text-slate-400 border-slate-600/35 bg-black/35' },
@@ -288,8 +288,8 @@ export function TournamentDetailPage() {
               }
               const c = cfg[tournament.status] ?? { label: tournament.status, cls: 'text-slate-500 border-slate-700/35 bg-black/35' }
               return (
-                <span className={`inline-flex items-center gap-1.5 text-[9px] font-black uppercase tracking-[0.2em] px-2.5 py-1 rounded-full border backdrop-blur-sm ${c.cls}`}>
-                  {c.pulse && <span className="w-1.5 h-1.5 rounded-full bg-current animate-pulse shrink-0" />}
+                <span className={`inline-flex items-center gap-2 text-xs font-black uppercase tracking-[0.18em] px-3.5 py-1.5 rounded-full border backdrop-blur-sm ${c.cls}`}>
+                  {c.pulse && <span className="w-2 h-2 rounded-full bg-current animate-pulse shrink-0" />}
                   {c.label}
                 </span>
               )
@@ -302,29 +302,32 @@ export function TournamentDetailPage() {
             {tournament.name}
           </h1>
 
-          {/* Prize pool — prominent but secondary to the name */}
-          {!isCompleted && (tournament.coinsWinner > 0 || tournament.prizePool > 0) && (
-            <div className="flex items-baseline gap-2.5 mt-3">
-              <span className="text-[9px] font-black uppercase tracking-[0.22em] text-yellow-500/50">
-                {tournament.entryFee > 0 ? 'Prize pool' : 'Premio'}
-              </span>
-              <span className="text-[1.85rem] font-black text-yellow-300 tabular-nums leading-none drop-shadow-[0_0_18px_rgba(234,179,8,0.42)]">
-                {(tournament.entryFee > 0 ? tournament.prizePool : tournament.coinsWinner).toLocaleString()}
-              </span>
-              <span className="text-[11px] text-yellow-500/40 flex items-center gap-1">
-                coins <FaCoins className="w-2.5 h-2.5" />
-              </span>
-            </div>
-          )}
+          {/* Prize pool — total (winner + runner-up) */}
+          {!isCompleted && (tournament.coinsWinner > 0 || tournament.prizePool > 0) && (() => {
+            const totalCoins = tournament.entryFee > 0
+              ? tournament.prizePool
+              : (tournament.coinsWinner ?? 0) + (tournament.coinsRunnerUp ?? 0)
+            if (!totalCoins) return null
+            return (
+              <div className="flex items-baseline gap-3 mt-4">
+                <span className="text-[1.65rem] sm:text-[2rem] font-black text-yellow-300 tabular-nums leading-none drop-shadow-[0_0_22px_rgba(234,179,8,0.5)]">
+                  {totalCoins.toLocaleString('es-AR')}
+                </span>
+                <span className="flex items-center gap-1.5 text-sm font-semibold text-yellow-500/55">
+                  coins en premios <FaCoins className="w-3.5 h-3.5" />
+                </span>
+              </div>
+            )
+          })()}
 
           {/* Countdown — broadcast style, its own dedicated block */}
           {countdown && (
             <div className="mt-5 relative">
               <div className="absolute -inset-x-4 -inset-y-2 bg-[radial-gradient(ellipse,rgba(0,0,0,0.3),transparent_70%)] pointer-events-none" />
-              <p className="text-[7px] font-light uppercase tracking-[0.45em] text-white/32 mb-2 select-none">
+              <p className="text-[9px] font-light uppercase tracking-[0.42em] text-white/40 mb-2 select-none">
                 Inicia en
               </p>
-              <p className="text-[2.6rem] sm:text-[3rem] font-black text-white tabular-nums tracking-[-0.02em] leading-none drop-shadow-[0_2px_24px_rgba(0,0,0,1)]">
+              <p className="text-[3rem] sm:text-[3.5rem] font-black text-white tabular-nums tracking-[-0.02em] leading-none drop-shadow-[0_2px_24px_rgba(0,0,0,1)]">
                 {countdown}
               </p>
             </div>
@@ -337,13 +340,13 @@ export function TournamentDetailPage() {
 
           {/* Action row — pills + CTA */}
           {!isCompleted && (
-            <div className="flex items-center gap-2.5 flex-wrap">
+            <div className="flex items-center gap-3 flex-wrap">
 
               {/* Players pill */}
               <button
                 type="button"
                 onClick={() => tournament.registrations?.length > 0 && setShowRegistrantsModal(true)}
-                className="text-[11px] text-white/45 bg-white/[0.05] border border-white/[0.08] backdrop-blur-sm px-3 py-1.5 rounded-full hover:bg-white/[0.09] hover:text-white/65 transition-colors"
+                className="text-sm text-white/55 bg-white/[0.06] border border-white/[0.1] backdrop-blur-sm px-4 py-2 rounded-full hover:bg-white/[0.1] hover:text-white/75 transition-colors font-medium"
               >
                 {tournament.maxPlayers !== null
                   ? `${tournament.confirmedCount} / ${tournament.maxPlayers}`
@@ -353,19 +356,19 @@ export function TournamentDetailPage() {
 
               {/* Date pill */}
               {scheduledStartAt && (
-                <span className="text-[11px] text-white/35 bg-white/[0.04] border border-white/[0.06] backdrop-blur-sm px-3 py-1.5 rounded-full">
+                <span className="text-sm font-medium text-white/45 bg-white/[0.05] border border-white/[0.08] backdrop-blur-sm px-4 py-2 rounded-full">
                   {scheduledStartAt.toLocaleString('es-AR', { weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })}
                 </span>
               )}
 
               {/* Urgency badges */}
               {slotsLeft !== null && slotsLeft > 0 && slotsLeft <= 4 && canRegister && (
-                <span className="text-[9px] font-bold text-orange-300/75 bg-orange-500/10 border border-orange-500/18 px-2 py-1 rounded-full">
+                <span className="text-xs font-bold text-orange-300/80 bg-orange-500/12 border border-orange-500/20 px-3 py-1.5 rounded-full">
                   {slotsLeft} cupos
                 </span>
               )}
               {isFull && canRegister && (
-                <span className="text-[9px] font-bold text-red-300/75 bg-red-500/10 border border-red-500/18 px-2 py-1 rounded-full">
+                <span className="text-xs font-bold text-red-300/80 bg-red-500/12 border border-red-500/20 px-3 py-1.5 rounded-full">
                   LLENO
                 </span>
               )}
