@@ -234,7 +234,7 @@ export function TournamentDetailPage() {
           <a href={tournament.trophyImageUrl} target="_blank" rel="noopener noreferrer"
             className="absolute top-1/2 right-8 -translate-y-1/2 z-[5] group pointer-events-auto">
             <img src={tournament.trophyImageUrl} alt=""
-              className="w-56 h-56 object-contain drop-shadow-[0_0_40px_rgba(234,179,8,0.7)] transition-all duration-300 group-hover:scale-105 group-hover:drop-shadow-[0_0_60px_rgba(234,179,8,0.95)]" />
+              className="w-56 h-56 object-contain transition-all duration-300 group-hover:scale-105 group-hover:drop-shadow-[0_0_60px_rgba(234,179,8,0.9)]" />
           </a>
         )}
 
@@ -403,7 +403,7 @@ export function TournamentDetailPage() {
                     <button
                       onClick={() => unregisterMutation.mutate()}
                       disabled={unregisterMutation.isPending}
-                      className="text-sm font-semibold px-4 py-2 rounded-xl border border-white/[0.1] text-white/50 hover:text-white/80 hover:border-white/20 hover:bg-white/[0.04] transition-all duration-150 disabled:opacity-40 backdrop-blur-sm">
+                      className="text-sm font-semibold px-4 py-2 rounded-xl border border-red-700/40 text-red-400/80 hover:bg-red-900/20 hover:border-red-600/60 hover:text-red-300 transition-all duration-150 disabled:opacity-40">
                       {unregisterMutation.isPending ? '...' : 'Desinscribirse'}
                     </button>
                   </div>
