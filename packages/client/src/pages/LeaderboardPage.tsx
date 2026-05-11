@@ -273,7 +273,7 @@ export function LeaderboardPage() {
   return (
     <div className="space-y-4 max-w-7xl mx-auto">
       <div>
-        <h1 className="text-2xl font-bold text-slate-100 flex items-center gap-2">🏅 Leaderboard Oficial</h1>
+        <h1 className="text-2xl font-bold text-slate-100">Leaderboard Oficial</h1>
         <p className="text-sm text-slate-400 mt-1">Estadísticas acumuladas por formato — torneos oficiales de la plataforma.</p>
       </div>
       <LeaderboardContent />
