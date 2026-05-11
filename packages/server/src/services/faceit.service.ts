@@ -249,25 +249,43 @@ async function syncPlayer(steamId: string, userId: string, force = false): Promi
 
     const hubMember = await isHubMember(faceitId)
 
-    await prisma.user.update({
-      where: { id: userId },
-      data: {
-        faceitId,
-        faceitNickname,
-        faceitLevel,
-        faceitElo,
-        faceitRanking,
-        kd,
-        winRate,
-        hsPercent,
-        adr,
-        ...(faceitStats !== null && { faceitStats }),
-        ...(faceitMatchesPlayed !== null && { faceitMatchesPlayed }),
-        ...(hubMember !== null && { faceitHubMember: hubMember }),
-        ...(country !== null && { country }),
-        lastFaceitSync: new Date(),
-      },
-    })
+    console.log(`[FACEIT Sync] writing DB for steamId=${steamId} faceitId=${faceitId} hub=${hubMember} kd=${kd} elo=${faceitElo}`)
+
+    try {
+      await prisma.user.update({
+        where: { id: userId },
+        data: {
+          faceitId,
+          faceitNickname,
+          faceitLevel,
+          faceitElo,
+          faceitRanking,
+          kd,
+          winRate,
+          hsPercent,
+          adr,
+          ...(faceitStats !== null && { faceitStats }),
+          ...(faceitMatchesPlayed !== null && { faceitMatchesPlayed }),
+          ...(hubMember !== null && { faceitHubMember: hubMember }),
+          ...(country !== null && { country }),
+          lastFaceitSync: new Date(),
+        },
+      })
+    } catch (dbErr: any) {
+      console.error(`[FACEIT Sync] DB update failed for steamId=${steamId}:`, dbErr?.message, dbErr?.code)
+      // Retry without faceitStats in case the JSON payload is the culprit
+      await prisma.user.update({
+        where: { id: userId },
+        data: { faceitId, faceitNickname, faceitLevel, faceitElo, faceitRanking, kd, winRate, hsPercent, adr,
+          ...(faceitMatchesPlayed !== null && { faceitMatchesPlayed }),
+          ...(hubMember !== null && { faceitHubMember: hubMember }),
+          ...(country !== null && { country }),
+          lastFaceitSync: new Date(),
+        },
+      })
+      console.log(`[FACEIT Sync] DB retry (without faceitStats) succeeded for steamId=${steamId}`)
+    }
+
     return 'ok'
   } catch (err: any) {
     if (err?.response?.status === 404) {
@@ -277,7 +295,7 @@ async function syncPlayer(steamId: string, userId: string, force = false): Promi
       await prisma.user.update({ where: { id: userId }, data: { lastFaceitSync: new Date() } }).catch(() => {})
       return 'not_found'
     }
-    console.error(`FACEIT sync failed for steamId ${steamId}:`, err?.message)
+    console.error(`[FACEIT Sync] failed for steamId=${steamId} status=${err?.response?.status ?? 'no-http'} msg=${err?.message}`, err?.response?.data ?? '')
     return 'error'
   }
 }
