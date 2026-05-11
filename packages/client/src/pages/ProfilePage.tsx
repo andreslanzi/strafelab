@@ -615,20 +615,21 @@ function StatsCard({ profile, levelColor, isOwnProfile, syncMutation, syncError,
 // ── FACEIT Teams card ─────────────────────────────────────────────────────────
 
 function FaceitTeamsCard({ steamId }: { steamId: string }) {
+  const [showAll, setShowAll] = useState(false)
+
   const { data: teams = [], isLoading } = useQuery<{ teamId: string; name: string; avatar: string | null }[]>({
     queryKey: ['faceit-teams', steamId],
     queryFn: () => api.get(`/users/${steamId}/faceit-teams`).then(r => r.data),
     staleTime: 5 * 60 * 1000,
   })
 
-  if (isLoading) return (
-    <div className="card animate-pulse h-24" />
-  )
-
-  const [showAll, setShowAll] = useState(false)
   const LIMIT = 6
   const visible = showAll ? teams : teams.slice(0, LIMIT)
   const hasMore = teams.length > LIMIT
+
+  if (isLoading) return (
+    <div className="card animate-pulse h-24" />
+  )
 
   if (teams.length === 0) return null
 
