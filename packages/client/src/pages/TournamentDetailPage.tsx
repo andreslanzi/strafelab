@@ -351,7 +351,7 @@ export function TournamentDetailPage() {
               <button
                 type="button"
                 onClick={() => tournament.registrations?.length > 0 && setShowRegistrantsModal(true)}
-                className="text-sm text-white/55 bg-white/[0.06] border border-white/[0.1] backdrop-blur-sm px-4 py-2 rounded-full hover:bg-white/[0.1] hover:text-white/75 transition-colors font-medium"
+                className="text-sm font-semibold text-brand-300/90 bg-brand-500/10 border border-brand-500/25 backdrop-blur-sm px-4 py-2 rounded-full hover:bg-brand-500/20 hover:text-brand-200 hover:border-brand-400/40 hover:shadow-[0_0_14px_rgba(6,182,212,0.2)] transition-all duration-150"
               >
                 {tournament.maxPlayers !== null
                   ? `${tournament.confirmedCount + (tournament.waitlistedCount ?? 0)} / ${tournament.maxPlayers}`
@@ -361,7 +361,7 @@ export function TournamentDetailPage() {
 
               {/* Date pill */}
               {scheduledStartAt && (
-                <span className="text-sm font-medium text-white/45 bg-white/[0.05] border border-white/[0.08] backdrop-blur-sm px-4 py-2 rounded-full">
+                <span className="text-sm font-semibold text-brand-300/80 bg-brand-500/10 border border-brand-500/25 backdrop-blur-sm px-4 py-2 rounded-full">
                   {scheduledStartAt.toLocaleString('es-AR', { weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })}
                 </span>
               )}
