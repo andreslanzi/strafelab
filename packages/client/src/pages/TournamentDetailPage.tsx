@@ -650,24 +650,59 @@ export function TournamentDetailPage() {
                 <div className="relative overflow-hidden rounded-xl border border-yellow-500/25 bg-gradient-to-br from-yellow-950/50 via-yellow-900/10 to-transparent p-4">
                   <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(234,179,8,0.08),transparent_60%)] pointer-events-none" />
                   <div className="relative flex items-center justify-between gap-4 flex-wrap">
-                    <div>
-                      <p className="text-[10px] font-black uppercase tracking-[0.2em] text-yellow-500/70 mb-1">
-                        {tournament.entryFee > 0 ? 'Prize Pool Acumulado' : 'Premio 1° Lugar'}
-                      </p>
-                      <div className="flex items-baseline gap-2">
-                        <span className="text-3xl font-black text-yellow-300 tabular-nums leading-none drop-shadow-[0_0_12px_rgba(234,179,8,0.4)]">
-                          {(tournament.entryFee > 0 ? tournament.prizePool : tournament.coinsWinner).toLocaleString()}
-                        </span>
-                        <span className="text-sm font-semibold text-yellow-500/70 flex items-center gap-1">
-                          coins <FaCoins className="w-3.5 h-3.5" />
-                        </span>
-                      </div>
-                      {tournament.entryFee > 0 && (
-                        <p className="text-[11px] text-slate-500 mt-1">
-                          {tournament.confirmedCount} {isPremade ? `equipo${tournament.confirmedCount !== 1 ? 's' : ''}` : `jugador${tournament.confirmedCount !== 1 ? 'es' : ''}`} × {tournament.entryFee.toLocaleString()} coins entrada
+                    {/* Prizes column */}
+                    <div className="flex items-start gap-6 flex-wrap">
+                      {/* 1st place */}
+                      <div>
+                        <p className="text-[10px] font-black uppercase tracking-[0.2em] text-yellow-500/70 mb-1">
+                          {tournament.entryFee > 0 ? 'Prize Pool' : 'Premio 1° Lugar'}
                         </p>
+                        <div className="flex items-baseline gap-2">
+                          <span className="text-3xl font-black text-yellow-300 tabular-nums leading-none drop-shadow-[0_0_12px_rgba(234,179,8,0.4)]">
+                            {(tournament.entryFee > 0 ? tournament.prizePool : tournament.coinsWinner).toLocaleString()}
+                          </span>
+                          <span className="text-sm font-semibold text-yellow-500/70 flex items-center gap-1">
+                            coins <FaCoins className="w-3.5 h-3.5" />
+                          </span>
+                        </div>
+                        {tournament.entryFee > 0 && (
+                          <p className="text-[11px] text-slate-500 mt-1">
+                            {tournament.confirmedCount} {isPremade ? `equipo${tournament.confirmedCount !== 1 ? 's' : ''}` : `jugador${tournament.confirmedCount !== 1 ? 'es' : ''}`} × {tournament.entryFee.toLocaleString()} coins
+                          </p>
+                        )}
+                      </div>
+
+                      {/* 2nd place — free tournaments only (paid use % split card below) */}
+                      {tournament.entryFee === 0 && tournament.coinsRunnerUp > 0 && (
+                        <div className="self-end pb-0.5">
+                          <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500 mb-1">Premio 2° Lugar</p>
+                          <div className="flex items-baseline gap-1.5">
+                            <span className="text-xl font-black text-slate-300 tabular-nums leading-none">
+                              {tournament.coinsRunnerUp.toLocaleString()}
+                            </span>
+                            <span className="text-sm text-slate-500 flex items-center gap-1">
+                              coins <FaCoins className="w-3 h-3 text-yellow-500/50" />
+                            </span>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* 2nd place estimate — paid tournaments */}
+                      {tournament.entryFee > 0 && tournament.runnerUpPct > 0 && tournament.prizePool > 0 && (
+                        <div className="self-end pb-0.5">
+                          <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500 mb-1">Premio 2° Lugar</p>
+                          <div className="flex items-baseline gap-1.5">
+                            <span className="text-xl font-black text-slate-300 tabular-nums leading-none">
+                              {Math.floor(tournament.prizePool * tournament.runnerUpPct / 100).toLocaleString()}
+                            </span>
+                            <span className="text-sm text-slate-500 flex items-center gap-1">
+                              coins <FaCoins className="w-3 h-3 text-yellow-500/50" />
+                            </span>
+                          </div>
+                        </div>
                       )}
                     </div>
+
                     {tournament.trophyImageUrl && (
                       <img src={tournament.trophyImageUrl} className="w-14 h-14 object-contain shrink-0 drop-shadow-[0_0_16px_rgba(234,179,8,0.35)] opacity-80" alt="" />
                     )}
@@ -675,8 +710,9 @@ export function TournamentDetailPage() {
                 </div>
               )}
 
-              {/* Secondary stats row */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {/* Secondary stats row: Inscriptos · Modalidad · Formato */}
+              <div className="grid grid-cols-3 gap-2">
+                {/* Inscriptos */}
                 <button
                   type="button"
                   onClick={() => tournament.registrations?.length > 0 && setShowRegistrantsModal(true)}
@@ -695,30 +731,20 @@ export function TournamentDetailPage() {
                   )}
                 </button>
 
+                {/* Modalidad */}
                 <div className="rounded-xl border border-slate-700/40 bg-slate-800/30 px-3 py-2.5 text-center">
-                  <div className="text-lg font-black text-slate-100 tabular-nums">{tournament.waitlistedCount || '—'}</div>
-                  <div className="text-[10px] text-slate-500 mt-0.5 uppercase tracking-wider">En espera</div>
+                  <div className="text-lg font-black text-slate-100">{formatLabel}</div>
+                  <div className="text-[10px] text-slate-500 mt-0.5 uppercase tracking-wider">Modalidad</div>
                 </div>
 
-                {tournament.entryFee > 0 ? (
-                  <div className="rounded-xl border border-slate-700/40 bg-slate-800/30 px-3 py-2.5 text-center">
-                    <div className="text-lg font-black text-yellow-400 tabular-nums flex items-center justify-center gap-1">
-                      {tournament.entryFee.toLocaleString()} <FaCoins className="w-3 h-3 shrink-0" />
-                    </div>
-                    <div className="text-[10px] text-slate-500 mt-0.5 uppercase tracking-wider">Fee entrada</div>
-                  </div>
-                ) : (
-                  <div className="rounded-xl border border-slate-700/40 bg-slate-800/30 px-3 py-2.5 text-center">
-                    <div className="text-lg font-black text-slate-300 tabular-nums flex items-center justify-center gap-1">
-                      {tournament.coinsRunnerUp.toLocaleString()} <FaCoins className="w-3 h-3 text-yellow-400 shrink-0" />
-                    </div>
-                    <div className="text-[10px] text-slate-500 mt-0.5 uppercase tracking-wider">Premio 2°</div>
-                  </div>
-                )}
-
+                {/* Formato */}
                 <div className="rounded-xl border border-slate-700/40 bg-slate-800/30 px-3 py-2.5 text-center">
-                  <div className="text-lg font-black text-slate-100">{bracketLabel.split(' ')[0]}</div>
-                  <div className="text-[10px] text-slate-500 mt-0.5 uppercase tracking-wider">Bracket</div>
+                  <div className="text-base font-black text-slate-100 leading-tight">
+                    {tournament.type === 'GROUP_STAGE' ? 'Grupos + Playoff' :
+                     tournament.type === 'DIRECT_ELIMINATION' ? 'Eliminación directa' :
+                     bracketLabel}
+                  </div>
+                  <div className="text-[10px] text-slate-500 mt-0.5 uppercase tracking-wider">Formato</div>
                 </div>
               </div>
             </div>
