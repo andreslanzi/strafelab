@@ -146,9 +146,20 @@ authRouter.get('/me', requireAuth, async (req: AuthRequest, res: Response) => {
 
 // Check FACEIT hub membership in real-time and persist the result
 authRouter.post('/check-hub', requireAuth, async (req: AuthRequest, res: Response) => {
-  const user = await prisma.user.findUnique({ where: { id: req.userId }, select: { faceitId: true } })
+  let user = await prisma.user.findUnique({ where: { id: req.userId }, select: { id: true, steamId: true, faceitId: true } })
   if (!user) return res.status(404).json({ error: 'User not found' })
-  if (!user.faceitId) return res.json({ faceitHubMember: false })
+
+  // If faceitId is missing, attempt a live sync now — the user may have linked
+  // their FACEIT account since their last login and just needs a fresh sync.
+  if (!user.faceitId) {
+    await faceitService.forceSyncPlayer(user.steamId, user.id).catch(() => {})
+    user = await prisma.user.findUnique({ where: { id: req.userId }, select: { id: true, steamId: true, faceitId: true } }) ?? user
+  }
+
+  if (!user.faceitId) {
+    // Still no FACEIT account found — nothing we can do
+    return res.json({ faceitHubMember: false, error: 'no_faceit_account' })
+  }
 
   const member = await faceitService.isHubMember(user.faceitId)
   if (member !== null) {

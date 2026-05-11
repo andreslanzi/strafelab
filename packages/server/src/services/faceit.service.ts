@@ -100,10 +100,42 @@ async function getTeamAvgElo(captainFaceitId: string, teamId: string): Promise<n
   }
 }
 
+/**
+ * Check hub membership via the hub's own member roster.
+ * This is the reliable fallback: GET /players/{id}/hubs only lists hubs where
+ * the player has already *played* matches, so freshly-joined members won't appear there.
+ * We paginate through up to 2 000 roster entries (20 × 100) which covers all realistic hubs.
+ */
+async function isHubMemberViaRoster(faceitId: string): Promise<boolean | null> {
+  const PAGE = 50
+  const MAX_PAGES = 40  // up to 2 000 members (50 × 40)
+  try {
+    for (let page = 0; page < MAX_PAGES; page++) {
+      const { data } = await axios.get(`${FACEIT_API}/hubs/${HUB_ID}/members`, {
+        params: { limit: PAGE, offset: page * PAGE },
+        headers: faceitHeaders(),
+        timeout: 10000,
+      })
+      const items: any[] = data?.items ?? []
+      const found = items.some(
+        (m: any) => m.player_id === faceitId || m.user_id === faceitId
+      )
+      console.log(`[FACEIT Hub Roster] page=${page} items=${items.length} found=${found}`)
+      if (found) return true
+      if (items.length < PAGE) return false  // exhausted the list
+      await new Promise(r => setTimeout(r, 150)) // be nice to the rate limiter
+    }
+    return false
+  } catch (err: any) {
+    if (err?.response?.status === 404) return false
+    console.error(`[FACEIT Hub Roster] Error:`, err?.response?.status, err?.response?.data ?? err?.message)
+    return null
+  }
+}
+
 async function isHubMember(faceitId: string): Promise<boolean | null> {
-  // Use GET /players/{faceitId}/hubs — single request, no pagination needed.
-  // Much cheaper than iterating through all hub members (avoids rate-limit issues
-  // when many players check simultaneously).
+  // Primary check: GET /players/{id}/hubs — fast but only includes hubs where
+  // the player has already played hub matches (not mere join/registration).
   try {
     const { data } = await axios.get(`${FACEIT_API}/players/${faceitId}/hubs`, {
       params: { limit: 50, offset: 0 },
@@ -113,23 +145,22 @@ async function isHubMember(faceitId: string): Promise<boolean | null> {
 
     const items: any[] = data?.items ?? []
     const found = items.some((h: any) => h.hub_id === HUB_ID)
-    console.log(`[FACEIT Hub Check] player=${faceitId} hubs=${items.length} found=${found}`)
+    console.log(`[FACEIT Hub Check] player=${faceitId} hubs=${items.length} foundInActivity=${found}`)
 
-    // If the player has more than 50 hubs (very unlikely) do a second pass
-    if (!found && (data?.end ?? 0) < (data?.start ?? 0) + items.length) {
-      return found
-    }
-
-    return found
+    if (found) return true
   } catch (err: any) {
-    // 404 = player has no hubs or endpoint not found — treat as not a member
     if (err?.response?.status === 404) {
-      console.log(`[FACEIT Hub Check] player=${faceitId} → 404, not a hub member`)
-      return false
+      console.log(`[FACEIT Hub Check] player=${faceitId} → 404 on /hubs endpoint`)
+    } else {
+      console.error(`[FACEIT Hub Check] Error for player ${faceitId}:`, err?.response?.status, err?.response?.data ?? err?.message)
     }
-    console.error(`[FACEIT Hub Check] Error for player ${faceitId}:`, err?.response?.status, err?.response?.data ?? err?.message)
-    return null
+    // Fall through to roster check
   }
+
+  // Fallback: check the hub's actual member roster.
+  // This catches players who joined the hub but haven't played any hub matches yet.
+  console.log(`[FACEIT Hub Check] player=${faceitId} not found via activity — checking roster…`)
+  return isHubMemberViaRoster(faceitId)
 }
 
 async function getPlayerRanking(faceitId: string, region: string): Promise<number | null> {
