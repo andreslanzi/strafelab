@@ -349,8 +349,8 @@ export function TournamentDetailPage() {
                 className="text-sm text-white/55 bg-white/[0.06] border border-white/[0.1] backdrop-blur-sm px-4 py-2 rounded-full hover:bg-white/[0.1] hover:text-white/75 transition-colors font-medium"
               >
                 {tournament.maxPlayers !== null
-                  ? `${tournament.confirmedCount} / ${tournament.maxPlayers}`
-                  : tournament.confirmedCount}{' '}
+                  ? `${tournament.confirmedCount + (tournament.waitlistedCount ?? 0)} / ${tournament.maxPlayers}`
+                  : tournament.confirmedCount + (tournament.waitlistedCount ?? 0)}{' '}
                 {isPremade ? 'equipos' : 'jugadores'}
               </button>
 
@@ -537,7 +537,7 @@ export function TournamentDetailPage() {
         const hasMatchFormat = !!(tournament.formatGroupStage || tournament.formatElimination || tournament.formatSemiFinal || tournament.formatFinal)
         const tabs = [
           { key: 'info',         label: 'Info' },
-          { key: 'participants', label: `Participantes${tournament.confirmedCount > 0 ? ` (${tournament.confirmedCount})` : ''}` },
+          { key: 'participants', label: `Participantes${tournament.confirmedCount > 0 ? ` (${tournament.confirmedCount + (tournament.waitlistedCount ?? 0)})` : ''}` },
           { key: 'format',       label: 'Formato',      show: hasMatchFormat },
           { key: 'rewards',      label: 'Premios',      show: tournament.coinsWinner > 0 || tournament.prizePool > 0 },
           { key: 'rules',        label: 'Reglas',       show: !!(tournament.description || tournament.rules) },
