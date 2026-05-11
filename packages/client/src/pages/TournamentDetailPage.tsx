@@ -653,7 +653,7 @@ export function TournamentDetailPage() {
             {activeTab === 'participants' && (
               <div>
                 {tournament.registrations?.length > 0 ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                  <div className={isPremade ? "grid grid-cols-1 sm:grid-cols-2 gap-1.5" : "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-1.5"}>
                     {(tournament.registrations as RegistrationWithUser[])
                       .filter(r => r.status === 'CONFIRMED' || r.status === 'WAITLISTED')
                       .sort((a, b) => {
@@ -1592,36 +1592,44 @@ function PremadeTeamCard({ reg, tournamentId, isAdmin }: { reg: RegistrationWith
 }
 
 function DraftPlayerCard({ reg, tournamentId, isAdmin }: { reg: RegistrationWithUser; tournamentId: string; isAdmin: boolean }) {
-  const regTime   = reg.registeredAt ? new Date(reg.registeredAt).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : null
-  const checkTime = reg.checkedInAt  ? new Date(reg.checkedInAt).toLocaleString('es-AR',  { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : null
   const profileUrl = `/profile/${reg.user.steamId}`
+  const isWaitlisted = reg.status === 'WAITLISTED'
   return (
-    <div className="flex items-center gap-3 p-3 rounded-lg bg-slate-800 border border-slate-700">
-      <Link to={profileUrl} className="shrink-0">
+    <div className="relative flex flex-col items-center gap-1.5 p-2.5 rounded-lg bg-slate-800/80 border border-slate-700/60 hover:border-slate-600 transition-colors group">
+      {/* Status badge top-left */}
+      {isWaitlisted && (
+        <span className="absolute top-1.5 left-1.5 text-[9px] font-bold uppercase tracking-wide text-yellow-400 bg-yellow-500/10 border border-yellow-500/20 rounded px-1 py-0.5 leading-none">
+          Espera
+        </span>
+      )}
+      {reg.checkedIn && (
+        <span className="absolute top-1.5 right-1.5 text-[9px] font-bold text-green-400">✓</span>
+      )}
+      {/* Avatar */}
+      <Link to={profileUrl} className="shrink-0 mt-1">
         {reg.user.steamAvatar
           ? <img src={reg.user.steamAvatar} alt={reg.user.steamUsername} className="w-10 h-10 rounded-full hover:ring-2 hover:ring-brand-500 transition-all" />
-          : <div className="w-10 h-10 rounded-full bg-slate-700 flex items-center justify-center text-xs font-bold text-slate-400">{reg.user.steamUsername.slice(0,1)}</div>
+          : <div className="w-10 h-10 rounded-full bg-slate-700 flex items-center justify-center text-sm font-bold text-slate-400">{reg.user.steamUsername.slice(0,1)}</div>
         }
       </Link>
-      <div className="flex-1 min-w-0">
-        <Link to={profileUrl} className="font-medium text-slate-100 truncate block hover:text-brand-400 transition-colors">
-          {reg.user.steamUsername}
-        </Link>
-        <div className="flex items-center gap-2 flex-wrap mt-0.5">
-          {regTime && <span className="text-[10px] text-slate-600">📝 {regTime}</span>}
-          {checkTime
-            ? <span className="text-[10px] text-green-600">✓ {checkTime}</span>
-            : reg.checkedIn === false && <span className="text-[10px] text-red-700">Sin check-in</span>
-          }
-          {reg.status === 'WAITLISTED' && <span className="text-[10px] text-yellow-500">Lista de espera</span>}
-        </div>
+      {/* Username */}
+      <Link to={profileUrl} className="text-[11px] font-semibold text-slate-200 truncate w-full text-center hover:text-brand-400 transition-colors leading-tight">
+        {reg.user.steamUsername}
+      </Link>
+      {/* Faceit level */}
+      <div className="flex items-center gap-1 min-h-[16px]">
+        {reg.user.faceitRanking != null && reg.user.faceitRanking > 1 && reg.user.faceitRanking <= 1000 ? (
+          <span className="text-[10px] font-bold" style={{ color: '#AA1111' }}>#{reg.user.faceitRanking}</span>
+        ) : reg.user.faceitLevel ? (
+          <FaceitLevelBadge level={reg.user.faceitLevel} size="sm" />
+        ) : null}
       </div>
-      {reg.user.faceitRanking != null && reg.user.faceitRanking > 1 && reg.user.faceitRanking <= 1000 ? (
-        <span className="text-xs font-bold" style={{ color: '#AA1111' }}>#{reg.user.faceitRanking}</span>
-      ) : reg.user.faceitLevel ? (
-        <FaceitLevelBadge level={reg.user.faceitLevel} size="sm" />
-      ) : null}
-      {isAdmin && <RemoveButton tournamentId={tournamentId} registrationId={reg.id} name={reg.user.steamUsername} />}
+      {/* Admin remove */}
+      {isAdmin && (
+        <div className="opacity-0 group-hover:opacity-100 transition-opacity absolute bottom-1.5 right-1.5">
+          <RemoveButton tournamentId={tournamentId} registrationId={reg.id} name={reg.user.steamUsername} />
+        </div>
+      )}
     </div>
   )
 }
