@@ -1163,6 +1163,26 @@ export function TournamentDetailPage() {
                 </div>
               </div>
 
+              {/* FACEIT Hub */}
+              <div className="flex gap-3 p-3.5 rounded-xl border border-orange-600/30 bg-orange-950/20">
+                <span className="text-xl shrink-0 mt-0.5">🎮</span>
+                <div className="space-y-2">
+                  <p className="text-sm font-bold text-orange-300">Hub de FACEIT obligatorio</p>
+                  <p className="text-xs text-slate-400 leading-relaxed">
+                    Todos los torneos se juegan dentro del Hub oficial. <strong className="text-slate-200">Uníte al Hub</strong> antes de inscribirte o no podrás participar.
+                  </p>
+                  <a
+                    href="https://www.faceit.com/en/hub/b13db4cd-aeae-44d4-a2ec-5a873066a3cd/overview"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg bg-[#FF5500] hover:bg-[#e64d00] text-white transition-colors"
+                    onClick={e => e.stopPropagation()}
+                  >
+                    Unirte al Hub →
+                  </a>
+                </div>
+              </div>
+
               {/* Discord */}
               <div className="flex gap-3 p-3.5 rounded-xl border border-indigo-600/30 bg-indigo-950/20">
                 <span className="text-xl shrink-0 mt-0.5">💬</span>
