@@ -56,6 +56,7 @@ type TournamentWithCounts = Tournament & {
   waitlistedCount: number
   prizePool: number
   entryFee: number
+  coinsRunnerUp: number
   isRegistered: boolean
   isOfficial: boolean
   winners?: WinnerEntry[]
@@ -329,14 +330,14 @@ function TournamentCard({ tournament: t, highlight = false }: { tournament: Tour
 
           {/* Prize */}
           <div className="flex flex-col items-center gap-0.5 rounded-lg bg-slate-800/60 border border-slate-700/50 px-2 py-2">
-            <span className="text-[10px] text-slate-500 uppercase tracking-wide leading-none">Premio</span>
+            <span className="text-[10px] text-slate-500 uppercase tracking-wide leading-none">Premios</span>
             {isPaid ? (
               <span className="text-sm font-bold text-yellow-400 tabular-nums leading-tight flex items-center gap-0.5">
                 <FaCoins className="w-3 h-3" />{t.prizePool > 0 ? t.prizePool.toLocaleString() : '—'}
               </span>
-            ) : t.coinsWinner > 0 ? (
+            ) : (t.coinsWinner + (t.coinsRunnerUp ?? 0)) > 0 ? (
               <span className="text-sm font-bold text-yellow-400 tabular-nums leading-tight flex items-center gap-0.5">
-                <FaCoins className="w-3 h-3" />{t.coinsWinner.toLocaleString()}
+                <FaCoins className="w-3 h-3" />{(t.coinsWinner + (t.coinsRunnerUp ?? 0)).toLocaleString()}
               </span>
             ) : (
               <span className="text-sm font-bold text-slate-500 leading-tight">—</span>
