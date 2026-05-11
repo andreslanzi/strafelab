@@ -619,37 +619,17 @@ export function TournamentDetailPage() {
               <div>
                 {tournament.registrations?.length > 0 ? (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                    {tournament.registrations
-                      .filter((r: any) => r.status === 'CONFIRMED' || r.status === 'WAITLISTED')
-                      .sort((a: any, b: any) => {
+                    {(tournament.registrations as RegistrationWithUser[])
+                      .filter(r => r.status === 'CONFIRMED' || r.status === 'WAITLISTED')
+                      .sort((a, b) => {
                         if (a.status === 'CONFIRMED' && b.status !== 'CONFIRMED') return -1
                         if (a.status !== 'CONFIRMED' && b.status === 'CONFIRMED') return 1
                         return 0
                       })
-                      .map((reg: any) => (
-                        <div key={reg.id} className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl border border-slate-800/60 bg-slate-900/30 hover:border-slate-700/50 transition-colors">
-                          {isPremade ? (
-                            <>
-                              {reg.faceitTeamAvatar
-                                ? <img src={reg.faceitTeamAvatar} alt={reg.faceitTeamName} className="w-8 h-8 rounded-lg object-cover shrink-0" />
-                                : <div className="w-8 h-8 rounded-lg bg-slate-700/50 flex items-center justify-center text-xs font-black text-slate-400 shrink-0">{(reg.faceitTeamName ?? '?').slice(0,2).toUpperCase()}</div>
-                              }
-                              <span className="text-sm font-semibold text-slate-200 truncate">{reg.faceitTeamName ?? `Equipo #${reg.id.slice(-4)}`}</span>
-                            </>
-                          ) : (
-                            <>
-                              {reg.user?.steamAvatar
-                                ? <img src={reg.user.steamAvatar} alt={reg.user.steamUsername} className="w-7 h-7 rounded-full shrink-0" />
-                                : <div className="w-7 h-7 rounded-full bg-slate-700/50 flex items-center justify-center text-[10px] font-bold text-slate-400 shrink-0">{(reg.user?.steamUsername ?? '?').slice(0,1)}</div>
-                              }
-                              <span className="text-sm text-slate-200 truncate flex-1">{reg.user?.steamUsername ?? '—'}</span>
-                            </>
-                          )}
-                          {reg.status === 'WAITLISTED' && (
-                            <span className="text-[9px] font-bold uppercase tracking-wide text-yellow-500/70 bg-yellow-500/10 px-1.5 py-0.5 rounded shrink-0">Espera</span>
-                          )}
-                        </div>
-                      ))}
+                      .map(reg => isPremade
+                        ? <PremadeTeamCard key={reg.id} reg={reg} tournamentId={id!} isAdmin={canManage} />
+                        : <DraftPlayerCard key={reg.id} reg={reg} tournamentId={id!} isAdmin={canManage} />
+                      )}
                   </div>
                 ) : (
                   <p className="text-sm text-slate-600 py-8 text-center">Todavía no hay inscriptos.</p>
@@ -1023,31 +1003,31 @@ export function TournamentDetailPage() {
                           ? new Date(r.registeredAt).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
                           : null
                       return (
-                        <UserPopover key={r.id} steamId={r.user.steamId} steamUsername={r.user.steamUsername} steamAvatar={r.user.steamAvatar}>
-                          <div className={`flex items-center gap-3 px-3 py-2 rounded-lg cursor-pointer transition-colors ${
-                            checkInListModal === 'confirmed'
-                              ? 'bg-green-500/5 border border-green-500/15 hover:bg-green-500/10'
-                              : 'bg-red-500/5 border border-red-500/15 hover:bg-red-500/10'
-                          }`}>
+                        <div key={r.id} className={`flex items-center gap-3 px-3 py-2 rounded-lg transition-colors ${
+                          checkInListModal === 'confirmed'
+                            ? 'bg-green-500/5 border border-green-500/15 hover:bg-green-500/10'
+                            : 'bg-red-500/5 border border-red-500/15 hover:bg-red-500/10'
+                        }`}>
+                          <Link to={`/profile/${r.user.steamId}`} className="shrink-0">
                             {r.user.steamAvatar
-                              ? <img src={r.user.steamAvatar} className="w-8 h-8 rounded-full shrink-0" alt="" />
-                              : <div className="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center text-xs font-bold text-slate-400 shrink-0">{(r.user.steamUsername ?? '?').slice(0,1)}</div>
+                              ? <img src={r.user.steamAvatar} className="w-8 h-8 rounded-full hover:ring-2 hover:ring-brand-500 transition-all" alt="" />
+                              : <div className="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center text-xs font-bold text-slate-400">{(r.user.steamUsername ?? '?').slice(0,1)}</div>
                             }
-                            <div className="flex-1 min-w-0">
-                              <span className={`text-sm font-medium block truncate ${checkInListModal === 'confirmed' ? 'text-green-200' : 'text-red-200'}`}>
-                                {r.user.steamUsername}
+                          </Link>
+                          <div className="flex-1 min-w-0">
+                            <Link to={`/profile/${r.user.steamId}`} className={`text-sm font-medium block truncate hover:text-brand-400 transition-colors ${checkInListModal === 'confirmed' ? 'text-green-200' : 'text-red-200'}`}>
+                              {r.user.steamUsername}
+                            </Link>
+                            {ts && (
+                              <span className={`text-[10px] ${checkInListModal === 'confirmed' ? 'text-green-700' : 'text-slate-600'}`}>
+                                {checkInListModal === 'confirmed' ? `✓ check-in ${ts}` : `📝 inscripto ${ts}`}
                               </span>
-                              {ts && (
-                                <span className={`text-[10px] ${checkInListModal === 'confirmed' ? 'text-green-700' : 'text-slate-600'}`}>
-                                  {checkInListModal === 'confirmed' ? `✓ check-in ${ts}` : `📝 inscripto ${ts}`}
-                                </span>
-                              )}
-                            </div>
-                            <span className={`shrink-0 text-[10px] font-bold uppercase ${checkInListModal === 'confirmed' ? 'text-green-500' : 'text-red-500'}`}>
-                              {checkInListModal === 'confirmed' ? '✓' : '—'}
-                            </span>
+                            )}
                           </div>
-                        </UserPopover>
+                          <span className={`shrink-0 text-[10px] font-bold uppercase ${checkInListModal === 'confirmed' ? 'text-green-500' : 'text-red-500'}`}>
+                            {checkInListModal === 'confirmed' ? '✓' : '—'}
+                          </span>
+                        </div>
                       )
                     })}
                   </div>
@@ -1429,11 +1409,9 @@ function PremadeTeamCard({ reg, tournamentId, isAdmin }: { reg: RegistrationWith
       )}
       <div className="flex-1 min-w-0">
         <p className="font-semibold text-slate-100 truncate leading-tight">{reg.faceitTeamName ?? '—'}</p>
-        <UserPopover steamId={reg.user.steamId} steamUsername={reg.user.steamUsername} steamAvatar={reg.user.steamAvatar}>
-          <span className="text-xs text-slate-500 truncate hover:text-brand-400 transition-colors">
-            cap. {reg.user.steamUsername}
-          </span>
-        </UserPopover>
+        <Link to={`/profile/${reg.user.steamId}`} className="text-xs text-slate-500 truncate hover:text-brand-400 transition-colors">
+          cap. {reg.user.steamUsername}
+        </Link>
         <div className="flex items-center gap-2 flex-wrap mt-0.5">
           {regTime && <span className="text-[10px] text-slate-600">📝 {regTime}</span>}
           {checkTime
@@ -1455,23 +1433,21 @@ function PremadeTeamCard({ reg, tournamentId, isAdmin }: { reg: RegistrationWith
 }
 
 function DraftPlayerCard({ reg, tournamentId, isAdmin }: { reg: RegistrationWithUser; tournamentId: string; isAdmin: boolean }) {
-  const regTime = reg.registeredAt ? new Date(reg.registeredAt).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : null
-  const checkTime = reg.checkedInAt ? new Date(reg.checkedInAt).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : null
+  const regTime   = reg.registeredAt ? new Date(reg.registeredAt).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : null
+  const checkTime = reg.checkedInAt  ? new Date(reg.checkedInAt).toLocaleString('es-AR',  { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : null
+  const profileUrl = `/profile/${reg.user.steamId}`
   return (
     <div className="flex items-center gap-3 p-3 rounded-lg bg-slate-800 border border-slate-700">
-      <UserPopover steamId={reg.user.steamId} steamUsername={reg.user.steamUsername} steamAvatar={reg.user.steamAvatar}>
-        {reg.user.steamAvatar ? (
-          <img src={reg.user.steamAvatar} alt={reg.user.steamUsername} className="w-10 h-10 rounded-full shrink-0 hover:ring-2 hover:ring-brand-500 transition-all" />
-        ) : (
-          <div className="w-10 h-10 rounded-full bg-slate-700 shrink-0" />
-        )}
-      </UserPopover>
+      <Link to={profileUrl} className="shrink-0">
+        {reg.user.steamAvatar
+          ? <img src={reg.user.steamAvatar} alt={reg.user.steamUsername} className="w-10 h-10 rounded-full hover:ring-2 hover:ring-brand-500 transition-all" />
+          : <div className="w-10 h-10 rounded-full bg-slate-700 flex items-center justify-center text-xs font-bold text-slate-400">{reg.user.steamUsername.slice(0,1)}</div>
+        }
+      </Link>
       <div className="flex-1 min-w-0">
-        <UserPopover steamId={reg.user.steamId} steamUsername={reg.user.steamUsername} steamAvatar={reg.user.steamAvatar}>
-          <span className="font-medium text-slate-100 truncate block hover:text-brand-400 transition-colors">
-            {reg.user.steamUsername}
-          </span>
-        </UserPopover>
+        <Link to={profileUrl} className="font-medium text-slate-100 truncate block hover:text-brand-400 transition-colors">
+          {reg.user.steamUsername}
+        </Link>
         <div className="flex items-center gap-2 flex-wrap mt-0.5">
           {regTime && <span className="text-[10px] text-slate-600">📝 {regTime}</span>}
           {checkTime
