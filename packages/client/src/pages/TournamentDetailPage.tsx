@@ -197,7 +197,7 @@ export function TournamentDetailPage() {
   return (
     <div className="space-y-5 max-w-5xl">
       {/* ── Hero ─────────────────────────────────────────────────────── */}
-      <div className={`relative rounded-2xl overflow-hidden border border-white/[0.07] ${tournament.bannerImageUrl ? 'min-h-[270px]' : 'min-h-[180px]'}`}>
+      <div className={`relative rounded-2xl overflow-hidden border border-white/[0.07] ${tournament.bannerImageUrl ? 'min-h-[340px]' : 'min-h-[240px]'}`}>
         {/* Background */}
         {tournament.bannerImageUrl
           ? <img src={tournament.bannerImageUrl} alt="" className="absolute inset-0 w-full h-full object-cover" onError={e => { (e.target as HTMLImageElement).style.opacity = '0' }} />
@@ -238,7 +238,7 @@ export function TournamentDetailPage() {
         </div>
 
         {/* Bottom overlaid content */}
-        <div className="relative z-10 flex flex-col justify-end px-6 pb-6 pt-20 gap-3">
+        <div className="relative z-10 flex flex-col justify-end px-6 pb-6 pt-28 gap-3">
           {/* Status strip */}
           <div className="flex items-center gap-2 flex-wrap">
             {/* Status badge */}
@@ -258,7 +258,6 @@ export function TournamentDetailPage() {
                 </span>
               )
             })()}
-            <span className="text-[11px] text-slate-400/80 font-medium">{formatLabel} · {bracketLabel}</span>
             {slotsLeft !== null && slotsLeft > 0 && canRegister && (
               <span className="text-[10px] font-bold text-orange-300 bg-orange-500/15 border border-orange-500/30 px-2 py-0.5 rounded-full backdrop-blur-sm">
                 {slotsLeft} cupos libres
@@ -280,12 +279,6 @@ export function TournamentDetailPage() {
               <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black text-white leading-tight tracking-tight drop-shadow-[0_2px_8px_rgba(0,0,0,0.8)]">
                 {tournament.name}
               </h1>
-              {scheduledStartAt && (tournament.status === 'UPCOMING' || tournament.status === 'REGISTRATION_OPEN') && (
-                <p className="text-xs text-slate-400 mt-1.5 flex items-center gap-1.5">
-                  <span className="w-1 h-1 rounded-full bg-brand-400 animate-pulse inline-block" />
-                  Inicia el {scheduledStartAt.toLocaleString('es-AR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })}
-                </p>
-              )}
               {tournament.status === 'ONGOING' && (
                 <p className="text-xs text-red-400/80 mt-1.5 flex items-center gap-1.5">
                   <span className="w-1 h-1 rounded-full bg-red-400 animate-pulse inline-block" />
@@ -294,48 +287,43 @@ export function TournamentDetailPage() {
               )}
             </div>
           </div>
-        </div>
-      </div>
 
-      {/* Start-bracket error banner */}
-      {startSoloMutation.isError && (
-        <div className="flex items-start gap-3 px-4 py-3 rounded-lg border border-red-500/40 bg-red-500/10 text-red-400 text-sm">
-          <span className="shrink-0 mt-0.5">⚠</span>
-          <span>{(startSoloMutation.error as any)?.response?.data?.error ?? 'Error al generar el bracket. Intentá de nuevo.'}</span>
-        </div>
-      )}
+          {/* Prize row — only for non-completed with prizes */}
+          {!isCompleted && (tournament.coinsWinner > 0 || tournament.prizePool > 0) && (
+            <div className="flex items-baseline gap-2">
+              <span className="text-lg leading-none">🔥</span>
+              <span className="text-2xl font-black text-yellow-300 tabular-nums leading-none drop-shadow-[0_0_10px_rgba(234,179,8,0.4)]">
+                {(tournament.entryFee > 0 ? tournament.prizePool : tournament.coinsWinner).toLocaleString()}
+              </span>
+              <span className="text-xs text-yellow-500/60">
+                {tournament.entryFee > 0 ? 'prize pool acumulado' : 'coins al campeón'}
+              </span>
+            </div>
+          )}
 
-      {/* ── Info grid + CTA (non-completed only) ────────────────────── */}
-      {!isCompleted && (
-        <div className="space-y-3">
-
-          {/* CTA row: inscriptos counter + register button */}
-          <div className="flex items-center justify-between gap-3 flex-wrap">
-            {/* Inscriptos counter */}
-            <button
-              type="button"
-              onClick={() => tournament.registrations?.length > 0 && setShowRegistrantsModal(true)}
-              className={`flex items-center gap-2.5 px-4 py-2.5 rounded-xl border transition-all duration-150 group
-                ${tournament.registrations?.length > 0
-                  ? 'border-slate-700/60 bg-slate-800/50 hover:border-brand-500/40 hover:bg-brand-500/5 cursor-pointer'
-                  : 'border-slate-700/40 bg-slate-800/30 cursor-default'
-                }`}
-            >
-              <span className="text-base font-black text-slate-100 tabular-nums">
+          {/* Bottom action row — only for non-completed */}
+          {!isCompleted && (
+            <div className="flex items-center gap-3 flex-wrap">
+              {/* Slots/players pill */}
+              <button
+                type="button"
+                onClick={() => tournament.registrations?.length > 0 && setShowRegistrantsModal(true)}
+                className="text-xs text-white/70 bg-black/40 border border-white/10 backdrop-blur-sm px-2.5 py-1 rounded-full hover:bg-black/60 transition-colors"
+              >
                 {tournament.maxPlayers !== null
                   ? `${tournament.confirmedCount}/${tournament.maxPlayers}`
-                  : `${tournament.confirmedCount}`}
-              </span>
-              <span className="text-xs text-slate-500 uppercase tracking-wider">
-                {isPremade ? 'Equipos' : 'Inscriptos'}
-              </span>
-              {tournament.registrations?.length > 0 && (
-                <span className="text-[10px] text-brand-400 opacity-0 group-hover:opacity-100 transition-opacity">→</span>
-              )}
-            </button>
+                  : `${tournament.confirmedCount}`}{' '}
+                {isPremade ? 'equipos' : 'jugadores'}
+              </button>
 
-            {/* CTA */}
-            <div className="flex items-center gap-3 flex-wrap justify-end">
+              {/* Date pill */}
+              {scheduledStartAt && (
+                <span className="text-xs text-white/60 bg-black/30 border border-white/10 backdrop-blur-sm px-2.5 py-1 rounded-full">
+                  {scheduledStartAt.toLocaleString('es-AR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })}
+                </span>
+              )}
+
+              {/* CTA */}
               {canRegister && user ? (
                 isRegistered ? (
                   <>
@@ -379,39 +367,57 @@ export function TournamentDetailPage() {
                 </SteamLoginButton>
               ) : null}
             </div>
-          </div>
-
-          {/* Errors inline */}
-          {registerMutation.isError && (() => {
-            const errMsg = (registerMutation.error as any)?.response?.data?.error ?? 'Error al inscribirse.'
-            const isFaceitIdErr = errMsg.includes('Sincronizar FACEIT')
-            return (
-              <div className="text-xs text-red-400 flex items-start gap-1.5">
-                <span>⚠ {errMsg}</span>
-                {isFaceitIdErr && <Link to="/profile" className="font-semibold underline underline-offset-2 hover:opacity-80">Ir a mi perfil →</Link>}
-              </div>
-            )
-          })()}
-          {unregisterMutation.isError && (
-            <p className="text-xs text-red-400">⚠ {(unregisterMutation.error as any)?.response?.data?.error ?? 'Error al desinscribirse.'}</p>
           )}
 
-          {/* CARACTERÍSTICAS DEL TORNEO — 2-col: grid left, format table right */}
+          {/* Registration errors — inline under action row */}
+          {!isCompleted && (
+            <>
+              {registerMutation.isError && (() => {
+                const errMsg = (registerMutation.error as any)?.response?.data?.error ?? 'Error al inscribirse.'
+                const isFaceitIdErr = errMsg.includes('Sincronizar FACEIT')
+                return (
+                  <div className="text-xs text-red-400 flex items-start gap-1.5">
+                    <span>⚠ {errMsg}</span>
+                    {isFaceitIdErr && <Link to="/profile" className="font-semibold underline underline-offset-2 hover:opacity-80">Ir a mi perfil →</Link>}
+                  </div>
+                )
+              })()}
+              {unregisterMutation.isError && (
+                <p className="text-xs text-red-400">⚠ {(unregisterMutation.error as any)?.response?.data?.error ?? 'Error al desinscribirse.'}</p>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* Start-bracket error banner */}
+      {startSoloMutation.isError && (
+        <div className="flex items-start gap-3 px-4 py-3 rounded-lg border border-red-500/40 bg-red-500/10 text-red-400 text-sm">
+          <span className="shrink-0 mt-0.5">⚠</span>
+          <span>{(startSoloMutation.error as any)?.response?.data?.error ?? 'Error al generar el bracket. Intentá de nuevo.'}</span>
+        </div>
+      )}
+
+      {/* ── Detalles del evento (non-completed only) ────────────────── */}
+      {!isCompleted && (
+        <div className="space-y-3">
+
+          {/* DETALLES DEL EVENTO — 2-col: grid left, format table right */}
           <div className="grid grid-cols-1 lg:grid-cols-[1fr_220px] gap-3 items-start">
 
             {/* Left — características grid */}
             <div>
-              <p className="text-[10px] font-black uppercase tracking-[0.22em] text-slate-500 px-0.5 mb-2">Características del torneo</p>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-600 px-0.5 mb-2">Detalles del evento</p>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
 
                 {/* 1 — Formato (modalidad) */}
-                <div className="rounded-xl border border-slate-700/40 bg-slate-800/30 px-3 py-3">
+                <div className="rounded-xl border border-slate-700/30 bg-slate-800/20 px-3 py-3">
                   <p className="text-[10px] text-slate-500 uppercase tracking-wider mb-1.5">Formato</p>
                   <p className="text-sm font-black text-slate-100">{formatLabel}</p>
                 </div>
 
                 {/* 2 — Bracket */}
-                <div className="rounded-xl border border-slate-700/40 bg-slate-800/30 px-3 py-3">
+                <div className="rounded-xl border border-slate-700/30 bg-slate-800/20 px-3 py-3">
                   <p className="text-[10px] text-slate-500 uppercase tracking-wider mb-1.5">Bracket</p>
                   <p className="text-sm font-black text-slate-100 leading-snug">
                     {tournament.type === 'GROUP_STAGE'
@@ -423,7 +429,7 @@ export function TournamentDetailPage() {
                 </div>
 
                 {/* 3 — Equipos */}
-                <div className="rounded-xl border border-slate-700/40 bg-slate-800/30 px-3 py-3">
+                <div className="rounded-xl border border-slate-700/30 bg-slate-800/20 px-3 py-3">
                   <p className="text-[10px] text-slate-500 uppercase tracking-wider mb-1.5">Equipos</p>
                   <p className="text-sm font-black text-slate-100">
                     {isSolo ? '1v1' : isPremade ? '5v5 Premade' : '5v5 Draft'}
@@ -431,7 +437,7 @@ export function TournamentDetailPage() {
                 </div>
 
                 {/* 4 — Fecha */}
-                <div className="rounded-xl border border-slate-700/40 bg-slate-800/30 px-3 py-3">
+                <div className="rounded-xl border border-slate-700/30 bg-slate-800/20 px-3 py-3">
                   <p className="text-[10px] text-slate-500 uppercase tracking-wider mb-1.5">Fecha</p>
                   {scheduledStartAt ? (
                     <>
@@ -448,7 +454,7 @@ export function TournamentDetailPage() {
                 </div>
 
                 {/* 5 — Check-in */}
-                <div className="rounded-xl border border-slate-700/40 bg-slate-800/30 px-3 py-3">
+                <div className="rounded-xl border border-slate-700/30 bg-slate-800/20 px-3 py-3">
                   <p className="text-[10px] text-slate-500 uppercase tracking-wider mb-1.5">Check-in</p>
                   {tournament.checkInOpenAt ? (
                     <>
@@ -469,7 +475,7 @@ export function TournamentDetailPage() {
                 </div>
 
                 {/* 6 — Min / Máx jugadores */}
-                <div className="rounded-xl border border-slate-700/40 bg-slate-800/30 px-3 py-3">
+                <div className="rounded-xl border border-slate-700/30 bg-slate-800/20 px-3 py-3">
                   <p className="text-[10px] text-slate-500 uppercase tracking-wider mb-1.5">
                     {isPremade ? 'Min/Máx equipos' : 'Min/Máx jugadores'}
                   </p>
@@ -816,10 +822,7 @@ export function TournamentDetailPage() {
             <div className="space-y-3">
               {/* ── Prize banners ── */}
               {(tournament.entryFee > 0 || tournament.coinsWinner > 0) && (
-                <div className="space-y-2">
-                  {/* Section label */}
-                  <p className="text-[10px] font-black uppercase tracking-[0.22em] text-slate-500 px-0.5">Premios</p>
-
+                <div className="space-y-2 mt-2">
                   {/* 1st place — big yellow hero */}
                   <div className="relative overflow-hidden rounded-xl border border-yellow-500/25 bg-gradient-to-br from-yellow-950/50 via-yellow-900/10 to-transparent px-5 py-4">
                     <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(234,179,8,0.08),transparent_60%)] pointer-events-none" />
