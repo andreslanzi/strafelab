@@ -386,19 +386,24 @@ export function TournamentDetailPage() {
               {canRegister && user ? (
                 isRegistered ? (
                   <div className="flex items-center gap-3">
-                    <div className="flex items-center gap-1.5">
-                      {isWaitlisted
-                        ? <><span className="w-1.5 h-1.5 rounded-full bg-yellow-400 animate-pulse shrink-0" /><span className="text-xs font-semibold text-yellow-300/85">En espera</span></>
-                        : <><span className="w-1.5 h-1.5 rounded-full bg-green-400 shrink-0" /><span className="text-xs font-bold text-green-300/85">Inscripto</span></>
-                      }
-                      {isPremade && tournament.myRegistration?.faceitTeamName && (
-                        <span className="text-xs text-white/28">— {tournament.myRegistration.faceitTeamName}</span>
-                      )}
-                    </div>
+                    {isWaitlisted ? (
+                      <span className="inline-flex items-center gap-2 text-sm font-bold px-4 py-2 rounded-xl border border-yellow-500/30 bg-yellow-500/10 text-yellow-300">
+                        <span className="w-2 h-2 rounded-full bg-yellow-400 animate-pulse shrink-0" />
+                        En espera
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-2 text-sm font-bold px-4 py-2 rounded-xl border border-green-500/30 bg-green-500/10 text-green-300">
+                        <span className="w-2 h-2 rounded-full bg-green-400 shrink-0" />
+                        Inscripto
+                        {isPremade && tournament.myRegistration?.faceitTeamName && (
+                          <span className="font-normal text-green-400/60 text-xs">— {tournament.myRegistration.faceitTeamName}</span>
+                        )}
+                      </span>
+                    )}
                     <button
                       onClick={() => unregisterMutation.mutate()}
                       disabled={unregisterMutation.isPending}
-                      className="text-xs font-semibold px-3.5 py-1.5 rounded-lg border border-white/[0.08] text-white/32 hover:text-white/58 hover:border-white/14 transition-all duration-150 disabled:opacity-40 backdrop-blur-sm">
+                      className="text-sm font-semibold px-4 py-2 rounded-xl border border-white/[0.1] text-white/50 hover:text-white/80 hover:border-white/20 hover:bg-white/[0.04] transition-all duration-150 disabled:opacity-40 backdrop-blur-sm">
                       {unregisterMutation.isPending ? '...' : 'Desinscribirse'}
                     </button>
                   </div>
