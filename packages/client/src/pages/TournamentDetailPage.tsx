@@ -396,92 +396,128 @@ export function TournamentDetailPage() {
             <p className="text-xs text-red-400">⚠ {(unregisterMutation.error as any)?.response?.data?.error ?? 'Error al desinscribirse.'}</p>
           )}
 
-          {/* CARACTERÍSTICAS DEL TORNEO grid */}
-          <div>
-            <p className="text-[10px] font-black uppercase tracking-[0.22em] text-slate-500 px-0.5 mb-2">Características del torneo</p>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          {/* CARACTERÍSTICAS DEL TORNEO — 2-col: grid left, format table right */}
+          <div className="grid grid-cols-1 lg:grid-cols-[1fr_220px] gap-3 items-start">
 
-              {/* 1 — Formato (modalidad) */}
-              <div className="rounded-xl border border-slate-700/40 bg-slate-800/30 px-3 py-3">
-                <p className="text-[10px] text-slate-500 uppercase tracking-wider mb-1.5">Formato</p>
-                <p className="text-sm font-black text-slate-100">{formatLabel}</p>
-              </div>
+            {/* Left — características grid */}
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-[0.22em] text-slate-500 px-0.5 mb-2">Características del torneo</p>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
 
-              {/* 2 — Bracket */}
-              <div className="rounded-xl border border-slate-700/40 bg-slate-800/30 px-3 py-3">
-                <p className="text-[10px] text-slate-500 uppercase tracking-wider mb-1.5">Bracket</p>
-                <p className="text-sm font-black text-slate-100 leading-snug">
-                  {tournament.type === 'GROUP_STAGE'
-                    ? 'Grupos + Playoff'
-                    : tournament.type === 'DIRECT_ELIMINATION'
-                      ? 'Elim. directa'
-                      : bracketLabel}
-                </p>
-              </div>
+                {/* 1 — Formato (modalidad) */}
+                <div className="rounded-xl border border-slate-700/40 bg-slate-800/30 px-3 py-3">
+                  <p className="text-[10px] text-slate-500 uppercase tracking-wider mb-1.5">Formato</p>
+                  <p className="text-sm font-black text-slate-100">{formatLabel}</p>
+                </div>
 
-              {/* 3 — Equipos */}
-              <div className="rounded-xl border border-slate-700/40 bg-slate-800/30 px-3 py-3">
-                <p className="text-[10px] text-slate-500 uppercase tracking-wider mb-1.5">Equipos</p>
-                <p className="text-sm font-black text-slate-100">
-                  {isSolo ? '1v1' : isPremade ? '5v5 Premade' : '5v5 Draft'}
-                </p>
-              </div>
+                {/* 2 — Bracket */}
+                <div className="rounded-xl border border-slate-700/40 bg-slate-800/30 px-3 py-3">
+                  <p className="text-[10px] text-slate-500 uppercase tracking-wider mb-1.5">Bracket</p>
+                  <p className="text-sm font-black text-slate-100 leading-snug">
+                    {tournament.type === 'GROUP_STAGE'
+                      ? 'Grupos + Playoff'
+                      : tournament.type === 'DIRECT_ELIMINATION'
+                        ? 'Elim. directa'
+                        : bracketLabel}
+                  </p>
+                </div>
 
-              {/* 4 — Fecha */}
-              <div className="rounded-xl border border-slate-700/40 bg-slate-800/30 px-3 py-3">
-                <p className="text-[10px] text-slate-500 uppercase tracking-wider mb-1.5">Fecha</p>
-                {scheduledStartAt ? (
-                  <>
-                    <p className="text-sm font-black text-brand-300 leading-none">
-                      {scheduledStartAt.toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' })}
-                    </p>
-                    <p className="text-xs font-semibold text-slate-400 mt-0.5">
-                      {scheduledStartAt.toLocaleString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false })} hs
-                    </p>
-                  </>
-                ) : (
-                  <p className="text-sm font-black text-slate-500">Por confirmar</p>
-                )}
-              </div>
+                {/* 3 — Equipos */}
+                <div className="rounded-xl border border-slate-700/40 bg-slate-800/30 px-3 py-3">
+                  <p className="text-[10px] text-slate-500 uppercase tracking-wider mb-1.5">Equipos</p>
+                  <p className="text-sm font-black text-slate-100">
+                    {isSolo ? '1v1' : isPremade ? '5v5 Premade' : '5v5 Draft'}
+                  </p>
+                </div>
 
-              {/* 5 — Check-in */}
-              <div className="rounded-xl border border-slate-700/40 bg-slate-800/30 px-3 py-3">
-                <p className="text-[10px] text-slate-500 uppercase tracking-wider mb-1.5">Check-in</p>
-                {tournament.checkInOpenAt ? (
-                  <>
+                {/* 4 — Fecha */}
+                <div className="rounded-xl border border-slate-700/40 bg-slate-800/30 px-3 py-3">
+                  <p className="text-[10px] text-slate-500 uppercase tracking-wider mb-1.5">Fecha</p>
+                  {scheduledStartAt ? (
+                    <>
+                      <p className="text-sm font-black text-brand-300 leading-none">
+                        {scheduledStartAt.toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' })}
+                      </p>
+                      <p className="text-xs font-semibold text-slate-400 mt-0.5">
+                        {scheduledStartAt.toLocaleString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false })} hs
+                      </p>
+                    </>
+                  ) : (
+                    <p className="text-sm font-black text-slate-500">Por confirmar</p>
+                  )}
+                </div>
+
+                {/* 5 — Check-in */}
+                <div className="rounded-xl border border-slate-700/40 bg-slate-800/30 px-3 py-3">
+                  <p className="text-[10px] text-slate-500 uppercase tracking-wider mb-1.5">Check-in</p>
+                  {tournament.checkInOpenAt ? (
+                    <>
+                      <div className="flex items-center gap-1.5">
+                        <span className="w-1.5 h-1.5 rounded-full bg-green-400 shrink-0" />
+                        <p className="text-sm font-black text-green-300">Sí</p>
+                      </div>
+                      <p className="text-[11px] text-slate-500 mt-0.5">
+                        desde las {new Date(tournament.checkInOpenAt).toLocaleString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false })} hs
+                      </p>
+                    </>
+                  ) : (
                     <div className="flex items-center gap-1.5">
-                      <span className="w-1.5 h-1.5 rounded-full bg-green-400 shrink-0" />
-                      <p className="text-sm font-black text-green-300">Sí</p>
+                      <span className="w-1.5 h-1.5 rounded-full bg-slate-600 shrink-0" />
+                      <p className="text-sm font-black text-slate-500">No</p>
                     </div>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
-                      desde las {new Date(tournament.checkInOpenAt).toLocaleString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false })} hs
-                    </p>
-                  </>
-                ) : (
-                  <div className="flex items-center gap-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-slate-600 shrink-0" />
-                    <p className="text-sm font-black text-slate-500">No</p>
-                  </div>
-                )}
-              </div>
+                  )}
+                </div>
 
-              {/* 6 — Min / Máx jugadores */}
-              <div className="rounded-xl border border-slate-700/40 bg-slate-800/30 px-3 py-3">
-                <p className="text-[10px] text-slate-500 uppercase tracking-wider mb-1.5">
-                  {isPremade ? 'Min/Máx equipos' : 'Min/Máx jugadores'}
-                </p>
-                <p className="text-sm font-black text-slate-100">
-                  {tournament.minPlayers && tournament.maxPlayers
-                    ? `${tournament.minPlayers} – ${tournament.maxPlayers}`
-                    : tournament.maxPlayers
-                      ? `Máx. ${tournament.maxPlayers}`
-                      : tournament.minPlayers
-                        ? `Mín. ${tournament.minPlayers}`
-                        : '—'}
-                </p>
-              </div>
+                {/* 6 — Min / Máx jugadores */}
+                <div className="rounded-xl border border-slate-700/40 bg-slate-800/30 px-3 py-3">
+                  <p className="text-[10px] text-slate-500 uppercase tracking-wider mb-1.5">
+                    {isPremade ? 'Min/Máx equipos' : 'Min/Máx jugadores'}
+                  </p>
+                  <p className="text-sm font-black text-slate-100">
+                    {tournament.minPlayers && tournament.maxPlayers
+                      ? `${tournament.minPlayers} – ${tournament.maxPlayers}`
+                      : tournament.maxPlayers
+                        ? `Máx. ${tournament.maxPlayers}`
+                        : tournament.minPlayers
+                          ? `Mín. ${tournament.minPlayers}`
+                          : '—'}
+                  </p>
+                </div>
 
+              </div>
             </div>
+
+            {/* Right — format table (BO1/BO3 per round) */}
+            <div className="rounded-xl border border-slate-700/50 bg-slate-800/20 overflow-hidden">
+              <div className="px-4 py-2.5 border-b border-slate-700/40">
+                <span className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">Tipo de match</span>
+              </div>
+              <div className="divide-y divide-slate-700/30">
+                {[
+                  tournament.formatGroupStage  && { label: 'Fase de grupos', value: FORMAT_LABELS[tournament.formatGroupStage]  ?? tournament.formatGroupStage },
+                  tournament.formatElimination && { label: 'Rondas elim.',   value: FORMAT_LABELS[tournament.formatElimination] ?? tournament.formatElimination },
+                                                  { label: 'Semifinales',    value: FORMAT_LABELS[tournament.formatSemiFinal]   ?? tournament.formatSemiFinal },
+                                                  { label: 'Final',          value: FORMAT_LABELS[tournament.formatFinal]       ?? tournament.formatFinal },
+                  (tournament.minFaceitLevel || tournament.maxFaceitLevel) && {
+                    label: 'Nivel FACEIT',
+                    value: tournament.minFaceitLevel && tournament.maxFaceitLevel
+                      ? `Lv. ${tournament.minFaceitLevel}–${tournament.maxFaceitLevel}`
+                      : tournament.minFaceitLevel ? `Lv. ${tournament.minFaceitLevel}+` : `Lv. ≤${tournament.maxFaceitLevel}`,
+                    accent: 'text-orange-400',
+                  },
+                  tournament.registrationDeadline && {
+                    label: 'Cierre inscripción',
+                    value: new Date(tournament.registrationDeadline).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }),
+                  },
+                ].filter(Boolean).map((row: any) => (
+                  <div key={row.label} className="flex items-center justify-between px-4 py-2.5 gap-2">
+                    <span className="text-xs text-slate-500 shrink-0">{row.label}</span>
+                    <span className={`text-xs font-bold text-right ${row.accent ?? 'text-slate-200'}`}>{row.value}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
           </div>
 
         </div>
