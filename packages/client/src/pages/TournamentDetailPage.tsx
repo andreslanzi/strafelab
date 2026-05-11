@@ -1000,26 +1000,40 @@ export function TournamentDetailPage() {
                 }
                 return (
                   <div className="space-y-1.5">
-                    {list.map((r: any) => (
-                      <UserPopover key={r.id} steamId={r.user.steamId} steamUsername={r.user.steamUsername} steamAvatar={r.user.steamAvatar}>
-                        <div className={`flex items-center gap-3 px-3 py-2 rounded-lg cursor-pointer transition-colors ${
-                          checkInListModal === 'confirmed'
-                            ? 'bg-green-500/5 border border-green-500/15 hover:bg-green-500/10'
-                            : 'bg-red-500/5 border border-red-500/15 hover:bg-red-500/10'
-                        }`}>
-                          {r.user.steamAvatar
-                            ? <img src={r.user.steamAvatar} className="w-8 h-8 rounded-full shrink-0" alt="" />
-                            : <div className="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center text-xs font-bold text-slate-400 shrink-0">{(r.user.steamUsername ?? '?').slice(0,1)}</div>
-                          }
-                          <span className={`text-sm font-medium ${checkInListModal === 'confirmed' ? 'text-green-200' : 'text-red-200'}`}>
-                            {r.user.steamUsername}
-                          </span>
-                          <span className={`ml-auto text-[10px] font-bold uppercase ${checkInListModal === 'confirmed' ? 'text-green-500' : 'text-red-500'}`}>
-                            {checkInListModal === 'confirmed' ? '✓' : '—'}
-                          </span>
-                        </div>
-                      </UserPopover>
-                    ))}
+                    {list.map((r: any) => {
+                      const ts = checkInListModal === 'confirmed' && r.checkedInAt
+                        ? new Date(r.checkedInAt).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
+                        : r.registeredAt
+                          ? new Date(r.registeredAt).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
+                          : null
+                      return (
+                        <UserPopover key={r.id} steamId={r.user.steamId} steamUsername={r.user.steamUsername} steamAvatar={r.user.steamAvatar}>
+                          <div className={`flex items-center gap-3 px-3 py-2 rounded-lg cursor-pointer transition-colors ${
+                            checkInListModal === 'confirmed'
+                              ? 'bg-green-500/5 border border-green-500/15 hover:bg-green-500/10'
+                              : 'bg-red-500/5 border border-red-500/15 hover:bg-red-500/10'
+                          }`}>
+                            {r.user.steamAvatar
+                              ? <img src={r.user.steamAvatar} className="w-8 h-8 rounded-full shrink-0" alt="" />
+                              : <div className="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center text-xs font-bold text-slate-400 shrink-0">{(r.user.steamUsername ?? '?').slice(0,1)}</div>
+                            }
+                            <div className="flex-1 min-w-0">
+                              <span className={`text-sm font-medium block truncate ${checkInListModal === 'confirmed' ? 'text-green-200' : 'text-red-200'}`}>
+                                {r.user.steamUsername}
+                              </span>
+                              {ts && (
+                                <span className={`text-[10px] ${checkInListModal === 'confirmed' ? 'text-green-700' : 'text-slate-600'}`}>
+                                  {checkInListModal === 'confirmed' ? `✓ check-in ${ts}` : `📝 inscripto ${ts}`}
+                                </span>
+                              )}
+                            </div>
+                            <span className={`shrink-0 text-[10px] font-bold uppercase ${checkInListModal === 'confirmed' ? 'text-green-500' : 'text-red-500'}`}>
+                              {checkInListModal === 'confirmed' ? '✓' : '—'}
+                            </span>
+                          </div>
+                        </UserPopover>
+                      )
+                    })}
                   </div>
                 )
               })()}
@@ -1307,6 +1321,8 @@ type RegistrationWithUser = {
   faceitTeamAvatar: string | null
   faceitTeamAvgElo: number | null
   checkedIn: boolean
+  registeredAt: string
+  checkedInAt: string | null
   user: { steamId: string; steamUsername: string; faceitLevel: number | null; faceitRanking: number | null; steamAvatar: string | null }
 }
 
@@ -1386,6 +1402,8 @@ function RemoveButton({ tournamentId, registrationId, name }: { tournamentId: st
 
 function PremadeTeamCard({ reg, tournamentId, isAdmin }: { reg: RegistrationWithUser; tournamentId: string; isAdmin: boolean }) {
   const avatar = reg.faceitTeamAvatar || reg.user.steamAvatar
+  const regTime = reg.registeredAt ? new Date(reg.registeredAt).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : null
+  const checkTime = reg.checkedInAt ? new Date(reg.checkedInAt).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : null
   return (
     <div className="flex items-center gap-3 p-3 rounded-lg bg-slate-800 border border-slate-700">
       {avatar ? (
@@ -1400,7 +1418,14 @@ function PremadeTeamCard({ reg, tournamentId, isAdmin }: { reg: RegistrationWith
             cap. {reg.user.steamUsername}
           </span>
         </UserPopover>
-        {reg.status === 'WAITLISTED' && <p className="text-xs text-yellow-500">Lista de espera</p>}
+        <div className="flex items-center gap-2 flex-wrap mt-0.5">
+          {regTime && <span className="text-[10px] text-slate-600">📝 {regTime}</span>}
+          {checkTime
+            ? <span className="text-[10px] text-green-600">✓ {checkTime}</span>
+            : reg.checkedIn === false && <span className="text-[10px] text-red-700">Sin check-in</span>
+          }
+          {reg.status === 'WAITLISTED' && <span className="text-[10px] text-yellow-500">Lista de espera</span>}
+        </div>
       </div>
       {reg.faceitTeamAvgElo != null && (
         <div className="shrink-0 text-right">
@@ -1414,6 +1439,8 @@ function PremadeTeamCard({ reg, tournamentId, isAdmin }: { reg: RegistrationWith
 }
 
 function DraftPlayerCard({ reg, tournamentId, isAdmin }: { reg: RegistrationWithUser; tournamentId: string; isAdmin: boolean }) {
+  const regTime = reg.registeredAt ? new Date(reg.registeredAt).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : null
+  const checkTime = reg.checkedInAt ? new Date(reg.checkedInAt).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : null
   return (
     <div className="flex items-center gap-3 p-3 rounded-lg bg-slate-800 border border-slate-700">
       <UserPopover steamId={reg.user.steamId} steamUsername={reg.user.steamUsername} steamAvatar={reg.user.steamAvatar}>
@@ -1429,7 +1456,14 @@ function DraftPlayerCard({ reg, tournamentId, isAdmin }: { reg: RegistrationWith
             {reg.user.steamUsername}
           </span>
         </UserPopover>
-        {reg.status === 'WAITLISTED' && <p className="text-xs text-yellow-500">Lista de espera</p>}
+        <div className="flex items-center gap-2 flex-wrap mt-0.5">
+          {regTime && <span className="text-[10px] text-slate-600">📝 {regTime}</span>}
+          {checkTime
+            ? <span className="text-[10px] text-green-600">✓ {checkTime}</span>
+            : reg.checkedIn === false && <span className="text-[10px] text-red-700">Sin check-in</span>
+          }
+          {reg.status === 'WAITLISTED' && <span className="text-[10px] text-yellow-500">Lista de espera</span>}
+        </div>
       </div>
       {reg.user.faceitRanking != null && reg.user.faceitRanking > 1 && reg.user.faceitRanking <= 1000 ? (
         <span className="text-xs font-bold" style={{ color: '#AA1111' }}>#{reg.user.faceitRanking}</span>

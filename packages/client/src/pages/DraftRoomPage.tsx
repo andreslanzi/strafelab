@@ -944,7 +944,7 @@ function PlayoffBracketEditor({
   const phaseLabel = getRoundLabel(pairs.filter(([,b]) => b !== null).length)
 
   return (
-    <div className="space-y-5 max-w-lg">
+    <div className="space-y-5">
       <div className="flex items-center justify-between">
         <div>
           <h3 className="font-semibold text-slate-200">Configurar cruces del playoff</h3>
