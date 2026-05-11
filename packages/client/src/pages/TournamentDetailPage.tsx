@@ -225,6 +225,8 @@ export function TournamentDetailPage() {
         <div className="absolute inset-0 bg-gradient-to-t from-black/92 via-black/22 to-transparent" />
         {/* 3. Edge shadow: subtle polish */}
         <div className="absolute inset-0 shadow-[inset_0_0_160px_rgba(0,0,0,0.38)]" />
+        {/* 4. Ambient brand glow — barely-there hint of warmth in the content zone */}
+        <div className="absolute bottom-0 left-0 w-3/5 h-1/2 bg-[radial-gradient(ellipse_at_bottom_left,rgba(6,182,212,0.045),transparent_65%)] pointer-events-none" />
 
         {/* Trophy — large atmospheric watermark floating on the right, barely visible */}
         {tournament.trophyImageUrl && (
@@ -272,7 +274,7 @@ export function TournamentDetailPage() {
         </div>
 
         {/* ── Hero content — left-anchored column, right side is pure atmosphere ── */}
-        <div className="relative z-10 flex flex-col justify-end px-8 pb-8 pt-40 max-w-[720px]">
+        <div className="relative z-10 flex flex-col justify-end px-8 pb-8 pt-32 max-w-[720px]">
 
           {/* Status badge */}
           <div className="mb-3.5">
@@ -317,7 +319,7 @@ export function TournamentDetailPage() {
           {/* Countdown — broadcast style, its own dedicated block */}
           {countdown && (
             <div className="mt-5">
-              <p className="text-[8px] font-black uppercase tracking-[0.32em] text-white/28 mb-1.5 select-none">
+              <p className="text-[7px] font-light uppercase tracking-[0.45em] text-white/32 mb-2 select-none">
                 Inicia en
               </p>
               <p className="text-[2.6rem] sm:text-[3rem] font-black text-white tabular-nums tracking-[-0.02em] leading-none drop-shadow-[0_2px_24px_rgba(0,0,0,1)]">
@@ -458,11 +460,11 @@ export function TournamentDetailPage() {
         return (
           <div>
             {/* Tab bar */}
-            <div className="flex border-b border-slate-800/80 mb-5">
+            <div className="flex border-b border-slate-800/45 mb-6">
               {tabs.map(tab => (
                 <button key={tab.key} onClick={() => setActiveTab(tab.key as any)}
-                  className={`relative px-4 py-3 text-[11px] font-bold uppercase tracking-widest transition-colors whitespace-nowrap
-                    ${activeTab === tab.key ? 'text-white' : 'text-slate-600 hover:text-slate-400'}`}>
+                  className={`relative px-4 py-3.5 text-[10px] font-bold uppercase tracking-[0.14em] transition-colors whitespace-nowrap
+                    ${activeTab === tab.key ? 'text-white' : 'text-slate-500 hover:text-slate-300'}`}>
                   {tab.label}
                   {activeTab === tab.key && (
                     <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-brand-400 rounded-t-sm" />
@@ -472,75 +474,87 @@ export function TournamentDetailPage() {
             </div>
 
             {/* ── Tab: Info ────────────────────────────────────────────── */}
-            {activeTab === 'info' && (
-              <div className="grid grid-cols-1 lg:grid-cols-[1fr_200px] gap-4 items-start">
+            {activeTab === 'info' && (() => {
+              // Build a flat row list — both event details AND match format inline
+              const hasMatchFormat = tournament.formatGroupStage || tournament.formatElimination || tournament.formatSemiFinal || tournament.formatFinal
+              const rows: Array<{ label: string; value: string; accent?: string } | { section: string }> = [
+                { label: 'Formato',  value: formatLabel },
+                { label: 'Bracket',  value: tournament.type === 'GROUP_STAGE' ? 'Grupos + Playoff' : tournament.type === 'DIRECT_ELIMINATION' ? 'Eliminación directa' : bracketLabel },
+                { label: 'Modo',     value: isSolo ? '1v1' : isPremade ? '5v5 Premade' : '5v5 Draft' },
+                ...(tournament.maxPlayers ? [{ label: 'Capacidad', value: tournament.minPlayers ? `${tournament.minPlayers}–${tournament.maxPlayers} ${isPremade ? 'equipos' : 'jugadores'}` : `Máx. ${tournament.maxPlayers} ${isPremade ? 'equipos' : 'jugadores'}` }] : []),
+                ...(scheduledStartAt ? [{ label: 'Inicio', value: scheduledStartAt.toLocaleString('es-AR', { weekday: 'long', day: '2-digit', month: 'long', hour: '2-digit', minute: '2-digit', hour12: false }), accent: 'text-brand-300 capitalize' }] : []),
+                ...(tournament.registrationDeadline ? [{ label: 'Cierre inscripción', value: new Date(tournament.registrationDeadline).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) }] : []),
+                ...(tournament.checkInOpenAt
+                  ? [{ label: 'Check-in abre', value: new Date(tournament.checkInOpenAt).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) + ' hs' }]
+                  : [{ label: 'Check-in', value: 'No requerido', accent: 'text-slate-600' }]),
+                ...((tournament.minFaceitLevel || tournament.maxFaceitLevel) ? [{ label: 'Nivel FACEIT', value: tournament.minFaceitLevel && tournament.maxFaceitLevel ? `Lv. ${tournament.minFaceitLevel}–${tournament.maxFaceitLevel}` : tournament.minFaceitLevel ? `Lv. ${tournament.minFaceitLevel}+` : `Lv. ≤${tournament.maxFaceitLevel}`, accent: 'text-orange-400' }] : []),
+                // Match format — inline section with subtle header
+                ...(hasMatchFormat ? [
+                  { section: 'Formato de partido' },
+                  ...(tournament.formatGroupStage  ? [{ label: 'Fase de grupos', value: FORMAT_LABELS[tournament.formatGroupStage]  ?? tournament.formatGroupStage }]  : []),
+                  ...(tournament.formatElimination ? [{ label: 'Rondas elim.',   value: FORMAT_LABELS[tournament.formatElimination] ?? tournament.formatElimination }] : []),
+                  ...(tournament.formatSemiFinal   ? [{ label: 'Semifinales',    value: FORMAT_LABELS[tournament.formatSemiFinal]   ?? tournament.formatSemiFinal }]   : []),
+                  ...(tournament.formatFinal       ? [{ label: 'Final',          value: FORMAT_LABELS[tournament.formatFinal]       ?? tournament.formatFinal }]       : []),
+                ] : []),
+              ]
 
-                {/* Left — event spec list */}
-                <div className="rounded-xl border border-slate-800/60 bg-slate-900/30 overflow-hidden">
-                  <div className="divide-y divide-slate-800/60">
-                    {[
-                      { label: 'Formato',    value: formatLabel },
-                      { label: 'Bracket',    value: tournament.type === 'GROUP_STAGE' ? 'Grupos + Playoff' : tournament.type === 'DIRECT_ELIMINATION' ? 'Eliminación directa' : bracketLabel },
-                      { label: 'Modo',       value: isSolo ? '1v1' : isPremade ? '5v5 Premade' : '5v5 Draft' },
-                      tournament.maxPlayers ? { label: isPremade ? 'Capacidad' : 'Capacidad', value: tournament.minPlayers ? `${tournament.minPlayers} – ${tournament.maxPlayers} ${isPremade ? 'equipos' : 'jugadores'}` : `Máx. ${tournament.maxPlayers} ${isPremade ? 'equipos' : 'jugadores'}` } : null,
-                      scheduledStartAt ? { label: 'Inicio', value: scheduledStartAt.toLocaleString('es-AR', { weekday: 'long', day: '2-digit', month: 'long', hour: '2-digit', minute: '2-digit', hour12: false }), accent: 'text-brand-300 capitalize' } : null,
-                      tournament.registrationDeadline ? { label: 'Cierre inscripción', value: new Date(tournament.registrationDeadline).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) } : null,
-                      tournament.checkInOpenAt ? { label: 'Check-in', value: `Abre ${new Date(tournament.checkInOpenAt).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })} hs`, accent: 'text-green-400/80' } : { label: 'Check-in', value: 'No requerido', accent: 'text-slate-600' },
-                      (tournament.minFaceitLevel || tournament.maxFaceitLevel) ? { label: 'Nivel FACEIT', value: tournament.minFaceitLevel && tournament.maxFaceitLevel ? `Lv. ${tournament.minFaceitLevel} – ${tournament.maxFaceitLevel}` : tournament.minFaceitLevel ? `Lv. ${tournament.minFaceitLevel}+` : `Lv. ≤${tournament.maxFaceitLevel}`, accent: 'text-orange-400' } : null,
-                    ].filter(Boolean).map((row: any) => (
-                      <div key={row.label} className="flex items-center justify-between px-4 py-2.5 gap-4">
-                        <span className="text-xs text-slate-600 shrink-0">{row.label}</span>
-                        <span className={`text-xs font-semibold text-right ${row.accent ?? 'text-slate-200'}`}>{row.value}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
+              return (
+                <div className="space-y-3">
 
-                {/* Right — match format + check-in */}
-                <div className="space-y-2">
-                  {/* Match format */}
-                  <div className="rounded-xl border border-slate-800/60 bg-slate-900/30 overflow-hidden">
-                    <div className="px-4 py-2.5 border-b border-slate-800/60">
-                      <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-600">Tipo de match</span>
-                    </div>
-                    <div className="divide-y divide-slate-800/50">
-                      {[
-                        tournament.formatGroupStage  && { label: 'Fase de grupos', value: FORMAT_LABELS[tournament.formatGroupStage]  ?? tournament.formatGroupStage },
-                        tournament.formatElimination && { label: 'Rondas elim.',   value: FORMAT_LABELS[tournament.formatElimination] ?? tournament.formatElimination },
-                                                        { label: 'Semifinales',    value: FORMAT_LABELS[tournament.formatSemiFinal]   ?? tournament.formatSemiFinal },
-                                                        { label: 'Final',          value: FORMAT_LABELS[tournament.formatFinal]       ?? tournament.formatFinal },
-                      ].filter(Boolean).map((row: any) => (
-                        <div key={row.label} className="flex items-center justify-between px-4 py-2 gap-2">
-                          <span className="text-xs text-slate-600 shrink-0">{row.label}</span>
-                          <span className="text-xs font-bold text-slate-300">{row.value}</span>
+                  {/* Unified spec list — one cohesive block, no separate sidebar widgets */}
+                  <div className="rounded-xl border border-slate-800/40 bg-slate-900/15 overflow-hidden">
+                    {rows.map((row: any, i: number) => {
+                      if (row.section) {
+                        return (
+                          <div key={`s-${i}`} className="px-4 pt-3.5 pb-1.5 border-t border-slate-800/35">
+                            <span className="text-[8px] font-black uppercase tracking-[0.25em] text-slate-700">{row.section}</span>
+                          </div>
+                        )
+                      }
+                      return (
+                        <div key={row.label} className={`flex items-center justify-between px-4 py-2.5 gap-4 ${i > 0 ? 'border-t border-slate-800/30' : ''}`}>
+                          <span className="text-xs text-slate-500 shrink-0">{row.label}</span>
+                          <span className={`text-xs font-semibold text-right ${row.accent ?? 'text-slate-300'}`}>{row.value}</span>
                         </div>
-                      ))}
-                    </div>
+                      )
+                    })}
                   </div>
 
-                  {/* Check-in (only if user is confirmed or admin) */}
+                  {/* Check-in action — only for confirmed players or admins, below the spec list */}
                   {tournament.checkInOpenAt && tournament.scheduledStartAt && (isConfirmed || canManage) && (
-                    <div className={`rounded-xl border overflow-hidden ${isCheckInWindowOpen ? 'border-yellow-600/30 bg-yellow-950/30' : 'border-slate-800/60 bg-slate-900/30'}`}>
-                      <div className={`flex items-center justify-between px-4 py-2 border-b ${isCheckInWindowOpen ? 'border-yellow-700/25' : 'border-slate-800/50'}`}>
-                        <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-600">Check-in</span>
+                    <div className={`rounded-xl border overflow-hidden ${
+                      isCheckInWindowOpen ? 'border-yellow-600/25 bg-yellow-950/15' : 'border-slate-800/40 bg-slate-900/15'
+                    }`}>
+                      <div className={`flex items-center justify-between px-4 py-2.5 border-b ${
+                        isCheckInWindowOpen ? 'border-yellow-700/20' : 'border-slate-800/30'
+                      }`}>
+                        <span className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-600">Check-in</span>
                         {isCheckInWindowOpen
-                          ? <span className="text-[9px] font-black uppercase tracking-wide px-1.5 py-0.5 rounded-full bg-yellow-500/15 text-yellow-400 border border-yellow-600/25 animate-pulse">Abierto</span>
+                          ? <span className="inline-flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-yellow-500/10 text-yellow-400 border border-yellow-600/18 animate-pulse">
+                              <span className="w-1 h-1 rounded-full bg-yellow-400" />Abierto
+                            </span>
                           : isCheckInUpcoming
-                            ? <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-slate-800 text-slate-500">Próximamente</span>
-                            : <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-slate-800 text-slate-600">Cerrado</span>
+                            ? <span className="text-[9px] font-semibold text-slate-600">Próximamente</span>
+                            : <span className="text-[9px] font-semibold text-slate-700">Cerrado</span>
                         }
                       </div>
-                      <div className="px-4 py-2.5 space-y-2">
+                      <div className="px-4 py-3 space-y-2.5">
                         {isConfirmed && (
                           alreadyCheckedIn ? (
-                            <div className="flex items-center gap-1.5 text-green-400 text-xs font-semibold">
-                              <span className="w-1.5 h-1.5 rounded-full bg-green-400 shrink-0" /> Check-in realizado
+                            <div className="flex items-center gap-2 text-green-400/85 text-xs font-semibold">
+                              <span className="w-1.5 h-1.5 rounded-full bg-green-400 shrink-0" />
+                              Check-in confirmado
                             </div>
                           ) : isCheckInWindowOpen ? (
-                            <button onClick={() => checkInMutation.mutate()} disabled={checkInMutation.isPending}
-                              className="w-full py-1.5 rounded-lg text-xs font-bold uppercase tracking-wide bg-green-600 hover:bg-green-500 text-white transition-colors disabled:opacity-50">
-                              {checkInMutation.isPending ? 'Confirmando...' : 'Confirmar asistencia ✓'}
-                            </button>
+                            <>
+                              <button onClick={() => checkInMutation.mutate()} disabled={checkInMutation.isPending}
+                                className="w-full py-2 rounded-lg text-xs font-bold uppercase tracking-wider bg-green-600/85 hover:bg-green-500 text-white transition-colors disabled:opacity-50">
+                                {checkInMutation.isPending ? 'Confirmando...' : 'Confirmar asistencia ✓'}
+                              </button>
+                              <p className="text-[11px] text-yellow-500/55 leading-snug">
+                                Confirmá antes de las <strong className="text-yellow-400/75">{new Date(tournament.scheduledStartAt).toLocaleTimeString('es-AR', { timeStyle: 'short' })}</strong> o serás removido.
+                              </p>
+                            </>
                           ) : isCheckInUpcoming ? (
                             <p className="text-[11px] text-slate-600">
                               Abre en {(() => {
@@ -552,19 +566,14 @@ export function TournamentDetailPage() {
                             </p>
                           ) : null
                         )}
-                        {isConfirmed && isCheckInWindowOpen && !alreadyCheckedIn && (
-                          <p className="text-[11px] text-yellow-500/70 leading-snug">
-                            Confirmá antes de las <strong>{new Date(tournament.scheduledStartAt).toLocaleTimeString('es-AR', { timeStyle: 'short' })}</strong> o serás removido.
-                          </p>
-                        )}
                         {canManage && checkInStatus && (
-                          <div className="flex items-center gap-3 pt-1 border-t border-slate-800/50 flex-wrap">
-                            <button onClick={() => setCheckInListModal('confirmed')} className="text-[11px] text-green-400/80 font-semibold hover:text-green-300 transition-colors">{checkInStatus.checkedInCount} ✓</button>
-                            <button onClick={() => setCheckInListModal('pending')} className="text-[11px] text-red-400/70 font-semibold hover:text-red-300 transition-colors">{checkInStatus.pendingCount} pendientes</button>
+                          <div className={`flex items-center gap-3 flex-wrap ${isConfirmed ? 'pt-2.5 border-t border-slate-800/30' : ''}`}>
+                            <button onClick={() => setCheckInListModal('confirmed')} className="text-[11px] text-green-400/70 font-semibold hover:text-green-300 transition-colors">{checkInStatus.checkedInCount} ✓</button>
+                            <button onClick={() => setCheckInListModal('pending')} className="text-[11px] text-red-400/60 font-semibold hover:text-red-300 transition-colors">{checkInStatus.pendingCount} pendientes</button>
                             <button onClick={() => refetchCheckIn()} className="text-[10px] text-slate-700 hover:text-slate-500 ml-auto">↺</button>
                             {checkInStatus.pendingCount > 0 && (
                               <button onClick={() => bulkCheckInMutation.mutate()} disabled={bulkCheckInMutation.isPending}
-                                className="text-[10px] px-2 py-0.5 rounded bg-yellow-900/30 border border-yellow-700/40 text-yellow-400/70 hover:bg-yellow-900/50 transition-colors disabled:opacity-50 font-semibold">
+                                className="text-[10px] px-2 py-0.5 rounded bg-yellow-900/20 border border-yellow-700/28 text-yellow-400/60 hover:bg-yellow-900/35 transition-colors disabled:opacity-50 font-semibold">
                                 🧪 {bulkCheckInMutation.isPending ? '...' : `Forzar (${checkInStatus.pendingCount})`}
                               </button>
                             )}
@@ -573,10 +582,10 @@ export function TournamentDetailPage() {
                       </div>
                     </div>
                   )}
-                </div>
 
-              </div>
-            )}
+                </div>
+              )
+            })()}
 
             {/* ── Tab: Participantes ───────────────────────────────────── */}
             {activeTab === 'participants' && (
