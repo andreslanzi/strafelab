@@ -1974,7 +1974,7 @@ function LiveDraftRoom({
       (p.secondaryRole != null && roleFilters.includes(p.secondaryRole as PlayerRole))
     )
     return nameOk && levelOk && roleOk
-  })
+  }).sort((a, b) => (b.faceitElo ?? 0) - (a.faceitElo ?? 0))
 
   function toggleLevel(lvl: number) {
     setLevelFilters(prev => prev.includes(lvl) ? prev.filter(l => l !== lvl) : [...prev, lvl])
@@ -2551,7 +2551,7 @@ function PlayerRosterStep({
   // All confirmed players (regardless of check-in) — shown in the left column
   const confirmed = [...registrations]
     .filter((r: any) => r.status === 'CONFIRMED')
-    .sort((a: any, b: any) => new Date(a.registeredAt).getTime() - new Date(b.registeredAt).getTime())
+    .sort((a: any, b: any) => (b.user?.faceitElo ?? 0) - (a.user?.faceitElo ?? 0))
 
   // Draft-eligible = confirmed + checked-in (if check-in is required) — used for stats
   const draftEligible = checkInRequired
