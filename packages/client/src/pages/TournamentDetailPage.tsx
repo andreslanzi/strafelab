@@ -207,62 +207,86 @@ export function TournamentDetailPage() {
   return (
     <div className="space-y-5 max-w-5xl">
       {/* ── Hero ─────────────────────────────────────────────────────── */}
-      <div className={`relative rounded-2xl overflow-hidden border border-white/[0.07] ${tournament.bannerImageUrl ? 'min-h-[340px]' : 'min-h-[240px]'}`}>
-        {/* Background */}
-        {tournament.bannerImageUrl
-          ? <img src={tournament.bannerImageUrl} alt="" className="absolute inset-0 w-full h-full object-cover" onError={e => { (e.target as HTMLImageElement).style.opacity = '0' }} />
-          : <div className="absolute inset-0 bg-gradient-to-br from-slate-900 via-brand-950/25 to-slate-950" />
-        }
-        {/* Gradient overlays — strong enough to make banner purely atmospheric */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/98 via-black/75 to-black/30" />
-        <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/50 to-black/5" />
-        <div className="absolute inset-0 shadow-[inset_0_0_120px_rgba(0,0,0,0.5)]" />
+      <div className={`relative rounded-2xl overflow-hidden border border-white/[0.06] ${tournament.bannerImageUrl ? 'min-h-[390px]' : 'min-h-[260px]'}`}>
 
-        {/* VER IMAGEN — bottom-right corner of the banner */}
+        {/* Background — desaturated + darkened so it reads as atmosphere, not poster */}
+        {tournament.bannerImageUrl
+          ? <img src={tournament.bannerImageUrl} alt=""
+              className="absolute inset-0 w-full h-full object-cover scale-[1.02]"
+              style={{ filter: 'saturate(0.45) brightness(0.42)' }}
+              onError={e => { (e.target as HTMLImageElement).style.opacity = '0' }} />
+          : <div className="absolute inset-0 bg-gradient-to-br from-slate-900 via-brand-950/30 to-slate-950" />
+        }
+
+        {/* Cinematic overlay — three layered gradients for depth without muddiness */}
+        {/* 1. Directional: dark left (content lives here) → transparent right (artwork breathes) */}
+        <div className="absolute inset-0 bg-gradient-to-r from-black/95 via-black/72 to-black/22" />
+        {/* 2. Vignette: dark bottom → grounds all text naturally */}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/92 via-black/22 to-transparent" />
+        {/* 3. Edge shadow: subtle polish */}
+        <div className="absolute inset-0 shadow-[inset_0_0_160px_rgba(0,0,0,0.38)]" />
+
+        {/* Trophy — large atmospheric watermark floating on the right, barely visible */}
+        {tournament.trophyImageUrl && (
+          <a href={tournament.trophyImageUrl} target="_blank" rel="noopener noreferrer"
+            className="absolute top-1/2 right-10 -translate-y-1/2 z-[5] group pointer-events-auto">
+            <img src={tournament.trophyImageUrl} alt=""
+              className="w-40 h-40 object-contain opacity-[0.13] drop-shadow-[0_0_60px_rgba(234,179,8,0.28)] transition-all duration-700 group-hover:opacity-[0.32] group-hover:drop-shadow-[0_0_80px_rgba(234,179,8,0.55)] group-hover:scale-105" />
+          </a>
+        )}
+
+        {/* Ver imagen — whisper-quiet, bottom corner */}
         {tournament.bannerImageUrl && (
           <a href={tournament.bannerImageUrl} target="_blank" rel="noopener noreferrer"
-            className="absolute bottom-3 right-3.5 z-20 text-[9px] font-black uppercase tracking-widest text-white/40 hover:text-white/80 transition-colors backdrop-blur-sm">
+            className="absolute bottom-3 right-4 z-20 text-[8px] font-semibold uppercase tracking-widest text-white/18 hover:text-white/45 transition-colors duration-300">
             Ver imagen ↗
           </a>
         )}
 
-        {/* Top-right admin actions */}
-        <div className="absolute top-3.5 right-3.5 flex gap-2 z-20">
+        {/* Top-right: admin / navigation actions */}
+        <div className="absolute top-4 right-4 flex gap-2 z-20">
           {tournament.status === 'DRAFT' && !isSolo && (
-            <Link to={`/tournaments/${id}/draft`} className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-black/70 border border-white/15 text-white hover:bg-black/90 hover:border-white/30 transition-all backdrop-blur-sm">
+            <Link to={`/tournaments/${id}/draft`}
+              className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-black/65 border border-white/[0.1] text-white/75 hover:bg-black/85 hover:text-white hover:border-white/20 transition-all backdrop-blur-sm">
               {isPremade ? 'Configurar zonas' : 'Sala de Draft'}
             </Link>
           )}
           {isSolo && tournament.status === 'REGISTRATION_OPEN' && canManage && (
             <button onClick={() => startSoloMutation.mutate()} disabled={startSoloMutation.isPending}
-              className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-black/70 border border-white/15 text-white hover:bg-black/90 transition-all backdrop-blur-sm disabled:opacity-50">
+              className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-black/65 border border-white/[0.1] text-white/75 hover:bg-black/85 hover:text-white transition-all backdrop-blur-sm disabled:opacity-40">
               {startSoloMutation.isPending ? 'Generando...' : 'Generar Bracket'}
             </button>
           )}
           {(tournament.status === 'ONGOING' || tournament.status === 'COMPLETED') && (
             <div className="flex gap-2">
-              <Link to={`/tournaments/${id}/bracket`} className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-black/70 border border-white/15 text-white hover:bg-black/90 hover:border-white/30 transition-all backdrop-blur-sm">Bracket</Link>
-              <button onClick={() => setStatsOpen(true)} className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-black/70 border border-white/15 text-white hover:bg-black/90 hover:border-white/30 transition-all backdrop-blur-sm">Estadísticas</button>
+              <Link to={`/tournaments/${id}/bracket`}
+                className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-black/65 border border-white/[0.1] text-white/75 hover:bg-black/85 hover:text-white hover:border-white/20 transition-all backdrop-blur-sm">
+                Bracket
+              </Link>
+              <button onClick={() => setStatsOpen(true)}
+                className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-black/65 border border-white/[0.1] text-white/75 hover:bg-black/85 hover:text-white hover:border-white/20 transition-all backdrop-blur-sm">
+                Estadísticas
+              </button>
             </div>
           )}
         </div>
 
-        {/* Bottom overlaid content */}
-        <div className="relative z-10 flex flex-col justify-end px-7 pb-7 pt-28 gap-2.5">
+        {/* ── Hero content — left-anchored column, right side is pure atmosphere ── */}
+        <div className="relative z-10 flex flex-col justify-end px-8 pb-8 pt-40 max-w-[720px]">
 
           {/* Status badge */}
-          <div>
+          <div className="mb-3.5">
             {(() => {
               const cfg: Record<string, { label: string; cls: string; pulse?: boolean }> = {
-                UPCOMING:          { label: 'Próximamente',          cls: 'text-slate-300 border-slate-500/50 bg-slate-800/70' },
-                REGISTRATION_OPEN: { label: 'Inscripciones abiertas', cls: 'text-green-300 border-green-500/40 bg-green-500/10', pulse: true },
-                DRAFT:             { label: 'En draft',              cls: 'text-brand-300 border-brand-500/40 bg-brand-500/10', pulse: true },
-                ONGOING:           { label: '● EN VIVO',             cls: 'text-red-300 border-red-500/40 bg-red-500/10', pulse: true },
-                COMPLETED:         { label: 'Finalizado',            cls: 'text-slate-400 border-slate-700/60 bg-slate-800/60' },
+                UPCOMING:          { label: 'Próximamente',           cls: 'text-slate-400 border-slate-600/35 bg-black/35' },
+                REGISTRATION_OPEN: { label: 'Inscripciones abiertas', cls: 'text-green-400 border-green-500/25 bg-green-500/8', pulse: true },
+                DRAFT:             { label: 'En draft',               cls: 'text-brand-400 border-brand-500/25 bg-brand-500/8', pulse: true },
+                ONGOING:           { label: '● EN VIVO',              cls: 'text-red-400 border-red-500/25 bg-red-500/8',   pulse: true },
+                COMPLETED:         { label: 'Finalizado',             cls: 'text-slate-500 border-slate-700/35 bg-black/35' },
               }
-              const c = cfg[tournament.status] ?? { label: tournament.status, cls: 'text-slate-400 border-slate-700/60 bg-slate-800/60' }
+              const c = cfg[tournament.status] ?? { label: tournament.status, cls: 'text-slate-500 border-slate-700/35 bg-black/35' }
               return (
-                <span className={`inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded-full border backdrop-blur-sm ${c.cls}`}>
+                <span className={`inline-flex items-center gap-1.5 text-[9px] font-black uppercase tracking-[0.2em] px-2.5 py-1 rounded-full border backdrop-blur-sm ${c.cls}`}>
                   {c.pulse && <span className="w-1.5 h-1.5 rounded-full bg-current animate-pulse shrink-0" />}
                   {c.label}
                 </span>
@@ -270,49 +294,52 @@ export function TournamentDetailPage() {
             })()}
           </div>
 
-          {/* Title + trophy */}
-          <div className="flex items-end gap-4">
-            {tournament.trophyImageUrl && (
-              <a href={tournament.trophyImageUrl} target="_blank" rel="noopener noreferrer" className="shrink-0 group">
-                <img src={tournament.trophyImageUrl} className="w-14 h-14 object-contain drop-shadow-[0_0_18px_rgba(234,179,8,0.6)] transition-all duration-200 group-hover:scale-110 group-hover:drop-shadow-[0_0_24px_rgba(234,179,8,0.9)]" alt="" />
-              </a>
-            )}
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-white leading-none tracking-tight drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)]">
-              {tournament.name}
-            </h1>
-          </div>
+          {/* Tournament name — single dominant focal point */}
+          <h1 className="text-3xl sm:text-4xl lg:text-[2.75rem] font-black text-white leading-[1.06] tracking-tight drop-shadow-[0_2px_24px_rgba(0,0,0,1)]">
+            {tournament.name}
+          </h1>
 
-          {/* Prize — prominent */}
+          {/* Prize pool — prominent but secondary to the name */}
           {!isCompleted && (tournament.coinsWinner > 0 || tournament.prizePool > 0) && (
-            <div className="flex items-baseline gap-2 mt-0.5">
-              <span className="text-[11px] font-black uppercase tracking-[0.18em] text-yellow-600/80">
+            <div className="flex items-baseline gap-2.5 mt-3">
+              <span className="text-[9px] font-black uppercase tracking-[0.22em] text-yellow-500/50">
                 {tournament.entryFee > 0 ? 'Prize pool' : 'Premio'}
               </span>
-              <span className="text-2xl font-black text-yellow-300 tabular-nums leading-none drop-shadow-[0_0_14px_rgba(234,179,8,0.45)]">
+              <span className="text-[1.85rem] font-black text-yellow-300 tabular-nums leading-none drop-shadow-[0_0_18px_rgba(234,179,8,0.42)]">
                 {(tournament.entryFee > 0 ? tournament.prizePool : tournament.coinsWinner).toLocaleString()}
               </span>
-              <span className="text-xs text-yellow-600/70 flex items-center gap-1">
-                coins <FaCoins className="w-3 h-3" />
+              <span className="text-[11px] text-yellow-500/40 flex items-center gap-1">
+                coins <FaCoins className="w-2.5 h-2.5" />
               </span>
             </div>
           )}
 
-          {/* Countdown */}
+          {/* Countdown — broadcast style, its own dedicated block */}
           {countdown && (
-            <div className="flex items-baseline gap-2">
-              <span className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">Inicia en</span>
-              <span className="text-xl font-black text-white tabular-nums tracking-tight drop-shadow-[0_1px_6px_rgba(0,0,0,0.8)]">{countdown}</span>
+            <div className="mt-5">
+              <p className="text-[8px] font-black uppercase tracking-[0.32em] text-white/28 mb-1.5 select-none">
+                Inicia en
+              </p>
+              <p className="text-[2.6rem] sm:text-[3rem] font-black text-white tabular-nums tracking-[-0.02em] leading-none drop-shadow-[0_2px_24px_rgba(0,0,0,1)]">
+                {countdown}
+              </p>
             </div>
           )}
 
-          {/* Action row */}
+          {/* Divider — thin accent line between identity and action */}
           {!isCompleted && (
-            <div className="flex items-center gap-3 flex-wrap mt-1">
+            <div className="w-10 h-px bg-white/[0.1] mt-6 mb-5" />
+          )}
+
+          {/* Action row — pills + CTA */}
+          {!isCompleted && (
+            <div className="flex items-center gap-2.5 flex-wrap">
+
               {/* Players pill */}
               <button
                 type="button"
                 onClick={() => tournament.registrations?.length > 0 && setShowRegistrantsModal(true)}
-                className="text-xs text-white/60 bg-black/50 border border-white/[0.08] backdrop-blur-sm px-2.5 py-1 rounded-full hover:bg-black/70 hover:text-white/80 transition-colors"
+                className="text-[11px] text-white/45 bg-white/[0.05] border border-white/[0.08] backdrop-blur-sm px-3 py-1.5 rounded-full hover:bg-white/[0.09] hover:text-white/65 transition-colors"
               >
                 {tournament.maxPlayers !== null
                   ? `${tournament.confirmedCount} / ${tournament.maxPlayers}`
@@ -322,73 +349,81 @@ export function TournamentDetailPage() {
 
               {/* Date pill */}
               {scheduledStartAt && (
-                <span className="text-xs text-white/50 bg-black/40 border border-white/[0.07] backdrop-blur-sm px-2.5 py-1 rounded-full">
+                <span className="text-[11px] text-white/35 bg-white/[0.04] border border-white/[0.06] backdrop-blur-sm px-3 py-1.5 rounded-full">
                   {scheduledStartAt.toLocaleString('es-AR', { weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })}
                 </span>
               )}
 
-              {/* Slots warning */}
+              {/* Urgency badges */}
               {slotsLeft !== null && slotsLeft > 0 && slotsLeft <= 4 && canRegister && (
-                <span className="text-[10px] font-bold text-orange-300 bg-orange-500/10 border border-orange-500/25 px-2 py-0.5 rounded-full backdrop-blur-sm">
+                <span className="text-[9px] font-bold text-orange-300/75 bg-orange-500/10 border border-orange-500/18 px-2 py-1 rounded-full">
                   {slotsLeft} cupos
                 </span>
               )}
               {isFull && canRegister && (
-                <span className="text-[10px] font-bold text-red-300 bg-red-500/10 border border-red-500/25 px-2 py-0.5 rounded-full backdrop-blur-sm">LLENO</span>
+                <span className="text-[9px] font-bold text-red-300/75 bg-red-500/10 border border-red-500/18 px-2 py-1 rounded-full">
+                  LLENO
+                </span>
               )}
 
-              {/* Separator */}
+              {/* Push CTA to the right */}
               <div className="flex-1" />
 
-              {/* CTA */}
+              {/* CTA — breathes, feels intentional */}
               {canRegister && user ? (
                 isRegistered ? (
-                  <div className="flex items-center gap-2.5">
+                  <div className="flex items-center gap-3">
                     <div className="flex items-center gap-1.5">
                       {isWaitlisted
-                        ? <><span className="w-1.5 h-1.5 rounded-full bg-yellow-400 animate-pulse shrink-0" /><span className="text-xs font-semibold text-yellow-300">En espera</span></>
-                        : <><span className="w-1.5 h-1.5 rounded-full bg-green-400 shrink-0" /><span className="text-xs font-bold text-green-300">Inscripto</span></>
+                        ? <><span className="w-1.5 h-1.5 rounded-full bg-yellow-400 animate-pulse shrink-0" /><span className="text-xs font-semibold text-yellow-300/85">En espera</span></>
+                        : <><span className="w-1.5 h-1.5 rounded-full bg-green-400 shrink-0" /><span className="text-xs font-bold text-green-300/85">Inscripto</span></>
                       }
                       {isPremade && tournament.myRegistration?.faceitTeamName && (
-                        <span className="text-xs text-slate-500">— {tournament.myRegistration.faceitTeamName}</span>
+                        <span className="text-xs text-white/28">— {tournament.myRegistration.faceitTeamName}</span>
                       )}
                     </div>
-                    <button onClick={() => unregisterMutation.mutate()} disabled={unregisterMutation.isPending}
-                      className="text-xs font-semibold px-3 py-1.5 rounded-lg border border-white/10 text-white/40 hover:text-white/70 hover:border-white/20 transition-all duration-100 disabled:opacity-40 backdrop-blur-sm">
+                    <button
+                      onClick={() => unregisterMutation.mutate()}
+                      disabled={unregisterMutation.isPending}
+                      className="text-xs font-semibold px-3.5 py-1.5 rounded-lg border border-white/[0.08] text-white/32 hover:text-white/58 hover:border-white/14 transition-all duration-150 disabled:opacity-40 backdrop-blur-sm">
                       {unregisterMutation.isPending ? '...' : 'Desinscribirse'}
                     </button>
                   </div>
                 ) : isPremade ? (
-                  <button onClick={() => setShowPremadeRegModal(true)}
-                    className="font-bold text-sm px-7 py-2.5 rounded-xl bg-brand-500 border border-brand-400/80 text-white hover:bg-brand-400 hover:shadow-[0_0_24px_rgba(6,182,212,0.4)] active:scale-[0.98] transition-all duration-150 backdrop-blur-sm">
+                  <button
+                    onClick={() => setShowPremadeRegModal(true)}
+                    className="font-bold text-sm px-8 py-3 rounded-xl bg-brand-500 border border-brand-400/55 text-white hover:bg-brand-400 hover:shadow-[0_0_32px_rgba(6,182,212,0.32)] active:scale-[0.98] transition-all duration-150">
                     Inscribir equipo →
                   </button>
                 ) : (
-                  <button onClick={() => registerMutation.mutate()} disabled={registerMutation.isPending || (isFull && isPaid)}
-                    className={`font-bold text-sm px-7 py-2.5 rounded-xl border transition-all duration-150 active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed backdrop-blur-sm
+                  <button
+                    onClick={() => registerMutation.mutate()}
+                    disabled={registerMutation.isPending || (isFull && isPaid)}
+                    className={`font-bold text-sm px-8 py-3 rounded-xl border transition-all duration-150 active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed
                       ${isFull && isPaid
-                        ? 'border-slate-600/50 text-slate-500 bg-black/40'
-                        : 'bg-brand-500 border-brand-400/80 text-white hover:bg-brand-400 hover:shadow-[0_0_24px_rgba(6,182,212,0.4)]'
+                        ? 'border-white/[0.07] text-white/22 bg-white/[0.02]'
+                        : 'bg-brand-500 border-brand-400/55 text-white hover:bg-brand-400 hover:shadow-[0_0_32px_rgba(6,182,212,0.32)]'
                       }`}
                   >
                     {registerMutation.isPending ? '...'
                       : isFull ? (isPaid ? 'Sin cupos' : 'Lista de espera')
                       : isPaid
-                        ? <span className="flex items-center gap-1.5">Inscribirme <span className="opacity-50">·</span> {tournament.entryFee.toLocaleString()} <FaCoins className="w-3 h-3 text-yellow-300" /></span>
+                        ? <span className="flex items-center gap-2">Inscribirme <span className="opacity-35">·</span> {tournament.entryFee.toLocaleString()} <FaCoins className="w-3 h-3 text-yellow-300" /></span>
                         : 'Inscribirme →'}
                   </button>
                 )
               ) : canRegister && !user ? (
-                <SteamLoginButton className="font-bold text-sm px-7 py-2.5 rounded-xl bg-brand-500 border border-brand-400/80 text-white hover:bg-brand-400 hover:shadow-[0_0_24px_rgba(6,182,212,0.4)] transition-all duration-150 backdrop-blur-sm">
+                <SteamLoginButton
+                  className="font-bold text-sm px-8 py-3 rounded-xl bg-brand-500 border border-brand-400/55 text-white hover:bg-brand-400 hover:shadow-[0_0_32px_rgba(6,182,212,0.32)] transition-all duration-150">
                   Iniciar sesión →
                 </SteamLoginButton>
               ) : null}
             </div>
           )}
 
-          {/* Errors */}
+          {/* Inline errors */}
           {!isCompleted && (registerMutation.isError || unregisterMutation.isError) && (
-            <div className="text-xs text-red-400 flex items-start gap-1.5 mt-0.5">
+            <div className="text-xs text-red-400/75 flex items-start gap-1.5 mt-2.5">
               {registerMutation.isError && (() => {
                 const errMsg = (registerMutation.error as any)?.response?.data?.error ?? 'Error al inscribirse.'
                 const isFaceitIdErr = errMsg.includes('Sincronizar FACEIT')
