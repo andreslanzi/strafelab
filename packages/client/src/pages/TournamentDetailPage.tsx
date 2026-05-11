@@ -648,6 +648,9 @@ export function TournamentDetailPage() {
               {/* ── Prize banners ── */}
               {(tournament.entryFee > 0 || tournament.coinsWinner > 0) && (
                 <div className="space-y-2">
+                  {/* Section label */}
+                  <p className="text-[10px] font-black uppercase tracking-[0.22em] text-slate-500 px-0.5">Premios</p>
+
                   {/* 1st place — big yellow hero */}
                   <div className="relative overflow-hidden rounded-xl border border-yellow-500/25 bg-gradient-to-br from-yellow-950/50 via-yellow-900/10 to-transparent px-5 py-4">
                     <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(234,179,8,0.08),transparent_60%)] pointer-events-none" />
@@ -676,7 +679,7 @@ export function TournamentDetailPage() {
                     </div>
                   </div>
 
-                  {/* 2nd place — smaller, muted */}
+                  {/* 2nd place — silver/grey version of the hero style */}
                   {(() => {
                     const runnerUpCoins = tournament.entryFee === 0
                       ? tournament.coinsRunnerUp
@@ -685,15 +688,18 @@ export function TournamentDetailPage() {
                           : 0)
                     if (runnerUpCoins <= 0) return null
                     return (
-                      <div className="rounded-xl border border-slate-700/30 bg-slate-800/25 px-5 py-3 flex items-center justify-between gap-4">
-                        <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">Premio 2° Lugar</p>
-                        <div className="flex items-baseline gap-1.5">
-                          <span className="text-xl font-black text-slate-300 tabular-nums leading-none">
-                            {runnerUpCoins.toLocaleString()}
-                          </span>
-                          <span className="text-sm text-slate-500 flex items-center gap-1">
-                            coins <FaCoins className="w-3 h-3 text-yellow-500/40" />
-                          </span>
+                      <div className="relative overflow-hidden rounded-xl border border-slate-500/20 bg-gradient-to-br from-slate-700/30 via-slate-800/20 to-transparent px-5 py-3">
+                        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(148,163,184,0.07),transparent_60%)] pointer-events-none" />
+                        <div className="relative flex items-center justify-between gap-4">
+                          <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400/70">Premio 2° Lugar</p>
+                          <div className="flex items-baseline gap-1.5">
+                            <span className="text-xl font-black text-slate-300 tabular-nums leading-none drop-shadow-[0_0_8px_rgba(148,163,184,0.25)]">
+                              {runnerUpCoins.toLocaleString()}
+                            </span>
+                            <span className="text-sm text-slate-500 flex items-center gap-1">
+                              coins <FaCoins className="w-3 h-3 text-slate-400/50" />
+                            </span>
+                          </div>
                         </div>
                       </div>
                     )
