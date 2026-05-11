@@ -505,7 +505,7 @@ export function TournamentDetailPage() {
                   <p className="text-xs text-slate-500 leading-snug">
                     {isWaitlisted
                       ? <>Estás en lista de espera. Hacé check-in — si hay un lugar libre, <strong className="text-yellow-300/80">entrás al instante</strong>.</>
-                      : <>Confirmá antes de las <strong className="text-slate-300">{new Date(tournament.scheduledStartAt).toLocaleTimeString('es-AR', { timeStyle: 'short' })}</strong> o serás removido.</>
+                      : <>Confirmá antes de las <strong className="text-slate-300">{checkInCloseAt!.toLocaleTimeString('es-AR', { timeStyle: 'short' })}</strong> <span className="text-slate-600">(5 min antes del inicio)</span> o serás removido.</>
                     }
                   </p>
                 </div>
