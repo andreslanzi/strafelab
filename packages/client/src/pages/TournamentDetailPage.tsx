@@ -276,7 +276,7 @@ export function TournamentDetailPage() {
         </div>
 
         {/* ── Hero content — full-width, stacks on mobile, breathes on desktop ── */}
-        <div className="relative z-10 flex flex-col justify-end px-8 pb-8 pt-32">
+        <div className="relative z-10 flex flex-col justify-end px-8 pb-8 pt-8">
 
           {/* Status badge */}
           <div className="mb-4">
