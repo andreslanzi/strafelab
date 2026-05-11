@@ -207,7 +207,7 @@ export function TournamentDetailPage() {
   return (
     <div className="space-y-5 max-w-5xl">
       {/* ── Hero ─────────────────────────────────────────────────────── */}
-      <div className={`relative rounded-2xl overflow-hidden border border-white/[0.06] ${tournament.bannerImageUrl ? 'min-h-[390px]' : 'min-h-[260px]'}`}>
+      <div className={`group relative rounded-2xl overflow-hidden border border-white/[0.06] ${tournament.bannerImageUrl ? 'min-h-[390px]' : 'min-h-[260px]'}`}>
 
         {/* Background — desaturated + darkened so it reads as atmosphere, not poster */}
         {tournament.bannerImageUrl
@@ -240,7 +240,7 @@ export function TournamentDetailPage() {
         {/* Ver imagen — whisper-quiet, bottom corner */}
         {tournament.bannerImageUrl && (
           <a href={tournament.bannerImageUrl} target="_blank" rel="noopener noreferrer"
-            className="absolute bottom-3 right-4 z-20 text-[8px] font-semibold uppercase tracking-widest text-white/18 hover:text-white/45 transition-colors duration-300">
+            className="absolute bottom-3 right-4 z-20 text-[8px] font-semibold uppercase tracking-widest text-white/0 group-hover:text-white/28 transition-colors duration-500">
             Ver imagen ↗
           </a>
         )}
@@ -297,7 +297,8 @@ export function TournamentDetailPage() {
           </div>
 
           {/* Tournament name — single dominant focal point */}
-          <h1 className="text-3xl sm:text-4xl lg:text-[2.75rem] font-black text-white leading-[1.06] tracking-tight drop-shadow-[0_2px_24px_rgba(0,0,0,1)]">
+          <h1 className="text-3xl sm:text-4xl lg:text-[2.75rem] font-black text-white leading-[1.06] tracking-tight drop-shadow-[0_2px_24px_rgba(0,0,0,1)]"
+            style={{ textShadow: '0 1px 3px rgba(0,0,0,0.9), 0 4px 20px rgba(0,0,0,0.7)' }}>
             {tournament.name}
           </h1>
 
@@ -318,7 +319,8 @@ export function TournamentDetailPage() {
 
           {/* Countdown — broadcast style, its own dedicated block */}
           {countdown && (
-            <div className="mt-5">
+            <div className="mt-5 relative">
+              <div className="absolute -inset-x-4 -inset-y-2 bg-[radial-gradient(ellipse,rgba(0,0,0,0.3),transparent_70%)] pointer-events-none" />
               <p className="text-[7px] font-light uppercase tracking-[0.45em] text-white/32 mb-2 select-none">
                 Inicia en
               </p>
@@ -330,7 +332,7 @@ export function TournamentDetailPage() {
 
           {/* Divider — thin accent line between identity and action */}
           {!isCompleted && (
-            <div className="w-10 h-px bg-white/[0.1] mt-6 mb-5" />
+            <div className="w-10 h-px bg-white/[0.1] mt-7 mb-5" />
           )}
 
           {/* Action row — pills + CTA */}
@@ -506,13 +508,13 @@ export function TournamentDetailPage() {
                     {rows.map((row: any, i: number) => {
                       if (row.section) {
                         return (
-                          <div key={`s-${i}`} className="px-4 pt-3.5 pb-1.5 border-t border-slate-800/35">
+                          <div key={`s-${i}`} className="px-4 pt-2.5 pb-1 border-t border-slate-800/35">
                             <span className="text-[8px] font-black uppercase tracking-[0.25em] text-slate-700">{row.section}</span>
                           </div>
                         )
                       }
                       return (
-                        <div key={row.label} className={`flex items-center justify-between px-4 py-2.5 gap-4 ${i > 0 ? 'border-t border-slate-800/30' : ''}`}>
+                        <div key={row.label} className={`flex items-center justify-between px-4 py-2 gap-4 ${i > 0 ? 'border-t border-slate-800/30' : ''}`}>
                           <span className="text-xs text-slate-500 shrink-0">{row.label}</span>
                           <span className={`text-xs font-semibold text-right ${row.accent ?? 'text-slate-300'}`}>{row.value}</span>
                         </div>
@@ -525,7 +527,7 @@ export function TournamentDetailPage() {
                     <div className={`rounded-xl border overflow-hidden ${
                       isCheckInWindowOpen ? 'border-yellow-600/25 bg-yellow-950/15' : 'border-slate-800/40 bg-slate-900/15'
                     }`}>
-                      <div className={`flex items-center justify-between px-4 py-2.5 border-b ${
+                      <div className={`flex items-center justify-between px-4 py-2 border-b ${
                         isCheckInWindowOpen ? 'border-yellow-700/20' : 'border-slate-800/30'
                       }`}>
                         <span className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-600">Check-in</span>
