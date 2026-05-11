@@ -230,13 +230,13 @@ export function TournamentDetailPage() {
         {/* 4. Ambient brand glow — barely-there hint of warmth in the content zone */}
         <div className="absolute bottom-0 left-0 w-3/5 h-1/2 bg-[radial-gradient(ellipse_at_bottom_left,rgba(6,182,212,0.045),transparent_65%)] pointer-events-none" />
 
-        {/* Trophy — prominent, glowing, right side of banner */}
+        {/* Trophy — hidden on mobile, visible from md up */}
         {tournament.trophyImageUrl && (
           <a href={tournament.trophyImageUrl} target="_blank" rel="noopener noreferrer"
-            className="absolute top-1/2 right-8 -translate-y-1/2 z-[5] pointer-events-auto">
+            className="hidden md:block absolute top-1/2 right-6 -translate-y-1/2 z-[5] pointer-events-auto">
             <img
               src={tournament.trophyImageUrl} alt=""
-              className="w-56 h-56 object-contain transition-all duration-500 group-hover:scale-105 group-hover:[filter:drop-shadow(0_0_60px_rgba(234,179,8,0.9))]"
+              className="w-36 h-36 lg:w-56 lg:h-56 object-contain transition-all duration-500 group-hover:scale-105 group-hover:[filter:drop-shadow(0_0_60px_rgba(234,179,8,0.9))]"
             />
           </a>
         )}
