@@ -487,100 +487,133 @@ export function TournamentDetailPage() {
               </div>
             </div>
 
-            {/* Right — format table (BO1/BO3 per round) */}
-            <div className="rounded-xl border border-slate-700/50 bg-slate-800/20 overflow-hidden">
-              <div className="px-4 py-2.5 border-b border-slate-700/40">
-                <span className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">Tipo de match</span>
+            {/* Right column — format table + check-in stacked */}
+            <div className="space-y-2">
+
+              {/* Format table (BO1/BO3 per round) */}
+              <div className="rounded-xl border border-slate-700/50 bg-slate-800/20 overflow-hidden">
+                <div className="px-4 py-2.5 border-b border-slate-700/40">
+                  <span className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">Tipo de match</span>
+                </div>
+                <div className="divide-y divide-slate-700/30">
+                  {[
+                    tournament.formatGroupStage  && { label: 'Fase de grupos', value: FORMAT_LABELS[tournament.formatGroupStage]  ?? tournament.formatGroupStage },
+                    tournament.formatElimination && { label: 'Rondas elim.',   value: FORMAT_LABELS[tournament.formatElimination] ?? tournament.formatElimination },
+                                                    { label: 'Semifinales',    value: FORMAT_LABELS[tournament.formatSemiFinal]   ?? tournament.formatSemiFinal },
+                                                    { label: 'Final',          value: FORMAT_LABELS[tournament.formatFinal]       ?? tournament.formatFinal },
+                    (tournament.minFaceitLevel || tournament.maxFaceitLevel) && {
+                      label: 'Nivel FACEIT',
+                      value: tournament.minFaceitLevel && tournament.maxFaceitLevel
+                        ? `Lv. ${tournament.minFaceitLevel}–${tournament.maxFaceitLevel}`
+                        : tournament.minFaceitLevel ? `Lv. ${tournament.minFaceitLevel}+` : `Lv. ≤${tournament.maxFaceitLevel}`,
+                      accent: 'text-orange-400',
+                    },
+                    tournament.registrationDeadline && {
+                      label: 'Cierre inscripción',
+                      value: new Date(tournament.registrationDeadline).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }),
+                    },
+                  ].filter(Boolean).map((row: any) => (
+                    <div key={row.label} className="flex items-center justify-between px-4 py-2.5 gap-2">
+                      <span className="text-xs text-slate-500 shrink-0">{row.label}</span>
+                      <span className={`text-xs font-bold text-right ${row.accent ?? 'text-slate-200'}`}>{row.value}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
-              <div className="divide-y divide-slate-700/30">
-                {[
-                  tournament.formatGroupStage  && { label: 'Fase de grupos', value: FORMAT_LABELS[tournament.formatGroupStage]  ?? tournament.formatGroupStage },
-                  tournament.formatElimination && { label: 'Rondas elim.',   value: FORMAT_LABELS[tournament.formatElimination] ?? tournament.formatElimination },
-                                                  { label: 'Semifinales',    value: FORMAT_LABELS[tournament.formatSemiFinal]   ?? tournament.formatSemiFinal },
-                                                  { label: 'Final',          value: FORMAT_LABELS[tournament.formatFinal]       ?? tournament.formatFinal },
-                  (tournament.minFaceitLevel || tournament.maxFaceitLevel) && {
-                    label: 'Nivel FACEIT',
-                    value: tournament.minFaceitLevel && tournament.maxFaceitLevel
-                      ? `Lv. ${tournament.minFaceitLevel}–${tournament.maxFaceitLevel}`
-                      : tournament.minFaceitLevel ? `Lv. ${tournament.minFaceitLevel}+` : `Lv. ≤${tournament.maxFaceitLevel}`,
-                    accent: 'text-orange-400',
-                  },
-                  tournament.registrationDeadline && {
-                    label: 'Cierre inscripción',
-                    value: new Date(tournament.registrationDeadline).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }),
-                  },
-                ].filter(Boolean).map((row: any) => (
-                  <div key={row.label} className="flex items-center justify-between px-4 py-2.5 gap-2">
-                    <span className="text-xs text-slate-500 shrink-0">{row.label}</span>
-                    <span className={`text-xs font-bold text-right ${row.accent ?? 'text-slate-200'}`}>{row.value}</span>
+
+              {/* Compact check-in card */}
+              {tournament.checkInOpenAt && tournament.scheduledStartAt && (
+                <div className={`rounded-xl border overflow-hidden ${isCheckInWindowOpen ? 'border-yellow-600/40 bg-yellow-900/10' : 'border-slate-700/50 bg-slate-800/20'}`}>
+                  {/* Header */}
+                  <div className={`flex items-center justify-between px-4 py-2.5 border-b ${isCheckInWindowOpen ? 'border-yellow-700/30' : 'border-slate-700/40'}`}>
+                    <span className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">Check-in</span>
+                    {isCheckInWindowOpen
+                      ? <span className="text-[10px] font-black uppercase tracking-wide px-2 py-0.5 rounded-full bg-yellow-500/20 text-yellow-400 border border-yellow-600/30 animate-pulse">Abierto</span>
+                      : isCheckInUpcoming
+                        ? <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-700 text-slate-400">Próximamente</span>
+                        : <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-700 text-slate-500">Cerrado</span>
+                    }
                   </div>
-                ))}
-              </div>
-            </div>
+
+                  {/* Times */}
+                  <div className="divide-y divide-slate-700/30">
+                    <div className="flex items-center justify-between px-4 py-2 gap-2">
+                      <span className="text-xs text-slate-500 shrink-0">Abre</span>
+                      <span className="text-xs font-semibold text-slate-200 text-right">
+                        {new Date(tournament.checkInOpenAt).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between px-4 py-2 gap-2">
+                      <span className="text-xs text-slate-500 shrink-0">Cierra</span>
+                      <span className="text-xs font-semibold text-slate-200 text-right">
+                        {new Date(new Date(tournament.scheduledStartAt).getTime() - 15 * 60 * 1000).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })}
+                      </span>
+                    </div>
+
+                    {/* User action */}
+                    {isConfirmed && (
+                      <div className="px-4 py-2.5">
+                        {alreadyCheckedIn ? (
+                          <div className="flex items-center gap-1.5 text-green-400 text-xs font-semibold">
+                            <span className="w-1.5 h-1.5 rounded-full bg-green-400" /> Check-in realizado
+                          </div>
+                        ) : isCheckInWindowOpen ? (
+                          <button onClick={() => checkInMutation.mutate()} disabled={checkInMutation.isPending}
+                            className="w-full py-1.5 rounded-lg text-xs font-bold uppercase tracking-wide bg-green-600 hover:bg-green-500 text-white transition-colors disabled:opacity-50">
+                            {checkInMutation.isPending ? 'Confirmando...' : 'Hacer check-in ✓'}
+                          </button>
+                        ) : isCheckInUpcoming ? (
+                          <p className="text-[11px] text-slate-500">
+                            Abre en {(() => {
+                              const totalMin = Math.ceil((checkInOpenAt!.getTime() - now.getTime()) / 60000)
+                              if (totalMin <= 120) return `${totalMin} min.`
+                              const d = Math.floor(totalMin / 1440), h = Math.floor((totalMin % 1440) / 60), m = totalMin % 60
+                              return [d > 0 && `${d}d`, `${String(h).padStart(2,'0')}h`, `${String(m).padStart(2,'0')}m`].filter(Boolean).join(' ')
+                            })()}
+                          </p>
+                        ) : null}
+                      </div>
+                    )}
+
+                    {/* Warning */}
+                    {isConfirmed && isCheckInWindowOpen && !alreadyCheckedIn && (
+                      <div className="px-4 py-2 bg-yellow-900/10">
+                        <p className="text-[11px] text-yellow-400/80 leading-snug">
+                          Confirmá antes de las <strong>{new Date(tournament.scheduledStartAt).toLocaleTimeString('es-AR', { timeStyle: 'short' })}</strong> o serás removido.
+                        </p>
+                      </div>
+                    )}
+
+                    {/* Admin counts */}
+                    {canManage && checkInStatus && (
+                      <div className="px-4 py-2.5 flex items-center gap-3 flex-wrap">
+                        <button onClick={() => setCheckInListModal('confirmed')} className="text-[11px] text-green-400 font-semibold hover:text-green-300 hover:underline transition-colors">
+                          {checkInStatus.checkedInCount} ✓
+                        </button>
+                        <button onClick={() => setCheckInListModal('pending')} className="text-[11px] text-red-400 font-semibold hover:text-red-300 hover:underline transition-colors">
+                          {checkInStatus.pendingCount} pendientes
+                        </button>
+                        <button onClick={() => refetchCheckIn()} className="text-[10px] text-slate-600 hover:text-slate-400 underline ml-auto">↺</button>
+                        {checkInStatus.pendingCount > 0 && (
+                          <button onClick={() => bulkCheckInMutation.mutate()} disabled={bulkCheckInMutation.isPending}
+                            className="text-[10px] px-2 py-0.5 rounded bg-yellow-900/40 border border-yellow-700/50 text-yellow-300 hover:bg-yellow-900/60 transition-colors disabled:opacity-50 font-semibold">
+                            🧪 {bulkCheckInMutation.isPending ? '...' : `Forzar (${checkInStatus.pendingCount})`}
+                          </button>
+                        )}
+                        {bulkCheckInMutation.isSuccess && <span className="text-[10px] text-green-400">✓ forzados</span>}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+            </div>{/* end right column */}
 
           </div>
 
         </div>
       )}
 
-      {/* ── Check-in ─────────────────────────────────────────────────── */}
-      {!isCompleted && tournament.checkInOpenAt && tournament.scheduledStartAt && (
-        <div className={`card space-y-3 border ${isCheckInWindowOpen ? 'border-yellow-600/50 bg-yellow-900/10' : 'border-slate-700/50'}`}>
-          <div className="flex items-center justify-between flex-wrap gap-2">
-            <div>
-              <h2 className="font-semibold text-slate-200 flex items-center gap-2">
-                Check-in
-                {isCheckInWindowOpen && <span className="text-xs px-2 py-0.5 rounded-full bg-yellow-500/20 text-yellow-400 border border-yellow-600/30 animate-pulse">Abierto</span>}
-                {isCheckInUpcoming && <span className="text-xs px-2 py-0.5 rounded-full bg-slate-700 text-slate-400">Próximamente</span>}
-                {!isCheckInWindowOpen && !isCheckInUpcoming && <span className="text-xs px-2 py-0.5 rounded-full bg-slate-700 text-slate-500">Cerrado</span>}
-              </h2>
-              <div className="text-xs text-slate-400 mt-1 space-y-0.5">
-                <p>Abre: <span className="text-slate-300">{new Date(tournament.checkInOpenAt).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })}</span></p>
-                <p>Cierra: <span className="text-slate-300">{new Date(new Date(tournament.scheduledStartAt).getTime() - 15 * 60 * 1000).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })}</span></p>
-              </div>
-            </div>
-            {isConfirmed && isCheckInWindowOpen && (
-              alreadyCheckedIn
-                ? <div className="flex items-center gap-2 text-green-400 text-sm font-semibold"><span className="w-2 h-2 rounded-full bg-green-400 inline-block" /> Check-in realizado</div>
-                : <button onClick={() => checkInMutation.mutate()} disabled={checkInMutation.isPending} className="px-5 py-2 rounded-lg text-sm font-bold uppercase tracking-wide bg-green-600 hover:bg-green-500 text-white transition-colors disabled:opacity-50">{checkInMutation.isPending ? 'Confirmando...' : 'Check-in ✓'}</button>
-            )}
-            {isConfirmed && isCheckInUpcoming && !alreadyCheckedIn && (
-              <p className="text-xs text-slate-500">El check-in abre en {(() => {
-                const totalMin = Math.ceil((checkInOpenAt!.getTime() - now.getTime()) / 60000)
-                if (totalMin <= 120) return `${totalMin} min.`
-                const d = Math.floor(totalMin / 1440), h = Math.floor((totalMin % 1440) / 60), m = totalMin % 60
-                return [d > 0 && `${d}d`, `${String(h).padStart(2,'0')}h`, `${String(m).padStart(2,'0')}m`].filter(Boolean).join(' ')
-              })()}</p>
-            )}
-          </div>
-          {isConfirmed && isCheckInWindowOpen && !alreadyCheckedIn && (
-            <p className="text-xs text-yellow-400 border-t border-yellow-700/30 pt-2">
-              Si no confirmás tu asistencia antes de las <strong>{new Date(tournament.scheduledStartAt).toLocaleTimeString('es-AR', { timeStyle: 'short' })}</strong>, serás removido automáticamente del torneo.
-            </p>
-          )}
-          {canManage && checkInStatus && (
-            <div className="border-t border-slate-700/50 pt-3 space-y-2">
-              <div className="flex items-center gap-3 text-xs flex-wrap">
-                <button onClick={() => setCheckInListModal('confirmed')} className="text-green-400 font-semibold hover:text-green-300 hover:underline transition-colors">
-                  {checkInStatus.checkedInCount} confirmados
-                </button>
-                <button onClick={() => setCheckInListModal('pending')} className="text-red-400 font-semibold hover:text-red-300 hover:underline transition-colors">
-                  {checkInStatus.pendingCount} sin check-in
-                </button>
-                <button onClick={() => refetchCheckIn()} className="text-slate-500 hover:text-slate-300 text-[10px] underline">Actualizar</button>
-                {checkInStatus.pendingCount > 0 && (
-                  <button onClick={() => bulkCheckInMutation.mutate()} disabled={bulkCheckInMutation.isPending}
-                    className="ml-auto flex items-center gap-1 px-2.5 py-1 rounded-md bg-yellow-900/40 border border-yellow-700/50 text-yellow-300 hover:bg-yellow-900/60 transition-colors disabled:opacity-50 text-[10px] font-semibold"
-                    title="Testing: marcar todos como checked-in">
-                    🧪 {bulkCheckInMutation.isPending ? 'Forzando...' : `Forzar check-in (${checkInStatus.pendingCount})`}
-                  </button>
-                )}
-                {bulkCheckInMutation.isSuccess && <span className="text-[10px] text-green-400">✓ {(bulkCheckInMutation.data as any)?.data?.updated ?? ''} check-ins forzados</span>}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
 
       {/* Main content */}
       <div className="space-y-5">
