@@ -608,21 +608,6 @@ export function Layout() {
 
                     <div className="h-px bg-gray-100 dark:bg-slate-800 my-1" />
 
-                    <button
-                      onClick={toggle}
-                      className="w-full flex items-center justify-between px-4 py-2.5 text-sm text-gray-700 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-800 transition-colors"
-                    >
-                      <span className="flex items-center gap-2.5">
-                        <span className="text-gray-400 dark:text-slate-500">
-                          {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
-                        </span>
-                        {theme === 'dark' ? 'Modo claro' : 'Modo oscuro'}
-                      </span>
-                      <span className="text-xs text-gray-400 dark:text-slate-600 font-medium">
-                        {theme === 'dark' ? '☀️' : '🌙'}
-                      </span>
-                    </button>
-
                     <div className="px-4 py-2.5">
                       <p className="text-xs text-gray-400 dark:text-slate-500 mb-2 uppercase tracking-wide font-medium">Idioma</p>
                       <div className="flex items-center gap-2">
