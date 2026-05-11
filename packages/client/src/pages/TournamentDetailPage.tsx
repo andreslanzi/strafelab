@@ -324,7 +324,7 @@ export function TournamentDetailPage() {
           {countdown && (
             <div className="mt-5 relative">
               <div className="absolute -inset-x-4 -inset-y-2 bg-[radial-gradient(ellipse,rgba(0,0,0,0.3),transparent_70%)] pointer-events-none" />
-              <p className="text-[9px] font-light uppercase tracking-[0.42em] text-white/40 mb-2 select-none">
+              <p className="text-[9px] font-semibold uppercase tracking-[0.42em] text-white/65 mb-2 select-none">
                 Inicia en
               </p>
               <p className="text-[3rem] sm:text-[3.5rem] font-black text-white tabular-nums tracking-[-0.02em] leading-none drop-shadow-[0_2px_24px_rgba(0,0,0,1)]">
