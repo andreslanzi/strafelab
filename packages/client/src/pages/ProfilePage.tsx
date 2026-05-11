@@ -253,86 +253,147 @@ export function ProfilePage() {
       </div>
 
 
-      {/* Steam Trade URL (own profile) */}
-      {isOwnProfile && (
-        <div className="card space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="font-semibold text-slate-200 text-sm uppercase tracking-wider">Steam Trade URL</h2>
-            {profile.tradeUrl && tradeUrlInput === null && (
-              <span className="text-xs text-green-400 flex items-center gap-1">
-                <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                  <polyline points="20 6 9 17 4 12"/>
-                </svg>
-                Configurada
-              </span>
-            )}
-          </div>
-          <p className="text-xs text-slate-500">
-            Necesaria para recibir skins de CS2 en el marketplace.{' '}
-            <a
-              href="https://steamcommunity.com/id/me/tradeoffers/privacy"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-brand-400 hover:text-brand-300 underline underline-offset-2"
-            >
-              ¿Cómo obtenerla?
-            </a>
-          </p>
-          {tradeUrlInput === null ? (
-            <div className="flex items-center gap-2">
-              <span className="flex-1 text-sm text-slate-400 truncate font-mono">
-                {profile.tradeUrl ?? 'No configurada'}
-              </span>
-              <button
-                onClick={() => setTradeUrlInput(profile.tradeUrl ?? '')}
-                className="btn-secondary text-xs py-1 px-3 shrink-0"
-              >
-                {profile.tradeUrl ? 'Editar' : 'Agregar'}
-              </button>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              <input
-                type="url"
-                className="input text-sm font-mono"
-                placeholder="https://steamcommunity.com/tradeoffer/new/?partner=...&token=..."
-                value={tradeUrlInput}
-                onChange={e => setTradeUrlInput(e.target.value)}
-              />
-              {tradeUrlMutation.isError && (
-                <p className="text-xs text-red-400">
-                  {(tradeUrlMutation.error as any)?.response?.data?.error ?? 'Error al guardar'}
-                </p>
-              )}
-              <div className="flex gap-2">
-                <button
-                  onClick={() => tradeUrlMutation.mutate(tradeUrlInput || null)}
-                  disabled={tradeUrlMutation.isPending}
-                  className="btn-primary text-xs py-1 px-3 disabled:opacity-50"
-                >
-                  {tradeUrlMutation.isPending ? 'Guardando...' : 'Guardar'}
-                </button>
-                <button
-                  onClick={() => setTradeUrlInput(null)}
-                  className="btn-secondary text-xs py-1 px-3"
-                >
-                  Cancelar
-                </button>
-                {profile.tradeUrl && (
-                  <button
-                    onClick={() => tradeUrlMutation.mutate(null)}
-                    disabled={tradeUrlMutation.isPending}
-                    className="btn-ghost text-xs py-1 px-3 text-red-400 hover:bg-red-500/10"
-                  >
-                    Eliminar
-                  </button>
+      {/* FACEIT Stats */}
+      <StatsCard
+        profile={profile}
+        levelColor={levelColor}
+        isOwnProfile={isOwnProfile}
+        syncMutation={syncMutation}
+        syncError={syncError}
+        faceitSyncStatus={faceitSyncStatus}
+      />
+
+      {/* Teams + Trade URL — 2-col grid */}
+      {(profile.faceitId || isOwnProfile) && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {profile.faceitId && (
+            <FaceitTeamsCard steamId={profile.steamId} />
+          )}
+
+          {/* Steam Trade URL (own profile) */}
+          {isOwnProfile && (
+            <div className="card space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="font-semibold text-slate-200 text-sm uppercase tracking-wider">Steam Trade URL</h2>
+                {profile.tradeUrl && tradeUrlInput === null && (
+                  <span className="text-xs text-green-400 flex items-center gap-1">
+                    <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                      <polyline points="20 6 9 17 4 12"/>
+                    </svg>
+                    Configurada
+                  </span>
                 )}
               </div>
+              <p className="text-xs text-slate-500">
+                Necesaria para recibir skins de CS2 en el marketplace.{' '}
+                <a
+                  href="https://steamcommunity.com/id/me/tradeoffers/privacy"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-brand-400 hover:text-brand-300 underline underline-offset-2"
+                >
+                  ¿Cómo obtenerla?
+                </a>
+              </p>
+              {tradeUrlInput === null ? (
+                <div className="flex items-center gap-2">
+                  <span className="flex-1 text-sm text-slate-400 truncate font-mono">
+                    {profile.tradeUrl ?? 'No configurada'}
+                  </span>
+                  <button
+                    onClick={() => setTradeUrlInput(profile.tradeUrl ?? '')}
+                    className="btn-secondary text-xs py-1 px-3 shrink-0"
+                  >
+                    {profile.tradeUrl ? 'Editar' : 'Agregar'}
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <input
+                    type="url"
+                    className="input text-sm font-mono"
+                    placeholder="https://steamcommunity.com/tradeoffer/new/?partner=...&token=..."
+                    value={tradeUrlInput}
+                    onChange={e => setTradeUrlInput(e.target.value)}
+                  />
+                  {tradeUrlMutation.isError && (
+                    <p className="text-xs text-red-400">
+                      {(tradeUrlMutation.error as any)?.response?.data?.error ?? 'Error al guardar'}
+                    </p>
+                  )}
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => tradeUrlMutation.mutate(tradeUrlInput || null)}
+                      disabled={tradeUrlMutation.isPending}
+                      className="btn-primary text-xs py-1 px-3 disabled:opacity-50"
+                    >
+                      {tradeUrlMutation.isPending ? 'Guardando...' : 'Guardar'}
+                    </button>
+                    <button
+                      onClick={() => setTradeUrlInput(null)}
+                      className="btn-secondary text-xs py-1 px-3"
+                    >
+                      Cancelar
+                    </button>
+                    {profile.tradeUrl && (
+                      <button
+                        onClick={() => tradeUrlMutation.mutate(null)}
+                        disabled={tradeUrlMutation.isPending}
+                        className="btn-ghost text-xs py-1 px-3 text-red-400 hover:bg-red-500/10"
+                      >
+                        Eliminar
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>
       )}
 
+      {/* Trophy cabinet */}
+      {profile.medals?.length > 0 && (
+        <div className="card space-y-4">
+          <h2 className="font-semibold text-slate-200">Vitrina de Trofeos</h2>
+          <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
+            {profile.medals.map((medal: any) => (
+              <Link
+                key={medal.id}
+                to={`/tournaments/${medal.tournamentId}`}
+                className="flex flex-col items-center gap-1.5 group"
+                title={medal.tournamentName}
+              >
+                <div className={`relative w-16 h-16 rounded-xl flex items-center justify-center border-2 transition-transform group-hover:scale-105 group-hover:border-brand-500/60 ${
+                  medal.placement === 1
+                    ? 'border-yellow-500/60 bg-yellow-900/20'
+                    : 'border-slate-500/40 bg-slate-700/30'
+                }`}>
+                  {medal.trophyImageUrl ? (
+                    <img
+                      src={medal.trophyImageUrl}
+                      alt={medal.tournamentName}
+                      className="w-12 h-12 object-contain"
+                    />
+                  ) : (
+                    <span className="text-3xl">{medal.placement === 1 ? '🏆' : '🥈'}</span>
+                  )}
+                  <span className={`absolute -top-1.5 -right-1.5 text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center ${
+                    medal.placement === 1
+                      ? 'bg-yellow-500 text-yellow-900'
+                      : 'bg-slate-500 text-white'
+                  }`}>
+                    {medal.placement === 1 ? '1' : '2'}
+                  </span>
+                </div>
+                <p className="text-[10px] text-slate-400 group-hover:text-brand-400 text-center leading-tight line-clamp-2 w-full px-0.5 transition-colors">
+                  {medal.tournamentName}
+                </p>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Organizer toggle — only visible to global admin viewing another user's profile */}
       {me?.isAdmin && !isOwnProfile && (
@@ -360,69 +421,6 @@ export function ProfilePage() {
           </button>
         </div>
       )}
-
-      {/* Trophy cabinet + FACEIT Teams — achievements row */}
-      {(profile.medals?.length > 0 || profile.faceitId) && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* Trophy cabinet */}
-          {profile.medals?.length > 0 && (
-            <div className="card space-y-4">
-              <h2 className="font-semibold text-slate-200">Vitrina de Trofeos</h2>
-              <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
-                {profile.medals.map((medal: any) => (
-                  <Link
-                    key={medal.id}
-                    to={`/tournaments/${medal.tournamentId}`}
-                    className="flex flex-col items-center gap-1.5 group"
-                    title={medal.tournamentName}
-                  >
-                    <div className={`relative w-16 h-16 rounded-xl flex items-center justify-center border-2 transition-transform group-hover:scale-105 group-hover:border-brand-500/60 ${
-                      medal.placement === 1
-                        ? 'border-yellow-500/60 bg-yellow-900/20'
-                        : 'border-slate-500/40 bg-slate-700/30'
-                    }`}>
-                      {medal.trophyImageUrl ? (
-                        <img
-                          src={medal.trophyImageUrl}
-                          alt={medal.tournamentName}
-                          className="w-12 h-12 object-contain"
-                        />
-                      ) : (
-                        <span className="text-3xl">{medal.placement === 1 ? '🏆' : '🥈'}</span>
-                      )}
-                      <span className={`absolute -top-1.5 -right-1.5 text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center ${
-                        medal.placement === 1
-                          ? 'bg-yellow-500 text-yellow-900'
-                          : 'bg-slate-500 text-white'
-                      }`}>
-                        {medal.placement === 1 ? '1' : '2'}
-                      </span>
-                    </div>
-                    <p className="text-[10px] text-slate-400 group-hover:text-brand-400 text-center leading-tight line-clamp-2 w-full px-0.5 transition-colors">
-                      {medal.tournamentName}
-                    </p>
-                  </Link>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* FACEIT Teams */}
-          {profile.faceitId && (
-            <FaceitTeamsCard steamId={profile.steamId} />
-          )}
-        </div>
-      )}
-
-      {/* FACEIT Stats */}
-      <StatsCard
-        profile={profile}
-        levelColor={levelColor}
-        isOwnProfile={isOwnProfile}
-        syncMutation={syncMutation}
-        syncError={syncError}
-        faceitSyncStatus={faceitSyncStatus}
-      />
 
       {/* Roles (own profile) — bottom */}
       {isOwnProfile && (
