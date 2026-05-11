@@ -1664,6 +1664,7 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
     discordWebhookUrl: tournament.discordWebhookUrl ?? '',
     minFaceitLevel: tournament.minFaceitLevel ?? '',
     maxFaceitLevel: tournament.maxFaceitLevel ?? '',
+    isOfficial: tournament.isOfficial ?? false,
   })
 
   const openRegistrationMutation = useMutation({
@@ -1727,6 +1728,7 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
       discordWebhookUrl: editForm.discordWebhookUrl.trim() || null,
       minFaceitLevel: editForm.minFaceitLevel !== '' ? Number(editForm.minFaceitLevel) : null,
       maxFaceitLevel: editForm.maxFaceitLevel !== '' ? Number(editForm.maxFaceitLevel) : null,
+      isOfficial: editForm.isOfficial,
     }
     editMutation.mutate(payload)
   }
@@ -1789,6 +1791,7 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
                 discordWebhookUrl: tournament.discordWebhookUrl ?? '',
                 minFaceitLevel: tournament.minFaceitLevel ?? '',
                 maxFaceitLevel: tournament.maxFaceitLevel ?? '',
+                isOfficial: tournament.isOfficial ?? false,
               })
               setEditOpen(v => !v)
             }}
@@ -2142,6 +2145,23 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
               Los eventos del torneo (inscripciones, resultados, campeones) se publicarán automáticamente en ese canal.
             </p>
           </div>
+
+          {/* Official toggle */}
+          <label className="flex items-center justify-between gap-3 p-3 rounded-lg border border-slate-700 bg-slate-800/50 cursor-pointer hover:border-slate-600 transition-colors">
+            <div>
+              <p className="text-sm font-semibold text-slate-200">Torneo oficial</p>
+              <p className="text-xs text-slate-500 mt-0.5">Muestra el badge "Oficial" en la card y en el detalle del torneo</p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={editForm.isOfficial}
+              onClick={() => setEditForm(f => ({ ...f, isOfficial: !f.isOfficial }))}
+              className={`relative shrink-0 w-10 h-5 rounded-full transition-colors duration-200 focus:outline-none ${editForm.isOfficial ? 'bg-brand-500' : 'bg-slate-600'}`}
+            >
+              <span className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform duration-200 ${editForm.isOfficial ? 'translate-x-5' : 'translate-x-0'}`} />
+            </button>
+          </label>
 
           <button
             type="submit"
