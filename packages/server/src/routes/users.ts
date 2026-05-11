@@ -53,13 +53,21 @@ usersRouter.put('/me', requireAuth, async (req: AuthRequest, res: Response) => {
   res.json(user)
 })
 
-usersRouter.get('/:steamId', async (req, res: Response) => {
+usersRouter.get('/:steamId', async (req: AuthRequest, res: Response) => {
   const user = await prisma.user.findUnique({
     where: { steamId: req.params.steamId },
     include: { medals: true },
   })
 
   if (!user) return res.status(404).json({ error: 'User not found' })
+
+  // Only expose coins to the profile owner or admins
+  const isSelf = req.userId === user.id
+  const isAdmin = (req as any).user?.isAdmin ?? false
+  if (!isSelf && !isAdmin) {
+    const { coins, ...publicUser } = user as any
+    return res.json(publicUser)
+  }
 
   res.json(user)
 })

@@ -208,8 +208,10 @@ export function ProfilePage() {
           )}
         </div>
         <div className="text-right">
-          <div className="text-2xl font-bold text-yellow-400">{profile.coins.toLocaleString()}</div>
-          <div className="text-xs text-slate-500">Coins</div>
+          {isOwnProfile && (
+          <><div className="text-2xl font-bold text-yellow-400">{profile.coins.toLocaleString()}</div>
+          <div className="text-xs text-slate-500">Coins</div></>
+          )}
           {isOwnProfile && (
             <div className="relative mt-1">
               <button
