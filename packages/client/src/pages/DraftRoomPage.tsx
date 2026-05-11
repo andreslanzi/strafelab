@@ -2548,17 +2548,22 @@ function PlayerRosterStep({
     },
   })
 
-  // Eligible (confirmed + check-in if required), sorted by registeredAt
-  const eligible = [...registrations]
-    .filter((r: any) => r.status === 'CONFIRMED' && (!checkInRequired || r.checkedIn))
+  // All confirmed players (regardless of check-in) — shown in the left column
+  const confirmed = [...registrations]
+    .filter((r: any) => r.status === 'CONFIRMED')
     .sort((a: any, b: any) => new Date(a.registeredAt).getTime() - new Date(b.registeredAt).getTime())
+
+  // Draft-eligible = confirmed + checked-in (if check-in is required) — used for stats
+  const draftEligible = checkInRequired
+    ? confirmed.filter((r: any) => r.checkedIn)
+    : confirmed
 
   // Waitlisted, sorted by registeredAt (queue order)
   const waitlisted = [...registrations]
     .filter((r: any) => r.status === 'WAITLISTED')
     .sort((a: any, b: any) => new Date(a.registeredAt).getTime() - new Date(b.registeredAt).getTime())
 
-  const total = eligible.length
+  const total = draftEligible.length
   const remainder = total % 5
   const teamsOf5 = Math.floor(total / 5)
 
@@ -2595,7 +2600,7 @@ function PlayerRosterStep({
         }`}>
           <div>
             <div className="text-2xl font-black text-slate-100 tabular-nums leading-none">{total}</div>
-            <div className="text-[10px] font-semibold uppercase tracking-widest text-slate-500 mt-0.5">confirmados</div>
+            <div className="text-[10px] font-semibold uppercase tracking-widest text-slate-500 mt-0.5">{checkInRequired ? 'con check-in' : 'confirmados'}</div>
           </div>
           <div>
             <div className="text-2xl font-black text-brand-400 tabular-nums leading-none">{teamsOf5}</div>
@@ -2605,6 +2610,12 @@ function PlayerRosterStep({
             <div>
               <div className="text-2xl font-black text-yellow-400 tabular-nums leading-none">{waitlisted.length}</div>
               <div className="text-[10px] font-semibold uppercase tracking-widest text-slate-500 mt-0.5">en espera</div>
+            </div>
+          )}
+          {checkInRequired && confirmed.length !== draftEligible.length && (
+            <div>
+              <div className="text-2xl font-black text-slate-400 tabular-nums leading-none">{confirmed.length - draftEligible.length}</div>
+              <div className="text-[10px] font-semibold uppercase tracking-widest text-slate-500 mt-0.5">sin check-in</div>
             </div>
           )}
           {remainder === 0 ? (
@@ -2624,24 +2635,24 @@ function PlayerRosterStep({
 
         {/* Two-column DnD layout */}
         <div className="grid grid-cols-2 gap-4">
-          {/* LEFT — Confirmed / Habilitados */}
-          <div className="space-y-2">
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold uppercase tracking-widest text-slate-500">
-                Habilitados
-              </span>
-              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-green-500/10 text-green-400">
-                {total}
-              </span>
-            </div>
-            <DropZone id="confirmed-zone" isEmpty={eligible.length === 0}>
+          {/* LEFT — Confirmed / Habilitados — entire panel is the drop zone */}
+          <DropZone id="confirmed-zone" isEmpty={confirmed.length === 0}>
+            <div className="space-y-2 p-2">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-semibold uppercase tracking-widest text-slate-500">
+                  Habilitados
+                </span>
+                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-green-500/10 text-green-400">
+                  {confirmed.length}
+                </span>
+              </div>
               <div className="space-y-1.5 max-h-[55vh] overflow-y-auto bracket-scroll pr-1">
-                {eligible.length === 0 && (
+                {confirmed.length === 0 && (
                   <p className="text-xs text-slate-600 text-center py-6">
                     Sin jugadores confirmados.
                   </p>
                 )}
-                {eligible.map((r: any, i: number) => (
+                {confirmed.map((r: any, i: number) => (
                   <RosterPlayerRow
                     key={r.id}
                     reg={r}
@@ -2655,8 +2666,8 @@ function PlayerRosterStep({
                   />
                 ))}
               </div>
-            </DropZone>
-          </div>
+            </div>
+          </DropZone>
 
           {/* RIGHT — Waitlist */}
           <div className="space-y-2">
