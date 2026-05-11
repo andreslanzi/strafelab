@@ -162,9 +162,9 @@ export function TournamentDetailPage() {
     return () => { socket.off('tournament:closed', handleClosed) }
   }, [id, user, queryClient])
 
-  // Tick every 30s so check-in window state updates automatically
+  // Tick every second so the countdown animates live and check-in window updates
   useEffect(() => {
-    const interval = setInterval(() => setNow(new Date()), 30_000)
+    const interval = setInterval(() => setNow(new Date()), 1_000)
     return () => clearInterval(interval)
   }, [])
 
@@ -202,8 +202,9 @@ export function TournamentDetailPage() {
     const d = Math.floor(s / 86400)
     const h = Math.floor((s % 86400) / 3600)
     const m = Math.floor((s % 3600) / 60)
-    if (d > 0) return `${d}d ${String(h).padStart(2,'0')}h ${String(m).padStart(2,'0')}m`
-    return `${String(h).padStart(2,'0')}h ${String(m).padStart(2,'0')}m`
+    const sec = s % 60
+    if (d > 0) return `${d}d ${String(h).padStart(2,'0')}h ${String(m).padStart(2,'0')}m ${String(sec).padStart(2,'0')}s`
+    return `${String(h).padStart(2,'0')}h ${String(m).padStart(2,'0')}m ${String(sec).padStart(2,'0')}s`
   })() : null
 
   return (
