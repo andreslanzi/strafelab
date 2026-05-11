@@ -45,7 +45,7 @@ export function TournamentDetailPage() {
   const [statsOpen, setStatsOpen]   = useState(false)
   const [statsTab, setStatsTab]     = useState<'players' | 'teams'>('players')
   const [checkInListModal, setCheckInListModal] = useState<'confirmed' | 'pending' | null>(null)
-  const [activeTab, setActiveTab] = useState<'info' | 'participants' | 'rewards' | 'rules'>('info')
+  const [activeTab, setActiveTab] = useState<'info' | 'participants' | 'rewards' | 'rules' | 'format'>('info')
 
   // Live clock so check-in window opens/closes automatically without requiring a page reload
   const [now, setNow] = useState(() => new Date())
@@ -453,9 +453,11 @@ export function TournamentDetailPage() {
 
       {/* ── TABS (non-completed) ─────────────────────────────────────── */}
       {!isCompleted && (() => {
+        const hasMatchFormat = !!(tournament.formatGroupStage || tournament.formatElimination || tournament.formatSemiFinal || tournament.formatFinal)
         const tabs = [
           { key: 'info',         label: 'Info' },
           { key: 'participants', label: `Participantes${tournament.confirmedCount > 0 ? ` (${tournament.confirmedCount})` : ''}` },
+          { key: 'format',       label: 'Formato',      show: hasMatchFormat },
           { key: 'rewards',      label: 'Premios',      show: tournament.coinsWinner > 0 || tournament.prizePool > 0 },
           { key: 'rules',        label: 'Reglas',       show: !!(tournament.description || tournament.rules) },
         ].filter(t => t.show !== false)
@@ -477,8 +479,6 @@ export function TournamentDetailPage() {
 
             {/* ── Tab: Info ────────────────────────────────────────────── */}
             {activeTab === 'info' && (() => {
-              // Build a flat row list — both event details AND match format inline
-              const hasMatchFormat = tournament.formatGroupStage || tournament.formatElimination || tournament.formatSemiFinal || tournament.formatFinal
               const rows: Array<{ label: string; value: string; accent?: string } | { section: string }> = [
                 { label: 'Formato',  value: formatLabel },
                 { label: 'Bracket',  value: tournament.type === 'GROUP_STAGE' ? 'Grupos + Playoff' : tournament.type === 'DIRECT_ELIMINATION' ? 'Eliminación directa' : bracketLabel },
@@ -490,14 +490,6 @@ export function TournamentDetailPage() {
                   ? [{ label: 'Check-in abre', value: new Date(tournament.checkInOpenAt).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) + ' hs' }]
                   : [{ label: 'Check-in', value: 'No requerido', accent: 'text-slate-600' }]),
                 ...((tournament.minFaceitLevel || tournament.maxFaceitLevel) ? [{ label: 'Nivel FACEIT', value: tournament.minFaceitLevel && tournament.maxFaceitLevel ? `Lv. ${tournament.minFaceitLevel}–${tournament.maxFaceitLevel}` : tournament.minFaceitLevel ? `Lv. ${tournament.minFaceitLevel}+` : `Lv. ≤${tournament.maxFaceitLevel}`, accent: 'text-orange-400' }] : []),
-                // Match format — inline section with subtle header
-                ...(hasMatchFormat ? [
-                  { section: 'Formato de partido' },
-                  ...(tournament.formatGroupStage  ? [{ label: 'Fase de grupos', value: FORMAT_LABELS[tournament.formatGroupStage]  ?? tournament.formatGroupStage }]  : []),
-                  ...(tournament.formatElimination ? [{ label: 'Rondas elim.',   value: FORMAT_LABELS[tournament.formatElimination] ?? tournament.formatElimination }] : []),
-                  ...(tournament.formatSemiFinal   ? [{ label: 'Semifinales',    value: FORMAT_LABELS[tournament.formatSemiFinal]   ?? tournament.formatSemiFinal }]   : []),
-                  ...(tournament.formatFinal       ? [{ label: 'Final',          value: FORMAT_LABELS[tournament.formatFinal]       ?? tournament.formatFinal }]       : []),
-                ] : []),
               ]
 
               return (
@@ -588,6 +580,23 @@ export function TournamentDetailPage() {
                 </div>
               )
             })()}
+
+            {/* ── Tab: Formato ─────────────────────────────────────────── */}
+            {activeTab === 'format' && (
+              <div className="rounded-xl border border-slate-800/40 bg-slate-900/15 overflow-hidden">
+                {[
+                  tournament.formatGroupStage  && { label: 'Fase de grupos', value: FORMAT_LABELS[tournament.formatGroupStage]  ?? tournament.formatGroupStage },
+                  tournament.formatElimination && { label: 'Rondas elim.',   value: FORMAT_LABELS[tournament.formatElimination] ?? tournament.formatElimination },
+                  tournament.formatSemiFinal   && { label: 'Semifinales',    value: FORMAT_LABELS[tournament.formatSemiFinal]   ?? tournament.formatSemiFinal },
+                  tournament.formatFinal       && { label: 'Final',          value: FORMAT_LABELS[tournament.formatFinal]       ?? tournament.formatFinal,  accent: 'text-brand-300 font-black' },
+                ].filter(Boolean).map((row: any, i: number) => (
+                  <div key={row.label} className={`flex items-center justify-between px-4 py-2 gap-4 ${i > 0 ? 'border-t border-slate-800/30' : ''}`}>
+                    <span className="text-xs text-slate-500">{row.label}</span>
+                    <span className={`text-xs font-semibold ${row.accent ?? 'text-slate-300'}`}>{row.value}</span>
+                  </div>
+                ))}
+              </div>
+            )}
 
             {/* ── Tab: Participantes ───────────────────────────────────── */}
             {activeTab === 'participants' && (
