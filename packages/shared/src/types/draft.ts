@@ -65,6 +65,7 @@ export interface ServerToClientEvents {
   // Tournament check-in / waitlist
   'tournament:checkin_removed': (data: { tournamentId: string; tournamentName: string; reason: string }) => void
   'tournament:checkin_open': (data: { tournamentId: string; tournamentName: string }) => void
+  'tournament:checkin_promoted': (data: { tournamentId: string; tournamentName: string; reason: string }) => void
   'tournament:waitlist_promoted': (data: { tournamentId: string; promotedCount: number; vacantSlots: number }) => void
   'tournament:you_were_promoted': (data: { tournamentId: string; tournamentName: string }) => void
   // Lobby events
