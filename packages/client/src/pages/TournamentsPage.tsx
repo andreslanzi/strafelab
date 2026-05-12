@@ -92,7 +92,7 @@ export function TournamentsPage() {
             </Link>
           )}
           <Link to="/tournaments/leaderboard" className="btn-secondary text-sm px-3 py-1.5">
-            🏅 Leaderboard
+            Leaderboards
           </Link>
           <div className="flex rounded-lg overflow-hidden border border-slate-700">
             {([
