@@ -662,27 +662,66 @@ export function TournamentDetailPage() {
             )}
 
             {/* ── Tab: Participantes ───────────────────────────────────── */}
-            {activeTab === 'participants' && (
-              <div>
-                {tournament.registrations?.length > 0 ? (
-                  <div className={isPremade ? "grid grid-cols-1 sm:grid-cols-2 gap-1.5" : "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-1.5"}>
-                    {(tournament.registrations as RegistrationWithUser[])
-                      .filter(r => r.status === 'CONFIRMED' || r.status === 'WAITLISTED')
-                      .sort((a, b) => {
-                        if (a.status === 'CONFIRMED' && b.status !== 'CONFIRMED') return -1
-                        if (a.status !== 'CONFIRMED' && b.status === 'CONFIRMED') return 1
-                        return 0
-                      })
-                      .map(reg => isPremade
-                        ? <PremadeTeamCard key={reg.id} reg={reg} tournamentId={id!} isAdmin={canManage} />
-                        : <DraftPlayerCard key={reg.id} reg={reg} tournamentId={id!} isAdmin={canManage} checkInStarted={!!(checkInOpenAt && now >= checkInOpenAt)} />
-                      )}
+            {activeTab === 'participants' && (() => {
+              const allRegs = (tournament.registrations as RegistrationWithUser[] ?? [])
+                .filter(r => r.status === 'CONFIRMED' || r.status === 'WAITLISTED')
+              const checkInStarted = !!(checkInOpenAt && now >= checkInOpenAt)
+              const gridCls = isPremade
+                ? 'grid grid-cols-1 sm:grid-cols-2 gap-1.5'
+                : 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-1.5'
+              const renderCard = (reg: RegistrationWithUser) => isPremade
+                ? <PremadeTeamCard key={reg.id} reg={reg} tournamentId={id!} isAdmin={canManage} />
+                : <DraftPlayerCard key={reg.id} reg={reg} tournamentId={id!} isAdmin={canManage} checkInStarted={checkInStarted} />
+
+              if (allRegs.length === 0) {
+                return <p className="text-sm text-slate-600 py-8 text-center">Todavía no hay inscriptos.</p>
+              }
+
+              if (!checkInStarted) {
+                // Check-in hasn't opened yet — flat grid sorted confirmed first
+                const sorted = [...allRegs].sort((a, b) => {
+                  if (a.status === 'CONFIRMED' && b.status !== 'CONFIRMED') return -1
+                  if (a.status !== 'CONFIRMED' && b.status === 'CONFIRMED') return 1
+                  return 0
+                })
+                return <div className={gridCls}>{sorted.map(renderCard)}</div>
+              }
+
+              // Check-in is open or closed — split into two sections
+              const withCheckIn = allRegs
+                .filter(r => r.checkedIn)
+                .sort((a, b) => new Date(a.checkedInAt ?? 0).getTime() - new Date(b.checkedInAt ?? 0).getTime())
+              const withoutCheckIn = allRegs
+                .filter(r => !r.checkedIn)
+                .sort((a, b) => new Date(a.registeredAt).getTime() - new Date(b.registeredAt).getTime())
+
+              return (
+                <div className="space-y-6">
+                  {/* Section: con check-in */}
+                  <div>
+                    <div className="flex items-center gap-2 mb-3">
+                      <span className="text-[10px] font-black uppercase tracking-widest text-green-400">✓ Check-in</span>
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-green-500/10 text-green-400">{withCheckIn.length}</span>
+                    </div>
+                    {withCheckIn.length > 0
+                      ? <div className={gridCls}>{withCheckIn.map(renderCard)}</div>
+                      : <p className="text-xs text-slate-600 py-4 text-center">Ningún jugador hizo check-in todavía.</p>
+                    }
                   </div>
-                ) : (
-                  <p className="text-sm text-slate-600 py-8 text-center">Todavía no hay inscriptos.</p>
-                )}
-              </div>
-            )}
+
+                  {/* Section: sin check-in */}
+                  {withoutCheckIn.length > 0 && (
+                    <div>
+                      <div className="flex items-center gap-2 mb-3">
+                        <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">✗ Sin check-in</span>
+                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-slate-500/10 text-slate-500">{withoutCheckIn.length}</span>
+                      </div>
+                      <div className={`${gridCls} opacity-50`}>{withoutCheckIn.map(renderCard)}</div>
+                    </div>
+                  )}
+                </div>
+              )
+            })()}
 
             {/* ── Tab: Premios ─────────────────────────────────────────── */}
             {activeTab === 'rewards' && (
