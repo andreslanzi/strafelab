@@ -1630,94 +1630,121 @@ function PremadeTeamCard({ reg, tournamentId, isAdmin }: { reg: RegistrationWith
   )
 }
 
-// Returns background + border styles based on player tier
-function getPlayerCardStyle(reg: RegistrationWithUser): { bg: string; border: string; topAccent: string | null } {
-  const ranking = reg.user.faceitRanking
-  const level   = reg.user.faceitLevel
+// hex "#RRGGBB" → [r, g, b]
+function hexToRgb(hex: string): [number, number, number] {
+  const h = hex.replace('#', '')
+  return [parseInt(h.slice(0,2),16), parseInt(h.slice(2,4),16), parseInt(h.slice(4,6),16)]
+}
 
-  // Tier S: SA ranked ≤ 1000
-  if (ranking != null && ranking >= 1 && ranking <= 1000) {
-    return {
-      bg:          'linear-gradient(135deg, rgba(234,179,8,0.18) 0%, rgba(15,23,42,0.0) 55%)',
-      border:      'rgba(234,179,8,0.35)',
-      topAccent:   'rgba(234,179,8,0.7)',
-    }
-  }
-
-  // Tier A–B: by FACEIT level
-  const LEVEL_COLORS: Record<number, string> = {
-    10: '#FF0000', 9: '#FF3A3A',
-    8:  '#FF6309', 7: '#F5A623',
-    6:  '#FFC800', 5: '#FFC800', 4: '#FFC800',
-    3:  '#1CE400', 2: '#1CE400',
-    1:  '#CCCCCC',
-  }
-  const color = level ? LEVEL_COLORS[level] : null
-  if (!color) return { bg: '', border: '', topAccent: null }
-
-  const opacity = level === 10 ? 0.12 : (level ?? 0) >= 7 ? 0.09 : 0.07
-  const borderOp = level === 10 ? 0.22 : (level ?? 0) >= 7 ? 0.18 : 0.13
-
-  // hex color → rgba helper
-  const hex = color.replace('#', '')
-  const r = parseInt(hex.slice(0,2), 16)
-  const g = parseInt(hex.slice(2,4), 16)
-  const b = parseInt(hex.slice(4,6), 16)
-
-  return {
-    bg:        `linear-gradient(135deg, rgba(${r},${g},${b},${opacity}) 0%, rgba(15,23,42,0.0) 55%)`,
-    border:    `rgba(${r},${g},${b},${borderOp})`,
-    topAccent: null, // only Tier S gets the top accent
-  }
+// Tier color per FACEIT level (only 6–10 get accents; below that stays neutral)
+const CARD_LEVEL_COLORS: Record<number, string> = {
+  10: '#FF0000',
+  9:  '#FF3A3A',
+  8:  '#FF6309',
+  7:  '#F5A623',
+  6:  '#FFC800',
 }
 
 function DraftPlayerCard({ reg, tournamentId, isAdmin, checkInStarted = false }: { reg: RegistrationWithUser; tournamentId: string; isAdmin: boolean; checkInStarted?: boolean }) {
+  const [hovered, setHovered] = useState(false)
   const regTime   = reg.registeredAt ? new Date(reg.registeredAt).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : null
   const checkTime = reg.checkedInAt  ? new Date(reg.checkedInAt).toLocaleString('es-AR',  { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : null
-  const profileUrl = `/profile/${reg.user.steamId}`
+  const profileUrl   = `/profile/${reg.user.steamId}`
   const isWaitlisted = reg.status === 'WAITLISTED'
-  const cardStyle = getPlayerCardStyle(reg)
+
+  // Determine accent color
+  const isRanked = reg.user.faceitRanking != null && reg.user.faceitRanking > 1 && reg.user.faceitRanking <= 1000
+  const accentHex = isRanked
+    ? '#F5C518'                                               // gold for SA ranked
+    : (reg.user.faceitLevel ? CARD_LEVEL_COLORS[reg.user.faceitLevel] ?? null : null)
+  const [r, g, b] = accentHex ? hexToRgb(accentHex) : [51, 65, 85]
+  const hasAccent = !!accentHex
+
+  // Dynamic intensity: ranked > lvl10 > lvl9 > lvl8 > …
+  const intensity = isRanked ? 1.4 : (reg.user.faceitLevel === 10 ? 1.0 : reg.user.faceitLevel === 9 ? 0.85 : 0.7)
+  const h = hovered ? 1 : 0
+
+  const cardStyle: React.CSSProperties = hasAccent ? {
+    background:  `linear-gradient(135deg, rgba(${r},${g},${b},${0.09 * intensity + h * 0.03}) 0%, rgba(10,14,22,0.97) 55%)`,
+    borderColor: `rgba(${r},${g},${b},${(0.20 + h * 0.12) * intensity})`,
+    boxShadow:   [
+      `0 ${2 + h * 2}px ${8 + h * 4}px rgba(0,0,0,0.45)`,
+      `0 0 ${12 + h * 10}px rgba(${r},${g},${b},${(0.07 + h * 0.06) * intensity})`,
+      isRanked ? `inset 0 1px 0 rgba(${r},${g},${b},${0.35 + h * 0.2})` : '',
+    ].filter(Boolean).join(', '),
+    transform: hovered ? 'translateY(-1px)' : 'translateY(0)',
+  } : {
+    background:  'rgba(18,24,36,0.9)',
+    borderColor: 'rgba(51,65,85,0.55)',
+    boxShadow:   `0 ${1 + h}px ${4 + h * 4}px rgba(0,0,0,0.3)`,
+    transform: hovered ? 'translateY(-1px)' : 'translateY(0)',
+  }
 
   return (
     <div
-      className="relative flex items-center gap-2 p-2 rounded-lg border transition-colors group hover:brightness-110"
-      style={{
-        background:   cardStyle.bg || 'rgba(30,41,59,0.8)',
-        borderColor:  cardStyle.border || 'rgba(71,85,105,0.6)',
-        ...(cardStyle.topAccent ? { boxShadow: `inset 0 1px 0 0 ${cardStyle.topAccent}` } : {}),
-      }}
+      className="relative flex items-center gap-2.5 px-2.5 py-2 rounded-xl border transition-all duration-200 group"
+      style={cardStyle}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
     >
-      {/* Avatar */}
-      <Link to={profileUrl} className="shrink-0">
+      {/* Ranked players: subtle top accent glow line */}
+      {isRanked && (
+        <div
+          className="absolute top-0 left-6 right-6 h-px rounded-full pointer-events-none"
+          style={{ background: `linear-gradient(90deg, transparent, rgba(${r},${g},${b},0.65), transparent)` }}
+        />
+      )}
+
+      {/* Avatar + radial glow */}
+      <Link to={profileUrl} className="relative shrink-0 z-10">
+        {hasAccent && (
+          <div
+            className="absolute inset-0 rounded-full pointer-events-none"
+            style={{
+              background: `radial-gradient(circle, rgba(${r},${g},${b},0.3) 0%, transparent 70%)`,
+              transform: 'scale(1.8)',
+              filter: 'blur(4px)',
+            }}
+          />
+        )}
         {reg.user.steamAvatar
-          ? <img src={reg.user.steamAvatar} alt={reg.user.steamUsername} className="w-8 h-8 rounded-full hover:ring-2 hover:ring-brand-500 transition-all" />
-          : <div className="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center text-xs font-bold text-slate-400">{reg.user.steamUsername.slice(0,1)}</div>
+          ? <img src={reg.user.steamAvatar} alt={reg.user.steamUsername} className="relative w-9 h-9 rounded-full z-10" />
+          : <div className="relative w-9 h-9 rounded-full bg-slate-700 z-10 flex items-center justify-center text-xs font-bold text-slate-400">{reg.user.steamUsername.slice(0,1).toUpperCase()}</div>
         }
       </Link>
+
       {/* Info */}
       <div className="flex-1 min-w-0">
-        {/* Faceit badge + username inline */}
-        <div className="flex items-center gap-1 min-w-0">
-          {reg.user.faceitRanking != null && reg.user.faceitRanking > 1 && reg.user.faceitRanking <= 1000 ? (
-            <span className="text-[10px] font-bold shrink-0" style={{ color: '#AA1111' }}>#{reg.user.faceitRanking}</span>
+        {/* Badge + name */}
+        <div className="flex items-center gap-1.5 min-w-0">
+          {isRanked ? (
+            <span className="text-[10px] font-black shrink-0 tabular-nums" style={{ color: `rgba(${r},${g},${b},1)` }}>
+              #{reg.user.faceitRanking}
+            </span>
           ) : reg.user.faceitLevel ? (
             <span className="shrink-0"><FaceitLevelBadge level={reg.user.faceitLevel} size="sm" /></span>
           ) : null}
-          <Link to={profileUrl} className="text-[11px] font-semibold text-slate-200 truncate hover:text-brand-400 transition-colors leading-tight">
+          <Link
+            to={profileUrl}
+            className="text-[12px] font-bold truncate leading-tight transition-colors duration-150"
+            style={{ color: hovered && hasAccent ? `rgba(${r},${g},${b},0.95)` : '#e2e8f0' }}
+          >
             {reg.user.steamUsername}
           </Link>
         </div>
+
         {/* Timestamps + status */}
         <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
-          {regTime && <span className="text-[9px] text-slate-600">📝 {regTime}</span>}
+          {regTime && <span className="text-[9px] text-slate-600">{regTime}</span>}
           {checkTime
-            ? <span className="text-[9px] text-green-600">✓ {checkTime}</span>
-            : (checkInStarted && reg.checkedIn === false) && <span className="text-[9px] text-red-700">Sin check-in</span>
+            ? <span className="text-[9px] text-green-500/70 font-medium">✓ {checkTime}</span>
+            : (checkInStarted && reg.checkedIn === false) && <span className="text-[9px] text-red-500/70 font-medium">Sin check-in</span>
           }
-          {isWaitlisted && <span className="text-[9px] text-yellow-500 font-semibold">Espera</span>}
+          {isWaitlisted && <span className="text-[9px] text-yellow-500/80 font-bold">Espera</span>}
         </div>
       </div>
-      {/* Admin remove — visible on hover */}
+
+      {/* Admin remove */}
       {isAdmin && (
         <div className="opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
           <RemoveButton tournamentId={tournamentId} registrationId={reg.id} name={reg.user.steamUsername} />
