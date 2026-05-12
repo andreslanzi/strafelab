@@ -366,6 +366,31 @@ async function fetchImageAsBase64(url: string): Promise<string | undefined> {
 
 // ── Global platform announcement ────────────────────────────────────────────
 
+/** Fires every time a new player registers (confirmed) — only if the tournament has its own webhook. */
+export async function notifyNewRegistration(t: TournamentForNotify, playerName: string, confirmedCount: number): Promise<void> {
+  const url = t.discordWebhookUrl  // tournament-specific only — no platform fallback to avoid noise
+  if (!url) return
+
+  const cuposStr = t.maxPlayers !== null
+    ? `${confirmedCount} / ${t.maxPlayers}`
+    : `${confirmedCount} inscriptos`
+  const remaining = t.maxPlayers !== null ? t.maxPlayers - confirmedCount : null
+  const remainingStr = remaining !== null
+    ? `  ·  **${remaining} lugar${remaining !== 1 ? 'es' : ''} disponible${remaining !== 1 ? 's' : ''}**`
+    : ''
+
+  await send(url, {
+    embeds: [{
+      color:       0x00B4FF,
+      title:       `📋  ${t.name} — Nuevo inscripto`,
+      description: `**${playerName}** se anotó al torneo.\n👥 Cupos: **${cuposStr}**${remainingStr}`,
+      url:         link(t.id),
+      footer:      footer(),
+      timestamp:   new Date().toISOString(),
+    }],
+  })
+}
+
 /** Fires when the check-in window opens — sent to the platform's main channel. */
 export async function notifyCheckInOpen(t: {
   id: string

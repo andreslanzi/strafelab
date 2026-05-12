@@ -10,6 +10,7 @@ import {
   notifyTournamentOpen,
   notifyTournamentAnnounced,
   notifyAlmostFull,
+  notifyNewRegistration,
   notifyTournamentComplete,
   announceNewTournament,
   createDiscordEvent,
@@ -559,8 +560,23 @@ tournamentsRouter.post('/:id/register', requireAuth, async (req: AuthRequest, re
     throw err
   }
 
-  // Discord: notify when tournament is almost full (≥ 80 %)
-  if (registration.status === 'CONFIRMED' && tournament.maxPlayers !== null) {
+  // Discord notifications on new registration
+  if (registration.status === 'CONFIRMED' && tournament.discordWebhookUrl) {
+    const confirmedCount = await prisma.tournamentRegistration.count({
+      where: { tournamentId: req.params.id, status: 'CONFIRMED' },
+    })
+    const t: TournamentForNotify = { id: tournament.id, name: tournament.name, format: tournament.format, type: tournament.type, maxPlayers: tournament.maxPlayers, entryFee: tournament.entryFee, prizePool: tournament.prizePool, discordWebhookUrl: tournament.discordWebhookUrl }
+    const playerName = (registration.user as any)?.faceitNickname || (registration.user as any)?.steamUsername || 'Un jugador'
+
+    // Always notify new registration
+    void notifyNewRegistration(t, playerName, confirmedCount)
+
+    // Also notify almost full (≥ 80 %)
+    if (tournament.maxPlayers !== null && confirmedCount / tournament.maxPlayers >= 0.8) {
+      void notifyAlmostFull(t, confirmedCount)
+    }
+  } else if (registration.status === 'CONFIRMED' && tournament.maxPlayers !== null) {
+    // No tournament webhook — still check almost full for platform fallback
     const confirmedCount = await prisma.tournamentRegistration.count({
       where: { tournamentId: req.params.id, status: 'CONFIRMED' },
     })
