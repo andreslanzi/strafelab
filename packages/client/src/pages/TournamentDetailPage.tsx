@@ -1745,12 +1745,12 @@ function DraftPlayerCard({ reg, tournamentId, isAdmin, checkInStarted = false }:
             <span
               className="shrink-0 inline-flex items-center gap-0.5 text-[9px] font-black px-1.5 py-0.5 rounded tabular-nums"
               style={{
-                color:       `rgba(${GOLD[0]},${GOLD[1]},${GOLD[2]},0.92)`,
-                background:  `rgba(${GOLD[0]},${GOLD[1]},${GOLD[2]},0.10)`,
-                border:      `1px solid rgba(${GOLD[0]},${GOLD[1]},${GOLD[2]},0.28)`,
+                color:       'rgba(248,113,113,0.92)',
+                background:  'rgba(127,29,29,0.35)',
+                border:      '1px solid rgba(185,28,28,0.45)',
               }}
             >
-              ★ #{reg.user.faceitRanking}
+              #{reg.user.faceitRanking}
             </span>
           )}
         </div>
