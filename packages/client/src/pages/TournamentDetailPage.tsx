@@ -1636,14 +1636,19 @@ function hexToRgb(hex: string): [number, number, number] {
   return [parseInt(h.slice(0,2),16), parseInt(h.slice(2,4),16), parseInt(h.slice(4,6),16)]
 }
 
-// Tier color per FACEIT level (only 6–10 get accents; below that stays neutral)
+// Primary level colors — define the card's visual identity
 const CARD_LEVEL_COLORS: Record<number, string> = {
-  10: '#FF0000',
-  9:  '#FF3A3A',
-  8:  '#FF6309',
-  7:  '#F5A623',
-  6:  '#FFC800',
+  10: '#FF0000', // deep red
+  9:  '#FF3A3A', // orange-red
+  8:  '#FF6309', // orange
+  7:  '#F5A623', // warm yellow
+  6:  '#06B6D4', // cyan / electric blue (NOT gold — gold is reserved for Top 1000)
 }
+// Intensity scale per level (how strong the effect is)
+const CARD_LEVEL_INTENSITY: Record<number, number> = {
+  10: 1.0, 9: 0.85, 8: 0.72, 7: 0.65, 6: 0.60,
+}
+const GOLD: [number, number, number] = [234, 179, 8]
 
 function DraftPlayerCard({ reg, tournamentId, isAdmin, checkInStarted = false }: { reg: RegistrationWithUser; tournamentId: string; isAdmin: boolean; checkInStarted?: boolean }) {
   const [hovered, setHovered] = useState(false)
@@ -1652,31 +1657,31 @@ function DraftPlayerCard({ reg, tournamentId, isAdmin, checkInStarted = false }:
   const profileUrl   = `/profile/${reg.user.steamId}`
   const isWaitlisted = reg.status === 'WAITLISTED'
 
-  // Determine accent color
-  const isRanked = reg.user.faceitRanking != null && reg.user.faceitRanking > 1 && reg.user.faceitRanking <= 1000
-  const accentHex = isRanked
-    ? '#F5C518'                                               // gold for SA ranked
-    : (reg.user.faceitLevel ? CARD_LEVEL_COLORS[reg.user.faceitLevel] ?? null : null)
-  const [r, g, b] = accentHex ? hexToRgb(accentHex) : [51, 65, 85]
-  const hasAccent = !!accentHex
+  // Level is ALWAYS the primary identity
+  const level     = reg.user.faceitLevel
+  const levelHex  = level ? CARD_LEVEL_COLORS[level] ?? null : null
+  const [r, g, b] = levelHex ? hexToRgb(levelHex) : [51, 65, 85]
+  const intensity = level ? CARD_LEVEL_INTENSITY[level] ?? 0 : 0
+  const hasLevel  = !!levelHex
 
-  // Dynamic intensity: ranked > lvl10 > lvl9 > lvl8 > …
-  const intensity = isRanked ? 1.4 : (reg.user.faceitLevel === 10 ? 1.0 : reg.user.faceitLevel === 9 ? 0.85 : 0.7)
-  const h = hovered ? 1 : 0
+  // Elite = secondary gold layer on top of level color
+  const isElite   = reg.user.faceitRanking != null && reg.user.faceitRanking > 1 && reg.user.faceitRanking <= 1000
+  const hv        = hovered ? 1 : 0
 
-  const cardStyle: React.CSSProperties = hasAccent ? {
-    background:  `linear-gradient(135deg, rgba(${r},${g},${b},${0.09 * intensity + h * 0.03}) 0%, rgba(10,14,22,0.97) 55%)`,
-    borderColor: `rgba(${r},${g},${b},${(0.20 + h * 0.12) * intensity})`,
-    boxShadow:   [
-      `0 ${2 + h * 2}px ${8 + h * 4}px rgba(0,0,0,0.45)`,
-      `0 0 ${12 + h * 10}px rgba(${r},${g},${b},${(0.07 + h * 0.06) * intensity})`,
-      isRanked ? `inset 0 1px 0 rgba(${r},${g},${b},${0.35 + h * 0.2})` : '',
+  const cardStyle: React.CSSProperties = {
+    background: hasLevel
+      ? `linear-gradient(135deg, rgba(${r},${g},${b},${0.09 * intensity + hv * 0.025}) 0%, rgba(10,14,22,0.97) 55%)`
+      : 'rgba(18,24,36,0.9)',
+    borderColor: hasLevel
+      ? `rgba(${r},${g},${b},${(0.20 + hv * 0.10) * intensity})`
+      : 'rgba(51,65,85,0.55)',
+    boxShadow: [
+      `0 ${2 + hv * 2}px ${8 + hv * 4}px rgba(0,0,0,0.45)`,
+      hasLevel  ? `0 0 ${10 + hv * 8}px rgba(${r},${g},${b},${(0.06 + hv * 0.05) * intensity})` : '',
+      // Gold secondary layer for elite — inner glow only, never dominates
+      isElite   ? `inset 0 0 0 1px rgba(${GOLD[0]},${GOLD[1]},${GOLD[2]},${0.18 + hv * 0.08})` : '',
+      isElite   ? `inset 0 0 10px rgba(${GOLD[0]},${GOLD[1]},${GOLD[2]},0.05)` : '',
     ].filter(Boolean).join(', '),
-    transform: hovered ? 'translateY(-1px)' : 'translateY(0)',
-  } : {
-    background:  'rgba(18,24,36,0.9)',
-    borderColor: 'rgba(51,65,85,0.55)',
-    boxShadow:   `0 ${1 + h}px ${4 + h * 4}px rgba(0,0,0,0.3)`,
     transform: hovered ? 'translateY(-1px)' : 'translateY(0)',
   }
 
@@ -1687,21 +1692,28 @@ function DraftPlayerCard({ reg, tournamentId, isAdmin, checkInStarted = false }:
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
     >
-      {/* Ranked players: subtle top accent glow line */}
-      {isRanked && (
+      {/* Level top accent line (uses level color, not gold) */}
+      {hasLevel && (
         <div
-          className="absolute top-0 left-6 right-6 h-px rounded-full pointer-events-none"
-          style={{ background: `linear-gradient(90deg, transparent, rgba(${r},${g},${b},0.65), transparent)` }}
+          className="absolute top-0 left-5 right-5 h-px rounded-full pointer-events-none"
+          style={{ background: `linear-gradient(90deg, transparent, rgba(${r},${g},${b},${0.45 * intensity}), transparent)` }}
+        />
+      )}
+      {/* Elite: additional thin gold top edge — sits ON TOP of level accent */}
+      {isElite && (
+        <div
+          className="absolute top-0 left-0 right-0 h-px rounded-t-xl pointer-events-none"
+          style={{ background: `linear-gradient(90deg, transparent 10%, rgba(${GOLD[0]},${GOLD[1]},${GOLD[2]},0.55) 40%, rgba(${GOLD[0]},${GOLD[1]},${GOLD[2]},0.55) 60%, transparent 90%)` }}
         />
       )}
 
-      {/* Avatar + radial glow */}
+      {/* Avatar + level radial glow */}
       <Link to={profileUrl} className="relative shrink-0 z-10">
-        {hasAccent && (
+        {hasLevel && (
           <div
             className="absolute inset-0 rounded-full pointer-events-none"
             style={{
-              background: `radial-gradient(circle, rgba(${r},${g},${b},0.3) 0%, transparent 70%)`,
+              background: `radial-gradient(circle, rgba(${r},${g},${b},${0.28 * intensity}) 0%, transparent 70%)`,
               transform: 'scale(1.8)',
               filter: 'blur(4px)',
             }}
@@ -1715,22 +1727,32 @@ function DraftPlayerCard({ reg, tournamentId, isAdmin, checkInStarted = false }:
 
       {/* Info */}
       <div className="flex-1 min-w-0">
-        {/* Badge + name */}
+        {/* Level badge (primary) + name + elite chip (secondary) */}
         <div className="flex items-center gap-1.5 min-w-0">
-          {isRanked ? (
-            <span className="text-[10px] font-black shrink-0 tabular-nums" style={{ color: `rgba(${r},${g},${b},1)` }}>
-              #{reg.user.faceitRanking}
-            </span>
-          ) : reg.user.faceitLevel ? (
-            <span className="shrink-0"><FaceitLevelBadge level={reg.user.faceitLevel} size="sm" /></span>
+          {/* Level badge — always shown if available */}
+          {level ? (
+            <span className="shrink-0"><FaceitLevelBadge level={level} size="sm" /></span>
           ) : null}
           <Link
             to={profileUrl}
             className="text-[12px] font-bold truncate leading-tight transition-colors duration-150"
-            style={{ color: hovered && hasAccent ? `rgba(${r},${g},${b},0.95)` : '#e2e8f0' }}
+            style={{ color: hovered && hasLevel ? `rgba(${r},${g},${b},0.95)` : '#e2e8f0' }}
           >
             {reg.user.steamUsername}
           </Link>
+          {/* Elite chip — gold, compact, after the name */}
+          {isElite && (
+            <span
+              className="shrink-0 inline-flex items-center gap-0.5 text-[9px] font-black px-1.5 py-0.5 rounded tabular-nums"
+              style={{
+                color:       `rgba(${GOLD[0]},${GOLD[1]},${GOLD[2]},0.92)`,
+                background:  `rgba(${GOLD[0]},${GOLD[1]},${GOLD[2]},0.10)`,
+                border:      `1px solid rgba(${GOLD[0]},${GOLD[1]},${GOLD[2]},0.28)`,
+              }}
+            >
+              ★ #{reg.user.faceitRanking}
+            </span>
+          )}
         </div>
 
         {/* Timestamps + status */}
