@@ -360,7 +360,7 @@ export function TournamentDetailPage() {
               {/* Date pill */}
               {scheduledStartAt && (
                 <span className="text-sm font-semibold text-brand-300/80 bg-brand-500/10 border border-brand-500/25 backdrop-blur-sm px-4 py-2 rounded-full">
-                  {scheduledStartAt.toLocaleString('es-AR', { weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })}
+                  {scheduledStartAt.toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })}
                 </span>
               )}
 
@@ -601,10 +601,10 @@ export function TournamentDetailPage() {
                 { label: 'Bracket',  value: tournament.type === 'GROUP_STAGE' ? 'Grupos + Playoff' : tournament.type === 'DIRECT_ELIMINATION' ? 'Eliminación directa' : bracketLabel },
                 { label: 'Modo',     value: isSolo ? '1v1' : isPremade ? '5v5 Premade' : '5v5 Draft' },
                 ...(tournament.maxPlayers ? [{ label: 'Capacidad', value: tournament.minPlayers ? `${tournament.minPlayers}–${tournament.maxPlayers} ${isPremade ? 'equipos' : 'jugadores'}` : `Máx. ${tournament.maxPlayers} ${isPremade ? 'equipos' : 'jugadores'}` }] : []),
-                ...(scheduledStartAt ? [{ label: 'Inicio', value: scheduledStartAt.toLocaleString('es-AR', { weekday: 'long', day: '2-digit', month: 'long', hour: '2-digit', minute: '2-digit', hour12: false }), accent: 'text-brand-300 capitalize' }] : []),
-                ...(tournament.registrationDeadline ? [{ label: 'Cierre inscripción', value: new Date(tournament.registrationDeadline).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) }] : []),
+                ...(scheduledStartAt ? [{ label: 'Inicio', value: scheduledStartAt.toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', weekday: 'long', day: '2-digit', month: 'long', hour: '2-digit', minute: '2-digit', hour12: false }), accent: 'text-brand-300 capitalize' }] : []),
+                ...(tournament.registrationDeadline ? [{ label: 'Cierre inscripción', value: new Date(tournament.registrationDeadline).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) }] : []),
                 ...(tournament.checkInOpenAt
-                  ? [{ label: 'Check-in abre', value: new Date(tournament.checkInOpenAt).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) + ' hs' }]
+                  ? [{ label: 'Check-in abre', value: new Date(tournament.checkInOpenAt).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) + ' hs' }]
                   : [{ label: 'Check-in', value: 'No requerido', accent: 'text-slate-600' }]),
                 ...((tournament.minFaceitLevel || tournament.maxFaceitLevel) ? [{ label: 'Nivel FACEIT', value: tournament.minFaceitLevel && tournament.maxFaceitLevel ? `Lv. ${tournament.minFaceitLevel}–${tournament.maxFaceitLevel}` : tournament.minFaceitLevel ? `Lv. ${tournament.minFaceitLevel}+` : `Lv. ≤${tournament.maxFaceitLevel}`, accent: 'text-orange-400' }] : []),
               ]
@@ -1650,11 +1650,22 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [championshipInput, setChampionshipInput] = useState(tournament.faceitChampionshipId ?? '')
   const [championshipResult, setChampionshipResult] = useState<{ name: string; status: string } | null>(null)
+  // Converts a UTC ISO string → "YYYY-MM-DDTHH:mm" in Argentina time (UTC-3, no DST)
+  // so the datetime-local input always shows the correct local hour regardless of browser timezone.
   const toDatetimeLocal = (iso: string | null | undefined): string => {
     if (!iso) return ''
     const d = new Date(iso)
+    // Shift to ART (UTC-3) by subtracting 3h, then read as UTC
+    const ar = new Date(d.getTime() - 3 * 60 * 60 * 1000)
     const pad = (n: number) => String(n).padStart(2, '0')
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+    return `${ar.getUTCFullYear()}-${pad(ar.getUTCMonth() + 1)}-${pad(ar.getUTCDate())}T${pad(ar.getUTCHours())}:${pad(ar.getUTCMinutes())}`
+  }
+
+  // Converts a datetime-local string (interpreted as Argentina time, UTC-3) → UTC ISO string
+  // e.g. "2026-05-17T15:00" → "2026-05-17T18:00:00.000Z"
+  const toUTC = (local: string | null | undefined): string | null => {
+    if (!local) return null
+    return new Date(local + ':00-03:00').toISOString()
   }
 
   const [editForm, setEditForm] = useState({
@@ -1744,8 +1755,8 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
       minFaceitLevel: editForm.minFaceitLevel !== '' ? Number(editForm.minFaceitLevel) : null,
       maxFaceitLevel: editForm.maxFaceitLevel !== '' ? Number(editForm.maxFaceitLevel) : null,
       isOfficial: editForm.isOfficial,
-      registrationDeadline: editForm.registrationDeadline || null,
-      scheduledStartAt: editForm.scheduledStartAt || null,
+      registrationDeadline: toUTC(editForm.registrationDeadline),
+      scheduledStartAt: toUTC(editForm.scheduledStartAt),
       checkInMinutesBefore: Number(editForm.checkInMinutesBefore) || null,
     }
     editMutation.mutate(payload)
@@ -2114,10 +2125,11 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
                 <option value={120}>120 min antes</option>
               </select>
               {editForm.checkInMinutesBefore > 0 && editForm.scheduledStartAt && (() => {
-                const start = new Date(editForm.scheduledStartAt)
+                // editForm.scheduledStartAt is "YYYY-MM-DDTHH:mm" in ART → parse as ART
+                const start = new Date(editForm.scheduledStartAt + ':00-03:00')
                 const opensAt = new Date(start.getTime() - (editForm.checkInMinutesBefore + 15) * 60000)
                 const closesAt = new Date(start.getTime() - 15 * 60000)
-                const fmt = (d: Date) => d.toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
+                const fmt = (d: Date) => d.toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
                 return (
                   <p className="text-xs text-yellow-400 mt-1">
                     ⏰ Abre {fmt(opensAt)} · Cierra {fmt(closesAt)}

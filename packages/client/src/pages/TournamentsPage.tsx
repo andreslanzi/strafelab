@@ -296,9 +296,9 @@ function TournamentCard({ tournament: t, highlight = false }: { tournament: Tour
   // Date helpers
   const startDate = t.scheduledStartAt ?? t.startedAt ?? null
   const startLabel = startDate
-    ? new Date(startDate).toLocaleDateString('es-AR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+    ? new Date(startDate).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })
     : t.registrationDeadline
-      ? `Cierre: ${new Date(t.registrationDeadline).toLocaleDateString('es-AR', { day: 'numeric', month: 'short' })}`
+      ? `Cierre: ${new Date(t.registrationDeadline).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: 'numeric', month: 'short' })}`
       : null
 
   const totalPrize = isPaid
