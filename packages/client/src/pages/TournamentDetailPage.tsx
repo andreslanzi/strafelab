@@ -459,7 +459,7 @@ export function TournamentDetailPage() {
 
           {/* Check-in slots explanation */}
           {tournament.checkInOpenAt && canRegister && (
-            <p className="text-xs text-slate-500 mt-1">
+            <p className="text-xs text-slate-300 font-medium mt-1">
               Los cupos finales se asignan por orden de check-in. Anotarte en lista de espera vale — si hacés check-in antes que alguien, el lugar es tuyo.
             </p>
           )}
