@@ -20,6 +20,10 @@ import {
 
 export const tournamentsRouter = Router()
 
+// In-memory dedup set: prevents spamming Discord when a user unregisters and re-registers.
+// Key = `${userId}:${tournamentId}`. Never deleted — once notified, always notified (per process lifetime).
+const registrationNotified = new Set<string>()
+
 /**
  * Authorization helper: allows global admin OR the tournament's creator.
  * Returns true if the request is authorized; otherwise sends a 403/404 and returns false.
@@ -566,11 +570,13 @@ tournamentsRouter.post('/:id/register', requireAuth, async (req: AuthRequest, re
       where: { tournamentId: req.params.id, status: 'CONFIRMED' },
     })
     const t: TournamentForNotify = { id: tournament.id, name: tournament.name, format: tournament.format, type: tournament.type, maxPlayers: tournament.maxPlayers, entryFee: tournament.entryFee, prizePool: tournament.prizePool, discordWebhookUrl: tournament.discordWebhookUrl }
-    const registrant = await prisma.user.findUnique({ where: { id: req.userId! }, select: { steamUsername: true, faceitNickname: true } })
-    const playerName = registrant?.faceitNickname || registrant?.steamUsername || 'Un jugador'
-
-    // Always notify new registration
-    void notifyNewRegistration(t, playerName, confirmedCount)
+    const notifyKey = `${req.userId}:${req.params.id}`
+    if (!registrationNotified.has(notifyKey)) {
+      registrationNotified.add(notifyKey)
+      const registrant = await prisma.user.findUnique({ where: { id: req.userId! }, select: { steamUsername: true, faceitNickname: true } })
+      const playerName = registrant?.faceitNickname || registrant?.steamUsername || 'Un jugador'
+      void notifyNewRegistration(t, playerName, confirmedCount)
+    }
 
     // Also notify almost full (≥ 80 %)
     if (tournament.maxPlayers !== null && confirmedCount / tournament.maxPlayers >= 0.8) {
