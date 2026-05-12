@@ -396,51 +396,42 @@ function TournamentCard({ tournament: t, highlight = false }: { tournament: Tour
           <div className="flex flex-wrap sm:flex-nowrap items-stretch gap-2 shrink-0">
 
             {/* Cupos */}
-            <div className="flex flex-col items-center justify-center gap-0.5 rounded-lg bg-slate-800/70 border border-slate-700/50 px-3 py-2.5 min-w-[70px]">
+            <div className="flex flex-col items-start justify-between rounded-lg bg-slate-800/70 border border-slate-700/50 px-3 pt-2 pb-2.5 min-w-[72px]">
               <span className="text-[9px] text-slate-500 uppercase tracking-widest font-semibold leading-none">Cupos</span>
-              <span className={`text-base font-black tabular-nums leading-tight mt-0.5 ${
+              <span className={`text-base font-black tabular-nums leading-none mt-2 ${
                 isFull ? 'text-red-400' : spotsLeft !== null && spotsLeft <= 5 ? 'text-orange-400' : 'text-slate-100'
               }`}>
                 {t.maxPlayers !== null ? `${t.confirmedCount}/${t.maxPlayers}` : t.confirmedCount}
               </span>
-              <span className={`text-[9px] leading-none mt-0.5 ${isFull ? 'text-red-400' : 'text-slate-500'}`}>
-                {isFull ? 'Completo' : spotsLeft !== null ? `${spotsLeft} libre${spotsLeft !== 1 ? 's' : ''}` : 'inscriptos'}
-              </span>
             </div>
 
             {/* Entrada */}
-            <div className="flex flex-col items-center justify-center gap-0.5 rounded-lg bg-slate-800/70 border border-slate-700/50 px-3 py-2.5 min-w-[70px]">
+            <div className="flex flex-col items-start justify-between rounded-lg bg-slate-800/70 border border-slate-700/50 px-3 pt-2 pb-2.5 min-w-[72px]">
               <span className="text-[9px] text-slate-500 uppercase tracking-widest font-semibold leading-none">Entrada</span>
               {isPaid ? (
-                <span className="text-base font-black text-slate-100 tabular-nums leading-tight mt-0.5 flex items-center gap-0.5">
+                <span className="text-base font-black text-slate-100 tabular-nums leading-none mt-2 flex items-center gap-0.5">
                   <FaCoins className="w-3 h-3 text-yellow-400" />{t.entryFee.toLocaleString()}
                 </span>
               ) : (
-                <span className="text-base font-black text-green-400 leading-tight mt-0.5">Gratis</span>
+                <span className="text-base font-black text-green-400 leading-none mt-2">Gratis</span>
               )}
             </div>
 
             {/* Premio */}
             {totalPrize > 0 && (
-              <div className="flex flex-col items-center justify-center gap-0.5 rounded-lg bg-slate-800/70 border border-slate-700/50 px-3 py-2.5 min-w-[70px]">
+              <div className="flex flex-col items-start justify-between rounded-lg bg-slate-800/70 border border-slate-700/50 px-3 pt-2 pb-2.5 min-w-[72px]">
                 <span className="text-[9px] text-slate-500 uppercase tracking-widest font-semibold leading-none">Premio</span>
-                <span className="text-base font-black text-yellow-400 tabular-nums leading-tight mt-0.5 flex items-center gap-0.5">
+                <span className="text-base font-black text-yellow-400 tabular-nums leading-none mt-2 flex items-center gap-0.5">
                   <FaCoins className="w-3 h-3" />{totalPrize.toLocaleString()}
                 </span>
-                {isPaid && t.prizePool < (t.entryFee * (t.maxPlayers ?? 0)) && (
-                  <span className="text-[9px] text-yellow-500/60 leading-none mt-0.5 flex items-center gap-0.5">
-                    <span className="w-1 h-1 rounded-full bg-yellow-400 animate-pulse inline-block" />
-                    crece
-                  </span>
-                )}
               </div>
             )}
 
             {/* Fecha */}
             {startLabel && (
-              <div className="flex flex-col items-center justify-center gap-0.5 rounded-lg bg-slate-800/70 border border-slate-700/50 px-3 py-2.5 min-w-[70px]">
+              <div className="flex flex-col items-start justify-between rounded-lg bg-slate-800/70 border border-slate-700/50 px-3 pt-2 pb-2.5 min-w-[72px]">
                 <span className="text-[9px] text-slate-500 uppercase tracking-widest font-semibold leading-none">Fecha</span>
-                <span className="text-[11px] font-semibold text-slate-200 leading-tight mt-0.5 text-center whitespace-nowrap">
+                <span className="text-[11px] font-semibold text-slate-200 leading-none mt-2 whitespace-nowrap">
                   {startLabel}
                 </span>
               </div>
