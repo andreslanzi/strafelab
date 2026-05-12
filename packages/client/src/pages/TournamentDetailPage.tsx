@@ -47,6 +47,7 @@ export function TournamentDetailPage() {
   const [statsTab, setStatsTab]     = useState<'players' | 'teams'>('players')
   const [checkInListModal, setCheckInListModal] = useState<'confirmed' | 'pending' | null>(null)
   const [activeTab, setActiveTab] = useState<'info' | 'participants' | 'rewards' | 'rules' | 'format'>('info')
+  const [trophyModalOpen, setTrophyModalOpen] = useState(false)
 
   // Live clock so check-in window opens/closes automatically without requiring a page reload
   const [now, setNow] = useState(() => new Date())
@@ -710,14 +711,19 @@ export function TournamentDetailPage() {
                   <div className="relative overflow-hidden rounded-2xl border border-yellow-600/25 bg-gradient-to-br from-yellow-950/40 via-slate-900/60 to-slate-900/80">
                     <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(234,179,8,0.07),transparent_70%)] pointer-events-none" />
                     <div className="relative flex items-center gap-6 px-6 py-5">
-                      <div className="shrink-0 flex items-center justify-center">
+                      <button
+                        type="button"
+                        onClick={() => setTrophyModalOpen(true)}
+                        className="shrink-0 flex items-center justify-center group/trophy cursor-zoom-in"
+                        title="Ver trofeo en detalle"
+                      >
                         <img
                           src={tournament.trophyImageUrl}
                           alt="Trofeo del Campeón"
                           style={{ filter: 'drop-shadow(0 0 28px rgba(234,179,8,0.65))' }}
-                          className="w-28 h-28 object-contain"
+                          className="w-28 h-28 object-contain transition-transform duration-200 group-hover/trophy:scale-110"
                         />
-                      </div>
+                      </button>
                       <div className="flex-1 min-w-0 space-y-1.5">
                         <p className="text-[10px] font-black uppercase tracking-[0.22em] text-yellow-600/70">Trofeo del Campeón</p>
                         <p className="text-lg font-black text-yellow-200 leading-snug">{tournament.name}</p>
@@ -729,6 +735,33 @@ export function TournamentDetailPage() {
                       </div>
                     </div>
                   </div>
+                )}
+
+                {/* Trophy zoom modal */}
+                {trophyModalOpen && tournament.trophyImageUrl && createPortal(
+                  <div
+                    className="fixed inset-0 z-[200] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+                    onClick={() => setTrophyModalOpen(false)}
+                  >
+                    <div
+                      className="relative max-w-lg w-full flex flex-col items-center gap-4"
+                      onClick={e => e.stopPropagation()}
+                    >
+                      <button
+                        onClick={() => setTrophyModalOpen(false)}
+                        className="absolute -top-2 -right-2 w-8 h-8 rounded-full bg-slate-700 hover:bg-slate-600 flex items-center justify-center text-slate-300 hover:text-white transition-colors z-10"
+                      >✕</button>
+                      <img
+                        src={tournament.trophyImageUrl}
+                        alt="Trofeo del Campeón"
+                        style={{ filter: 'drop-shadow(0 0 60px rgba(234,179,8,0.8))' }}
+                        className="w-full max-w-xs object-contain"
+                      />
+                      <p className="text-yellow-300/80 font-bold text-lg text-center">{tournament.name}</p>
+                      <p className="text-slate-500 text-xs text-center">Trofeo del Campeón · Vitrina de Trofeos</p>
+                    </div>
+                  </div>,
+                  document.body
                 )}
 
                 {/* 2nd place */}
