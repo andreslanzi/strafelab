@@ -1630,13 +1630,63 @@ function PremadeTeamCard({ reg, tournamentId, isAdmin }: { reg: RegistrationWith
   )
 }
 
+// Returns background + border styles based on player tier
+function getPlayerCardStyle(reg: RegistrationWithUser): { bg: string; border: string; topAccent: string | null } {
+  const ranking = reg.user.faceitRanking
+  const level   = reg.user.faceitLevel
+
+  // Tier S: SA ranked ≤ 1000
+  if (ranking != null && ranking >= 1 && ranking <= 1000) {
+    return {
+      bg:          'linear-gradient(135deg, rgba(234,179,8,0.18) 0%, rgba(15,23,42,0.0) 55%)',
+      border:      'rgba(234,179,8,0.35)',
+      topAccent:   'rgba(234,179,8,0.7)',
+    }
+  }
+
+  // Tier A–B: by FACEIT level
+  const LEVEL_COLORS: Record<number, string> = {
+    10: '#FF0000', 9: '#FF3A3A',
+    8:  '#FF6309', 7: '#F5A623',
+    6:  '#FFC800', 5: '#FFC800', 4: '#FFC800',
+    3:  '#1CE400', 2: '#1CE400',
+    1:  '#CCCCCC',
+  }
+  const color = level ? LEVEL_COLORS[level] : null
+  if (!color) return { bg: '', border: '', topAccent: null }
+
+  const opacity = level === 10 ? 0.12 : (level ?? 0) >= 7 ? 0.09 : 0.07
+  const borderOp = level === 10 ? 0.22 : (level ?? 0) >= 7 ? 0.18 : 0.13
+
+  // hex color → rgba helper
+  const hex = color.replace('#', '')
+  const r = parseInt(hex.slice(0,2), 16)
+  const g = parseInt(hex.slice(2,4), 16)
+  const b = parseInt(hex.slice(4,6), 16)
+
+  return {
+    bg:        `linear-gradient(135deg, rgba(${r},${g},${b},${opacity}) 0%, rgba(15,23,42,0.0) 55%)`,
+    border:    `rgba(${r},${g},${b},${borderOp})`,
+    topAccent: null, // only Tier S gets the top accent
+  }
+}
+
 function DraftPlayerCard({ reg, tournamentId, isAdmin, checkInStarted = false }: { reg: RegistrationWithUser; tournamentId: string; isAdmin: boolean; checkInStarted?: boolean }) {
   const regTime   = reg.registeredAt ? new Date(reg.registeredAt).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : null
   const checkTime = reg.checkedInAt  ? new Date(reg.checkedInAt).toLocaleString('es-AR',  { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : null
   const profileUrl = `/profile/${reg.user.steamId}`
   const isWaitlisted = reg.status === 'WAITLISTED'
+  const cardStyle = getPlayerCardStyle(reg)
+
   return (
-    <div className="relative flex items-center gap-2 p-2 rounded-lg bg-slate-800/80 border border-slate-700/60 hover:border-slate-600 transition-colors group">
+    <div
+      className="relative flex items-center gap-2 p-2 rounded-lg border transition-colors group hover:brightness-110"
+      style={{
+        background:   cardStyle.bg || 'rgba(30,41,59,0.8)',
+        borderColor:  cardStyle.border || 'rgba(71,85,105,0.6)',
+        ...(cardStyle.topAccent ? { boxShadow: `inset 0 1px 0 0 ${cardStyle.topAccent}` } : {}),
+      }}
+    >
       {/* Avatar */}
       <Link to={profileUrl} className="shrink-0">
         {reg.user.steamAvatar
