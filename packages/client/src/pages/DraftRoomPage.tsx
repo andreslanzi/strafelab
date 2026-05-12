@@ -2626,20 +2626,27 @@ function PlayerRosterStep({
     },
   })
 
-  // All confirmed players (regardless of check-in) — shown in the left column
+  // LEFT column: checked-in confirmed players, sorted by checkedInAt ASC (first to check in → top)
+  // If tournament has no check-in, show all confirmed sorted by elo (old behaviour)
   const confirmed = [...registrations]
-    .filter((r: any) => r.status === 'CONFIRMED')
-    .sort((a: any, b: any) => (b.user?.faceitElo ?? 0) - (a.user?.faceitElo ?? 0))
+    .filter((r: any) => r.status === 'CONFIRMED' && (!checkInRequired || r.checkedIn))
+    .sort((a: any, b: any) =>
+      checkInRequired
+        ? new Date(a.checkedInAt ?? 0).getTime() - new Date(b.checkedInAt ?? 0).getTime()
+        : (b.user?.faceitElo ?? 0) - (a.user?.faceitElo ?? 0)
+    )
 
-  // Draft-eligible = confirmed + checked-in (if check-in is required) — used for stats
-  const draftEligible = checkInRequired
-    ? confirmed.filter((r: any) => r.checkedIn)
-    : confirmed
+  // RIGHT column: WAITLISTED + CONFIRMED without check-in (both can be dragged/confirmed to Habilitados)
+  const waitlisted = [
+    ...registrations.filter((r: any) => r.status === 'WAITLISTED'),
+    ...(checkInRequired
+      ? registrations.filter((r: any) => r.status === 'CONFIRMED' && !r.checkedIn)
+      : []
+    ),
+  ].sort((a: any, b: any) => new Date(a.registeredAt).getTime() - new Date(b.registeredAt).getTime())
 
-  // Waitlisted, sorted by registeredAt (queue order)
-  const waitlisted = [...registrations]
-    .filter((r: any) => r.status === 'WAITLISTED')
-    .sort((a: any, b: any) => new Date(a.registeredAt).getTime() - new Date(b.registeredAt).getTime())
+  // confirmed already equals draftEligible after the filter above
+  const draftEligible = confirmed
 
   const total = draftEligible.length
   const remainder = total % 5
@@ -2687,13 +2694,7 @@ function PlayerRosterStep({
           {waitlisted.length > 0 && (
             <div>
               <div className="text-2xl font-black text-yellow-400 tabular-nums leading-none">{waitlisted.length}</div>
-              <div className="text-[10px] font-semibold uppercase tracking-widest text-slate-500 mt-0.5">en espera</div>
-            </div>
-          )}
-          {checkInRequired && confirmed.length !== draftEligible.length && (
-            <div>
-              <div className="text-2xl font-black text-slate-400 tabular-nums leading-none">{confirmed.length - draftEligible.length}</div>
-              <div className="text-[10px] font-semibold uppercase tracking-widest text-slate-500 mt-0.5">sin check-in</div>
+              <div className="text-[10px] font-semibold uppercase tracking-widest text-slate-500 mt-0.5">sin habilitar</div>
             </div>
           )}
           {remainder === 0 ? (

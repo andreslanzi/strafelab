@@ -724,13 +724,14 @@ tournamentsRouter.patch('/:id/registrations/:registrationId/promote', requireAut
   if (!registration || registration.tournamentId !== req.params.id) {
     return res.status(404).json({ error: 'Registration not found' })
   }
-  if (registration.status !== 'WAITLISTED') {
-    return res.status(400).json({ error: 'El jugador ya está confirmado o no está en lista de espera' })
+  // Allow promoting WAITLISTED → CONFIRMED, or manually checking in a CONFIRMED player who missed check-in
+  if (registration.status === 'CONFIRMED' && registration.checkedIn) {
+    return res.status(400).json({ error: 'El jugador ya tiene check-in' })
+  }
+  if (registration.status !== 'WAITLISTED' && registration.status !== 'CONFIRMED') {
+    return res.status(400).json({ error: 'Estado inválido para esta operación' })
   }
 
-  const isPaid = tournament.entryFee > 0
-
-  // Everyone paid at registration — just promote, no coin operations needed
   await prisma.tournamentRegistration.update({
     where: { id: registration.id },
     data: { status: 'CONFIRMED', checkedIn: true, checkedInAt: new Date() },

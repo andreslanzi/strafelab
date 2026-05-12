@@ -44,6 +44,14 @@ export interface UserProfile {
   faceitHubMember: boolean
   createdAt: string
   medals: Medal[]
+  // Billing / contact fields (optional — only present for the authenticated user)
+  email?: string | null
+  firstName?: string | null
+  lastName?: string | null
+  address?: string | null
+  city?: string | null
+  country?: string | null
+  postalCode?: string | null
 }
 
 export interface Medal {

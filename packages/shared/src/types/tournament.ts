@@ -58,6 +58,8 @@ export interface TournamentRegistration {
   tournamentId: string
   status: RegistrationStatus
   registeredAt: string
+  checkedIn: boolean
+  checkedInAt: string | null
   faceitTeamId: string | null
   faceitTeamName: string | null
   faceitTeamAvgElo: number | null
