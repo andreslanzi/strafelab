@@ -391,23 +391,53 @@ export async function notifyNewRegistration(t: TournamentForNotify, playerName: 
   })
 }
 
-/** Fires when the check-in window opens — sent to the platform's main channel. */
-export async function notifyCheckInOpen(t: {
+// ── Check-in lifecycle notifications (tournament webhook only) ─────────────
+
+type CheckInNotifyBase = {
   id: string
   name: string
-  checkInOpenAt: Date
   scheduledStartAt: Date | null
   confirmedCount: number
   discordWebhookUrl: string | null
-}): Promise<void> {
+}
+
+/** Fires 30 min before check-in opens — tournament webhook only. */
+export async function notifyCheckInSoon(t: CheckInNotifyBase, checkInOpenAt: Date): Promise<void> {
+  const url = t.discordWebhookUrl
+  if (!url) return
+
+  const openTs  = `<t:${Math.floor(checkInOpenAt.getTime() / 1000)}:t>`
+  const startTs = t.scheduledStartAt ? `<t:${Math.floor(t.scheduledStartAt.getTime() / 1000)}:t>` : null
+
+  const lines = [
+    `⏳ El **check-in** de **${t.name}** abre a las **${openTs}** hs.`,
+    `👥 **${t.confirmedCount}** jugadores inscriptos.`,
+    ...(startTs ? [`🎮 El torneo comienza a las **${startTs}** hs.`] : []),
+    `\n📋 Preparate — vas a tener que confirmar tu asistencia desde la plataforma.`,
+  ]
+
+  await send(url, {
+    embeds: [{
+      color:       0x60A5FA,
+      title:       `🔔  ${t.name} — Check-in en 30 minutos`,
+      description: lines.join('\n'),
+      url:         link(t.id),
+      footer:      footer(),
+      timestamp:   new Date().toISOString(),
+    }],
+  })
+}
+
+/** Fires when check-in window opens — tournament webhook + platform fallback. */
+export async function notifyCheckInOpen(t: CheckInNotifyBase & { checkInOpenAt: Date }): Promise<void> {
   const url = t.discordWebhookUrl ?? PLATFORM_WEBHOOK ?? null
   if (!url) return
 
   const startTs = t.scheduledStartAt
-    ? `<t:${Math.floor(t.scheduledStartAt.getTime() / 1000)}:t>` // short time, e.g. "21:30"
+    ? `<t:${Math.floor(t.scheduledStartAt.getTime() / 1000)}:t>`
     : null
   const closeTs = t.scheduledStartAt
-    ? `<t:${Math.floor((t.scheduledStartAt.getTime() - 15 * 60 * 1000) / 1000)}:t>` // closes 15 min before start
+    ? `<t:${Math.floor((t.scheduledStartAt.getTime() - 15 * 60 * 1000) / 1000)}:t>`
     : null
 
   const lines = [
@@ -421,6 +451,32 @@ export async function notifyCheckInOpen(t: {
     embeds: [{
       color:       0xF59E0B,
       title:       `🟡  ${t.name} — ¡Check-in abierto!`,
+      description: lines.join('\n'),
+      url:         link(t.id),
+      footer:      footer(),
+      timestamp:   new Date().toISOString(),
+    }],
+  })
+}
+
+/** Fires 15 min before check-in closes — tournament webhook only. */
+export async function notifyCheckInClosingSoon(t: CheckInNotifyBase, closeAt: Date, checkedInCount: number): Promise<void> {
+  const url = t.discordWebhookUrl
+  if (!url) return
+
+  const closeTs = `<t:${Math.floor(closeAt.getTime() / 1000)}:t>`
+  const missing  = t.confirmedCount - checkedInCount
+
+  const lines = [
+    `🚨 El check-in de **${t.name}** cierra a las **${closeTs}** hs.`,
+    `✅ **${checkedInCount}** confirmados · ⏳ **${missing}** sin check-in todavía.`,
+    `\n📋 Si no hacés check-in antes de que cierre, quedás afuera del torneo.`,
+  ]
+
+  await send(url, {
+    embeds: [{
+      color:       0xEF4444,
+      title:       `⚠️  ${t.name} — ¡15 minutos para el cierre del check-in!`,
       description: lines.join('\n'),
       url:         link(t.id),
       footer:      footer(),

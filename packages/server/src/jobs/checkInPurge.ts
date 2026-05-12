@@ -1,10 +1,12 @@
 import cron from 'node-cron'
 import { prisma } from '../lib/prisma'
 import { getSocketServer } from '../socket'
-import { notifyCheckInOpen } from '../services/discord.service'
+import { notifyCheckInOpen, notifyCheckInSoon, notifyCheckInClosingSoon } from '../services/discord.service'
 
 // Track tournaments already notified this process lifetime to avoid duplicate events
-const notifiedCheckInOpen = new Set<string>()
+const notifiedCheckInOpen      = new Set<string>()
+const notifiedCheckInSoon      = new Set<string>()  // 30 min before open
+const notifiedCheckInClosing   = new Set<string>()  // 15 min before close
 
 /**
  * Runs every minute.
@@ -16,13 +18,34 @@ export async function runCheckInPurge(): Promise<void> {
 
   const io = getSocketServer()
 
-  // ── 1. Notify players when check-in window just opened ──────────────────────
+  const CYCLE = 65_000  // 65 s — one cron cycle + buffer
+
+  // ── 1a. Warn 30 min before check-in opens (tournament webhook only) ──────────
+  const openingSoon = await prisma.tournament.findMany({
+    where: {
+      status: 'REGISTRATION_OPEN',
+      discordWebhookUrl: { not: null },
+      checkInOpenAt: {
+        gte: new Date(now.getTime() + 30 * 60_000 - CYCLE),
+        lte: new Date(now.getTime() + 30 * 60_000),
+      },
+    },
+    include: { registrations: { where: { status: 'CONFIRMED' }, select: { userId: true } } },
+  })
+  for (const t of openingSoon) {
+    if (notifiedCheckInSoon.has(t.id)) continue
+    notifiedCheckInSoon.add(t.id)
+    console.log(`[CheckIn] 30-min warning for "${t.name}"`)
+    void notifyCheckInSoon({ id: t.id, name: t.name, scheduledStartAt: t.scheduledStartAt, confirmedCount: t.registrations.length, discordWebhookUrl: t.discordWebhookUrl }, t.checkInOpenAt!)
+  }
+
+  // ── 1b. Notify players when check-in window just opened ─────────────────────
   const openingNow = await prisma.tournament.findMany({
     where: {
       status: 'REGISTRATION_OPEN',
       checkInOpenAt: {
         lte: now,
-        gte: new Date(now.getTime() - 65_000), // within last 65 s (one cron cycle + buffer)
+        gte: new Date(now.getTime() - CYCLE),
       },
     },
     include: {
@@ -38,23 +61,49 @@ export async function runCheckInPurge(): Promise<void> {
     notifiedCheckInOpen.add(t.id)
     console.log(`[CheckIn] Check-in opened for "${t.name}" — notifying ${t.registrations.length} players`)
 
-    // Discord platform webhook
     void notifyCheckInOpen({
-      id:             t.id,
-      name:           t.name,
-      checkInOpenAt:  t.checkInOpenAt!,
+      id:               t.id,
+      name:             t.name,
+      checkInOpenAt:    t.checkInOpenAt!,
       scheduledStartAt: t.scheduledStartAt,
-      confirmedCount: t.registrations.length,
+      confirmedCount:   t.registrations.length,
       discordWebhookUrl: t.discordWebhookUrl,
     })
 
-    // In-app socket notifications
     for (const reg of t.registrations) {
       io.to(`matchmaking:${reg.userId}`).emit('tournament:checkin_open', {
         tournamentId: t.id,
         tournamentName: t.name,
       })
     }
+  }
+
+  // ── 1c. Warn 15 min before check-in closes (= scheduledStartAt - 30 min) ────
+  // Check-in closes at scheduledStartAt - 15 min, so 15 min before that = start - 30 min
+  const closingSoon = await prisma.tournament.findMany({
+    where: {
+      status: 'REGISTRATION_OPEN',
+      discordWebhookUrl: { not: null },
+      checkInOpenAt: { not: null },
+      scheduledStartAt: {
+        gte: new Date(now.getTime() + 30 * 60_000 - CYCLE),
+        lte: new Date(now.getTime() + 30 * 60_000),
+      },
+    },
+    include: {
+      registrations: {
+        where: { status: 'CONFIRMED' },
+        select: { userId: true, checkedIn: true },
+      },
+    },
+  })
+  for (const t of closingSoon) {
+    if (notifiedCheckInClosing.has(t.id)) continue
+    notifiedCheckInClosing.add(t.id)
+    const closeAt = new Date(t.scheduledStartAt!.getTime() - 15 * 60_000)
+    const checkedInCount = t.registrations.filter(r => r.checkedIn).length
+    console.log(`[CheckIn] 15-min closing warning for "${t.name}" (${checkedInCount}/${t.registrations.length} checked in)`)
+    void notifyCheckInClosingSoon({ id: t.id, name: t.name, scheduledStartAt: t.scheduledStartAt, confirmedCount: t.registrations.length, discordWebhookUrl: t.discordWebhookUrl }, closeAt, checkedInCount)
   }
 
   // ── 2. Settle check-in when scheduledStartAt is reached ─────────────────────
