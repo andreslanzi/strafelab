@@ -354,8 +354,9 @@ export function TournamentDetailPage() {
                 onClick={() => tournament.registrations?.length > 0 && setShowRegistrantsModal(true)}
                 className="text-sm font-semibold text-brand-300/90 bg-brand-500/10 border border-brand-500/25 backdrop-blur-sm px-4 py-2 rounded-full hover:bg-brand-500/20 hover:text-brand-200 hover:border-brand-400/40 hover:shadow-[0_0_14px_rgba(6,182,212,0.2)] transition-all duration-150"
               >
-                {tournament.confirmedCount + (tournament.waitlistedCount ?? 0)}{' '}
-                {isPremade ? 'equipos' : 'jugadores'}
+                {tournament.confirmedCount}
+                {tournament.maxPlayers ? `/${tournament.maxPlayers}` : ''}{' '}
+                {isPremade ? 'equipos' : 'anotados'}
               </button>
 
               {/* Date pill */}
