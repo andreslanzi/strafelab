@@ -5,6 +5,25 @@ import type { DraftState } from '@drxft/shared'
 // Resets on server restart — acceptable for draft session lifecycle.
 const confirmedTeamsStore = new Map<string, Set<string>>()
 
+// Per-tournament pick lock — prevents race conditions when two captains
+// fire pick events at the same millisecond. Implemented as a promise chain:
+// each pick waits for the previous one to finish before reading state + writing.
+// Safe for single-process deployments (Railway).
+const pickLocks = new Map<string, Promise<void>>()
+
+async function withPickLock<T>(tournamentId: string, fn: () => Promise<T>): Promise<T> {
+  const prev = pickLocks.get(tournamentId) ?? Promise.resolve()
+  let release!: () => void
+  const next = new Promise<void>(resolve => { release = resolve })
+  pickLocks.set(tournamentId, prev.then(() => next))
+  await prev
+  try {
+    return await fn()
+  } finally {
+    release()
+  }
+}
+
 export function getConfirmedTeams(tournamentId: string): string[] {
   return Array.from(confirmedTeamsStore.get(tournamentId) ?? [])
 }
@@ -156,29 +175,44 @@ export async function makePick(
   pickerTeamId: string,
   targetUserId: string,
   isAdmin: boolean
-): Promise<{ ok: boolean; error?: string }> {
-  const state = await getDraftState(tournamentId)
-  if (!state) return { ok: false, error: 'Tournament not found' }
-  if (state.status !== 'IN_PROGRESS') return { ok: false, error: 'Draft not in progress' }
+): Promise<{ ok: boolean; error?: string; state?: DraftState }> {
+  return withPickLock(tournamentId, async () => {
+    // Read state INSIDE the lock so we always see the latest committed pick
+    const state = await getDraftState(tournamentId)
+    if (!state) return { ok: false, error: 'Tournament not found' }
+    if (state.status !== 'IN_PROGRESS') return { ok: false, error: 'Draft not in progress' }
 
-  const currentTeamNumber = state.snakeOrder[state.currentPickIndex]
-  const currentTeam = state.teams.find(t => t.teamNumber === currentTeamNumber)
+    const currentTeamNumber = state.snakeOrder[state.currentPickIndex]
+    const currentTeam = state.teams.find(t => t.teamNumber === currentTeamNumber)
 
-  if (!currentTeam) return { ok: false, error: 'No team found for current turn' }
+    if (!currentTeam) return { ok: false, error: 'No team found for current turn' }
 
-  if (!isAdmin && currentTeam.id !== pickerTeamId) {
-    return { ok: false, error: 'Not your turn' }
-  }
+    if (!isAdmin && currentTeam.id !== pickerTeamId) {
+      return { ok: false, error: 'Not your turn' }
+    }
 
-  if (!state.pickPool.find(p => p.id === targetUserId)) {
-    return { ok: false, error: 'Player not in pick pool' }
-  }
+    if (!state.pickPool.find(p => p.id === targetUserId)) {
+      return { ok: false, error: 'Player not in pick pool' }
+    }
 
-  const pickOrder = state.currentPickIndex + 1
+    const pickOrder = state.currentPickIndex + 1
 
-  await prisma.teamMember.create({
-    data: { teamId: currentTeam.id, userId: targetUserId, pickOrder },
+    try {
+      await prisma.teamMember.create({
+        data: { teamId: currentTeam.id, userId: targetUserId, pickOrder },
+      })
+    } catch (err: any) {
+      // P2002 = unique constraint violation — concurrent pick snuck through (shouldn't happen
+      // with the lock, but guard defensively). Return current state so client stays in sync.
+      if (err?.code === 'P2002') {
+        const fresh = await getDraftState(tournamentId)
+        return { ok: false, error: 'Pick conflict — state refreshed', state: fresh ?? undefined }
+      }
+      throw err
+    }
+
+    // Fetch fresh state once after the write and return it — caller doesn't need another DB round-trip
+    const fresh = await getDraftState(tournamentId)
+    return { ok: true, state: fresh ?? undefined }
   })
-
-  return { ok: true }
 }

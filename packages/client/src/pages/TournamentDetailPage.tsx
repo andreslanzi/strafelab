@@ -186,7 +186,7 @@ export function TournamentDetailPage() {
   // Check-in state — `now` is a reactive state that ticks every 30s (see useEffect above)
   const checkInOpenAt = tournament.checkInOpenAt ? new Date(tournament.checkInOpenAt) : null
   const scheduledStartAt = tournament.scheduledStartAt ? new Date(tournament.scheduledStartAt) : null
-  const checkInCloseAt = scheduledStartAt ? new Date(scheduledStartAt.getTime() - 5 * 60 * 1000) : null
+  const checkInCloseAt = scheduledStartAt ? new Date(scheduledStartAt.getTime() - 15 * 60 * 1000) : null
   const isCheckInWindowOpen = !!(checkInOpenAt && checkInCloseAt && now >= checkInOpenAt && now < checkInCloseAt)
   const isCheckInUpcoming = !!(checkInOpenAt && now < checkInOpenAt)
   const alreadyCheckedIn = !!tournament.myRegistration?.checkedIn
@@ -526,14 +526,19 @@ export function TournamentDetailPage() {
                 <div className="flex items-center gap-4 flex-wrap flex-1">
                   <button
                     onClick={() => checkInMutation.mutate()}
-                    disabled={checkInMutation.isPending}
+                    disabled={checkInMutation.isPending || checkInMutation.isSuccess}
                     className="font-bold text-base px-10 py-3.5 rounded-2xl bg-green-600 border border-green-500/60 text-white tracking-wide hover:bg-green-500 hover:shadow-[0_0_40px_rgba(34,197,94,0.35)] active:scale-[0.97] transition-all duration-150 disabled:opacity-50">
                     {checkInMutation.isPending ? 'Confirmando...' : 'Confirmar asistencia ✓'}
                   </button>
+                  {checkInMutation.isError && (
+                    <p className="text-sm font-semibold text-red-400 bg-red-900/20 border border-red-700/30 rounded-lg px-3 py-2">
+                      {(checkInMutation.error as any)?.response?.data?.error ?? 'Error al hacer check-in. Intentá de nuevo.'}
+                    </p>
+                  )}
                   <p className="text-xs text-slate-400 leading-snug">
                     {isWaitlisted
                       ? <>Estás en lista de espera. Hacé check-in — si hay un lugar libre, <strong className="text-yellow-300/80">entrás al instante</strong>.</>
-                      : <>Confirmá antes de las <strong className="text-green-300">{checkInCloseAt!.toLocaleTimeString('es-AR', { timeStyle: 'short' })}</strong> <span className="text-slate-500">(5 min antes del inicio)</span> o serás removido.</>
+                      : <>Confirmá antes de las <strong className="text-green-300">{checkInCloseAt!.toLocaleTimeString('es-AR', { timeStyle: 'short' })}</strong> <span className="text-slate-500">(15 min antes del inicio)</span> o serás removido.</>
                     }
                   </p>
                 </div>

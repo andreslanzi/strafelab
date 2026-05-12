@@ -423,10 +423,12 @@ async function promoteWaitlistedAfterCheckIn(): Promise<void> {
       continue
     }
 
-    // Get next N waitlisted players (oldest first)
+    // Get next N waitlisted players who checked in (ordered by check-in time, then registration time)
+    // IMPORTANT: only promote players who explicitly checked in — the point of check-in is to
+    // verify attendance intention. Players who never checked in stay waitlisted.
     const waitlisted = await prisma.tournamentRegistration.findMany({
-      where: { tournamentId: t.id, status: 'WAITLISTED' },
-      orderBy: { registeredAt: 'asc' },
+      where: { tournamentId: t.id, status: 'WAITLISTED', checkedIn: true },
+      orderBy: [{ checkedInAt: 'asc' }, { registeredAt: 'asc' }],
       take: vacantSlots,
       select: { id: true, userId: true },
     })

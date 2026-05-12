@@ -1,9 +1,28 @@
 import { Server } from 'socket.io'
 import { Server as HttpServer } from 'http'
 import jwt from 'jsonwebtoken'
-import type { ServerToClientEvents, ClientToServerEvents } from '@drxft/shared'
+import type { ServerToClientEvents, ClientToServerEvents, DraftState } from '@drxft/shared'
 import { getDraftState, makePick, confirmTeam, unconfirmTeam } from '../services/draft.service'
 import { makeMatchmakingPick, getMatchmakingDraftState } from '../services/matchmaking-draft.service'
+
+// Short-lived cache for getDraftState — absorbs the burst of 40 simultaneous
+// client:join events when the admin starts the draft. TTL: 4 seconds.
+// Invalidated immediately after each successful pick so active picks always
+// read and broadcast fully up-to-date state.
+const JOIN_CACHE_TTL_MS = 4_000
+const draftJoinCache = new Map<string, { state: DraftState; expiresAt: number }>()
+
+async function getCachedDraftState(tournamentId: string): Promise<DraftState | null> {
+  const cached = draftJoinCache.get(tournamentId)
+  if (cached && cached.expiresAt > Date.now()) return cached.state
+  const state = await getDraftState(tournamentId)
+  if (state) draftJoinCache.set(tournamentId, { state, expiresAt: Date.now() + JOIN_CACHE_TTL_MS })
+  return state
+}
+
+function invalidateDraftJoinCache(tournamentId: string) {
+  draftJoinCache.delete(tournamentId)
+}
 
 let io: Server<ClientToServerEvents, ServerToClientEvents>
 
@@ -46,8 +65,9 @@ export function initSocket(httpServer: HttpServer) {
     socket.on('client:join', async (tournamentId) => {
       socket.join(`tournament:${tournamentId}`)
 
-      // Send current draft state on join
-      const state = await getDraftState(tournamentId)
+      // Use short-lived cache — absorbs the 40-connection burst when the draft starts
+      // without hammering the DB with 160 concurrent queries.
+      const state = await getCachedDraftState(tournamentId)
       if (state) socket.emit('draft:state', state)
     })
 
@@ -174,7 +194,9 @@ export function initSocket(httpServer: HttpServer) {
       const { userId: socketUserId, isAdmin } = socket.data
 
       if (!socketUserId) {
-        socket.emit('draft:state', (await getDraftState(tournamentId))!)
+        // Unauthenticated spectator — send current state and bail
+        const state = await getCachedDraftState(tournamentId)
+        if (state) socket.emit('draft:state', state)
         return
       }
 
@@ -184,24 +206,24 @@ export function initSocket(httpServer: HttpServer) {
         where: { tournamentId, captainId: socketUserId },
       })
 
+      // makePick is serialized per-tournament via a lock and returns the fresh
+      // state after the write — no second getDraftState call needed.
       const result = await makePick(tournamentId, team?.id ?? '', userId, isAdmin ?? false)
 
       if (!result.ok) {
-        // Send updated state back to the requesting socket
-        const state = await getDraftState(tournamentId)
+        // Send back the state included in the result (or fetch if not present)
+        const state = result.state ?? await getDraftState(tournamentId)
         if (state) socket.emit('draft:state', state)
         return
       }
 
-      const state = await getDraftState(tournamentId)
+      const state = result.state
       if (!state) return
 
-      const pickedMember = state.teams.flatMap(t => t.members).find(m => m.userId === userId)
-      const pickedTeam = state.teams.find(t => t.members.some(m => m.userId === userId))
+      // Invalidate the join cache so any late joiner gets fresh state
+      invalidateDraftJoinCache(tournamentId)
 
-      // Broadcast full state to all clients in the room — this replaces the
-      // draft:pick + draft:turn_change pattern which caused each client to fire
-      // an individual HTTP request to getDraftState (40 req per pick → 3200 for a full draft).
+      // Broadcast full state to all clients in the room
       io.to(`tournament:${tournamentId}`).emit('draft:state', state)
 
       if (state.status === 'COMPLETE') {
