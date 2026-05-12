@@ -1645,6 +1645,13 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [championshipInput, setChampionshipInput] = useState(tournament.faceitChampionshipId ?? '')
   const [championshipResult, setChampionshipResult] = useState<{ name: string; status: string } | null>(null)
+  const toDatetimeLocal = (iso: string | null | undefined): string => {
+    if (!iso) return ''
+    const d = new Date(iso)
+    const pad = (n: number) => String(n).padStart(2, '0')
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+  }
+
   const [editForm, setEditForm] = useState({
     name: tournament.name ?? '',
     bannerImageUrl: tournament.bannerImageUrl ?? '',
@@ -1665,6 +1672,9 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
     minFaceitLevel: tournament.minFaceitLevel ?? '',
     maxFaceitLevel: tournament.maxFaceitLevel ?? '',
     isOfficial: tournament.isOfficial ?? false,
+    registrationDeadline: toDatetimeLocal(tournament.registrationDeadline),
+    scheduledStartAt: toDatetimeLocal(tournament.scheduledStartAt),
+    checkInMinutesBefore: tournament.checkInMinutesBefore ?? 0,
   })
 
   const openRegistrationMutation = useMutation({
@@ -1729,6 +1739,9 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
       minFaceitLevel: editForm.minFaceitLevel !== '' ? Number(editForm.minFaceitLevel) : null,
       maxFaceitLevel: editForm.maxFaceitLevel !== '' ? Number(editForm.maxFaceitLevel) : null,
       isOfficial: editForm.isOfficial,
+      registrationDeadline: editForm.registrationDeadline || null,
+      scheduledStartAt: editForm.scheduledStartAt || null,
+      checkInMinutesBefore: Number(editForm.checkInMinutesBefore) || null,
     }
     editMutation.mutate(payload)
   }
@@ -1792,6 +1805,9 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
                 minFaceitLevel: tournament.minFaceitLevel ?? '',
                 maxFaceitLevel: tournament.maxFaceitLevel ?? '',
                 isOfficial: tournament.isOfficial ?? false,
+                registrationDeadline: toDatetimeLocal(tournament.registrationDeadline),
+                scheduledStartAt: toDatetimeLocal(tournament.scheduledStartAt),
+                checkInMinutesBefore: tournament.checkInMinutesBefore ?? 0,
               })
               setEditOpen(v => !v)
             }}
@@ -2044,6 +2060,65 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
                 step={100}
                 onChange={v => setEditForm(f => ({ ...f, coinsRunnerUp: Number(v) }))}
               />
+            </div>
+          </div>
+
+          {/* Fechas */}
+          <div className="space-y-2">
+            <p className="text-xs text-zinc-500 uppercase tracking-wider">Fechas</p>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs text-zinc-400 mb-1">
+                  Cierre de inscripción
+                  <span className="ml-1 text-[10px] text-slate-500 uppercase tracking-wide">Opcional</span>
+                </label>
+                <input
+                  type="datetime-local"
+                  className="input w-full text-sm"
+                  value={editForm.registrationDeadline}
+                  onChange={e => setEditForm(f => ({ ...f, registrationDeadline: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-zinc-400 mb-1">
+                  Inicio programado
+                  <span className="ml-1 text-[10px] text-slate-500 uppercase tracking-wide">Opcional</span>
+                </label>
+                <input
+                  type="datetime-local"
+                  className="input w-full text-sm"
+                  value={editForm.scheduledStartAt}
+                  onChange={e => setEditForm(f => ({ ...f, scheduledStartAt: e.target.value }))}
+                />
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs text-zinc-400 mb-1">
+                Check-in
+                <span className="ml-1 text-[10px] text-slate-500 uppercase tracking-wide">Opcional</span>
+              </label>
+              <select
+                className="input w-full text-sm"
+                value={editForm.checkInMinutesBefore}
+                onChange={e => setEditForm(f => ({ ...f, checkInMinutesBefore: Number(e.target.value) }))}
+              >
+                <option value={0}>Sin check-in</option>
+                <option value={30}>30 min antes</option>
+                <option value={60}>60 min antes</option>
+                <option value={90}>90 min antes</option>
+                <option value={120}>120 min antes</option>
+              </select>
+              {editForm.checkInMinutesBefore > 0 && editForm.scheduledStartAt && (() => {
+                const start = new Date(editForm.scheduledStartAt)
+                const opensAt = new Date(start.getTime() - (editForm.checkInMinutesBefore + 15) * 60000)
+                const closesAt = new Date(start.getTime() - 15 * 60000)
+                const fmt = (d: Date) => d.toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
+                return (
+                  <p className="text-xs text-yellow-400 mt-1">
+                    ⏰ Abre {fmt(opensAt)} · Cierra {fmt(closesAt)}
+                  </p>
+                )
+              })()}
             </div>
           </div>
 
