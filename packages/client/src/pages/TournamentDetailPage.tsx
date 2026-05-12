@@ -353,9 +353,7 @@ export function TournamentDetailPage() {
                 onClick={() => tournament.registrations?.length > 0 && setShowRegistrantsModal(true)}
                 className="text-sm font-semibold text-brand-300/90 bg-brand-500/10 border border-brand-500/25 backdrop-blur-sm px-4 py-2 rounded-full hover:bg-brand-500/20 hover:text-brand-200 hover:border-brand-400/40 hover:shadow-[0_0_14px_rgba(6,182,212,0.2)] transition-all duration-150"
               >
-                {tournament.maxPlayers !== null
-                  ? `${tournament.confirmedCount + (tournament.waitlistedCount ?? 0)} / ${tournament.maxPlayers}`
-                  : tournament.confirmedCount + (tournament.waitlistedCount ?? 0)}{' '}
+                {tournament.confirmedCount + (tournament.waitlistedCount ?? 0)}{' '}
                 {isPremade ? 'equipos' : 'jugadores'}
               </button>
 
@@ -455,6 +453,13 @@ export function TournamentDetailPage() {
               })()}
               {unregisterMutation.isError && <span>⚠ {(unregisterMutation.error as any)?.response?.data?.error ?? 'Error'}</span>}
             </div>
+          )}
+
+          {/* Check-in slots explanation */}
+          {tournament.checkInOpenAt && canRegister && (
+            <p className="text-xs text-slate-500 mt-1">
+              Los cupos finales se asignan por orden de check-in. Anotarte en lista de espera vale — si hacés check-in antes que alguien, el lugar es tuyo.
+            </p>
           )}
 
         </div>
