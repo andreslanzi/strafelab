@@ -420,7 +420,7 @@ function TournamentCard({ tournament: t, highlight = false }: { tournament: Tour
             {/* Premio */}
             {totalPrize > 0 && (
               <div className="flex flex-col items-start justify-between rounded-lg bg-slate-800/70 border border-slate-700/50 px-3 pt-2 pb-2.5 min-w-[72px]">
-                <span className="text-[9px] text-slate-500 uppercase tracking-widest font-semibold leading-none">Premio</span>
+                <span className="text-[9px] text-slate-500 uppercase tracking-widest font-semibold leading-none">Premios</span>
                 <span className="text-base font-black text-yellow-400 tabular-nums leading-none mt-2 flex items-center gap-0.5">
                   <FaCoins className="w-3 h-3" />{totalPrize.toLocaleString()}
                 </span>
