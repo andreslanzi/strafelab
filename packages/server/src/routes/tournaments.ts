@@ -566,7 +566,8 @@ tournamentsRouter.post('/:id/register', requireAuth, async (req: AuthRequest, re
       where: { tournamentId: req.params.id, status: 'CONFIRMED' },
     })
     const t: TournamentForNotify = { id: tournament.id, name: tournament.name, format: tournament.format, type: tournament.type, maxPlayers: tournament.maxPlayers, entryFee: tournament.entryFee, prizePool: tournament.prizePool, discordWebhookUrl: tournament.discordWebhookUrl }
-    const playerName = (registration.user as any)?.faceitNickname || (registration.user as any)?.steamUsername || 'Un jugador'
+    const registrant = await prisma.user.findUnique({ where: { id: req.userId! }, select: { steamUsername: true, faceitNickname: true } })
+    const playerName = registrant?.faceitNickname || registrant?.steamUsername || 'Un jugador'
 
     // Always notify new registration
     void notifyNewRegistration(t, playerName, confirmedCount)
