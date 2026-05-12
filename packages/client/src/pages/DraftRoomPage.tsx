@@ -2534,9 +2534,9 @@ function RosterPlayerRow({
         ) : (
           <button
             onClick={() => setConfirmId(reg.id)}
-            className="text-[10px] px-2 py-0.5 rounded border border-red-800/40 text-red-500/60 hover:bg-red-900/20 hover:text-red-400 hover:border-red-700/50 transition-colors shrink-0"
+            className="text-[10px] px-2 py-0.5 rounded border border-slate-700/50 text-slate-500 hover:bg-slate-800/40 hover:text-slate-300 hover:border-slate-600/60 transition-colors shrink-0"
           >
-            Remover
+            ← Espera
           </button>
         )
       )}
@@ -2584,7 +2584,7 @@ function PlayerRosterStep({
 
   const removeMut = useMutation({
     mutationFn: (regId: string) =>
-      api.delete(`/tournaments/${tournamentId}/registrations/${regId}`),
+      api.patch(`/tournaments/${tournamentId}/registrations/${regId}/uncheckin`),
     onSuccess: () => {
       setConfirmId(null)
       queryClient.invalidateQueries({ queryKey: ['tournament', tournamentId] })
@@ -2594,7 +2594,7 @@ function PlayerRosterStep({
 
   const bulkRemoveMut = useMutation({
     mutationFn: (ids: string[]) =>
-      Promise.all(ids.map(id => api.delete(`/tournaments/${tournamentId}/registrations/${id}`))),
+      Promise.all(ids.map(id => api.patch(`/tournaments/${tournamentId}/registrations/${id}/uncheckin`))),
     onSuccess: () => {
       setSelectedIds(new Set())
       setBulkConfirm(false)
@@ -2739,19 +2739,19 @@ function PlayerRosterStep({
 
               {/* Bulk remove banner */}
               {selectedIds.size > 0 && (
-                <div className="flex items-center gap-2 px-3 py-2 rounded-lg border border-red-700/40 bg-red-950/20">
-                  <span className="text-xs text-red-400 font-semibold flex-1">
+                <div className="flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-700/40 bg-slate-800/20">
+                  <span className="text-xs text-slate-300 font-semibold flex-1">
                     {selectedIds.size} seleccionado{selectedIds.size !== 1 ? 's' : ''}
                   </span>
                   {bulkConfirm ? (
                     <>
-                      <span className="text-[10px] text-red-300/70">¿Seguro?</span>
+                      <span className="text-[10px] text-slate-400">¿Mover a espera?</span>
                       <button
                         onClick={() => bulkRemoveMut.mutate(Array.from(selectedIds))}
                         disabled={bulkRemoveMut.isPending}
-                        className="text-[10px] px-2 py-0.5 rounded bg-red-700 text-white font-semibold hover:bg-red-600 disabled:opacity-50"
+                        className="text-[10px] px-2 py-0.5 rounded bg-slate-600 text-white font-semibold hover:bg-slate-500 disabled:opacity-50"
                       >
-                        {bulkRemoveMut.isPending ? '...' : 'Sí, remover'}
+                        {bulkRemoveMut.isPending ? '...' : 'Sí'}
                       </button>
                       <button
                         onClick={() => setBulkConfirm(false)}
@@ -2770,9 +2770,9 @@ function PlayerRosterStep({
                       </button>
                       <button
                         onClick={() => setBulkConfirm(true)}
-                        className="text-[10px] px-2.5 py-1 rounded border border-red-700/50 text-red-400 font-semibold hover:bg-red-900/30 hover:border-red-600/60 transition-colors"
+                        className="text-[10px] px-2.5 py-1 rounded border border-slate-600/50 text-slate-400 font-semibold hover:bg-slate-700/40 hover:border-slate-500/60 transition-colors"
                       >
-                        Remover {selectedIds.size}
+                        ← Espera ({selectedIds.size})
                       </button>
                     </>
                   )}

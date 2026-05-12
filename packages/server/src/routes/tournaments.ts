@@ -740,6 +740,30 @@ tournamentsRouter.patch('/:id/registrations/:registrationId/promote', requireAut
   res.json({ ok: true })
 })
 
+// PATCH /api/tournaments/:id/registrations/:registrationId/uncheckin [ADMIN or CREATOR]
+// Removes check-in from a CONFIRMED player — moves them back to the right column in the roster step.
+// Does NOT delete the registration or refund coins.
+tournamentsRouter.patch('/:id/registrations/:registrationId/uncheckin', requireAuth, async (req: AuthRequest, res: Response) => {
+  if (!await assertCanManage(req, res, req.params.id)) return
+
+  const registration = await prisma.tournamentRegistration.findUnique({
+    where: { id: req.params.registrationId },
+  })
+  if (!registration || registration.tournamentId !== req.params.id) {
+    return res.status(404).json({ error: 'Registration not found' })
+  }
+  if (registration.status !== 'CONFIRMED') {
+    return res.status(400).json({ error: 'El jugador no está confirmado' })
+  }
+
+  await prisma.tournamentRegistration.update({
+    where: { id: registration.id },
+    data: { checkedIn: false, checkedInAt: null },
+  })
+
+  res.json({ ok: true })
+})
+
 // GET /api/tournaments/:id/registrations [ADMIN or CREATOR]
 tournamentsRouter.get('/:id/registrations', requireAuth, async (req: AuthRequest, res: Response) => {
   if (!await assertCanManage(req, res, req.params.id)) return
