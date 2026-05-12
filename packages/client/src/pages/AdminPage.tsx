@@ -358,7 +358,7 @@ function OrdersTab({ orders }: { orders: Order[] }) {
 type Tab = 'deposits' | 'orders' | 'skin-active' | 'skin-history' | 'skin-inventory'
 
 export function AdminPage() {
-  const { user } = useAuth()
+  const { user, isLoading: authLoading } = useAuth()
   const [tab, setTab] = useState<Tab>('deposits')
 
   const { data, isLoading, isError, refetch } = useQuery({
@@ -375,6 +375,7 @@ export function AdminPage() {
     refetchInterval: 30_000,
   })
 
+  if (authLoading) return null
   if (!user?.isAdmin) return <Navigate to="/" replace />
 
   const actionableSkinCount = skinActive.length
