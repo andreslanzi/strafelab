@@ -818,12 +818,12 @@ export function TournamentDetailPage() {
                         ? Math.floor(tournament.prizePool * tournament.runnerUpPct / 100) : 0)
                   if (runnerUpCoins <= 0) return null
                   return (
-                    <div className="relative overflow-hidden rounded-xl border border-slate-700/25 bg-gradient-to-br from-slate-700/20 via-slate-800/10 to-transparent px-5 py-4">
+                    <div className="relative overflow-hidden rounded-xl border border-slate-600/40 bg-slate-800/40 px-5 py-4">
                       <div className="relative">
-                        <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500/70 mb-1.5">Premio 2° Lugar</p>
+                        <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 mb-1.5">Premio 2° Lugar</p>
                         <div className="flex items-baseline gap-1.5">
-                          <span className="text-2xl font-black text-slate-300 tabular-nums leading-none">{runnerUpCoins.toLocaleString()}</span>
-                          <span className="text-sm text-slate-600 flex items-center gap-1">coins <FaCoins className="w-3 h-3 text-slate-500/50" /></span>
+                          <span className="text-2xl font-black text-slate-100 tabular-nums leading-none">{runnerUpCoins.toLocaleString()}</span>
+                          <span className="text-sm text-slate-400 flex items-center gap-1">coins <FaCoins className="w-3 h-3 text-slate-400/70" /></span>
                         </div>
                       </div>
                     </div>
@@ -851,11 +851,11 @@ export function TournamentDetailPage() {
                       <div className="px-4 py-3 flex items-center gap-3">
                         <span className="text-xl leading-none">🥈</span>
                         <div>
-                          <p className="text-[10px] uppercase tracking-wider text-slate-600 font-bold mb-0.5">Subcampeón</p>
-                          <p className="text-base font-black text-slate-300 tabular-nums leading-none">
+                          <p className="text-[10px] uppercase tracking-wider text-slate-400 font-bold mb-0.5">Subcampeón</p>
+                          <p className="text-base font-black text-slate-100 tabular-nums leading-none">
                             {Math.floor(tournament.prizePool * tournament.runnerUpPct / 100).toLocaleString()}
                           </p>
-                          <p className="text-[10px] text-slate-700 mt-0.5">coins · {tournament.runnerUpPct}%</p>
+                          <p className="text-[10px] text-slate-500 mt-0.5">coins · {tournament.runnerUpPct}%</p>
                         </div>
                       </div>
                     </div>
@@ -875,11 +875,11 @@ export function TournamentDetailPage() {
                         { label: 'Campeón',     pct: tournament.championPct, color: 'text-yellow-500/60' },
                         { label: 'Subcampeón',  pct: tournament.runnerUpPct, color: 'text-slate-500' },
                         { label: 'Organizador', pct: tournament.creatorPct,  color: 'text-brand-500/60' },
-                        { label: 'Plataforma',  pct: 100 - tournament.championPct - tournament.runnerUpPct - tournament.creatorPct, color: 'text-slate-600' },
+                        { label: 'Plataforma',  pct: 100 - tournament.championPct - tournament.runnerUpPct - tournament.creatorPct, color: 'text-slate-500' },
                       ].map(row => (
                         <div key={row.label} className="px-2 py-2 text-center">
                           <p className={`text-sm font-black tabular-nums ${row.color}`}>{row.pct}%</p>
-                          <p className="text-[9px] text-slate-700 mt-0.5 leading-tight">{row.label}</p>
+                          <p className="text-[9px] text-slate-500 mt-0.5 leading-tight">{row.label}</p>
                         </div>
                       ))}
                     </div>
