@@ -368,7 +368,7 @@ function TournamentCard({ tournament: t, highlight = false }: { tournament: Tour
 
           {/* Row B: title + mobile countdown */}
           <div className="flex flex-col gap-0.5 min-w-0">
-            <h2 className="text-[28px] font-extrabold text-white truncate leading-snug group-hover:text-white transition-colors">
+            <h2 className="text-[26px] font-bold text-white truncate leading-tight tracking-tight group-hover:text-white transition-colors">
               {t.name}
             </h2>
             {/* Countdown — mobile only (desktop is in activity panel) */}

@@ -77,34 +77,14 @@ html:not(.dark) .text-brand-400  { color: #0099e6; /* brand-600  */ }
     font-feature-settings: "cv01", "cv05", "cv09", "cv11", "ss03", "ss07", "dlig";
   }
 
-  /* Display headings — Barlow Condensed with Framer's exact negative tracking */
-  h1 {
-    font-family: 'Barlow Condensed', system-ui, sans-serif;
-    font-size: 85px;
-    font-weight: 700;
-    line-height: 0.95;
-    letter-spacing: -4.25px;
-  }
-  h2 {
-    font-family: 'Barlow Condensed', system-ui, sans-serif;
-    font-size: 62px;
-    font-weight: 700;
-    line-height: 1.00;
-    letter-spacing: -3.1px;
-  }
-  h3 {
-    font-family: 'Barlow Condensed', system-ui, sans-serif;
-    font-size: 32px;
-    font-weight: 700;
-    line-height: 1.13;
-    letter-spacing: -1.0px;
-  }
-  h4 {
+  /* UI headings — Inter with modest negative tracking.
+     Display-scale Barlow Condensed is opt-in via font-display + text-display-* utilities.
+     Applying Barlow globally caused extreme letter-cramping on small UI headings (24–32px). */
+  h1, h2, h3, h4 {
     font-family: 'Inter Variable', Inter, system-ui, sans-serif;
-    font-size: 22px;
     font-weight: 700;
     line-height: 1.20;
-    letter-spacing: -0.8px;
+    letter-spacing: -0.5px;
   }
 }
 

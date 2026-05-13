@@ -2916,9 +2916,12 @@ export function MatchmakingPage() {
           {!hasActiveMatch && !inLobby && (
             <button
               onClick={() => setShowCreateModal(true)}
-              className="btn-primary flex items-center gap-2"
+              className="btn-primary flex items-center gap-1.5"
             >
-              <IoAddCircle className="w-4 h-4" />
+              <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                <line x1="7" y1="1" x2="7" y2="13" />
+                <line x1="1" y1="7" x2="13" y2="7" />
+              </svg>
               Crear lobby
             </button>
           )}
