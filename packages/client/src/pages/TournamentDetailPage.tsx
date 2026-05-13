@@ -1157,7 +1157,7 @@ export function TournamentDetailPage() {
                               {r.user.steamUsername}
                             </Link>
                             {ts && (
-                              <span className={`text-[10px] ${checkInListModal === 'confirmed' ? 'text-green-700' : 'text-slate-600'}`}>
+                              <span className={`text-[10px] ${checkInListModal === 'confirmed' ? 'text-green-500' : 'text-slate-500'}`}>
                                 {checkInListModal === 'confirmed' ? `✓ check-in ${ts}` : `📝 inscripto ${ts}`}
                               </span>
                             )}
@@ -1812,7 +1812,7 @@ function DraftPlayerCard({ reg, tournamentId, isAdmin, checkInStarted = false }:
               {reg.user.secondaryRole}
             </span>
           )}
-          {regTime && <span className="text-[9px] text-slate-600">{regTime}</span>}
+          {regTime && <span className="text-[9px] text-slate-500">{regTime}</span>}
           {checkTime
             ? <span className="text-[9px] text-green-500/70 font-medium">✓ {checkTime}</span>
             : (checkInStarted && reg.checkedIn === false) && <span className="text-[9px] text-red-500/70 font-medium">Sin check-in</span>

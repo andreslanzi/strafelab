@@ -405,13 +405,23 @@ export function Layout() {
     if (user && !socket.connected) socket.connect()
   }, [user])
 
-  // When the hub banner is visible, check membership in real-time via FACEIT API
+  // When the hub banner is visible, check membership in real-time via FACEIT API.
+  // Runs on mount + every time the user returns to the tab (visibilitychange),
+  // so joining the hub in another tab is detected as soon as they switch back.
   useEffect(() => {
     if (!user || user.faceitHubMember) return
-    axios.post('/auth/check-hub', {}, { withCredentials: true }).then(res => {
-      if (res.data?.faceitHubMember) queryClient.invalidateQueries({ queryKey: ['me'] })
-    }).catch(() => {})
-  }, [user?.id])
+
+    function checkHub() {
+      if (document.visibilityState !== 'visible') return
+      axios.post('/auth/check-hub', {}, { withCredentials: true }).then(res => {
+        if (res.data?.faceitHubMember) queryClient.invalidateQueries({ queryKey: ['me'] })
+      }).catch(() => {})
+    }
+
+    checkHub()
+    document.addEventListener('visibilitychange', checkHub)
+    return () => document.removeEventListener('visibilitychange', checkHub)
+  }, [user?.id, user?.faceitHubMember])
 
   // Close desktop dropdown when clicking outside
   useEffect(() => {
