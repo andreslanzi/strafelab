@@ -46,6 +46,11 @@ export interface Tournament {
   startedAt: string | null
   completedAt: string | null
   createdAt: string
+  trophyImageUrl: string | null
+  bannerImageUrl: string | null
+  isOfficial: boolean
+  scheduledStartAt: string | null
+  checkInOpenAt: string | null
   confirmedCount: number
   waitlistedCount: number
   winners?: TournamentPlayer[]

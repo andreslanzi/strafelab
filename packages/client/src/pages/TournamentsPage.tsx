@@ -38,17 +38,10 @@ type ParticipantPreview = {
 }
 
 type TournamentWithCounts = Tournament & {
-  confirmedCount: number
-  waitlistedCount: number
   prizePool: number
-  entryFee: number
-  coinsRunnerUp: number
   isRegistered: boolean
-  isOfficial: boolean
   winners?: WinnerEntry[]
   runnerUp?: WinnerEntry[]
-  scheduledStartAt?: string | null
-  checkInOpenAt?: string | null
   participants: ParticipantPreview[]
 }
 
@@ -470,6 +463,18 @@ function TournamentCard({ tournament: t, highlight = false }: { tournament: Tour
             <PlayerAvatarList players={t.runnerUp} label="🥈 Sub" isPremade={t.format === 'PREMADE'} compact />
           )}
         </div>
+
+        {/* ── Trophy image — shown between columns when available ── */}
+        {t.trophyImageUrl && !isCompleted && (
+          <div className="hidden sm:flex items-center justify-center w-[88px] shrink-0 border-l border-slate-700/25 overflow-hidden relative">
+            <img
+              src={t.trophyImageUrl}
+              alt="Trofeo"
+              className="h-full w-full object-cover opacity-60 group-hover:opacity-80 transition-opacity duration-300"
+              style={{ maskImage: 'linear-gradient(to right, transparent 0%, black 30%, black 70%, transparent 100%)' }}
+            />
+          </div>
+        )}
 
         {/* ── RIGHT: Activity panel (desktop, non-completed only) ── */}
         {!isCompleted && (
