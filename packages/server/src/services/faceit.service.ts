@@ -204,6 +204,7 @@ async function syncPlayer(steamId: string, userId: string, force = false): Promi
 
     const faceitId = playerData.player_id
     const faceitNickname = playerData.nickname
+    const faceitAvatar: string | null = playerData.avatar || null
     const isCalibrating = playerData.games?.cs2?.is_calibrating === true
     // If the player is in calibration keep the previously stored level so a seasonal
     // reset doesn't lower their level and block them from tournaments they earned access to.
@@ -257,6 +258,7 @@ async function syncPlayer(steamId: string, userId: string, force = false): Promi
         data: {
           faceitId,
           faceitNickname,
+          ...(faceitAvatar !== null && { faceitAvatar }),
           faceitLevel,
           faceitElo,
           faceitRanking,
@@ -276,7 +278,7 @@ async function syncPlayer(steamId: string, userId: string, force = false): Promi
       // Retry without faceitStats in case the JSON payload is the culprit
       await prisma.user.update({
         where: { id: userId },
-        data: { faceitId, faceitNickname, faceitLevel, faceitElo, faceitRanking, kd, winRate, hsPercent, adr,
+        data: { faceitId, faceitNickname, ...(faceitAvatar !== null && { faceitAvatar }), faceitLevel, faceitElo, faceitRanking, kd, winRate, hsPercent, adr,
           ...(faceitMatchesPlayed !== null && { faceitMatchesPlayed }),
           ...(hubMember !== null && { faceitHubMember: hubMember }),
           ...(country !== null && { country }),

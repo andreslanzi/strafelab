@@ -1142,7 +1142,7 @@ export function TournamentDetailPage() {
                         }`}>
                           <Link to={`/profile/${r.user.steamId}`} className="shrink-0">
                             {r.user.steamAvatar
-                              ? <img src={r.user.steamAvatar} className="w-8 h-8 rounded-full hover:ring-2 hover:ring-brand-500 transition-all" alt="" />
+                              ? <img src={r.user.faceitAvatar ?? r.user.steamAvatar!} className="w-8 h-8 rounded-full hover:ring-2 hover:ring-brand-500 transition-all" alt="" />
                               : <div className="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center text-xs font-bold text-slate-400">{((r.user.faceitNickname ?? r.user.steamUsername) ?? '?').slice(0,1)}</div>
                             }
                           </Link>
@@ -1556,7 +1556,7 @@ type RegistrationWithUser = {
   checkedIn: boolean
   registeredAt: string
   checkedInAt: string | null
-  user: { steamId: string; steamUsername: string; faceitNickname: string | null; faceitLevel: number | null; faceitRanking: number | null; steamAvatar: string | null; primaryRole: string | null; secondaryRole: string | null }
+  user: { steamId: string; steamUsername: string; faceitNickname: string | null; faceitAvatar: string | null; faceitLevel: number | null; faceitRanking: number | null; steamAvatar: string | null; primaryRole: string | null; secondaryRole: string | null }
 }
 
 function RegisteredPlayersList({ registrations, isPremade, tournamentId, isAdmin }: {
@@ -1758,8 +1758,8 @@ function DraftPlayerCard({ reg, tournamentId, isAdmin, checkInStarted = false }:
             }}
           />
         )}
-        {reg.user.steamAvatar
-          ? <img src={reg.user.steamAvatar} alt={reg.user.faceitNickname ?? reg.user.steamUsername} className="relative w-9 h-9 rounded-full z-10" />
+        {(reg.user.faceitAvatar ?? reg.user.steamAvatar)
+          ? <img src={(reg.user.faceitAvatar ?? reg.user.steamAvatar)!} alt={reg.user.faceitNickname ?? reg.user.steamUsername} className="relative w-9 h-9 rounded-full z-10" />
           : <div className="relative w-9 h-9 rounded-full bg-slate-700 z-10 flex items-center justify-center text-xs font-bold text-slate-400">{(reg.user.faceitNickname ?? reg.user.steamUsername).slice(0,1).toUpperCase()}</div>
         }
       </Link>

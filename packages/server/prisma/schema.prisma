@@ -115,6 +115,7 @@ model User {
   steamCreatedAt DateTime?
   faceitId       String?     @unique
   faceitNickname String?
+  faceitAvatar   String?
   faceitLevel    Int?
   faceitElo      Int?
   faceitRanking  Int?
