@@ -356,39 +356,45 @@ export function ProfilePage() {
       {profile.medals?.length > 0 && (
         <div className="card space-y-4">
           <h2 className="font-semibold text-slate-200">Vitrina de Trofeos</h2>
-          <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
+          <div className="flex flex-wrap gap-4">
             {profile.medals.map((medal: any) => (
               <Link
                 key={medal.id}
                 to={`/tournaments/${medal.tournamentId}`}
-                className="flex flex-col items-center gap-1.5 group"
-                title={medal.tournamentName}
+                className="relative group"
               >
-                <div className={`relative w-16 h-16 rounded-xl flex items-center justify-center border-2 transition-transform group-hover:scale-105 group-hover:border-brand-500/60 ${
-                  medal.placement === 1
-                    ? 'border-yellow-500/60 bg-yellow-900/20'
-                    : 'border-slate-500/40 bg-slate-700/30'
-                }`}>
+                {/* Trophy frame */}
+                <div className={`relative w-28 h-28 rounded-2xl flex items-center justify-center border transition-all duration-200
+                  group-hover:scale-105 group-hover:shadow-[0_0_24px_rgba(234,179,8,0.25)]
+                  ${medal.placement === 1
+                    ? 'border-yellow-500/50 bg-gradient-to-b from-yellow-950/40 to-yellow-900/10 group-hover:border-yellow-400/70'
+                    : 'border-slate-500/40 bg-slate-800/40 group-hover:border-slate-400/60'
+                  }`}
+                >
                   {medal.trophyImageUrl ? (
                     <img
                       src={medal.trophyImageUrl}
                       alt={medal.tournamentName}
-                      className="w-12 h-12 object-contain"
+                      className="w-20 h-20 object-contain drop-shadow-lg"
                     />
                   ) : (
-                    <span className="text-3xl">{medal.placement === 1 ? '🏆' : '🥈'}</span>
+                    <span className="text-5xl drop-shadow-lg">{medal.placement === 1 ? '🏆' : '🥈'}</span>
                   )}
-                  <span className={`absolute -top-1.5 -right-1.5 text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center ${
-                    medal.placement === 1
-                      ? 'bg-yellow-500 text-yellow-900'
-                      : 'bg-slate-500 text-white'
-                  }`}>
-                    {medal.placement === 1 ? '1' : '2'}
-                  </span>
+
+                  {/* Placement ribbon — bottom strip */}
+                  <div className={`absolute bottom-0 left-0 right-0 h-[3px] rounded-b-2xl ${
+                    medal.placement === 1 ? 'bg-gradient-to-r from-yellow-600 via-yellow-400 to-yellow-600' : 'bg-slate-500'
+                  }`} />
                 </div>
-                <p className="text-[10px] text-slate-400 group-hover:text-brand-400 text-center leading-tight line-clamp-2 w-full px-0.5 transition-colors">
+
+                {/* Tooltip on hover */}
+                <div className="absolute -bottom-8 left-1/2 -translate-x-1/2 whitespace-nowrap
+                  bg-slate-800 border border-slate-700 text-[11px] text-slate-200 font-medium
+                  px-2 py-1 rounded-md shadow-lg
+                  opacity-0 group-hover:opacity-100 translate-y-1 group-hover:translate-y-0
+                  transition-all duration-150 pointer-events-none z-10">
                   {medal.tournamentName}
-                </p>
+                </div>
               </Link>
             ))}
           </div>
