@@ -97,6 +97,21 @@ if (isProd) {
   // Escape characters that would break the HTML attribute values
   const esc = (s: string) => s.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
 
+  // Strip basic markdown so descriptions read cleanly in previews
+  const stripMd = (s: string) =>
+    s.replace(/^#{1,6}\s+/gm, '').replace(/\*{1,3}([^*]+)\*{1,3}/g, '$1')
+     .replace(/_{1,2}([^_]+)_{1,2}/g, '$1').replace(/`([^`]+)`/g, '$1')
+     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/\n+/g, ' ').trim()
+
+  // Infer MIME type from image URL extension (default to jpeg for unknown)
+  const inferMime = (url: string) => {
+    const ext = url.split('?')[0].split('.').pop()?.toLowerCase()
+    if (ext === 'png') return 'image/png'
+    if (ext === 'webp') return 'image/webp'
+    if (ext === 'gif') return 'image/gif'
+    return 'image/jpeg'
+  }
+
   app.get('/tournaments/:id', async (req, res, next) => {
     const ua = req.headers['user-agent'] ?? ''
     if (!BOT_UA.test(ua)) return next()
@@ -110,13 +125,20 @@ if (isProd) {
 
       const siteUrl  = 'https://www.strafe-lab.com'
       const pageUrl  = `${siteUrl}/tournaments/${req.params.id}`
-      const image    = tournament.bannerImageUrl || `${siteUrl}/og-default.png`
+      const image    = tournament.bannerImageUrl ?? null
       const rawDesc  = tournament.description
-        ? tournament.description.slice(0, 200)
+        ? stripMd(tournament.description).slice(0, 200)
         : `Torneo ${tournament.entryFee > 0 ? `con entrada de ${tournament.entryFee.toLocaleString()} coins` : 'gratuito'}${tournament.maxPlayers ? ` · ${tournament.maxPlayers} jugadores` : ''} — StrafeLab`
 
-      const title = esc(tournament.name)
-      const desc  = esc(rawDesc)
+      const title    = esc(tournament.name)
+      const desc     = esc(rawDesc)
+      const imgTags  = image ? `
+<meta property="og:image"            content="${image}"/>
+<meta property="og:image:secure_url" content="${image}"/>
+<meta property="og:image:width"      content="1200"/>
+<meta property="og:image:height"     content="630"/>
+<meta property="og:image:type"       content="${inferMime(image)}"/>
+<meta name="twitter:image"           content="${image}"/>` : ''
 
       res.setHeader('Cache-Control', 'public, max-age=60')
       res.setHeader('Content-Type', 'text/html; charset=utf-8')
@@ -129,16 +151,10 @@ if (isProd) {
 <meta property="og:site_name"    content="StrafeLab"/>
 <meta property="og:url"          content="${pageUrl}"/>
 <meta property="og:title"        content="${title}"/>
-<meta property="og:description"  content="${desc}"/>
-<meta property="og:image"        content="${image}"/>
-<meta property="og:image:secure_url" content="${image}"/>
-<meta property="og:image:width"  content="1200"/>
-<meta property="og:image:height" content="630"/>
-<meta property="og:image:type"   content="image/jpeg"/>
-<meta name="twitter:card"        content="summary_large_image"/>
+<meta property="og:description"  content="${desc}"/>${imgTags}
+<meta name="twitter:card"        content="${image ? 'summary_large_image' : 'summary'}"/>
 <meta name="twitter:title"       content="${title}"/>
 <meta name="twitter:description" content="${desc}"/>
-<meta name="twitter:image"       content="${image}"/>
 </head>
 <body><a href="${pageUrl}">${title}</a></body>
 </html>`)
