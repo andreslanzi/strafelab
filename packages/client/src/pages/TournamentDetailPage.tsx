@@ -422,7 +422,6 @@ export function TournamentDetailPage() {
                       }`}
                   >
                     {registerMutation.isPending ? '...'
-                      : isFull ? (isPaid ? 'Sin cupos' : 'Lista de espera')
                       : isPaid
                         ? <span className="flex items-center gap-2.5">Inscribirme <span className="opacity-35">·</span> {tournament.entryFee.toLocaleString()} <FaCoins className="w-3.5 h-3.5 text-yellow-300" /></span>
                         : 'Inscribirme →'}
