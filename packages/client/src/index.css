@@ -68,6 +68,10 @@ html:not(.dark) .text-brand-400  { color: #0099e6; /* brand-600  */ }
   body {
     @apply bg-gray-50 text-gray-900 antialiased transition-colors duration-200
            dark:bg-slate-950 dark:text-slate-100;
+    /* Inter Variable — Framer OpenType character variants
+       cv01 alternate "1" · cv05 alternate "g" · cv09 alternate "i/l"
+       cv11 alternate "0" · ss03/ss07 stylistic sets · dlig discretionary ligatures */
+    font-feature-settings: "cv01", "cv05", "cv09", "cv11", "ss03", "ss07", "dlig";
   }
 
   h1, h2, h3, h4 {
