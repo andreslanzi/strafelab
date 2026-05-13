@@ -43,6 +43,7 @@ type TournamentWithCounts = Tournament & {
   winners?: WinnerEntry[]
   runnerUp?: WinnerEntry[]
   participants: ParticipantPreview[]
+  waitlistedCount?: number
 }
 
 
@@ -537,6 +538,15 @@ function TournamentCard({ tournament: t, highlight = false }: { tournament: Tour
                 </span>
               </div>
             </div>
+
+            {/* Waitlist indicator */}
+            {(t.waitlistedCount ?? 0) > 0 && (
+              <div className="flex items-center gap-1 mt-1">
+                <span className="text-[10px] font-semibold text-amber-400/80">
+                  ⏳ Lista de espera: {t.waitlistedCount}
+                </span>
+              </div>
+            )}
 
             {/* Countdown + CTA */}
             <div className="flex flex-col gap-2 mt-3.5">
