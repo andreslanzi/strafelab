@@ -345,7 +345,7 @@ function ActiveMatchView({ match, userId, isAdmin, onAbandon, isAbandoning, aban
 
         <div className="text-center">
           <p className="text-sm text-gray-600 dark:text-slate-400">Jugá en el HUB de FACEIT. El resultado se importará automáticamente.</p>
-          <p className="text-xs text-gray-400 dark:text-slate-600 mt-1">Premio: <span className="text-green-600 dark:text-green-400 font-bold">{match.prizePool?.toLocaleString()} coins</span></p>
+          <p className="text-xs text-gray-500 dark:text-slate-500 mt-1">Premio: <span className="text-green-600 dark:text-green-400 font-bold">{match.prizePool?.toLocaleString()} coins</span></p>
         </div>
 
         {/* ── Action bar — 3 columns ── */}

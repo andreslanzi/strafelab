@@ -312,8 +312,8 @@ export function WalletPage() {
               to="/wallet/deposit-money"
               className="relative overflow-hidden rounded-2xl border border-brand-500/25 bg-gradient-to-br from-brand-950/60 to-slate-900 hover:border-brand-400/50 hover:from-brand-900/50 transition-all duration-200 group shadow-lg hover:shadow-brand-500/10 p-5 flex flex-col gap-4"
             >
-              {/* Decorative glow */}
-              <div className="pointer-events-none absolute -top-8 -right-8 w-32 h-32 rounded-full bg-brand-500/10 blur-2xl group-hover:bg-brand-500/20 transition-all" />
+              {/* Decorative depth corner */}
+              <div className="pointer-events-none absolute inset-0 rounded-2xl" style={{ boxShadow: 'inset 0 0.5px 0 rgba(255,255,255,0.06)' }} />
 
               <div className="flex items-center justify-between">
                 <div className="w-12 h-12 rounded-2xl bg-brand-500/15 border border-brand-500/25 flex items-center justify-center text-2xl shadow-inner">
@@ -487,7 +487,7 @@ export function WalletPage() {
             </div>
 
             {txs.length >= 50 && (
-              <p className="text-center text-xs text-gray-400 dark:text-slate-600">
+              <p className="text-center text-xs text-gray-500 dark:text-slate-500">
                 Mostrando los últimos 50 movimientos.
               </p>
             )}

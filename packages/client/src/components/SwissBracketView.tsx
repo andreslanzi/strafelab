@@ -252,7 +252,7 @@ function MatchCard({ match, teamMeta }: { match: Match; teamMeta: TeamMeta }) {
       {faceitUrl && (
         <a href={faceitUrl} target="_blank" rel="noopener noreferrer"
           title="Ver partida en FACEIT"
-          className="shrink-0 ml-0.5 text-slate-600 hover:text-orange-400 transition-colors"
+          className="shrink-0 ml-0.5 text-slate-500 hover:text-orange-400 transition-colors"
         >
           <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
             <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
@@ -477,7 +477,7 @@ function RoundMatchRow({ match, isAdmin, teamMeta, onSaved }: {
             onClick={() => setModalOpen(true)}
             className={[
               'text-[10px] font-semibold transition-colors',
-              isCompleted ? 'text-slate-600 hover:text-slate-400' : 'text-brand-500 hover:text-brand-300',
+              isCompleted ? 'text-slate-500 hover:text-slate-300' : 'text-brand-500 hover:text-brand-300',
             ].join(' ')}
           >
             {isCompleted ? 'Editar' : 'Resultado'}

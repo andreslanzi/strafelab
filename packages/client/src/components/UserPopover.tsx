@@ -159,7 +159,7 @@ export function UserPopover({ steamId, steamUsername, steamAvatar, children, cla
 
           {/* No FACEIT linked */}
           {!isLoading && profile && !profile.faceitLevel && (
-            <p className="text-xs text-slate-600">Sin cuenta FACEIT vinculada</p>
+            <p className="text-xs text-slate-500">Sin cuenta FACEIT vinculada</p>
           )}
 
           {/* CTA */}

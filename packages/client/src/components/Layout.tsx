@@ -802,8 +802,8 @@ export function Layout() {
 
       <footer className="border-t border-gray-200 dark:border-slate-800 py-5">
         <div className="max-w-6xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <span className="text-xs text-gray-400 dark:text-slate-600">
-            © {new Date().getFullYear()} <span className="font-semibold text-gray-500 dark:text-slate-500">StrafeLab</span>
+          <span className="text-xs text-gray-500 dark:text-slate-500">
+            © {new Date().getFullYear()} <span className="font-semibold text-gray-600 dark:text-slate-400">StrafeLab</span>
           </span>
           <div className="flex items-center gap-4">
             <a
@@ -817,7 +817,7 @@ export function Layout() {
               </svg>
               Discord
             </a>
-            <span className="text-gray-200 dark:text-slate-700">·</span>
+            <span className="text-gray-300 dark:text-slate-500">·</span>
             <a
               href="https://www.faceit.com/en/hub/b13db4cd-aeae-44d4-a2ec-5a873066a3cd/overview"
               target="_blank"
@@ -830,7 +830,7 @@ export function Layout() {
               Faceit
             </a>
           </div>
-          <span className="text-xs text-gray-400 dark:text-slate-700 tracking-wide font-medium">
+          <span className="text-xs text-gray-500 dark:text-slate-500 tracking-wide font-medium">
             Play. Draft. Win.
           </span>
         </div>

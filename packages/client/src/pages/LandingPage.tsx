@@ -313,11 +313,11 @@ export function LandingPage() {
           </div>
 
           {/* Trust signals */}
-          <div className="flex flex-wrap gap-x-5 gap-y-2 justify-center items-center text-[11px] text-gray-400 dark:text-slate-600">
+          <div className="flex flex-wrap gap-x-5 gap-y-2 justify-center items-center text-[11px] text-gray-500 dark:text-slate-500">
             <FaceitLogo height={16} />
-            <span className="text-gray-300 dark:text-slate-700">·</span>
+            <span className="text-gray-400 dark:text-slate-400">·</span>
             <span>{t.hero.trust_2}</span>
-            <span className="text-gray-300 dark:text-slate-700">·</span>
+            <span className="text-gray-400 dark:text-slate-400">·</span>
             <span>{t.hero.trust_3}</span>
           </div>
         </div>
@@ -490,7 +490,7 @@ export function LandingPage() {
               </div>
             ))}
           </div>
-          <p className="text-[11px] text-center text-gray-400 dark:text-slate-600 mt-2">{t.mm.tier_note}</p>
+          <p className="text-[11px] text-center text-gray-500 dark:text-slate-500 mt-2">{t.mm.tier_note}</p>
         </div>
 
         <div className="text-center">
@@ -664,7 +664,7 @@ export function LandingPage() {
             )}
           </div>
 
-          <p className="text-xs text-gray-400 dark:text-slate-600">{t.closer.tagline}</p>
+          <p className="text-xs text-gray-500 dark:text-slate-500">{t.closer.tagline}</p>
         </div>
       </section>
 

@@ -71,31 +71,35 @@ function formatEventDate(dateStr: string): string {
 }
 
 // ─── Status theme ─────────────────────────────────────────────────────────────
+// ─── Status theme ─────────────────────────────────────────────────────────────
+// DESIGN SYSTEM: status color lives ONLY in the 3px left stripe.
+// Card background is always flat surface-1 (bg-slate-900). No tinted fills.
+// No glow box-shadows — depth is communicated by surface lift only.
 const STATUS_THEME: Record<TournamentStatus, {
   stripe: string; tint: string; glowRgb: string; badge: string; barBase: string; barGlowRgb: string
 }> = {
   REGISTRATION_OPEN: {
-    stripe: 'bg-emerald-500', tint: 'bg-emerald-950/20', glowRgb: '16,185,129',
-    badge: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/35',
+    stripe: 'bg-emerald-500', tint: 'bg-slate-900/60', glowRgb: '16,185,129',
+    badge: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/25',
     barBase: 'bg-gradient-to-r from-emerald-600 to-emerald-400', barGlowRgb: '16,185,129',
   },
   ONGOING: {
-    stripe: 'bg-blue-500', tint: 'bg-blue-950/20', glowRgb: '59,130,246',
-    badge: 'bg-blue-500/20 text-blue-300 border-blue-500/35',
+    stripe: 'bg-blue-500', tint: 'bg-slate-900/60', glowRgb: '59,130,246',
+    badge: 'bg-blue-500/15 text-blue-400 border-blue-500/25',
     barBase: 'bg-gradient-to-r from-blue-600 to-blue-400', barGlowRgb: '59,130,246',
   },
   DRAFT: {
-    stripe: 'bg-violet-500', tint: 'bg-violet-950/20', glowRgb: '139,92,246',
-    badge: 'bg-violet-500/20 text-violet-300 border-violet-500/35',
+    stripe: 'bg-violet-500', tint: 'bg-slate-900/60', glowRgb: '139,92,246',
+    badge: 'bg-violet-500/15 text-violet-400 border-violet-500/25',
     barBase: 'bg-gradient-to-r from-violet-600 to-violet-400', barGlowRgb: '139,92,246',
   },
   UPCOMING: {
-    stripe: 'bg-slate-500', tint: 'bg-slate-900/70', glowRgb: '100,116,139',
+    stripe: 'bg-slate-500', tint: 'bg-slate-900/60', glowRgb: '100,116,139',
     badge: 'bg-slate-700/60 text-slate-300 border-slate-600/40',
     barBase: 'bg-gradient-to-r from-brand-600 to-brand-400', barGlowRgb: '6,182,212',
   },
   COMPLETED: {
-    stripe: 'bg-slate-700', tint: 'bg-slate-900/50', glowRgb: '51,65,85',
+    stripe: 'bg-slate-700', tint: 'bg-slate-900/60', glowRgb: '51,65,85',
     badge: 'bg-slate-800/60 text-slate-500 border-slate-700/40',
     barBase: 'bg-slate-600', barGlowRgb: '100,116,139',
   },
@@ -117,23 +121,7 @@ export function TournamentsPage() {
   const rest     = tab === 'upcoming' ? tournaments.filter(t => !t.isRegistered) : tournaments
 
   return (
-    <div
-      className="relative space-y-6"
-      style={{
-        backgroundImage: [
-          'linear-gradient(rgba(6,182,212,0.018) 1px, transparent 1px)',
-          'linear-gradient(90deg, rgba(6,182,212,0.018) 1px, transparent 1px)',
-        ].join(', '),
-        backgroundSize: '44px 44px',
-      }}
-    >
-      {/* Ambient depth glows */}
-      <div className="absolute inset-0 pointer-events-none -z-10" aria-hidden>
-        <div className="absolute -top-32 left-1/2 -translate-x-1/2 w-[900px] h-[420px] rounded-full blur-[140px]"
-          style={{ background: 'radial-gradient(ellipse, rgba(6,182,212,0.03) 0%, transparent 70%)' }} />
-        <div className="absolute top-1/3 -right-24 w-[360px] h-[360px] rounded-full blur-[100px]"
-          style={{ background: 'radial-gradient(ellipse, rgba(6,182,212,0.015) 0%, transparent 70%)' }} />
-      </div>
+    <div className="relative space-y-6">
 
       {/* ── Header ── */}
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -150,7 +138,7 @@ export function TournamentsPage() {
             ] as const).map(({ key, label }) => (
               <button key={key} onClick={() => setTab(key)}
                 className={`px-3 py-2 text-sm transition-colors ${
-                  tab === key ? 'bg-brand-600 text-white' : 'text-slate-400 hover:text-slate-100'
+                  tab === key ? 'bg-slate-800 text-slate-100' : 'text-slate-400 hover:text-slate-100'
                 }`}
               >{label}</button>
             ))}
@@ -320,8 +308,8 @@ function TournamentCard({ tournament: t, highlight = false }: { tournament: Tour
       ? 'border-brand-500/50 hover:border-brand-400/70'
       : 'border-slate-700/45 hover:border-brand-500/35',
     highlight
-      ? 'hover:shadow-[0_0_44px_rgba(6,182,212,0.18),0_6px_28px_rgba(0,0,0,0.5)]'
-      : 'hover:shadow-[0_0_32px_rgba(6,182,212,0.12),0_4px_24px_rgba(0,0,0,0.4)]',
+      ? 'hover:shadow-[0_6px_28px_rgba(0,0,0,0.5)]'
+      : 'hover:shadow-[0_4px_24px_rgba(0,0,0,0.4)]',
     theme.tint,
   ].join(' ')
 
@@ -560,8 +548,7 @@ function TournamentCard({ tournament: t, highlight = false }: { tournament: Tour
               )}
               <span className="inline-flex items-center justify-center gap-1.5
                 border border-brand-500/50 text-brand-300 bg-brand-500/8 text-xs font-bold rounded-lg px-3 py-[7px]
-                group-hover:bg-brand-500 group-hover:border-brand-400 group-hover:text-white
-                group-hover:shadow-[0_0_20px_rgba(6,182,212,0.45)]
+                group-hover:bg-slate-800 group-hover:border-slate-600 group-hover:text-slate-100
                 transition-all duration-200"
               >
                 Ver torneo

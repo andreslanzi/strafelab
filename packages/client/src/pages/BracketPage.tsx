@@ -389,11 +389,11 @@ function MatchCard({
           {hasResults && !isBO1 ? (
             <div className="text-xl font-bold">
               <span className={mapsWon1 > mapsWon2 ? 'text-green-300' : 'text-slate-400'}>{mapsWon1}</span>
-              <span className="text-slate-600 mx-1">—</span>
+              <span className="text-slate-500 mx-1">—</span>
               <span className={mapsWon2 > mapsWon1 ? 'text-green-300' : 'text-slate-400'}>{mapsWon2}</span>
             </div>
           ) : (
-            <span className="text-slate-600 text-xs">VS</span>
+            <span className="text-slate-500 text-xs">VS</span>
           )}
         </div>
         <div className={`flex-1 text-center ${match.winnerId === match.team2Id ? 'text-green-300' : 'text-slate-400'}`}>
@@ -413,7 +413,7 @@ function MatchCard({
             return (
               <div key={map.mapNumber} className="flex items-center text-sm gap-1">
                 <span className={`flex-1 text-right font-medium ${t1w ? 'text-green-300' : 'text-slate-400'}`}>{map.rounds1}</span>
-                <span className="text-slate-600 w-10 text-center text-xs">M{map.mapNumber}</span>
+                <span className="text-slate-500 w-10 text-center text-xs">M{map.mapNumber}</span>
                 <span className={`flex-1 font-medium ${t2w ? 'text-green-300' : 'text-slate-400'}`}>{map.rounds2}</span>
               </div>
             )
@@ -512,20 +512,20 @@ function TBDBracketCard({ team1, team2 }: { team1?: string; team2?: string }) {
         {team1 !== undefined ? (
           <>
             <span className="flex-1 text-[11px] font-medium text-slate-400 truncate">{team1}</span>
-            <span className="shrink-0 text-[9px] text-slate-600 italic">proy.</span>
+            <span className="shrink-0 text-[9px] text-slate-500 italic">proy.</span>
           </>
         ) : (
-          <span className="text-slate-700 italic text-[11px]">TBD</span>
+          <span className="text-slate-500 italic text-[11px]">TBD</span>
         )}
       </div>
       <div className="flex items-center gap-2 px-2.5 h-1/2">
         {team2 !== undefined ? (
           <>
             <span className="flex-1 text-[11px] font-medium text-slate-400 truncate">{team2}</span>
-            <span className="shrink-0 text-[9px] text-slate-600 italic">proy.</span>
+            <span className="shrink-0 text-[9px] text-slate-500 italic">proy.</span>
           </>
         ) : (
-          <span className="text-slate-700 italic text-[11px]">TBD</span>
+          <span className="text-slate-500 italic text-[11px]">TBD</span>
         )}
       </div>
     </div>
@@ -733,7 +733,7 @@ function BracketCard({ match, isAdmin, onResultSaved }: { match: Match; isAdmin:
         </div>
         <div className="h-px bg-slate-700/30" />
         <div className="flex items-center px-2.5 py-2">
-          <span className="text-[10px] italic text-slate-700">Pase automático</span>
+          <span className="text-[10px] italic text-slate-500">Pase automático</span>
         </div>
       </div>
     )
@@ -780,7 +780,7 @@ function BracketCard({ match, isAdmin, onResultSaved }: { match: Match; isAdmin:
         <Row label={t2} isWinner={match.winnerId === match.team2Id} score={score2} />
         {canEdit && (
           <div className="flex justify-center py-0.5 bg-slate-700/20">
-            <span className="text-[9px] text-slate-600 uppercase tracking-widest">
+            <span className="text-[9px] text-slate-500 uppercase tracking-widest">
               {isCompleted ? 'Editar resultado' : 'Cargar resultado'}
             </span>
           </div>
@@ -821,7 +821,7 @@ function MatchStatsTable({ stats, team1Id, team2Id, team1Label, team2Label }: {
             <p className="text-[10px] text-slate-500 uppercase tracking-wide mb-1">{team.label}</p>
             <table className="w-full text-xs table-fixed">
               <thead>
-                <tr className="text-slate-600">
+                <tr className="text-slate-500">
                   <th className="text-left pb-1 w-24">Jugador</th>
                   <th className="text-center pb-1">K</th>
                   <th className="text-center pb-1">D</th>
