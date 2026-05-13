@@ -1575,7 +1575,7 @@ type RegistrationWithUser = {
   checkedIn: boolean
   registeredAt: string
   checkedInAt: string | null
-  user: { steamId: string; steamUsername: string; faceitNickname: string | null; faceitAvatar: string | null; faceitLevel: number | null; faceitRanking: number | null; steamAvatar: string | null; primaryRole: string | null; secondaryRole: string | null }
+  user: { steamId: string; steamUsername: string; faceitNickname: string | null; faceitAvatar: string | null; faceitLevel: number | null; faceitElo: number | null; faceitRanking: number | null; steamAvatar: string | null; primaryRole: string | null; secondaryRole: string | null }
 }
 
 function RegisteredPlayersList({ registrations, isPremade, tournamentId, isAdmin }: {
@@ -1812,6 +1812,11 @@ function DraftPlayerCard({ reg, tournamentId, isAdmin, checkInStarted = false }:
             </span>
           )}
         </div>
+
+        {/* ELO */}
+        {reg.user.faceitElo && (
+          <div className="text-[9px] text-slate-500 tabular-nums leading-none mt-0.5">{reg.user.faceitElo} ELO</div>
+        )}
 
         {/* Roles + timestamps + status */}
         <div className="flex items-center gap-1 flex-wrap mt-0.5">
