@@ -366,8 +366,8 @@ async function fetchImageAsBase64(url: string): Promise<string | undefined> {
 
 // ── Global platform announcement ────────────────────────────────────────────
 
-/** Fires every time a new player registers (confirmed) — only if the tournament has its own webhook. */
-export async function notifyNewRegistration(t: TournamentForNotify, playerName: string, confirmedCount: number): Promise<void> {
+/** Fires every time a new player registers (confirmed or waitlisted) — only if the tournament has its own webhook. */
+export async function notifyNewRegistration(t: TournamentForNotify, playerName: string, confirmedCount: number, isWaitlisted = false): Promise<void> {
   const url = t.discordWebhookUrl  // tournament-specific only — no platform fallback to avoid noise
   if (!url) return
 
@@ -375,15 +375,22 @@ export async function notifyNewRegistration(t: TournamentForNotify, playerName: 
     ? `${confirmedCount} / ${t.maxPlayers}`
     : `${confirmedCount} inscriptos`
   const remaining = t.maxPlayers !== null ? t.maxPlayers - confirmedCount : null
-  const remainingStr = remaining !== null
+  const remainingStr = remaining !== null && !isWaitlisted
     ? `  ·  **${remaining} lugar${remaining !== 1 ? 'es' : ''} disponible${remaining !== 1 ? 's' : ''}**`
     : ''
 
+  const title = isWaitlisted
+    ? `⏳  ${t.name} — Lista de espera`
+    : `📋  ${t.name} — Nuevo inscripto`
+  const description = isWaitlisted
+    ? `**${playerName}** se anotó a la lista de espera.\n👥 Confirmados: **${cuposStr}**`
+    : `**${playerName}** se anotó al torneo.\n👥 Cupos: **${cuposStr}**${remainingStr}`
+
   await send(url, {
     embeds: [{
-      color:       0x00B4FF,
-      title:       `📋  ${t.name} — Nuevo inscripto`,
-      description: `**${playerName}** se anotó al torneo.\n👥 Cupos: **${cuposStr}**${remainingStr}`,
+      color:       isWaitlisted ? 0xF59E0B : 0x00B4FF,
+      title,
+      description,
       url:         link(t.id),
       footer:      footer(),
       timestamp:   new Date().toISOString(),

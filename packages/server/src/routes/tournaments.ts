@@ -600,8 +600,9 @@ tournamentsRouter.post('/:id/register', requireAuth, async (req: AuthRequest, re
     throw err
   }
 
-  // Discord notifications on new registration
-  if (registration.status === 'CONFIRMED' && tournament.discordWebhookUrl) {
+  // Discord notifications on new registration (confirmed or waitlisted)
+  const isWaitlistedReg = registration.status === 'WAITLISTED'
+  if ((registration.status === 'CONFIRMED' || isWaitlistedReg) && tournament.discordWebhookUrl) {
     const confirmedCount = await prisma.tournamentRegistration.count({
       where: { tournamentId: req.params.id, status: 'CONFIRMED' },
     })
@@ -613,12 +614,11 @@ tournamentsRouter.post('/:id/register', requireAuth, async (req: AuthRequest, re
       })
       const registrant = await prisma.user.findUnique({ where: { id: req.userId! }, select: { steamUsername: true, faceitNickname: true } })
       const playerName = registrant?.faceitNickname || registrant?.steamUsername || 'Un jugador'
-      void notifyNewRegistration(t, playerName, confirmedCount)
+      void notifyNewRegistration(t, playerName, confirmedCount, isWaitlistedReg)
     }
 
     // Notify almost full only the first time the 80 % threshold is crossed
-    // (prevCount = confirmedCount - 1, i.e. before this registration)
-    if (tournament.maxPlayers !== null) {
+    if (!isWaitlistedReg && tournament.maxPlayers !== null) {
       const prevCount = confirmedCount - 1
       const crossedThreshold = prevCount / tournament.maxPlayers < 0.8 && confirmedCount / tournament.maxPlayers >= 0.8
       if (crossedThreshold) void notifyAlmostFull(t, confirmedCount)
