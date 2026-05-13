@@ -25,6 +25,18 @@ export default {
           orange:  '#ff7a3d',
           coral:   '#ff5577',
         },
+        // Semantic — success/error/warning signal glyphs (never fills)
+        semantic: {
+          success: '#22c55e',  // green-500
+          error:   '#ef4444',  // red-500
+          warning: '#f97316',  // orange-500
+        },
+        // Tournament status stripe colors (3px left stripe ONLY)
+        status: {
+          open:    '#10b981',  // emerald-500 — registration open
+          ongoing: '#3b82f6',  // blue-500 — in progress
+          draft:   '#8b5cf6',  // violet-500 — draft / setup
+        },
         // Slate is overridden with CSS variables so it auto-adapts between
         // light and dark modes. Components can use `text-slate-300` etc.
         // without needing explicit `dark:` variants everywhere.
@@ -52,7 +64,7 @@ export default {
       // as the GT Walsheim substitute. Body uses Inter Variable.
       // Usage: text-display-xxl, text-display-xl, text-display-lg, etc.
       fontSize: {
-        'display-xxl': ['110px', { lineHeight: '0.85',  letterSpacing: '-5.5px', fontWeight: '700' }],
+        'display-xxl': ['110px', { lineHeight: '0.85',  letterSpacing: '-5.5px',  fontWeight: '700' }],
         'display-xl':  ['85px',  { lineHeight: '0.95',  letterSpacing: '-4.25px', fontWeight: '700' }],
         'display-lg':  ['62px',  { lineHeight: '1.00',  letterSpacing: '-3.1px',  fontWeight: '700' }],
         'display-md':  ['32px',  { lineHeight: '1.13',  letterSpacing: '-1.0px',  fontWeight: '700' }],
@@ -64,6 +76,34 @@ export default {
         'caption':     ['13px',  { lineHeight: '1.20',  letterSpacing: '-0.13px', fontWeight: '500' }],
         'micro':       ['12px',  { lineHeight: '1.20',  letterSpacing: '-0.12px', fontWeight: '400' }],
         'button':      ['14px',  { lineHeight: '1.0',   letterSpacing: '-0.14px', fontWeight: '500' }],
+      },
+      // ── Framer border-radius scale ───────────────────────────────────────
+      // Overrides Tailwind defaults to match Framer's extracted radius set.
+      // xs=4  sm=6  md=10  lg=15  xl=20  xxl=30  pill=100  full=9999
+      borderRadius: {
+        xs:   '4px',
+        sm:   '6px',
+        md:   '10px',
+        lg:   '15px',
+        xl:   '20px',
+        xxl:  '30px',
+        pill: '100px',
+        full: '9999px',
+      },
+      // ── Framer spacing scale ─────────────────────────────────────────────
+      // Base unit 5px (Framer uses 5/10/15/20/30 increments).
+      // Named tokens coexist alongside Tailwind's numeric scale.
+      // Usage: p-md, mt-section, gap-xl, etc.
+      spacing: {
+        'hair':    '1px',
+        'xxs':     '4px',
+        'xs':      '8px',
+        'sm':      '12px',
+        'md':      '15px',
+        'lg':      '20px',
+        'xl':      '30px',
+        'xxl':     '40px',
+        'section': '96px',
       },
     },
   },

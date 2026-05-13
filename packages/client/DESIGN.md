@@ -327,10 +327,55 @@ These four sit as oversized atmospheric tiles inside otherwise monochrome card g
 |---|---|---|
 | 0 (flat) | No shadow, no border | Canvas-mounted display type, FAQ rows, footer |
 | 1 (charcoal) | `{colors.surface-1}` lift | Cards, secondary buttons, mockup tiles |
-| 2 (elevated) | `{colors.surface-2}` lift | Featured cards, selected tabs |
-| 3 (focus) | `rgba(0,180,255,0.15)` 1px ring | Focused inputs, selected options |
+| 2 (light-edge) | `rgba(255,255,255,0.10)` 0.5px top edge + `rgba(0,0,0,0.25)` 0px 10px 30px drop | Floating product cards, modal cards |
+| 3 (focus) | `rgba(0,180,255,0.15)` 0px 0px 0px 1px ring | Focused inputs, selected options |
 
-Gradient spotlight cards are the dominant depth device — color saturation against black canvas substitutes for shadow-driven elevation. No glow box-shadows.
+```css
+/* Level 2 — floating card shadow */
+box-shadow:
+  inset 0 0.5px 0 rgba(255, 255, 255, 0.10),
+  0 10px 30px rgba(0, 0, 0, 0.25);
+
+/* Level 3 — focus / selected ring */
+box-shadow: 0 0 0 1px rgba(0, 180, 255, 0.15);
+```
+
+Gradient spotlight cards are the dominant depth device — color saturation against black canvas substitutes for shadow-driven elevation. **No glow box-shadows on buttons or cards.**
+
+## Layout & Responsive
+
+### Spacing System
+
+Base unit is **5px** — Framer uses 5/10/15/20/30 increments rather than the Tailwind-default 4/8/16/24 grid.
+
+| Token | Value | Use |
+|---|---|---|
+| `hair` | 1px | Hairline borders |
+| `xxs` | 4px | Tight icon gaps |
+| `xs` | 8px | Dense padding |
+| `sm` | 12px | Compact elements |
+| `md` | 15px | Default button padding (vertical) |
+| `lg` | 20px | Card interior padding |
+| `xl` | 30px | Gradient card padding (vertical) |
+| `xxl` | 40px | Section breathing room |
+| `section` | 96px | Full section vertical padding |
+
+### Breakpoints
+
+| Name | Width | Key Changes |
+|---|---|---|
+| Desktop | 1199px | Default layout |
+| Tablet | 810px | Card grids collapse 4-up → 2-up; nav becomes hamburger |
+| Mobile-Lg | 809px | Comparison tables become per-item accordion |
+| Mobile | 375px | Single-column everything; display type scales to `display-md` |
+
+### Display Type Scaling
+
+`display-xxl` (110px) → `display-lg` (62px) on tablet → `display-md` (32px) on mobile. The negative letter-spacing percentage stays constant — **never reduce the tracking ratio**, only reduce the font size.
+
+### Grid
+
+Max content width ≈ 1200px with gutters scaling toward `xl` (30px) on desktop. Card grids: 2-up desktop → 1-up mobile. Gradient spotlight cards never bleed edge-to-edge — they retain `{rounded.xxl}` at every viewport.
 
 ## Do's and Don'ts
 
@@ -352,3 +397,52 @@ Gradient spotlight cards are the dominant depth device — color saturation agai
 - Don't add box-shadow glow effects to buttons or cards on hover. Use depth (surface lift) instead.
 - Don't tint card backgrounds with status or brand colors.
 - Don't combine more than one chromatic accent. The palette is monochrome + one cyan + the gradient family.
+
+## Iteration Guide
+
+1. **Reference components by token name** — e.g., `{components.button-primary}`, `{components.gradient-spotlight-card}`. Avoid prose descriptions that diverge from the token.
+2. **Surface choice first.** Before adding a new section, decide: `{colors.canvas}` (hero, FAQ, footer) or `{colors.surface-1}` (cards) or `{colors.surface-2}` (featured, selected)? That decision is the most consequential one.
+3. **Default body to `{typography.body}`** with all OpenType variants. Reach for `{typography.subhead}` only inside spotlight cards or directly beside a display headline.
+4. **Treat `{colors.accent}` as a single-shot signal.** Focus rings, active nav underline, hyperlinks — that's it. If you find a second cyan creeping in, the brand is drifting.
+5. **Gradient spotlight cards are scarce.** One or two per long page is the spec. Three in the same viewport reads as a moodboard.
+6. **New component variants go as separate entries** (`-pressed`, `-selected`, `-featured`) — do not bury state differences in prose.
+7. **The tracking is non-negotiable.** `{typography.display-xxl}` at -5.5px is the brand signature. If it feels too tight, reduce the font size — never the tracking.
+
+## Tailwind Class Reference
+
+| Design Token | Tailwind Utility |
+|---|---|
+| `{colors.canvas}` | `dark:bg-slate-950` |
+| `{colors.surface-1}` | `dark:bg-slate-900` |
+| `{colors.surface-2}` | `dark:bg-slate-800` |
+| `{colors.hairline}` | `dark:border-slate-700` |
+| `{colors.hairline-soft}` | `dark:border-slate-600` |
+| `{colors.ink}` | `dark:text-slate-100` |
+| `{colors.ink-muted}` | `dark:text-slate-500` |
+| `{colors.accent}` | `text-brand-500` / `border-brand-500` / `ring-brand-500` |
+| `{colors.gradient-violet}` | `bg-spotlight-violet` |
+| `{colors.gradient-magenta}` | `bg-spotlight-magenta` |
+| `{colors.gradient-orange}` | `bg-spotlight-orange` |
+| `{colors.gradient-coral}` | `bg-spotlight-coral` |
+| `{colors.semantic-success}` | `text-semantic-success` / `bg-semantic-success` |
+| `{colors.semantic-error}` | `text-semantic-error` / `bg-semantic-error` |
+| `{colors.status-open}` | `bg-status-open` |
+| `{colors.status-ongoing}` | `bg-status-ongoing` |
+| `{colors.status-draft}` | `bg-status-draft` |
+| `{rounded.xs}` | `rounded-xs` (4px) |
+| `{rounded.sm}` | `rounded-sm` (6px) |
+| `{rounded.md}` | `rounded-md` (10px) |
+| `{rounded.lg}` | `rounded-lg` (15px) |
+| `{rounded.xl}` | `rounded-xl` (20px) |
+| `{rounded.xxl}` | `rounded-xxl` (30px) |
+| `{rounded.pill}` | `rounded-pill` (100px) |
+| `{spacing.md}` | `p-md` / `px-md` / `py-md` (15px) |
+| `{spacing.lg}` | `p-lg` / `gap-lg` (20px) |
+| `{spacing.xl}` | `p-xl` / `gap-xl` (30px) |
+| `{spacing.section}` | `py-section` (96px) |
+| `{typography.display-xl}` | `text-display-xl font-display` |
+| `{typography.display-lg}` | `text-display-lg font-display` |
+| `{typography.headline}` | `text-headline` |
+| `{typography.body}` | `text-body` (default body — set on `<body>`) |
+| `{typography.caption}` | `text-caption` |
+| `{typography.button}` | `text-button` |
