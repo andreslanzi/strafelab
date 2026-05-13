@@ -18,6 +18,13 @@ export default {
           900: '#003d5c',
           950: '#001a2b',
         },
+        // Framer gradient spotlight card colors
+        spotlight: {
+          violet:  '#6a4cf5',
+          magenta: '#d44df0',
+          orange:  '#ff7a3d',
+          coral:   '#ff5577',
+        },
         // Slate is overridden with CSS variables so it auto-adapts between
         // light and dark modes. Components can use `text-slate-300` etc.
         // without needing explicit `dark:` variants everywhere.

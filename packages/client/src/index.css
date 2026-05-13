@@ -26,17 +26,23 @@
 }
 
 .dark {
-  --sl-50:  248 250 252;
-  --sl-100: 241 245 249;
-  --sl-200: 226 232 240;
-  --sl-300: 203 213 225;
-  --sl-400: 148 163 184;
-  --sl-500: 100 116 139;
-  --sl-600: 71  85  105;
-  --sl-700: 44  58  82;
-  --sl-800: 16  25  42;
-  --sl-900: 10  16  28;
-  --sl-950: 5   9   18;
+  /* ── Framer design system — neutral black palette ─────────────────────────
+     sl-950 = canvas #090909 · sl-900 = surface-1 #141414
+     sl-800 = surface-2 #1c1c1c · sl-700 = hairline #262626
+     sl-600 = hairline-soft #1a1a1a · sl-500 = ink-muted #999999
+     sl-100 = ink #ffffff
+  ─────────────────────────────────────────────────────────────────────────── */
+  --sl-50:  255 255 255;  /* inverse-canvas — pure white */
+  --sl-100: 255 255 255;  /* ink — pure white */
+  --sl-200: 230 230 230;
+  --sl-300: 200 200 200;
+  --sl-400: 170 170 170;
+  --sl-500: 153 153 153;  /* ink-muted #999999 */
+  --sl-600: 26  26  26;   /* hairline-soft #1a1a1a */
+  --sl-700: 38  38  38;   /* hairline #262626 */
+  --sl-800: 28  28  28;   /* surface-2 #1c1c1c */
+  --sl-900: 20  20  20;   /* surface-1 #141414 */
+  --sl-950: 9   9   9;    /* canvas #090909 */
 }
 
 /* ─── Accent text colours: light-mode contrast fix ───────────────────────────
@@ -77,10 +83,15 @@ html:not(.dark) .text-brand-400  { color: #0099e6; /* brand-600  */ }
   }
   .btn-primary {
     @apply btn bg-brand-500 text-white hover:bg-brand-600;
-    transition: background-color 0.15s, box-shadow 0.2s;
+    transition: background-color 0.15s;
+  }
+  /* Framer system: primary CTA = white pill, black text on dark canvas */
+  .dark .btn-primary {
+    background-color: #ffffff;
+    color: #000000;
   }
   .dark .btn-primary:hover {
-    box-shadow: 0 0 24px rgba(0, 180, 255, 0.35);
+    background-color: #e5e5e5;
   }
   .btn-secondary {
     @apply btn bg-gray-200 text-gray-800 hover:bg-gray-300
