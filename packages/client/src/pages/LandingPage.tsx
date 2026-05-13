@@ -118,7 +118,7 @@ function FeaturedTournamentBanner() {
   return (
     <Link
       to={`/tournaments/${t.id}`}
-      className="group relative block rounded-2xl overflow-hidden border border-white/10 hover:border-brand-500/50 transition-all duration-300 hover:shadow-[0_0_40px_rgba(0,180,255,0.15)] mb-2"
+      className="group relative block rounded-2xl overflow-hidden border border-white/10 hover:border-white/25 transition-all duration-300 hover:shadow-[0_8px_40px_rgba(0,0,0,0.55)] mb-2"
     >
       {/* Background image */}
       {t.bannerImageUrl ? (
@@ -185,7 +185,7 @@ function FeaturedTournamentBanner() {
           </div>
         </div>
 
-        <span className="shrink-0 inline-flex items-center gap-2 bg-brand-500 hover:bg-brand-400 text-white text-sm font-bold uppercase tracking-wider px-5 py-2.5 rounded-xl shadow-lg transition-colors duration-200 group-hover:scale-105 transform">
+        <span className="shrink-0 inline-flex items-center gap-2 bg-brand-500 hover:bg-brand-400 text-white text-sm font-bold uppercase tracking-wider px-5 py-2.5 rounded-full transition-colors duration-200 group-hover:scale-105 transform">
           {t.status === 'REGISTRATION_OPEN' ? 'Inscribirme →' : 'Ver torneo →'}
         </span>
       </div>
@@ -208,7 +208,7 @@ export function LandingPage() {
         href="https://discord.gg/njeh9p6ne"
         target="_blank"
         rel="noopener noreferrer"
-        className="relative flex items-center justify-center gap-3 px-4 py-3.5 rounded-xl border border-[#5865F2]/35 bg-[#5865F2]/8 dark:bg-[#5865F2]/10 hover:bg-[#5865F2]/14 dark:hover:bg-[#5865F2]/20 hover:border-[#5865F2]/60 hover:shadow-[0_0_28px_rgba(88,101,242,0.18)] hover:scale-[1.012] active:scale-[0.997] transition-all duration-300 group mb-2 overflow-hidden"
+        className="relative flex items-center justify-center gap-3 px-4 py-3.5 rounded-xl border border-[#5865F2]/35 bg-[#5865F2]/8 dark:bg-[#5865F2]/10 hover:bg-[#5865F2]/14 dark:hover:bg-[#5865F2]/20 hover:border-[#5865F2]/60 hover:shadow-[0_4px_24px_rgba(0,0,0,0.4)] hover:scale-[1.012] active:scale-[0.997] transition-all duration-300 group mb-2 overflow-hidden"
       >
         {/* shimmer sweep on hover */}
         <span className="pointer-events-none absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-700 ease-in-out bg-gradient-to-r from-transparent via-[#5865F2]/10 to-transparent" />
@@ -244,20 +244,6 @@ export function LandingPage() {
         </div>
         {/* Gradient vignette for edges — dark mode only */}
         <div className="absolute inset-0 hidden dark:block bg-gradient-to-b from-[#070B14]/70 via-transparent to-[#070B14]/80" />
-        {/* Dot grid texture — dark mode only */}
-        <div
-          className="absolute inset-0 hidden dark:block"
-          style={{
-            backgroundImage: 'radial-gradient(circle, rgba(0,180,255,0.08) 1px, transparent 1px)',
-            backgroundSize: '28px 28px',
-            opacity: 0.5,
-          }}
-        />
-        {/* Central radial glow — dark mode only */}
-        <div
-          className="absolute inset-0 hidden dark:block pointer-events-none"
-          style={{ background: 'radial-gradient(ellipse 70% 50% at 50% 30%, rgba(0,180,255,0.07) 0%, transparent 70%)' }}
-        />
 
         {/* All content sits above the backgrounds */}
         <div className="relative z-10 flex flex-col items-center gap-8 w-full">
@@ -291,22 +277,22 @@ export function LandingPage() {
           {/* CTA buttons */}
           <div className="flex flex-wrap gap-4 justify-center">
             {user ? (
-              <Link to="/matchmaking" className="btn-primary text-sm font-bold uppercase tracking-widest px-8 py-3">
+              <Link to="/matchmaking" className="btn-primary rounded-full text-sm font-bold uppercase tracking-widest px-8 py-3">
                 {t.hero.cta_play}
               </Link>
             ) : (
-              <SteamLoginButton className="btn-primary text-sm font-bold uppercase tracking-widest px-8 py-3 flex items-center gap-2">
+              <SteamLoginButton className="btn-primary rounded-full text-sm font-bold uppercase tracking-widest px-8 py-3 flex items-center gap-2">
                 <SteamIcon />
                 {t.hero.cta_steam}
               </SteamLoginButton>
             )}
-            <Link to="/tournaments" className="btn-secondary text-sm font-semibold uppercase tracking-widest px-6 py-3">
+            <Link to="/tournaments" className="btn-secondary rounded-full text-sm font-semibold uppercase tracking-widest px-6 py-3">
               {t.hero.cta_tournaments}
             </Link>
           </div>
 
           {/* Stats strip */}
-          <div className="flex flex-wrap gap-8 justify-center pt-4 border-t border-gray-200 dark:border-white/5 w-full max-w-sm">
+          <div className="flex flex-wrap gap-8 justify-center pt-4 border-t border-gray-200 dark:border-slate-700/40 w-full max-w-sm">
             <AnimatedStat
               target={stats ? Math.max(stats.players, STAT_FLOORS.players) : null}
               label="Jugadores"
@@ -338,7 +324,7 @@ export function LandingPage() {
       </section>
 
       {/* ── FACEIT INTEGRATION STRIP ── */}
-      <section className="py-10 border-t border-gray-200 dark:border-slate-800/60">
+      <section className="py-10 border-t border-gray-200 dark:border-slate-700/40">
         <div
           className="rounded-2xl border border-[#FF5500]/25 dark:border-[#FF5500]/20 overflow-hidden"
           style={{ background: 'linear-gradient(135deg, rgba(255,85,0,0.04) 0%, transparent 60%)' }}
@@ -377,13 +363,16 @@ export function LandingPage() {
       </section>
 
       {/* ── DRAFT ── */}
-      <section className="py-16 border-t border-gray-200 dark:border-slate-800/60">
+      <section className="py-16 border-t border-gray-200 dark:border-slate-700/40">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
           <div className="space-y-6">
             <span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-brand-600 dark:text-brand-400">
               <span className="w-4 h-px bg-brand-500 inline-block" />{t.draft.label}
             </span>
-            <h2 className="text-3xl md:text-4xl font-bold text-gray-900 dark:text-white leading-snug whitespace-pre-line">
+            <h2
+              className="text-3xl md:text-4xl font-bold text-gray-900 dark:text-white leading-[1.1] tracking-tight whitespace-pre-line"
+              style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif' }}
+            >
               {t.draft.title}
             </h2>
             <p className="text-gray-500 dark:text-slate-400 leading-relaxed">
@@ -397,7 +386,7 @@ export function LandingPage() {
                 </li>
               ))}
             </ul>
-            <Link to="/tournaments" className="btn-secondary inline-flex px-6 py-2.5 text-sm">
+            <Link to="/tournaments" className="btn-secondary rounded-full inline-flex px-6 py-2.5 text-sm">
               {t.draft.cta}
             </Link>
           </div>
@@ -445,12 +434,15 @@ export function LandingPage() {
       </section>
 
       {/* ── PREMIOS / ECONOMÍA ── */}
-      <section className="py-16 border-t border-gray-200 dark:border-slate-800/60">
+      <section className="py-16 border-t border-gray-200 dark:border-slate-700/40">
         <div className="flex flex-col items-center text-center gap-2 mb-10">
           <span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-brand-600 dark:text-brand-400">
             <span className="w-4 h-px bg-brand-500 inline-block" />{t.prizes.label}<span className="w-4 h-px bg-brand-500 inline-block" />
           </span>
-          <h2 className="text-3xl md:text-4xl font-bold text-gray-900 dark:text-white">
+          <h2
+            className="text-3xl md:text-4xl font-bold text-gray-900 dark:text-white leading-[1.1] tracking-tight"
+            style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif' }}
+          >
             {t.prizes.title}
           </h2>
           <p className="text-base text-gray-500 dark:text-slate-400 max-w-lg mt-2">
@@ -472,7 +464,7 @@ export function LandingPage() {
           ].map(({ title, desc, highlight }) => (
             <div
               key={title}
-              className={`card space-y-3 py-6 px-5 ${highlight ? 'border-brand-500/40 bg-brand-50 dark:bg-brand-900/15' : ''}`}
+              className={`card space-y-3 py-6 px-5 ${highlight ? 'dark:bg-slate-800 dark:border-slate-600/50' : ''}`}
             >
               <div className="flex items-center gap-2">
                 <span className="w-1.5 h-1.5 rounded-full bg-brand-500 shrink-0 inline-block" />
@@ -502,19 +494,22 @@ export function LandingPage() {
         </div>
 
         <div className="text-center">
-          <Link to="/matchmaking" className="btn-primary px-8 py-3">
+          <Link to="/matchmaking" className="btn-primary rounded-full px-8 py-3">
             {t.prizes.cta}
           </Link>
         </div>
       </section>
 
       {/* ── TORNEOS ── */}
-      <section className="py-16 border-t border-gray-200 dark:border-slate-800/60">
+      <section className="py-16 border-t border-gray-200 dark:border-slate-700/40">
         <div className="flex flex-col items-center text-center gap-2 mb-10">
           <span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-brand-600 dark:text-brand-400">
             <span className="w-4 h-px bg-brand-500 inline-block" />{t.tournaments.label}<span className="w-4 h-px bg-brand-500 inline-block" />
           </span>
-          <h2 className="text-3xl md:text-4xl font-bold text-gray-900 dark:text-white">
+          <h2
+            className="text-3xl md:text-4xl font-bold text-gray-900 dark:text-white leading-[1.1] tracking-tight"
+            style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif' }}
+          >
             {t.tournaments.title}
           </h2>
           <p className="text-gray-500 dark:text-slate-400 max-w-lg mt-2">
@@ -529,7 +524,7 @@ export function LandingPage() {
             { n: '03', title: t.tournaments.f3_title, desc: t.tournaments.f3_desc },
             { n: '04', title: t.tournaments.f4_title, desc: t.tournaments.f4_desc },
           ] as const).map(({ n, title, desc }) => (
-            <div key={title} className="card flex gap-4 items-start hover:border-brand-500/25 dark:hover:border-brand-500/25 hover:bg-brand-500/5 dark:hover:bg-brand-500/5 transition-colors">
+            <div key={title} className="card flex gap-4 items-start dark:hover:bg-slate-800 dark:hover:border-slate-600/50 hover:shadow-[0_4px_16px_rgba(0,0,0,0.35)] transition-all duration-200">
               <span
                 className="text-2xl font-bold text-brand-500/40 dark:text-brand-500/30 shrink-0 leading-none mt-0.5 select-none"
                 style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif' }}
@@ -545,19 +540,22 @@ export function LandingPage() {
         </div>
 
         <div className="text-center">
-          <Link to="/tournaments" className="btn-primary px-8 py-3">
+          <Link to="/tournaments" className="btn-primary rounded-full px-8 py-3">
             {t.tournaments.cta}
           </Link>
         </div>
       </section>
 
       {/* ── PERFIL ── */}
-      <section className="py-16 border-t border-gray-200 dark:border-slate-800/60">
+      <section className="py-16 border-t border-gray-200 dark:border-slate-700/40">
         <div className="flex flex-col items-center text-center gap-2 mb-10">
           <span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-brand-600 dark:text-brand-400">
             <span className="w-4 h-px bg-brand-500 inline-block" />{t.profile.label}<span className="w-4 h-px bg-brand-500 inline-block" />
           </span>
-          <h2 className="text-3xl md:text-4xl font-bold text-gray-900 dark:text-white">
+          <h2
+            className="text-3xl md:text-4xl font-bold text-gray-900 dark:text-white leading-[1.1] tracking-tight"
+            style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif' }}
+          >
             {t.profile.title}
           </h2>
           <p className="text-gray-500 dark:text-slate-400 max-w-lg mt-2">
@@ -596,11 +594,11 @@ export function LandingPage() {
 
         <div className="text-center">
           {user ? (
-            <Link to="/profile" className="btn-secondary px-6 py-2.5 text-sm">
+            <Link to="/profile" className="btn-secondary rounded-full px-6 py-2.5 text-sm">
               {t.profile.cta}
             </Link>
           ) : (
-            <SteamLoginButton className="btn-secondary px-6 py-2.5 text-sm flex items-center gap-2 mx-auto w-fit">
+            <SteamLoginButton className="btn-secondary rounded-full px-6 py-2.5 text-sm flex items-center gap-2 mx-auto w-fit">
               <SteamIcon />
               {t.profile.cta}
             </SteamLoginButton>
@@ -609,7 +607,7 @@ export function LandingPage() {
       </section>
 
       {/* ── REQUISITOS ── */}
-      <section className="py-10 border-t border-gray-200 dark:border-slate-800/60">
+      <section className="py-10 border-t border-gray-200 dark:border-slate-700/40">
         <div className="card dark:border-slate-700 dark:bg-slate-800/40">
           <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
             <h3 className="font-semibold text-gray-700 dark:text-slate-200 text-sm uppercase tracking-wide">
@@ -629,15 +627,13 @@ export function LandingPage() {
       </section>
 
       {/* ── CLOSER ── */}
-      <section className="relative py-20 border-t border-gray-200 dark:border-slate-800/60 flex flex-col items-center text-center gap-8 overflow-hidden -mx-3 sm:-mx-4 px-3 sm:px-4">
-        {/* Bottom electric glow — dark mode only */}
-        <div
-          className="absolute inset-0 hidden dark:block pointer-events-none"
-          style={{ background: 'radial-gradient(ellipse 80% 60% at 50% 100%, rgba(0,180,255,0.06) 0%, transparent 70%)' }}
-        />
+      <section className="relative py-20 border-t border-gray-200 dark:border-slate-700 flex flex-col items-center text-center gap-8 overflow-hidden -mx-3 sm:-mx-4 px-3 sm:px-4">
         <div className="relative z-10 flex flex-col items-center gap-8 w-full">
           <div className="space-y-4 max-w-2xl">
-            <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold text-gray-900 dark:text-white leading-tight">
+            <h2
+              className="text-3xl sm:text-4xl md:text-5xl font-bold text-gray-900 dark:text-white leading-[1.1] tracking-tight"
+              style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif' }}
+            >
               {t.closer.title_1}<br />
               <span className="text-brand-600 dark:text-brand-400">{t.closer.title_2}</span>
             </h2>
@@ -657,11 +653,11 @@ export function LandingPage() {
 
           <div className="flex flex-wrap gap-4 justify-center">
             {user ? (
-              <Link to="/matchmaking" className="btn-primary text-sm font-bold uppercase tracking-widest px-10 py-4">
+              <Link to="/matchmaking" className="btn-primary rounded-full text-sm font-bold uppercase tracking-widest px-10 py-4">
                 {t.closer.cta}
               </Link>
             ) : (
-              <SteamLoginButton className="btn-primary text-sm font-bold uppercase tracking-widest px-10 py-4 flex items-center gap-3">
+              <SteamLoginButton className="btn-primary rounded-full text-sm font-bold uppercase tracking-widest px-10 py-4 flex items-center gap-3">
                 <SteamIcon />
                 {t.closer.cta_steam}
               </SteamLoginButton>
