@@ -15,6 +15,7 @@ import { NumberInput } from '../components/NumberInput'
 import { Spinner } from '../components/Spinner'
 import { PlayerStatsTable } from './BracketPage'
 import type { TournamentPlayerStat, TournamentTeamStat } from '@drxft/shared'
+import { ROLE_COLORS } from '@drxft/shared'
 
 const FORMAT_LABELS: Record<string, string> = { BO1: 'BO1', BO3: 'BO3', BO5: 'BO5' }
 
@@ -1561,7 +1562,7 @@ type RegistrationWithUser = {
   checkedIn: boolean
   registeredAt: string
   checkedInAt: string | null
-  user: { steamId: string; steamUsername: string; faceitLevel: number | null; faceitRanking: number | null; steamAvatar: string | null }
+  user: { steamId: string; steamUsername: string; faceitLevel: number | null; faceitRanking: number | null; steamAvatar: string | null; primaryRole: string | null; secondaryRole: string | null }
 }
 
 function RegisteredPlayersList({ registrations, isPremade, tournamentId, isAdmin }: {
@@ -1799,8 +1800,18 @@ function DraftPlayerCard({ reg, tournamentId, isAdmin, checkInStarted = false }:
           )}
         </div>
 
-        {/* Timestamps + status */}
-        <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+        {/* Roles + timestamps + status */}
+        <div className="flex items-center gap-1 flex-wrap mt-0.5">
+          {reg.user.primaryRole && (
+            <span className={`text-[8px] font-bold uppercase tracking-wide px-1 py-px rounded border ${ROLE_COLORS[reg.user.primaryRole as keyof typeof ROLE_COLORS] ?? 'bg-slate-500/10 text-slate-400 border-slate-500/20'}`}>
+              {reg.user.primaryRole}
+            </span>
+          )}
+          {reg.user.secondaryRole && (
+            <span className={`text-[8px] font-semibold uppercase tracking-wide px-1 py-px rounded border opacity-60 ${ROLE_COLORS[reg.user.secondaryRole as keyof typeof ROLE_COLORS] ?? 'bg-slate-500/10 text-slate-400 border-slate-500/20'}`}>
+              {reg.user.secondaryRole}
+            </span>
+          )}
           {regTime && <span className="text-[9px] text-slate-600">{regTime}</span>}
           {checkTime
             ? <span className="text-[9px] text-green-500/70 font-medium">✓ {checkTime}</span>

@@ -41,6 +41,8 @@ const PLAYER_SELECT = {
   faceitLevel: true,
   faceitElo: true,
   faceitRanking: true,
+  primaryRole: true,
+  secondaryRole: true,
 }
 
 // GET /api/tournaments
