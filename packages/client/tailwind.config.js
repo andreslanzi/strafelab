@@ -44,8 +44,26 @@ export default {
         },
       },
       fontFamily: {
-        sans:    ['Inter', 'system-ui', 'sans-serif'],
+        sans:    ['"Inter Variable"', 'Inter', 'system-ui', 'sans-serif'],
         display: ['"Barlow Condensed"', 'system-ui', 'sans-serif'],
+      },
+      // ── Framer typography scale ──────────────────────────────────────────
+      // Exact values from getdesign.md/framer — display uses Barlow Condensed
+      // as the GT Walsheim substitute. Body uses Inter Variable.
+      // Usage: text-display-xxl, text-display-xl, text-display-lg, etc.
+      fontSize: {
+        'display-xxl': ['110px', { lineHeight: '0.85',  letterSpacing: '-5.5px', fontWeight: '700' }],
+        'display-xl':  ['85px',  { lineHeight: '0.95',  letterSpacing: '-4.25px', fontWeight: '700' }],
+        'display-lg':  ['62px',  { lineHeight: '1.00',  letterSpacing: '-3.1px',  fontWeight: '700' }],
+        'display-md':  ['32px',  { lineHeight: '1.13',  letterSpacing: '-1.0px',  fontWeight: '700' }],
+        'headline':    ['22px',  { lineHeight: '1.20',  letterSpacing: '-0.8px',  fontWeight: '700' }],
+        'subhead':     ['24px',  { lineHeight: '1.30',  letterSpacing: '-0.01px', fontWeight: '400' }],
+        'body-lg':     ['18px',  { lineHeight: '1.30',  letterSpacing: '-0.18px', fontWeight: '400' }],
+        'body':        ['15px',  { lineHeight: '1.30',  letterSpacing: '-0.15px', fontWeight: '400' }],
+        'body-sm':     ['14px',  { lineHeight: '1.40',  letterSpacing: '-0.14px', fontWeight: '500' }],
+        'caption':     ['13px',  { lineHeight: '1.20',  letterSpacing: '-0.13px', fontWeight: '500' }],
+        'micro':       ['12px',  { lineHeight: '1.20',  letterSpacing: '-0.12px', fontWeight: '400' }],
+        'button':      ['14px',  { lineHeight: '1.0',   letterSpacing: '-0.14px', fontWeight: '500' }],
       },
     },
   },

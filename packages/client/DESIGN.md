@@ -40,26 +40,25 @@ typography:
     fontSize: 110px
     fontWeight: 700
     lineHeight: 0.85
-    letterSpacing: -4px
-    note: "GT Walsheim substitute. Barlow is already condensed — use -4px not -5.5px."
+    letterSpacing: -5.5px
   display-xl:
     fontFamily: Barlow Condensed
     fontSize: 85px
     fontWeight: 700
     lineHeight: 0.95
-    letterSpacing: -3px
+    letterSpacing: -4.25px
   display-lg:
     fontFamily: Barlow Condensed
     fontSize: 62px
     fontWeight: 700
     lineHeight: 1.00
-    letterSpacing: -2.5px
+    letterSpacing: -3.1px
   display-md:
     fontFamily: Barlow Condensed
     fontSize: 32px
     fontWeight: 700
     lineHeight: 1.13
-    letterSpacing: -1px
+    letterSpacing: -1.0px
   headline:
     fontFamily: Inter
     fontSize: 22px
@@ -278,10 +277,10 @@ These four sit as oversized atmospheric tiles inside otherwise monochrome card g
 
 | Token | Size | Weight | Line Height | Letter Spacing | Use |
 |---|---|---|---|---|---|
-| `display-xxl` | 110px | 700 | 0.85 | -4px | Largest hero headline |
-| `display-xl` | 85px | 700 | 0.95 | -3px | Section opener headlines |
-| `display-lg` | 62px | 700 | 1.00 | -2.5px | Sub-section openers |
-| `display-md` | 32px | 700 | 1.13 | -1px | Card titles, smaller display |
+| `display-xxl` | 110px | 700 | 0.85 | -5.5px | Largest hero headline |
+| `display-xl` | 85px | 700 | 0.95 | -4.25px | Section opener headlines |
+| `display-lg` | 62px | 700 | 1.00 | -3.1px | Sub-section openers |
+| `display-md` | 32px | 700 | 1.13 | -1.0px | Card titles, smaller display |
 | `headline` | 22px | 700 | 1.20 | -0.8px | Panel headings, modal titles |
 | `subhead` | 24px | 400 | 1.30 | -0.01px | Lead body next to display headlines |
 | `body-lg` | 18px | 400 | 1.30 | -0.18px | Hero subhead, lead paragraphs |
