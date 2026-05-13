@@ -403,23 +403,23 @@ export function LandingPage() {
               </span>
             </div>
             {[
-              { team: 'Team xX_headshotr', pick: 'devGOD', role: 'IGL', elo: 2140, roleColor: 'bg-purple-500/20 text-purple-400 border-purple-500/30' },
-              { team: 'Team clutchmaster', pick: 'awpOrNothing', role: 'AWPer', elo: 2310, roleColor: 'bg-red-500/20 text-red-400 border-red-500/30' },
-              { team: 'Team xX_headshotr', pick: 'rushB_cyka', role: 'Entry', elo: 1980, roleColor: 'bg-orange-500/20 text-orange-400 border-orange-500/30' },
+              { team: 'Team xX_headshotr', pick: 'devGOD',       role: 'IGL',   elo: 2140, roleColor: 'text-purple-400' },
+              { team: 'Team clutchmaster', pick: 'awpOrNothing',  role: 'AWPer', elo: 2310, roleColor: 'text-red-400'    },
+              { team: 'Team xX_headshotr', pick: 'rushB_cyka',    role: 'Entry', elo: 1980, roleColor: 'text-orange-400' },
             ].map((row, i) => (
               <div key={i} className="flex items-center gap-3 text-sm py-2 border-b border-gray-100 dark:border-slate-700/50 last:border-0">
-                <span className={`text-xs font-bold px-2 py-0.5 rounded ${i % 2 === 0 ? 'bg-brand-500/20 text-brand-700 dark:text-brand-300' : 'bg-orange-500/20 text-orange-700 dark:text-orange-300'}`}>
+                <span className="text-[11px] font-bold px-2 py-0.5 rounded border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-gray-500 dark:text-slate-400 shrink-0">
                   Pick {i + 1}
                 </span>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
                     <span className="text-gray-800 dark:text-slate-200 font-medium truncate">{row.pick}</span>
-                    <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${row.roleColor} shrink-0`}>{row.role}</span>
+                    <span className={`text-[10px] font-semibold shrink-0 ${row.roleColor}`}>{row.role}</span>
                   </div>
                   <span className="text-xs text-gray-400 dark:text-slate-500">{row.team}</span>
                 </div>
                 <div className="text-right shrink-0">
-                  <span className="text-xs text-yellow-600 dark:text-yellow-400 font-semibold">{row.elo} ELO</span>
+                  <span className="text-xs text-gray-500 dark:text-slate-400 font-semibold tabular-nums">{row.elo} ELO</span>
                 </div>
               </div>
             ))}
@@ -480,13 +480,13 @@ export function LandingPage() {
           <p className="text-xs text-center text-gray-400 dark:text-slate-500 uppercase tracking-widest mb-3">{t.mm.tiers_title}</p>
           <div className="grid grid-cols-3 gap-3">
             {[
-              { range: t.mm.tier_low, label: t.mm.tier_low_label, color: 'border-green-500/30 bg-green-500/5 text-green-600 dark:text-green-400' },
-              { range: t.mm.tier_mid, label: t.mm.tier_mid_label, color: 'border-yellow-500/30 bg-yellow-500/5 text-yellow-600 dark:text-yellow-400' },
-              { range: t.mm.tier_high, label: t.mm.tier_high_label, color: 'border-red-500/30 bg-red-500/5 text-red-600 dark:text-red-400' },
-            ].map(({ range, label, color }) => (
-              <div key={range} className={`rounded-lg border px-3 py-3 text-center ${color}`}>
-                <div className="text-sm font-bold" style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif' }}>{range}</div>
-                <div className="text-[10px] uppercase tracking-widest opacity-80 mt-0.5">{label}</div>
+              { range: t.mm.tier_low,  label: t.mm.tier_low_label,  textColor: 'text-green-600  dark:text-green-400'  },
+              { range: t.mm.tier_mid,  label: t.mm.tier_mid_label,  textColor: 'text-yellow-600 dark:text-yellow-400' },
+              { range: t.mm.tier_high, label: t.mm.tier_high_label, textColor: 'text-red-600    dark:text-red-400'    },
+            ].map(({ range, label, textColor }) => (
+              <div key={range} className="rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-3 text-center">
+                <div className={`text-sm font-bold ${textColor}`} style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif' }}>{range}</div>
+                <div className="text-[10px] uppercase tracking-widest text-gray-400 dark:text-slate-500 mt-0.5">{label}</div>
               </div>
             ))}
           </div>
