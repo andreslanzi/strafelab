@@ -12,20 +12,9 @@ const TYPE_LABELS: Record<string, string> = {
   SWISS: 'Swiss System',
 }
 
-const TYPE_COLORS: Record<string, string> = {
-  GROUP_STAGE:        'bg-blue-100   text-blue-700   dark:bg-blue-900/50   dark:text-blue-300',
-  DIRECT_ELIMINATION: 'bg-orange-100 text-orange-700 dark:bg-orange-900/50 dark:text-orange-300',
-  SWISS:              'bg-brand-100  text-brand-700  dark:bg-brand-900/50  dark:text-brand-300',
-}
-
 const FORMAT_LABELS: Record<string, string> = {
   DRAFT: 'Draft',
   PREMADE: 'Premade',
-}
-
-const FORMAT_COLORS: Record<string, string> = {
-  DRAFT:   'bg-purple-100 text-purple-700 dark:bg-purple-900/50 dark:text-purple-300',
-  PREMADE: 'bg-teal-100   text-teal-700   dark:bg-teal-900/50   dark:text-teal-300',
 }
 
 const STATUS_LABELS: Record<TournamentStatus, string> = {
@@ -34,14 +23,6 @@ const STATUS_LABELS: Record<TournamentStatus, string> = {
   DRAFT: 'En draft',
   ONGOING: 'En curso',
   COMPLETED: 'Finalizado',
-}
-
-const STATUS_COLORS: Record<TournamentStatus, string> = {
-  UPCOMING:          'bg-slate-700 text-slate-300',
-  REGISTRATION_OPEN: 'bg-green-100  text-green-700  dark:bg-green-900  dark:text-green-300',
-  DRAFT:             'bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300',
-  ONGOING:           'bg-blue-100   text-blue-700   dark:bg-blue-900   dark:text-blue-300',
-  COMPLETED:         'bg-slate-800 text-slate-500',
 }
 
 type WinnerEntry = {
@@ -65,6 +46,20 @@ type TournamentWithCounts = Tournament & {
   checkInOpenAt?: string | null
 }
 
+/** Returns "2d 14h" / "5h 30m" / "45m" from a future date string. Null if past or null. */
+function getCountdown(dateStr: string | null | undefined): string | null {
+  if (!dateStr) return null
+  const diff = new Date(dateStr).getTime() - Date.now()
+  if (diff <= 0) return null
+  const totalMinutes = Math.floor(diff / 60_000)
+  const days = Math.floor(totalMinutes / 1440)
+  const hours = Math.floor((totalMinutes % 1440) / 60)
+  const mins = totalMinutes % 60
+  if (days > 0) return `${days}d ${hours}h`
+  if (hours > 0) return `${hours}h ${mins}m`
+  return `${mins}m`
+}
+
 export function TournamentsPage() {
   const { user } = useAuth()
   const [tab, setTab] = useState<'upcoming' | 'past'>('upcoming')
@@ -72,12 +67,10 @@ export function TournamentsPage() {
   const { data: tournaments = [], isLoading } = useQuery<TournamentWithCounts[]>({
     queryKey: ['tournaments', tab],
     queryFn: () => api.get(`/tournaments?tab=${tab}`).then(r => r.data),
-    // Refresh every 30 s while the tab is visible so prize pool stays live
     refetchInterval: tab === 'upcoming' ? 30_000 : false,
     refetchIntervalInBackground: false,
   })
 
-  // Split: user's active tournaments vs everything else (only relevant on upcoming tab)
   const myActive = tab === 'upcoming' ? tournaments.filter(t => t.isRegistered) : []
   const rest      = tab === 'upcoming' ? tournaments.filter(t => !t.isRegistered) : tournaments
 
@@ -113,11 +106,10 @@ export function TournamentsPage() {
         </div>
       </div>
 
-      {/* ── Tournaments tabs ──────────────────────────────────────────────────── */}
       {isLoading ? (
         <div className="flex flex-col gap-3">
           {[...Array(3)].map((_, i) => (
-            <div key={i} className="rounded-xl border border-slate-700/60 bg-slate-900/60 animate-pulse h-24" />
+            <div key={i} className="rounded-xl border border-slate-700/60 bg-slate-900/60 animate-pulse h-[88px]" />
           ))}
         </div>
       ) : tournaments.length === 0 ? (
@@ -127,12 +119,13 @@ export function TournamentsPage() {
       ) : (
         <div className="space-y-8">
 
-          {/* ── Mis torneos activos ──────────────────────────────────────── */}
           {myActive.length > 0 && (
             <section>
               <div className="flex items-center gap-2 mb-3">
                 <span className="block w-0.5 h-4 rounded-full bg-brand-500 shrink-0" />
-                <h2 className="text-xs font-bold uppercase tracking-widest text-brand-400">Mis torneos</h2>
+                <h2 className="text-[10px] font-black uppercase tracking-[0.2em] text-brand-400">
+                  Mis torneos ({myActive.length})
+                </h2>
                 <span className="ml-1 w-2 h-2 rounded-full bg-brand-400 animate-pulse" />
               </div>
               <div className="flex flex-col gap-3">
@@ -143,14 +136,13 @@ export function TournamentsPage() {
             </section>
           )}
 
-          {/* ── Todos los torneos / historial ────────────────────────────── */}
           {rest.length > 0 && (
             <section>
               {myActive.length > 0 && (
                 <div className="flex items-center gap-2 mb-3">
                   <span className="block w-0.5 h-4 rounded-full bg-slate-600 shrink-0" />
-                  <h2 className="text-xs font-bold uppercase tracking-widest text-slate-500">
-                    {tab === 'upcoming' ? 'Otros torneos' : 'Historial'}
+                  <h2 className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
+                    {tab === 'upcoming' ? `Otros torneos (${rest.length})` : `Historial (${rest.length})`}
                   </h2>
                 </div>
               )}
@@ -169,7 +161,6 @@ export function TournamentsPage() {
 }
 
 function PlayerAvatarList({ players, label, isPremade, compact = false }: { players: WinnerEntry[]; label: string; isPremade?: boolean; compact?: boolean }) {
-  // For PREMADE: show team avatar + name from first player's team info
   if (isPremade && players.length > 0 && players[0].faceitTeamName) {
     const captain = players[0]
     if (compact) {
@@ -202,7 +193,6 @@ function PlayerAvatarList({ players, label, isPremade, compact = false }: { play
     )
   }
 
-  // Default: individual players
   if (compact) {
     return (
       <div className="flex items-center gap-1.5 flex-wrap">
@@ -235,70 +225,26 @@ function PlayerAvatarList({ players, label, isPremade, compact = false }: { play
   )
 }
 
-function PrizeRow({ tournament: t, isCompleted }: { tournament: TournamentWithCounts; isCompleted: boolean }) {
-  const isPaid = t.entryFee > 0
-  const isOpen = t.status === 'REGISTRATION_OPEN'
-
-  // Paid tournament: prize pool grows with registrations
-  if (isPaid) {
-    const pool = t.prizePool
-    const maxPool = t.maxPlayers !== null ? t.entryFee * t.maxPlayers : null
-    const fillPct = maxPool !== null && maxPool > 0 ? Math.min(100, Math.round((pool / maxPool) * 100)) : null
-
-    return (
-      <div className="pt-1 space-y-1.5">
-        <div className="flex justify-between items-center">
-          <span className="text-slate-400">Prize pool</span>
-          <span className="text-yellow-400 font-bold flex items-center gap-1 text-sm">
-            {pool.toLocaleString()} <FaCoins className="w-3.5 h-3.5 shrink-0" />
-          </span>
-        </div>
-        {/* Progress bar — only shown when there's a known max */}
-        {fillPct !== null && (
-          <div className="h-1.5 rounded-full bg-slate-700/60 overflow-hidden">
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-yellow-500 to-yellow-300 transition-all duration-500"
-              style={{ width: `${fillPct}%` }}
-            />
-          </div>
-        )}
-        {isOpen && !isCompleted && (
-          <p className="text-[10px] text-yellow-500/80 flex items-center gap-1">
-            <span className="inline-block w-1.5 h-1.5 rounded-full bg-yellow-400 animate-pulse shrink-0" />
-            {maxPool !== null
-              ? `Crece con cada inscripción · máx. ${maxPool.toLocaleString()}`
-              : 'Crece con cada inscripción'}
-          </p>
-        )}
-      </div>
-    )
-  }
-
-  // Free tournament: fixed prize shown simply
-  const prize = t.coinsWinner
-  if (prize === 0) return null
-  return (
-    <div className="flex justify-between items-center">
-      <span>Premio</span>
-      <span className="text-yellow-400 font-medium flex items-center gap-1">
-        {prize.toLocaleString()} <FaCoins className="w-3.5 h-3.5 shrink-0" />
-      </span>
-    </div>
-  )
-}
-
 function TournamentCard({ tournament: t, highlight = false }: { tournament: TournamentWithCounts; highlight?: boolean }) {
   const isCompleted = t.status === 'COMPLETED'
-  const spotsLeft   = t.maxPlayers !== null ? t.maxPlayers - t.confirmedCount : null
   const isPaid      = t.entryFee > 0
-  const isFull      = spotsLeft === 0
+  const isFull      = t.maxPlayers !== null && t.confirmedCount >= t.maxPlayers
+  const spotsLeft   = t.maxPlayers !== null ? t.maxPlayers - t.confirmedCount : null
+  const fillPct     = t.maxPlayers !== null && t.maxPlayers > 0
+    ? Math.min(100, Math.round((t.confirmedCount / t.maxPlayers) * 100))
+    : null
 
-  // Date helpers
-  const startDate = t.scheduledStartAt ?? t.startedAt ?? null
+  const startDate  = t.scheduledStartAt ?? t.startedAt ?? null
   const startLabel = startDate
-    ? new Date(startDate).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })
+    ? new Date(startDate).toLocaleString('es-AR', {
+        timeZone: 'America/Argentina/Buenos_Aires',
+        day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false,
+      })
     : t.registrationDeadline
-      ? `Cierre: ${new Date(t.registrationDeadline).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: 'numeric', month: 'short' })}`
+      ? `Cierre: ${new Date(t.registrationDeadline).toLocaleString('es-AR', {
+          timeZone: 'America/Argentina/Buenos_Aires',
+          day: 'numeric', month: 'short',
+        })}`
       : null
 
   const totalPrize = isPaid
@@ -309,82 +255,122 @@ function TournamentCard({ tournament: t, highlight = false }: { tournament: Tour
     ? `Lv ${t.minFaceitLevel ?? 1}–${t.maxFaceitLevel ?? 10}`
     : null
 
-  const accentColor =
-    t.status === 'REGISTRATION_OPEN' ? 'bg-green-500' :
-    t.status === 'ONGOING'           ? 'bg-blue-500'  :
-    t.status === 'DRAFT'             ? 'bg-purple-500' :
-    t.status === 'UPCOMING'          ? 'bg-slate-600'  : 'bg-slate-700'
+  const countdown = !isCompleted ? getCountdown(startDate) : null
 
-  const formatBadge = `text-[10px] font-semibold px-2 py-0.5 rounded-full border`
+  // Card container classes
+  const containerBase = `group relative flex flex-row items-stretch rounded-xl border overflow-hidden transition-all duration-200 hover:scale-[1.003]`
+
+  const containerVariant = t.isOfficial
+    ? `border-yellow-500/30 hover:border-yellow-400/50 shadow-[0_0_24px_rgba(234,179,8,0.05)]`
+    : highlight
+      ? `border-brand-500/50 hover:border-brand-400/70 shadow-[0_0_24px_rgba(6,182,212,0.08)] hover:shadow-[0_0_36px_rgba(6,182,212,0.15)]`
+      : `border-slate-700/50 hover:border-brand-500/35 hover:shadow-[0_2px_20px_rgba(6,182,212,0.07)]`
+
+  // Background tint by status
+  const bgTint =
+    t.status === 'REGISTRATION_OPEN' ? 'bg-emerald-950/15' :
+    t.status === 'DRAFT'             ? 'bg-violet-950/15'  :
+    t.status === 'ONGOING'           ? 'bg-blue-950/15'    :
+    'bg-slate-900/70'
+
+  // Left stripe color by status
+  const stripeColor =
+    t.status === 'REGISTRATION_OPEN' ? 'bg-emerald-500' :
+    t.status === 'ONGOING'           ? 'bg-blue-500'    :
+    t.status === 'DRAFT'             ? 'bg-violet-500'  :
+    t.status === 'UPCOMING'          ? 'bg-slate-500'   :
+    'bg-slate-700'
+
+  // Status badge style
+  const statusBadgeClass =
+    t.status === 'REGISTRATION_OPEN' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/35' :
+    t.status === 'ONGOING'           ? 'bg-blue-500/20 text-blue-300 border border-blue-500/35'          :
+    t.status === 'DRAFT'             ? 'bg-violet-500/20 text-violet-300 border border-violet-500/35'    :
+    t.status === 'UPCOMING'          ? 'bg-slate-700/60 text-slate-300 border border-slate-600/40'       :
+    'bg-slate-800/60 text-slate-500 border border-slate-700/40'
+
+  // Format badge
+  const formatBadgeClass =
+    t.format === 'DRAFT'   ? 'bg-purple-500/10 text-purple-300/80 border-purple-500/20' :
+    t.format === 'PREMADE' ? 'bg-teal-500/10 text-teal-300/80 border-teal-500/20'       :
+    'bg-slate-700/40 text-slate-400/80 border-slate-600/25'
+
+  // Type badge
+  const typeBadgeClass =
+    t.type === 'GROUP_STAGE'        ? 'bg-blue-500/10 text-blue-300/80 border-blue-500/20'       :
+    t.type === 'DIRECT_ELIMINATION' ? 'bg-orange-500/10 text-orange-300/80 border-orange-500/20' :
+    'bg-brand-500/10 text-brand-300/80 border-brand-500/20'
+
+  // Cupos bar fill color
+  const barColor = isFull
+    ? 'bg-red-500'
+    : fillPct !== null && fillPct > 75
+      ? 'bg-orange-500'
+      : 'bg-gradient-to-r from-brand-600 to-brand-400'
 
   return (
     <Link
       to={`/tournaments/${t.id}`}
-      className={`group relative flex flex-row items-stretch rounded-xl border overflow-hidden transition-all duration-200
-        ${highlight
-          ? 'border-brand-500/60 bg-gradient-to-r from-brand-950/60 to-slate-900/80 shadow-[0_0_28px_rgba(0,180,255,0.1)] hover:shadow-[0_0_40px_rgba(0,180,255,0.2)] hover:border-brand-400/80'
-          : 'border-slate-700/60 bg-slate-900/60 hover:border-brand-500/50 hover:bg-slate-800/60'
-        }`}
+      className={`${containerBase} ${containerVariant} ${bgTint}`}
     >
-      {highlight && <div className="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-transparent via-brand-400 to-transparent" />}
+      {/* Top accent line */}
+      {(t.isOfficial || highlight) && (
+        <div
+          className={`absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent to-transparent ${
+            t.isOfficial ? 'via-yellow-400/50' : 'via-brand-400/40'
+          }`}
+        />
+      )}
 
-      {/* Left status accent bar */}
-      <div className={`w-1 shrink-0 ${accentColor}`} />
+      {/* Left stripe — 3px */}
+      <div className={`w-[3px] shrink-0 ${stripeColor}`} />
 
-      {/* ── Body ── */}
-      <div className="flex-1 flex flex-col gap-2.5 px-4 py-3 min-w-0">
+      {/* Body */}
+      <div className="flex-1 flex flex-col gap-2 px-3.5 py-3 min-w-0 sm:px-4">
 
-        {/* Row 1: badges + name + CTA (desktop only CTA) */}
+        {/* Row 1: badges + ghost CTA */}
         <div className="flex items-start justify-between gap-3">
-          <div className="flex-1 min-w-0 space-y-1.5">
-            {/* Badges row — all inline, never stack */}
-            <div className="flex flex-wrap items-center gap-1">
-              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${STATUS_COLORS[t.status]}`}>
-                {STATUS_LABELS[t.status]}
-              </span>
-              {t.isOfficial && (
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-yellow-500/15 border border-yellow-500/30 text-yellow-400">
-                  Oficial
-                </span>
-              )}
-              {t.isRegistered && !isCompleted && (
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-brand-500/15 border border-brand-500/30 text-brand-300">
-                  ✓ Inscripto
-                </span>
-              )}
-              <span className={`${formatBadge} ${
-                t.format === 'DRAFT'   ? 'bg-purple-500/10 text-purple-300 border-purple-500/30' :
-                t.format === 'PREMADE' ? 'bg-teal-500/10 text-teal-300 border-teal-500/30' :
-                                         'bg-slate-700/50 text-slate-300 border-slate-600/30'
-              }`}>
-                {FORMAT_LABELS[t.format] ?? t.format}
-              </span>
-              <span className={`${formatBadge} ${
-                t.type === 'GROUP_STAGE'        ? 'bg-blue-500/10 text-blue-300 border-blue-500/30' :
-                t.type === 'DIRECT_ELIMINATION' ? 'bg-orange-500/10 text-orange-300 border-orange-500/30' :
-                                                  'bg-brand-500/10 text-brand-300 border-brand-500/30'
-              }`}>
-                {TYPE_LABELS[t.type] ?? t.type}
-              </span>
-              {faceitReq && (
-                <span className={`${formatBadge} bg-slate-700/50 text-slate-400 border-slate-600/30`}>
-                  FACEIT {faceitReq}
-                </span>
-              )}
-            </div>
+          <div className="flex flex-wrap items-center gap-1 min-w-0">
+            {/* Status badge — primary, rounded-full, filled */}
+            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${statusBadgeClass}`}>
+              {STATUS_LABELS[t.status]}
+            </span>
 
-            {/* Name */}
-            <h2 className={`text-base font-bold leading-snug ${highlight ? 'text-brand-100' : 'text-slate-100'}`}>
-              {t.name}
-            </h2>
+            {/* Official badge */}
+            {t.isOfficial && (
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-yellow-400/15 text-yellow-300 border border-yellow-400/35">
+                ⭐ Oficial
+              </span>
+            )}
+
+            {/* Inscripto badge */}
+            {t.isRegistered && !isCompleted && (
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-brand-500/20 text-brand-300 border border-brand-400/40">
+                ✓ Inscripto
+              </span>
+            )}
+
+            {/* Format badge — secondary, rounded (not pill) */}
+            <span className={`text-[10px] font-medium px-2 py-0.5 rounded border ${formatBadgeClass}`}>
+              {FORMAT_LABELS[t.format] ?? t.format}
+            </span>
+
+            {/* Type badge — secondary */}
+            <span className={`text-[10px] font-medium px-2 py-0.5 rounded border ${typeBadgeClass}`}>
+              {TYPE_LABELS[t.type] ?? t.type}
+            </span>
+
+            {/* FACEIT badge */}
+            {faceitReq && (
+              <span className="text-[10px] font-medium px-2 py-0.5 rounded border bg-orange-950/30 text-orange-400/80 border-orange-500/20">
+                FACEIT {faceitReq}
+              </span>
+            )}
           </div>
 
-          {/* CTA — visible on sm+ inline, hidden on mobile (shown below) */}
-          <span className={`hidden sm:inline-flex shrink-0 items-center gap-1 px-3 py-1.5 rounded-lg text-sm font-bold transition-all duration-150 self-center
-            ${highlight
-              ? 'bg-brand-500 text-white group-hover:bg-brand-400'
-              : 'bg-slate-700/80 text-slate-200 border border-slate-600/60 group-hover:bg-brand-500 group-hover:text-white group-hover:border-brand-500'
-            }`}
+          {/* Ghost CTA — desktop only */}
+          <span className={`hidden sm:inline-flex shrink-0 items-center gap-1 border border-slate-600/50 text-slate-400 bg-transparent rounded-lg px-3 py-1.5 text-xs font-bold
+            group-hover:border-brand-400/60 group-hover:text-brand-300 group-hover:bg-brand-500/10 transition-all duration-200 self-center`}
           >
             Ver
             <svg className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
@@ -393,52 +379,86 @@ function TournamentCard({ tournament: t, highlight = false }: { tournament: Tour
           </span>
         </div>
 
-        {/* Row 2: stats + mobile CTA */}
+        {/* Row 2: title + countdown */}
+        <div className="flex items-center gap-2 min-w-0">
+          <h2 className="text-sm font-bold text-slate-100 truncate flex-1 min-w-0">
+            {t.name}
+          </h2>
+          {countdown && (
+            <span className="shrink-0 flex items-center gap-1 text-[10px] font-bold text-brand-400 bg-brand-500/10 border border-brand-500/20 rounded-full px-2 py-0.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-brand-400 animate-pulse shrink-0" />
+              en {countdown}
+            </span>
+          )}
+        </div>
+
+        {/* Row 3: stats (non-completed) */}
         {!isCompleted && (
           <div className="flex items-center gap-2 flex-wrap">
-            {/* Stat pill helper */}
-            {[
-              {
-                label: 'Cupos',
-                value: t.maxPlayers !== null ? `${t.confirmedCount}/${t.maxPlayers}` : String(t.confirmedCount),
-                color: isFull ? 'text-red-400' : spotsLeft !== null && spotsLeft <= 5 ? 'text-orange-400' : 'text-slate-100',
-              },
-              {
-                label: 'Entrada',
-                value: isPaid ? null : 'Gratis',
-                paidValue: isPaid ? t.entryFee : null,
-                color: isPaid ? 'text-slate-100' : 'text-green-400',
-              },
-              ...(totalPrize > 0 ? [{
-                label: 'Premios',
-                value: null,
-                paidValue: totalPrize,
-                color: 'text-yellow-400',
-              }] : []),
-              ...(startLabel ? [{
-                label: 'Fecha',
-                value: startLabel,
-                color: 'text-slate-200',
-              }] : []),
-            ].map(stat => (
-              <div key={stat.label} className="flex flex-col items-start rounded-md bg-slate-800/70 border border-slate-700/50 px-2.5 pt-1.5 pb-2">
-                <span className="text-[9px] text-slate-500 uppercase tracking-widest font-semibold leading-none">{stat.label}</span>
-                <span className={`text-sm font-black leading-none mt-1.5 flex items-center gap-0.5 tabular-nums ${stat.color}`}>
-                  {stat.paidValue != null
-                    ? <><FaCoins className={`w-2.5 h-2.5 ${stat.label === 'Premios' ? 'text-yellow-400' : 'text-yellow-400'}`} />{stat.paidValue.toLocaleString()}</>
-                    : stat.value
-                  }
+            {/* CUPOS stat with progress bar */}
+            <div className="flex flex-col items-start rounded-md bg-slate-800/50 border border-slate-700/40 px-2.5 py-1.5">
+              <span className="text-[9px] text-slate-500 uppercase tracking-widest font-semibold leading-none mb-1">
+                Cupos
+              </span>
+              <span className={`text-sm font-black leading-none tabular-nums ${
+                isFull ? 'text-red-400' : spotsLeft !== null && spotsLeft <= 5 ? 'text-orange-400' : 'text-slate-100'
+              }`}>
+                {t.maxPlayers !== null ? `${t.confirmedCount}/${t.maxPlayers}` : String(t.confirmedCount)}
+              </span>
+              {fillPct !== null && (
+                <div className="h-1 rounded-full bg-slate-700/60 mt-1.5 overflow-hidden w-full min-w-[48px]">
+                  <div
+                    className={`h-full rounded-full transition-all duration-500 ${barColor}`}
+                    style={{ width: `${fillPct}%` }}
+                  />
+                </div>
+              )}
+            </div>
+
+            {/* ENTRADA stat */}
+            <div className="flex flex-col items-start rounded-md bg-slate-800/50 border border-slate-700/40 px-2.5 py-1.5">
+              <span className="text-[9px] text-slate-500 uppercase tracking-widest font-semibold leading-none mb-1">
+                Entrada
+              </span>
+              {isPaid ? (
+                <span className="text-sm font-black leading-none tabular-nums text-slate-100 flex items-center gap-0.5">
+                  <FaCoins className="w-2.5 h-2.5 text-yellow-400" />
+                  {t.entryFee.toLocaleString()}
+                </span>
+              ) : (
+                <span className="text-sm font-black leading-none tabular-nums text-green-400">
+                  Gratis
+                </span>
+              )}
+            </div>
+
+            {/* PREMIOS stat — only if > 0 */}
+            {totalPrize > 0 && (
+              <div className="flex flex-col items-start rounded-md bg-slate-800/50 border border-slate-700/40 px-2.5 py-1.5">
+                <span className="text-[9px] text-slate-500 uppercase tracking-widest font-semibold leading-none mb-1">
+                  Premios
+                </span>
+                <span className="text-sm font-black leading-none tabular-nums text-yellow-400 flex items-center gap-0.5">
+                  <FaCoins className="w-2.5 h-2.5" />
+                  {totalPrize.toLocaleString()}
                 </span>
               </div>
-            ))}
+            )}
 
-            {/* Mobile CTA — only on xs */}
-            <span className={`sm:hidden ml-auto shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-sm font-bold transition-all duration-150
-              ${highlight
-                ? 'bg-brand-500 text-white'
-                : 'bg-slate-700/80 text-slate-200 border border-slate-600/60'
-              }`}
-            >
+            {/* FECHA stat — only if startLabel exists */}
+            {startLabel && (
+              <div className="flex flex-col items-start rounded-md bg-slate-800/50 border border-slate-700/40 px-2.5 py-1.5">
+                <span className="text-[9px] text-slate-500 uppercase tracking-widest font-semibold leading-none mb-1">
+                  Fecha
+                </span>
+                <span className="text-sm font-black leading-none tabular-nums text-slate-200">
+                  {startLabel}
+                </span>
+              </div>
+            )}
+
+            {/* Mobile CTA */}
+            <span className={`sm:hidden ml-auto self-center shrink-0 inline-flex items-center gap-1 border border-slate-600/50 text-slate-400 bg-transparent rounded-lg px-3 py-1.5 text-xs font-bold transition-all duration-200`}>
               Ver
               <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
