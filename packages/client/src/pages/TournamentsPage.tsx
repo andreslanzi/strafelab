@@ -387,12 +387,9 @@ function TournamentCard({ tournament: t, highlight = false }: { tournament: Tour
 
           {/* Row B: title + mobile countdown */}
           <div className="flex flex-col gap-0.5 min-w-0">
-            <h2 className="text-[15px] font-extrabold text-white truncate leading-snug group-hover:text-white transition-colors">
+            <h2 className="text-[19px] font-extrabold text-white truncate leading-snug group-hover:text-white transition-colors">
               {t.isOfficial ? '🏆 ' : ''}{t.name}
             </h2>
-            {t.isOfficial && (
-              <p className="text-[10px] text-yellow-400/45 leading-none">StrafeLab Oficial</p>
-            )}
             {/* Countdown — mobile only (desktop is in activity panel) */}
             {countdown && (
               <div className="sm:hidden flex items-center gap-1.5 mt-0.5">
