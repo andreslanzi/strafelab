@@ -355,8 +355,7 @@ export function TournamentDetailPage() {
                 onClick={() => tournament.registrations?.length > 0 && setShowRegistrantsModal(true)}
                 className="text-sm font-semibold text-brand-300/90 bg-brand-500/10 border border-brand-500/25 backdrop-blur-sm px-4 py-2 rounded-full hover:bg-brand-500/20 hover:text-brand-200 hover:border-brand-400/40 hover:shadow-[0_0_14px_rgba(6,182,212,0.2)] transition-all duration-150"
               >
-                {tournament.confirmedCount + (tournament.waitlistedCount ?? 0)}
-                {tournament.maxPlayers ? `/${tournament.maxPlayers}` : ''}{' '}
+                {tournament.confirmedCount + (tournament.waitlistedCount ?? 0)}{' '}
                 {isPremade ? 'equipos' : 'anotados'}
               </button>
 
@@ -368,11 +367,6 @@ export function TournamentDetailPage() {
               )}
 
               {/* Urgency badges */}
-              {slotsLeft !== null && slotsLeft > 0 && slotsLeft <= 4 && canRegister && (
-                <span className="text-xs font-bold text-orange-300/80 bg-orange-500/12 border border-orange-500/20 px-3 py-1.5 rounded-full">
-                  {slotsLeft} cupos
-                </span>
-              )}
               {isFull && canRegister && (
                 <span className={`text-xs font-bold px-3 py-1.5 rounded-full border ${
                   isPaid
