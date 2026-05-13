@@ -231,20 +231,6 @@ export function LandingPage() {
 
       {/* ── HERO ── */}
       <section className="relative flex flex-col items-center text-center gap-8 pt-16 pb-24 overflow-hidden -mx-3 sm:-mx-4 px-3 sm:px-4">
-        {/* Dark base — dark mode only */}
-        <div className="absolute inset-0 hidden dark:block bg-[#070B14]" />
-        {/* Background photo at very low opacity — adds depth without covering text */}
-        <div className="absolute inset-0 hidden dark:block overflow-hidden">
-          <img
-            src="/team-photo-2.jpg"
-            alt=""
-            className="w-full h-full object-cover object-center opacity-[0.10]"
-            draggable={false}
-          />
-        </div>
-        {/* Gradient vignette for edges — dark mode only */}
-        <div className="absolute inset-0 hidden dark:block bg-gradient-to-b from-[#070B14]/70 via-transparent to-[#070B14]/80" />
-
         {/* All content sits above the backgrounds */}
         <div className="relative z-10 flex flex-col items-center gap-8 w-full">
 

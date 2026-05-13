@@ -3017,7 +3017,7 @@ export function MatchmakingPage() {
               <div className="flex items-center gap-2 px-0.5">
                 <span className="w-[3px] h-3.5 rounded-full bg-brand-500 inline-block shrink-0" />
                 <h2 className="font-black text-gray-900 dark:text-slate-200 text-[11px] uppercase tracking-[0.18em]">Quick Play</h2>
-                <span className="text-[10px] text-slate-400 dark:text-slate-600">· Entrá en segundos</span>
+                <span className="text-[10px] text-slate-500">· Entrá en segundos</span>
               </div>
 
               {/* Queue list */}
