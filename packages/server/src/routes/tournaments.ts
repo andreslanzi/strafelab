@@ -87,22 +87,57 @@ tournamentsRouter.get('/', optionalAuth, async (req: AuthRequest, res: Response)
     : []
   const myTournamentIds = new Set(myRegs.map(r => r.tournamentId))
 
-  const withCounts = await Promise.all(tournaments.map(async (t) => {
-    const confirmedCount = await prisma.tournamentRegistration.count({
-      where: { tournamentId: t.id, status: 'CONFIRMED' },
-    })
-    const waitlistedCount = await prisma.tournamentRegistration.count({
-      where: { tournamentId: t.id, status: 'WAITLISTED' },
-    })
+  // Batch-fetch counts + first 4 participant avatars per tournament (single query, no N+1)
+  const [allConfirmedCounts, allWaitlistedCounts, allParticipantRegs] = await Promise.all([
+    prisma.tournamentRegistration.groupBy({
+      by: ['tournamentId'],
+      where: { tournamentId: { in: tournamentIds }, status: 'CONFIRMED' },
+      _count: true,
+    }),
+    prisma.tournamentRegistration.groupBy({
+      by: ['tournamentId'],
+      where: { tournamentId: { in: tournamentIds }, status: 'WAITLISTED' },
+      _count: true,
+    }),
+    tournamentIds.length
+      ? prisma.tournamentRegistration.findMany({
+          where: { tournamentId: { in: tournamentIds }, status: 'CONFIRMED' },
+          select: {
+            tournamentId: true,
+            registeredAt: true,
+            user: { select: { steamAvatar: true, steamUsername: true } },
+          },
+          orderBy: { registeredAt: 'asc' },
+        })
+      : Promise.resolve([]),
+  ])
+
+  const confirmedCountMap = new Map(allConfirmedCounts.map(r => [r.tournamentId, r._count]))
+  const waitlistedCountMap = new Map(allWaitlistedCounts.map(r => [r.tournamentId, r._count]))
+
+  // Keep only first 4 participants per tournament for avatar display
+  const participantsMap = new Map<string, { steamAvatar: string | null; steamUsername: string }[]>()
+  for (const reg of allParticipantRegs) {
+    const arr = participantsMap.get(reg.tournamentId) ?? []
+    if (arr.length < 4) {
+      arr.push(reg.user)
+      participantsMap.set(reg.tournamentId, arr)
+    }
+  }
+
+  const withCounts = tournaments.map((t) => {
+    const confirmedCount  = confirmedCountMap.get(t.id)  ?? 0
+    const waitlistedCount = waitlistedCountMap.get(t.id) ?? 0
     const tMedals = medals.filter(m => m.tournamentId === t.id)
     const enrichUser = (u: typeof medals[0]['user']) => {
       const reg = teamRegMap.get(`${t.id}:${u.id}`)
       return { ...u, faceitTeamName: reg?.faceitTeamName ?? null, faceitTeamAvatar: reg?.faceitTeamAvatar ?? null }
     }
-    const winners = tMedals.filter(m => m.placement === 1).map(m => enrichUser(m.user))
-    const runnerUp = tMedals.filter(m => m.placement === 2).map(m => enrichUser(m.user))
-    return { ...t, confirmedCount, waitlistedCount, winners, runnerUp, isRegistered: myTournamentIds.has(t.id) }
-  }))
+    const winners      = tMedals.filter(m => m.placement === 1).map(m => enrichUser(m.user))
+    const runnerUp     = tMedals.filter(m => m.placement === 2).map(m => enrichUser(m.user))
+    const participants = participantsMap.get(t.id) ?? []
+    return { ...t, confirmedCount, waitlistedCount, winners, runnerUp, isRegistered: myTournamentIds.has(t.id), participants }
+  })
 
   res.json(withCounts)
 })

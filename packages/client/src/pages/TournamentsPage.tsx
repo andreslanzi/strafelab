@@ -32,6 +32,11 @@ type WinnerEntry = {
   faceitTeamAvatar: string | null
 }
 
+type ParticipantPreview = {
+  steamAvatar: string | null
+  steamUsername: string
+}
+
 type TournamentWithCounts = Tournament & {
   confirmedCount: number
   waitlistedCount: number
@@ -44,15 +49,9 @@ type TournamentWithCounts = Tournament & {
   runnerUp?: WinnerEntry[]
   scheduledStartAt?: string | null
   checkInOpenAt?: string | null
+  participants: ParticipantPreview[]
 }
 
-// Placeholder avatar palettes for social-proof circles
-const AVATAR_PALETTES = [
-  'from-cyan-500 to-blue-700',
-  'from-violet-500 to-purple-700',
-  'from-emerald-500 to-teal-700',
-  'from-rose-500 to-red-700',
-]
 
 /** Returns "2d 14h" / "5h 30m" / "45m" from a future date. Null if past or null. */
 function getCountdown(dateStr: string | null | undefined): string | null {
@@ -319,9 +318,6 @@ function TournamentCard({ tournament: t, highlight = false }: { tournament: Tour
     t.type === 'DIRECT_ELIMINATION' ? 'bg-orange-500/10 text-orange-300/80 border-orange-500/20' :
     'bg-brand-500/10 text-brand-300/80 border-brand-500/20'
 
-  // Avatars to render (max 4 placeholder circles)
-  const avatarCount = Math.min(4, t.confirmedCount)
-
   // Container — gold REMOVED from border (top accent line only)
   const containerClass = [
     'group relative flex flex-row items-stretch rounded-xl border overflow-hidden',
@@ -509,21 +505,37 @@ function TournamentCard({ tournament: t, highlight = false }: { tournament: Tour
                 </div>
               )}
 
-              {/* Social proof: avatar circles + count */}
+              {/* Social proof: real player avatars + count */}
               <div className="flex items-center justify-between mt-0.5">
                 <div className="flex items-center">
-                  {t.confirmedCount === 0 ? (
-                    // Empty state — ghost slot circles
+                  {t.participants.length === 0 ? (
+                    // Empty — ghost dashed rings
                     [0, 1, 2].map(i => (
                       <div key={i} className={`w-[22px] h-[22px] rounded-full border border-dashed border-slate-600/50 bg-slate-800/40 ${i > 0 ? '-ml-2' : ''}`} />
                     ))
                   ) : (
-                    Array.from({ length: avatarCount }).map((_, i) => (
-                      <div
-                        key={i}
-                        className={`w-[22px] h-[22px] rounded-full border-2 border-slate-900 bg-gradient-to-br ${AVATAR_PALETTES[i % AVATAR_PALETTES.length]} shrink-0 ${i > 0 ? '-ml-2' : ''}`}
-                      />
-                    ))
+                    t.participants.map((p, i) =>
+                      p.steamAvatar ? (
+                        <img
+                          key={i}
+                          src={p.steamAvatar}
+                          alt={p.steamUsername}
+                          title={p.steamUsername}
+                          className={`w-[22px] h-[22px] rounded-full border-2 border-slate-900 object-cover shrink-0 ${i > 0 ? '-ml-2' : ''}`}
+                        />
+                      ) : (
+                        // Fallback: initials circle
+                        <div
+                          key={i}
+                          title={p.steamUsername}
+                          className={`w-[22px] h-[22px] rounded-full border-2 border-slate-900 bg-slate-700 flex items-center justify-center shrink-0 ${i > 0 ? '-ml-2' : ''}`}
+                        >
+                          <span className="text-[8px] font-bold text-slate-300 leading-none">
+                            {p.steamUsername.slice(0, 2).toUpperCase()}
+                          </span>
+                        </div>
+                      )
+                    )
                   )}
                 </div>
                 <span className="text-[11px] text-slate-400 font-medium tabular-nums">
