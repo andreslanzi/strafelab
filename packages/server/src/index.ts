@@ -86,10 +86,55 @@ app.use('/api/leaderboard', leaderboardRouter)
 // Serve React build in production
 if (isProd) {
   const clientDist = path.join(__dirname, '../../client/dist')
-  // Static assets (JS/CSS have hashed filenames) — cache aggressively
-  // index: false prevents express.static from serving index.html directly
-  // (so it falls through to the catch-all below, which sets no-cache headers)
   app.use(express.static(clientDist, { maxAge: '1y', immutable: true, index: false }))
+
+  // ── OG / social-preview middleware ────────────────────────────────────────
+  // WhatsApp, Discord, Telegram, Twitter etc. are bots that don't run JS.
+  // When they hit /tournaments/:id we return a minimal HTML page with the
+  // correct Open Graph tags so the banner image appears in link previews.
+  const BOT_UA = /whatsapp|discordbot|twitterbot|telegrambot|facebookexternalhit|slackbot|linkedinbot|applebot|googlebot|bingbot/i
+
+  app.get('/tournaments/:id', async (req, res, next) => {
+    const ua = req.headers['user-agent'] ?? ''
+    if (!BOT_UA.test(ua)) return next()
+
+    try {
+      const tournament = await prisma.tournament.findUnique({
+        where: { id: req.params.id },
+        select: { name: true, description: true, bannerImageUrl: true, entryFee: true, maxPlayers: true, status: true },
+      })
+      if (!tournament) return next()
+
+      const siteUrl  = process.env.CLIENT_URL || 'https://www.strafe-lab.com'
+      const pageUrl  = `${siteUrl}/tournaments/${req.params.id}`
+      const image    = tournament.bannerImageUrl || `${siteUrl}/og-default.png`
+      const desc     = tournament.description
+        ? tournament.description.slice(0, 200)
+        : `Torneo ${tournament.entryFee > 0 ? `con entrada de ${tournament.entryFee.toLocaleString()} coins` : 'gratuito'}${tournament.maxPlayers ? ` · ${tournament.maxPlayers} jugadores` : ''} — StrafeLab`
+
+      res.setHeader('Cache-Control', 'public, max-age=60')
+      res.send(`<!DOCTYPE html><html><head>
+<meta charset="utf-8"/>
+<title>${tournament.name} — StrafeLab</title>
+<meta property="og:type"        content="website"/>
+<meta property="og:site_name"   content="StrafeLab"/>
+<meta property="og:url"         content="${pageUrl}"/>
+<meta property="og:title"       content="${tournament.name}"/>
+<meta property="og:description" content="${desc}"/>
+<meta property="og:image"       content="${image}"/>
+<meta property="og:image:width" content="1200"/>
+<meta property="og:image:height"content="630"/>
+<meta name="twitter:card"       content="summary_large_image"/>
+<meta name="twitter:title"      content="${tournament.name}"/>
+<meta name="twitter:description"content="${desc}"/>
+<meta name="twitter:image"      content="${image}"/>
+<meta http-equiv="refresh"      content="0;url=${pageUrl}"/>
+</head><body><a href="${pageUrl}">${tournament.name}</a></body></html>`)
+    } catch {
+      next()
+    }
+  })
+
   // index.html — never cache so users always get the latest deploy
   app.get('*', (_req, res) => {
     res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate')
