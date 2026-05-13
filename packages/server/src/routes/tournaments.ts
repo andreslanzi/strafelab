@@ -41,6 +41,7 @@ const PLAYER_SELECT = {
   faceitLevel: true,
   faceitElo: true,
   faceitRanking: true,
+  faceitNickname: true,
   primaryRole: true,
   secondaryRole: true,
 }

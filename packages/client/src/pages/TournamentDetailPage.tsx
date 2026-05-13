@@ -1149,12 +1149,12 @@ export function TournamentDetailPage() {
                           <Link to={`/profile/${r.user.steamId}`} className="shrink-0">
                             {r.user.steamAvatar
                               ? <img src={r.user.steamAvatar} className="w-8 h-8 rounded-full hover:ring-2 hover:ring-brand-500 transition-all" alt="" />
-                              : <div className="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center text-xs font-bold text-slate-400">{(r.user.steamUsername ?? '?').slice(0,1)}</div>
+                              : <div className="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center text-xs font-bold text-slate-400">{((r.user.faceitNickname ?? r.user.steamUsername) ?? '?').slice(0,1)}</div>
                             }
                           </Link>
                           <div className="flex-1 min-w-0">
                             <Link to={`/profile/${r.user.steamId}`} className={`text-sm font-medium block truncate hover:text-brand-400 transition-colors ${checkInListModal === 'confirmed' ? 'text-green-200' : 'text-red-200'}`}>
-                              {r.user.steamUsername}
+                              {r.user.faceitNickname ?? r.user.steamUsername}
                             </Link>
                             {ts && (
                               <span className={`text-[10px] ${checkInListModal === 'confirmed' ? 'text-green-500' : 'text-slate-500'}`}>
@@ -1562,7 +1562,7 @@ type RegistrationWithUser = {
   checkedIn: boolean
   registeredAt: string
   checkedInAt: string | null
-  user: { steamId: string; steamUsername: string; faceitLevel: number | null; faceitRanking: number | null; steamAvatar: string | null; primaryRole: string | null; secondaryRole: string | null }
+  user: { steamId: string; steamUsername: string; faceitNickname: string | null; faceitLevel: number | null; faceitRanking: number | null; steamAvatar: string | null; primaryRole: string | null; secondaryRole: string | null }
 }
 
 function RegisteredPlayersList({ registrations, isPremade, tournamentId, isAdmin }: {
@@ -1653,7 +1653,7 @@ function PremadeTeamCard({ reg, tournamentId, isAdmin }: { reg: RegistrationWith
       <div className="flex-1 min-w-0">
         <p className="font-semibold text-slate-100 truncate leading-tight">{reg.faceitTeamName ?? '—'}</p>
         <Link to={`/profile/${reg.user.steamId}`} className="text-xs text-slate-500 truncate hover:text-brand-400 transition-colors">
-          cap. {reg.user.steamUsername}
+          cap. {reg.user.faceitNickname ?? reg.user.steamUsername}
         </Link>
         <div className="flex items-center gap-2 flex-wrap mt-0.5">
           {regTime && <span className="text-[10px] text-slate-600">📝 {regTime}</span>}
@@ -1765,8 +1765,8 @@ function DraftPlayerCard({ reg, tournamentId, isAdmin, checkInStarted = false }:
           />
         )}
         {reg.user.steamAvatar
-          ? <img src={reg.user.steamAvatar} alt={reg.user.steamUsername} className="relative w-9 h-9 rounded-full z-10" />
-          : <div className="relative w-9 h-9 rounded-full bg-slate-700 z-10 flex items-center justify-center text-xs font-bold text-slate-400">{reg.user.steamUsername.slice(0,1).toUpperCase()}</div>
+          ? <img src={reg.user.steamAvatar} alt={reg.user.faceitNickname ?? reg.user.steamUsername} className="relative w-9 h-9 rounded-full z-10" />
+          : <div className="relative w-9 h-9 rounded-full bg-slate-700 z-10 flex items-center justify-center text-xs font-bold text-slate-400">{(reg.user.faceitNickname ?? reg.user.steamUsername).slice(0,1).toUpperCase()}</div>
         }
       </Link>
 
@@ -1783,7 +1783,7 @@ function DraftPlayerCard({ reg, tournamentId, isAdmin, checkInStarted = false }:
             className="text-[12px] font-bold truncate leading-tight transition-colors duration-150"
             style={{ color: hovered && hasLevel ? `rgba(${r},${g},${b},0.95)` : '#e2e8f0' }}
           >
-            {reg.user.steamUsername}
+            {reg.user.faceitNickname ?? reg.user.steamUsername}
           </Link>
           {/* Elite chip — gold, compact, after the name */}
           {isElite && (
@@ -1824,7 +1824,7 @@ function DraftPlayerCard({ reg, tournamentId, isAdmin, checkInStarted = false }:
       {/* Admin remove */}
       {isAdmin && (
         <div className="opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
-          <RemoveButton tournamentId={tournamentId} registrationId={reg.id} name={reg.user.steamUsername} />
+          <RemoveButton tournamentId={tournamentId} registrationId={reg.id} name={reg.user.faceitNickname ?? reg.user.steamUsername} />
         </div>
       )}
     </div>
