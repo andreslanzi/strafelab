@@ -603,9 +603,10 @@ tournamentsRouter.post('/:id/register', requireAuth, async (req: AuthRequest, re
   // Discord notifications on new registration (confirmed or waitlisted)
   const isWaitlistedReg = registration.status === 'WAITLISTED'
   if ((registration.status === 'CONFIRMED' || isWaitlistedReg) && tournament.discordWebhookUrl) {
-    const confirmedCount = await prisma.tournamentRegistration.count({
-      where: { tournamentId: req.params.id, status: 'CONFIRMED' },
-    })
+    const [confirmedCount, waitlistedCount] = await Promise.all([
+      prisma.tournamentRegistration.count({ where: { tournamentId: req.params.id, status: 'CONFIRMED' } }),
+      prisma.tournamentRegistration.count({ where: { tournamentId: req.params.id, status: 'WAITLISTED' } }),
+    ])
     const t: TournamentForNotify = { id: tournament.id, name: tournament.name, format: tournament.format, type: tournament.type, maxPlayers: tournament.maxPlayers, entryFee: tournament.entryFee, prizePool: tournament.prizePool, discordWebhookUrl: tournament.discordWebhookUrl }
     if (!registration.discordNotified) {
       await prisma.tournamentRegistration.update({
@@ -614,7 +615,7 @@ tournamentsRouter.post('/:id/register', requireAuth, async (req: AuthRequest, re
       })
       const registrant = await prisma.user.findUnique({ where: { id: req.userId! }, select: { steamUsername: true, faceitNickname: true } })
       const playerName = registrant?.faceitNickname || registrant?.steamUsername || 'Un jugador'
-      void notifyNewRegistration(t, playerName, confirmedCount, isWaitlistedReg)
+      void notifyNewRegistration(t, playerName, confirmedCount, isWaitlistedReg, waitlistedCount)
     }
 
     // Notify almost full only the first time the 80 % threshold is crossed

@@ -367,24 +367,27 @@ async function fetchImageAsBase64(url: string): Promise<string | undefined> {
 // ── Global platform announcement ────────────────────────────────────────────
 
 /** Fires every time a new player registers (confirmed or waitlisted) — only if the tournament has its own webhook. */
-export async function notifyNewRegistration(t: TournamentForNotify, playerName: string, confirmedCount: number, isWaitlisted = false): Promise<void> {
+export async function notifyNewRegistration(t: TournamentForNotify, playerName: string, confirmedCount: number, isWaitlisted = false, waitlistedCount = 0): Promise<void> {
   const url = t.discordWebhookUrl  // tournament-specific only — no platform fallback to avoid noise
   if (!url) return
 
   const cuposStr = t.maxPlayers !== null
     ? `${confirmedCount} / ${t.maxPlayers}`
-    : `${confirmedCount} inscriptos`
+    : `${confirmedCount}`
   const remaining = t.maxPlayers !== null ? t.maxPlayers - confirmedCount : null
   const remainingStr = remaining !== null && !isWaitlisted
     ? `  ·  **${remaining} lugar${remaining !== 1 ? 'es' : ''} disponible${remaining !== 1 ? 's' : ''}**`
+    : ''
+  const waitlistStr = waitlistedCount > 0
+    ? `\n⏳ Lista de espera: **${waitlistedCount}**`
     : ''
 
   const title = isWaitlisted
     ? `⏳  ${t.name} — Lista de espera`
     : `📋  ${t.name} — Nuevo inscripto`
   const description = isWaitlisted
-    ? `**${playerName}** se anotó a la lista de espera.\n👥 Confirmados: **${cuposStr}**`
-    : `**${playerName}** se anotó al torneo.\n👥 Cupos: **${cuposStr}**${remainingStr}`
+    ? `**${playerName}** se anotó a la lista de espera.\n👥 Confirmados: **${cuposStr}**${waitlistStr}`
+    : `**${playerName}** se anotó al torneo.\n👥 Confirmados: **${cuposStr}**${remainingStr}${waitlistStr}`
 
   await send(url, {
     embeds: [{
