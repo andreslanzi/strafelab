@@ -614,16 +614,21 @@ tournamentsRouter.post('/:id/register', requireAuth, async (req: AuthRequest, re
       void notifyNewRegistration(t, playerName, confirmedCount)
     }
 
-    // Also notify almost full (≥ 80 %)
-    if (tournament.maxPlayers !== null && confirmedCount / tournament.maxPlayers >= 0.8) {
-      void notifyAlmostFull(t, confirmedCount)
+    // Notify almost full only the first time the 80 % threshold is crossed
+    // (prevCount = confirmedCount - 1, i.e. before this registration)
+    if (tournament.maxPlayers !== null) {
+      const prevCount = confirmedCount - 1
+      const crossedThreshold = prevCount / tournament.maxPlayers < 0.8 && confirmedCount / tournament.maxPlayers >= 0.8
+      if (crossedThreshold) void notifyAlmostFull(t, confirmedCount)
     }
   } else if (registration.status === 'CONFIRMED' && tournament.maxPlayers !== null) {
     // No tournament webhook — still check almost full for platform fallback
     const confirmedCount = await prisma.tournamentRegistration.count({
       where: { tournamentId: req.params.id, status: 'CONFIRMED' },
     })
-    if (confirmedCount / tournament.maxPlayers >= 0.8) {
+    const prevCount = confirmedCount - 1
+    const crossedThreshold = prevCount / tournament.maxPlayers < 0.8 && confirmedCount / tournament.maxPlayers >= 0.8
+    if (crossedThreshold) {
       const t: TournamentForNotify = { id: tournament.id, name: tournament.name, format: tournament.format, type: tournament.type, maxPlayers: tournament.maxPlayers, entryFee: tournament.entryFee, prizePool: tournament.prizePool, discordWebhookUrl: tournament.discordWebhookUrl }
       void notifyAlmostFull(t, confirmedCount)
     }
