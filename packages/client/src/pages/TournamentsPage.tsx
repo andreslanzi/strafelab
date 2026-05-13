@@ -387,8 +387,8 @@ function TournamentCard({ tournament: t, highlight = false }: { tournament: Tour
 
           {/* Row B: title + mobile countdown */}
           <div className="flex flex-col gap-0.5 min-w-0">
-            <h2 className="text-[19px] font-extrabold text-white truncate leading-snug group-hover:text-white transition-colors">
-              {t.isOfficial ? '🏆 ' : ''}{t.name}
+            <h2 className="text-[28px] font-extrabold text-white truncate leading-snug group-hover:text-white transition-colors">
+              {t.name}
             </h2>
             {/* Countdown — mobile only (desktop is in activity panel) */}
             {countdown && (
@@ -554,12 +554,13 @@ function TournamentCard({ tournament: t, highlight = false }: { tournament: Tour
                 </div>
               )}
               <span className="inline-flex items-center justify-center gap-1.5
-                border border-slate-600/40 text-slate-400 text-xs font-bold rounded-lg px-3 py-[7px]
-                group-hover:border-brand-400/65 group-hover:text-brand-300 group-hover:bg-brand-500/10
+                border border-brand-500/50 text-brand-300 bg-brand-500/8 text-xs font-bold rounded-lg px-3 py-[7px]
+                group-hover:bg-brand-500 group-hover:border-brand-400 group-hover:text-white
+                group-hover:shadow-[0_0_20px_rgba(6,182,212,0.45)]
                 transition-all duration-200"
               >
                 Ver torneo
-                <svg className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                <svg className="w-3.5 h-3.5 transition-transform group-hover:translate-x-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
                 </svg>
               </span>
