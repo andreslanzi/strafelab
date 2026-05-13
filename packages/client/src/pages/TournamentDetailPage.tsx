@@ -673,13 +673,33 @@ export function TournamentDetailPage() {
               }
 
               if (!checkInStarted) {
-                // Check-in hasn't opened yet — flat grid sorted confirmed first
-                const sorted = [...allRegs].sort((a, b) => {
-                  if (a.status === 'CONFIRMED' && b.status !== 'CONFIRMED') return -1
-                  if (a.status !== 'CONFIRMED' && b.status === 'CONFIRMED') return 1
-                  return 0
-                })
-                return <div className={gridCls}>{sorted.map(renderCard)}</div>
+                const confirmed  = allRegs.filter(r => r.status === 'CONFIRMED')
+                  .sort((a, b) => new Date(a.registeredAt).getTime() - new Date(b.registeredAt).getTime())
+                const waitlisted = allRegs.filter(r => r.status === 'WAITLISTED')
+                  .sort((a, b) => new Date(a.registeredAt).getTime() - new Date(b.registeredAt).getTime())
+                return (
+                  <div className="space-y-6">
+                    <div>
+                      <div className="flex items-center gap-2 mb-3">
+                        <span className="text-[10px] font-black uppercase tracking-widest text-slate-300">Confirmados</span>
+                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-slate-500/10 text-slate-400">{confirmed.length}</span>
+                      </div>
+                      {confirmed.length > 0
+                        ? <div className={gridCls}>{confirmed.map(renderCard)}</div>
+                        : <p className="text-xs text-slate-500 py-4 text-center">Todavía no hay inscriptos confirmados.</p>
+                      }
+                    </div>
+                    {waitlisted.length > 0 && (
+                      <div>
+                        <div className="flex items-center gap-2 mb-3">
+                          <span className="text-[10px] font-black uppercase tracking-widest text-yellow-500/80">Lista de espera</span>
+                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-yellow-500/10 text-yellow-500/80">{waitlisted.length}</span>
+                        </div>
+                        <div className={`${gridCls} opacity-60`}>{waitlisted.map(renderCard)}</div>
+                      </div>
+                    )}
+                  </div>
+                )
               }
 
               // Check-in is open or closed — split into two sections
