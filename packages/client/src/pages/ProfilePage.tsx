@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { RoleSelector, ROLE_META, ROLE_DESCRIPTIONS } from '../components/RoleOnboardingModal'
-import { useParams, useNavigate, Link } from 'react-router-dom'
+import { useParams, Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
 import axios from 'axios'
@@ -28,9 +28,6 @@ export function ProfilePage() {
   const { steamId } = useParams<{ steamId?: string }>()
   const { user: me } = useAuth()
   const queryClient = useQueryClient()
-  const navigate = useNavigate()
-  const [showDepositMenu, setShowDepositMenu] = useState(false)
-
   const isOwnProfile = !steamId || steamId === me?.steamId
 
   const { data: profile, isLoading } = useQuery({
@@ -40,16 +37,6 @@ export function ProfilePage() {
       return api.get(`/users/${steamId}`).then(r => r.data)
     },
     enabled: !!me || !!steamId,
-  })
-
-  const [faceitSyncStatus, setFaceitSyncStatus] = useState<'ok' | 'not_found' | 'error' | null>(null)
-  const syncMutation = useMutation({
-    mutationFn: () => api.post('/users/me/sync-faceit'),
-    onSuccess: (res) => {
-      setFaceitSyncStatus(res.data._faceitSyncStatus ?? null)
-      queryClient.invalidateQueries({ queryKey: ['profile'] })
-    },
-    onError: () => setFaceitSyncStatus('error'),
   })
 
   const toggleOrganizerMutation = useMutation({
@@ -77,10 +64,6 @@ export function ProfilePage() {
   const [tradeUrlInput, setTradeUrlInput] = useState<string | null>(null)
   const [editingRoles, setEditingRoles] = useState(false)
 
-  const syncError: string | null = syncMutation.isError
-    ? ((syncMutation.error as any)?.response?.data?.error ?? 'Error al actualizar')
-    : null
-
   if (!me && !steamId) {
     return (
       <div className="text-center py-16">
@@ -96,16 +79,24 @@ export function ProfilePage() {
   return (
     <div className="space-y-6">
       {/* ── Hero: identity + stats merged ── */}
-      <ProfileHero
-        profile={profile}
-        isOwnProfile={isOwnProfile}
-        syncMutation={syncMutation}
-        syncError={syncError}
-        faceitSyncStatus={faceitSyncStatus}
-        showDepositMenu={showDepositMenu}
-        setShowDepositMenu={setShowDepositMenu}
-        navigate={navigate}
-      />
+      {/* Admin-only: sync button above hero */}
+      {me?.isAdmin && (
+        <div className="flex justify-end -mb-2">
+          <button
+            onClick={() => forceSyncMutation.mutate()}
+            disabled={forceSyncMutation.isPending}
+            className="text-xs px-3 py-1.5 rounded-lg font-semibold transition-colors disabled:opacity-50 bg-brand-500/10 border border-brand-500/30 text-brand-400 hover:bg-brand-500/20"
+          >
+            {forceSyncMutation.isPending
+              ? 'Sincronizando...'
+              : forceSyncMutation.isSuccess
+                ? `✓ Sincronizado`
+                : '↻ Sync FACEIT'}
+          </button>
+        </div>
+      )}
+
+      <ProfileHero profile={profile} />
 
       {/* Map Stats Dashboard */}
       {profile.faceitId && (
@@ -375,19 +366,7 @@ export function ProfilePage() {
 
 // ── Profile hero (identity + stats merged) ───────────────────────────────────
 
-function ProfileHero({
-  profile, isOwnProfile, syncMutation, syncError, faceitSyncStatus,
-  showDepositMenu, setShowDepositMenu, navigate,
-}: {
-  profile: any
-  isOwnProfile: boolean
-  syncMutation: any
-  syncError: string | null
-  faceitSyncStatus: string | null
-  showDepositMenu: boolean
-  setShowDepositMenu: (v: boolean) => void
-  navigate: (path: string) => void
-}) {
+function ProfileHero({ profile }: { profile: any }) {
   const level   = profile.faceitLevel  as number | null
   const ranking = profile.faceitRanking as number | null
   const isElite = level === 10 && ranking != null && ranking > 0 && ranking <= 1000
@@ -403,6 +382,8 @@ function ProfileHero({
   })()
 
   const badgeTextColor = (level ?? 0) >= 8 ? '#fff' : '#111'
+  // Level badge always follows the real FACEIT level color (red for lvl 10, never gold)
+  const badgeBg = level === 10 ? 'rgb(255,55,55)' : `rgb(${r},${g},${b})`
 
   return (
     <div className="relative overflow-hidden rounded-2xl" style={{ background: '#090d17' }}>
@@ -469,7 +450,7 @@ function ProfileHero({
               {level && (
                 <div
                   className="absolute -bottom-1 -right-1.5 w-[22px] h-[22px] rounded-full flex items-center justify-center text-[10px] font-black leading-none border-2"
-                  style={{ background: `rgb(${r},${g},${b})`, borderColor: '#090d17', color: badgeTextColor }}
+                  style={{ background: badgeBg, borderColor: '#090d17', color: badgeTextColor }}
                 >
                   {level}
                 </div>
@@ -607,70 +588,6 @@ function ProfileHero({
           ) : (
             <div>
               <p className="text-sm text-slate-500">Sin cuenta FACEIT vinculada.</p>
-              {faceitSyncStatus === 'not_found' && (
-                <p className="text-xs text-amber-400 bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2 mt-2 max-w-xs">
-                  ⚠️ Vinculá tu Steam en{' '}
-                  <a href="https://www.faceit.com/settings/account" target="_blank" rel="noopener noreferrer" className="underline hover:text-amber-300">
-                    faceit.com → Settings → Account
-                  </a>.
-                </p>
-              )}
-            </div>
-          )}
-
-          {/* Coins + actions (own profile only) */}
-          {isOwnProfile && (
-            <div className="flex items-center gap-3 sm:flex-col sm:items-end sm:gap-1.5">
-              <div className="sm:text-right">
-                <div className="text-xl font-black text-yellow-400 tabular-nums leading-none">
-                  {profile.coins?.toLocaleString()}
-                </div>
-                <div className="text-[9px] text-slate-500 uppercase tracking-widest">Coins</div>
-              </div>
-              <div className="flex items-center gap-2">
-                <div className="relative">
-                  <button
-                    onClick={() => setShowDepositMenu(v => !v)}
-                    className="text-xs text-brand-400 hover:text-brand-300 underline underline-offset-2 focus:outline-none"
-                  >
-                    Recargar
-                  </button>
-                  {showDepositMenu && (
-                    <>
-                      <div className="fixed inset-0 z-10" onClick={() => setShowDepositMenu(false)} />
-                      <div className="absolute right-0 mt-1.5 z-20 w-48 rounded-xl border border-slate-700 bg-slate-900 shadow-xl overflow-hidden">
-                        <button
-                          onClick={() => { setShowDepositMenu(false); navigate('/wallet/deposit-money') }}
-                          className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-sm text-slate-200 hover:bg-slate-800 transition-colors text-left"
-                        >
-                          <svg className="w-4 h-4 text-green-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                            <rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/>
-                          </svg>
-                          Depositar dinero
-                        </button>
-                        <div className="h-px bg-slate-700/60 mx-3" />
-                        <button
-                          onClick={() => { setShowDepositMenu(false); navigate('/wallet/deposit-skins') }}
-                          className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-sm text-slate-200 hover:bg-slate-800 transition-colors text-left"
-                        >
-                          <svg className="w-4 h-4 text-orange-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                            <path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>
-                          </svg>
-                          Depositar skins
-                        </button>
-                      </div>
-                    </>
-                  )}
-                </div>
-                <button
-                  onClick={() => syncMutation.mutate()}
-                  disabled={syncMutation.isPending}
-                  className="btn-ghost text-xs"
-                >
-                  {syncMutation.isPending ? 'Actualizando...' : '↻ Sync'}
-                </button>
-              </div>
-              {syncError && <p className="text-xs text-red-400">{syncError}</p>}
             </div>
           )}
         </div>

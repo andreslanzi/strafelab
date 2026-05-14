@@ -236,8 +236,10 @@ async function getPlayerRanking(faceitId: string, region: string): Promise<numbe
     )
     const data = response.data
 
-    // `start` is the 0-indexed position of the first returned item, which is the player themselves
-    if (data?.start != null) return (data.start as number) + 1
+    // `start` is the 0-indexed position of the first returned item, which is the player themselves.
+    // Guard: items must be non-empty — after a FACEIT season reset, unranked players can receive
+    // { start: 0, items: [] } which would incorrectly show them as ranked #1.
+    if (data?.start != null && (data?.items?.length ?? 0) > 0) return (data.start as number) + 1
 
     // Fallback: look for explicit position field inside items
     const playerItem = data?.items?.find((i: any) => i.player_id === faceitId)
