@@ -349,6 +349,11 @@ function TournamentCard({ tournament: t, highlight = false }: { tournament: Tour
                 ⭐ Oficial
               </span>
             )}
+            {(t as any).testMode && (
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-500/15 text-orange-300 border border-orange-500/35">
+                🧪 Test
+              </span>
+            )}
             {t.isRegistered && !isCompleted && (
               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-brand-500/20 text-brand-300 border border-brand-400/40">
                 ✓ Inscripto

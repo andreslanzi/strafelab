@@ -52,10 +52,13 @@ tournamentsRouter.get('/', optionalAuth, async (req: AuthRequest, res: Response)
   const { tab } = req.query
   const isPast = tab === 'past'
 
+  // Non-admin users never see test-mode tournaments
+  const testModeFilter = req.isAdmin ? {} : { testMode: false }
+
   const tournaments = await prisma.tournament.findMany({
     where: isPast
-      ? { status: 'COMPLETED' }
-      : { status: { not: 'COMPLETED' } },
+      ? { status: 'COMPLETED', ...testModeFilter }
+      : { status: { not: 'COMPLETED' }, ...testModeFilter },
     orderBy: { createdAt: 'desc' },
   })
 
@@ -168,6 +171,7 @@ tournamentsRouter.get('/:id', optionalAuth, async (req: AuthRequest, res: Respon
     where: { id: req.params.id },
   })
   if (!tournament) return res.status(404).json({ error: 'Tournament not found' })
+  if (tournament.testMode && !req.isAdmin) return res.status(404).json({ error: 'Tournament not found' })
 
   const confirmedCount = await prisma.tournamentRegistration.count({
     where: { tournamentId: tournament.id, status: 'CONFIRMED' },
@@ -337,6 +341,7 @@ tournamentsRouter.post('/', requireAuth, async (req: AuthRequest, res: Response)
         minFaceitLevel: req.body.minFaceitLevel != null ? Number(req.body.minFaceitLevel) || null : null,
         maxFaceitLevel: req.body.maxFaceitLevel != null ? Number(req.body.maxFaceitLevel) || null : null,
         isOfficial: req.isAdmin ? Boolean(req.body.isOfficial) : false,
+        testMode: req.isAdmin ? Boolean(req.body.testMode) : false,
         status: 'UPCOMING',
         creatorId: req.userId!,
       },
@@ -397,15 +402,17 @@ tournamentsRouter.put('/:id', requireAuth, async (req: AuthRequest, res: Respons
   const newCheckInMinutes = checkInMinutesBefore !== undefined ? checkInMinutesBefore : tournament.checkInMinutesBefore
   const checkInOpenAt = computeCheckInOpenAt(newScheduledStartAt, newCheckInMinutes)
 
-  // Strip isOfficial from rest if not admin — organizers can't set this
-  const { isOfficial: rawIsOfficial, ...restSafe } = rest as any
+  // Strip isOfficial/testMode from rest if not admin — organizers can't set these
+  const { isOfficial: rawIsOfficial, testMode: rawTestMode, ...restSafe } = rest as any
   const officialUpdate = req.isAdmin && rawIsOfficial !== undefined ? { isOfficial: Boolean(rawIsOfficial) } : {}
+  const testModeUpdate = req.isAdmin && rawTestMode !== undefined ? { testMode: Boolean(rawTestMode) } : {}
 
   const updated = await prisma.tournament.update({
     where: { id: req.params.id },
     data: {
       ...restSafe,
       ...officialUpdate,
+      ...testModeUpdate,
       ...(scheduledStartAt !== undefined && { scheduledStartAt: scheduledStartAt ? new Date(scheduledStartAt) : null }),
       ...(checkInMinutesBefore !== undefined && { checkInMinutesBefore: checkInMinutesBefore ? Number(checkInMinutesBefore) : null }),
       ...(rawMinLevel !== undefined && { minFaceitLevel: rawMinLevel != null ? Number(rawMinLevel) || null : null }),

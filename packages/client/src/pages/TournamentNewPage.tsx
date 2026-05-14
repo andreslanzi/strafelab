@@ -102,6 +102,7 @@ export function TournamentNewPage() {
     minFaceitLevel:         '',
     maxFaceitLevel:         '',
     isOfficial:             false,
+    testMode:               false,
   })
 
   const toISO = (s: string) => s ? new Date(s).toISOString() : s
@@ -133,6 +134,7 @@ export function TournamentNewPage() {
       registrationDeadline:   toISO(form.registrationDeadline),
       scheduledStartAt:       toISO(form.scheduledStartAt),
       isOfficial:             form.isOfficial,
+      testMode:               form.testMode,
     }),
     onSuccess: (res) => navigate(`/tournaments/${res.data.id}`),
   })
@@ -394,6 +396,42 @@ export function TournamentNewPage() {
                     : 'border-slate-600 bg-slate-800'
                 }`}>
                   {form.isOfficial && (
+                    <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                      <polyline points="20 6 9 17 4 12"/>
+                    </svg>
+                  )}
+                </div>
+              </button>
+            )}
+
+            {/* Test mode toggle — admin only */}
+            {user?.isAdmin && (
+              <button
+                type="button"
+                onClick={() => set('testMode', !form.testMode)}
+                className={`w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl border-2 transition-all ${
+                  form.testMode
+                    ? 'border-orange-500/60 bg-orange-500/8 text-orange-300'
+                    : 'border-slate-700/60 bg-slate-800/40 text-slate-400 hover:border-slate-600'
+                }`}
+              >
+                <div className="flex items-center gap-3 text-left">
+                  <span className="text-xl shrink-0">🧪</span>
+                  <div>
+                    <p className={`text-sm font-semibold ${form.testMode ? 'text-orange-300' : 'text-slate-300'}`}>
+                      Modo Test
+                    </p>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      El torneo solo es visible para vos. Invisible para el resto de los usuarios.
+                    </p>
+                  </div>
+                </div>
+                <div className={`shrink-0 w-5 h-5 rounded border-2 flex items-center justify-center transition-all ${
+                  form.testMode
+                    ? 'bg-orange-500 border-orange-500 text-white'
+                    : 'border-slate-600 bg-slate-800'
+                }`}>
+                  {form.testMode && (
                     <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
                       <polyline points="20 6 9 17 4 12"/>
                     </svg>
