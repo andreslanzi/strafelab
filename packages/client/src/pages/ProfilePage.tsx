@@ -544,7 +544,10 @@ function StatsCard({ profile, levelColor, isOwnProfile, syncMutation, syncError,
   return (
     <div className="card space-y-4">
       <div className="flex items-center justify-between">
-        <h2 className="font-semibold text-slate-200">STATS</h2>
+        <div>
+          <h2 className="font-semibold text-slate-200">STATS</h2>
+          <p className="text-[10px] text-slate-500 mt-0.5 uppercase tracking-wider font-medium">Last 30 Matches</p>
+        </div>
         <div className="flex items-center gap-3">
           {isOwnProfile && (
             <div className="flex flex-col items-end gap-1">

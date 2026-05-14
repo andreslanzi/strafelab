@@ -121,6 +121,8 @@ model User {
   faceitRanking  Int?
   faceitStats    Json?
   kd             Float?
+  kr             Float?
+  avgKills       Float?
   winRate        Float?
   hsPercent      Float?
   adr            Float?

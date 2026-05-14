@@ -36,6 +36,43 @@ async function getPlayerStats(faceitId: string) {
   return response.data
 }
 
+const RECENT_MATCHES_LIMIT = 30
+
+async function getPlayerRecentStats(faceitId: string): Promise<{
+  avgKills: number | null
+  hsPercent: number | null
+  kd: number | null
+  kr: number | null
+  adr: number | null
+}> {
+  const response = await axios.get(
+    `${FACEIT_API}/players/${faceitId}/games/cs2/stats`,
+    { params: { limit: RECENT_MATCHES_LIMIT }, headers: faceitHeaders() }
+  )
+  const items: any[] = response.data?.items ?? []
+  if (items.length === 0) return { avgKills: null, hsPercent: null, kd: null, kr: null, adr: null }
+
+  const count = items.length
+  let sumKills = 0, sumHs = 0, sumKd = 0, sumKr = 0, sumAdr = 0
+
+  for (const item of items) {
+    const s = item.stats ?? {}
+    sumKills += parseFloat(s['Kills']        ?? '0') || 0
+    sumHs    += parseFloat(s['Headshots %']  ?? '0') || 0
+    sumKd    += parseFloat(s['K/D Ratio']    ?? '0') || 0
+    sumKr    += parseFloat(s['K/R Ratio']    ?? '0') || 0
+    sumAdr   += parseFloat(s['ADR']          ?? '0') || 0
+  }
+
+  return {
+    avgKills:  Math.round((sumKills / count) * 10) / 10,
+    hsPercent: Math.round((sumHs    / count) * 10) / 10,
+    kd:        Math.round((sumKd    / count) * 100) / 100,
+    kr:        Math.round((sumKr    / count) * 100) / 100,
+    adr:       Math.round((sumAdr   / count) * 10) / 10,
+  }
+}
+
 async function getPlayerById(faceitId: string) {
   const response = await axios.get(`${FACEIT_API}/players/${faceitId}`, {
     headers: faceitHeaders(),
@@ -224,28 +261,37 @@ async function syncPlayer(steamId: string, userId: string, force = false): Promi
     console.log(`[FACEIT Sync] ranking result for ${faceitNickname}: ${faceitRanking}`)
 
     let kd: number | null = null
+    let kr: number | null = null
+    let avgKills: number | null = null
     let winRate: number | null = null
     let hsPercent: number | null = null
     let adr: number | null = null
     let faceitMatchesPlayed: number | null = null
     let faceitStats: Record<string, string | number> | null = null
 
+    // Fetch lifetime stats for winRate, matchesPlayed and the full faceitStats blob
     try {
       const stats = await getPlayerStats(faceitId)
       const lifetime = stats.lifetime
-      // 'Average K/D Ratio' is the actual per-match ratio (e.g. 1.3)
-      // 'K/D Ratio' is a large cumulative value, NOT the ratio — ignore it
-      kd = parseFloat(lifetime?.['Average K/D Ratio'] ?? '0') || null
       winRate = parseFloat(lifetime?.['Win Rate %'] ?? '0') || null
-      hsPercent = parseFloat(lifetime?.['Average Headshots %'] ?? '0') || null
-      adr = parseFloat(lifetime?.['ADR'] ?? '0') || null
       faceitMatchesPlayed = parseInt(lifetime?.['Matches'] ?? '0') || null
-      // Save the full lifetime stats object for rich profile display
       if (lifetime && typeof lifetime === 'object') {
         faceitStats = lifetime as Record<string, string | number>
       }
     } catch {
       // Stats endpoint may fail; continue with basic info
+    }
+
+    // Fetch per-match averages from the last 30 matches
+    try {
+      const recent = await getPlayerRecentStats(faceitId)
+      kd        = recent.kd
+      kr        = recent.kr
+      avgKills  = recent.avgKills
+      hsPercent = recent.hsPercent
+      adr       = recent.adr
+    } catch {
+      // Recent stats endpoint may fail; keep nulls
     }
 
     const hubMember = await isHubMember(faceitId)
@@ -263,6 +309,8 @@ async function syncPlayer(steamId: string, userId: string, force = false): Promi
           faceitElo,
           faceitRanking,
           kd,
+          kr,
+          avgKills,
           winRate,
           hsPercent,
           adr,
@@ -278,7 +326,7 @@ async function syncPlayer(steamId: string, userId: string, force = false): Promi
       // Retry without faceitStats in case the JSON payload is the culprit
       await prisma.user.update({
         where: { id: userId },
-        data: { faceitId, faceitNickname, ...(faceitAvatar !== null && { faceitAvatar }), faceitLevel, faceitElo, faceitRanking, kd, winRate, hsPercent, adr,
+        data: { faceitId, faceitNickname, ...(faceitAvatar !== null && { faceitAvatar }), faceitLevel, faceitElo, faceitRanking, kd, kr, avgKills, winRate, hsPercent, adr,
           ...(faceitMatchesPlayed !== null && { faceitMatchesPlayed }),
           ...(hubMember !== null && { faceitHubMember: hubMember }),
           ...(country !== null && { country }),
