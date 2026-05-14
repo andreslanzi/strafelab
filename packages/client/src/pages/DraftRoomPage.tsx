@@ -1501,7 +1501,7 @@ function CompletedMyTeamPanel({
       }`}>
         {/* left accent stripe */}
         <div className={`absolute left-0 top-0 bottom-0 w-[3px] ${
-          isConfirmed ? 'bg-green-500' : 'bg-brand-500'
+          isConfirmed ? 'bg-green-500' : 'bg-[#FF5500]'
         }`} />
         <div className="pl-5 pr-4 py-4 bg-slate-800/40">
           <div className="flex items-start justify-between gap-4">
