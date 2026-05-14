@@ -2310,8 +2310,8 @@ function LiveDraftRoom({
 
   return (
     <div className="space-y-4">
-      {/* Progress header */}
-      <div className="card space-y-2.5">
+      {/* Progress header — hidden once draft is complete */}
+      <div className={`card space-y-2.5 ${isComplete ? 'hidden' : ''}`}>
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div>
             {!isComplete && currentTeam ? (
