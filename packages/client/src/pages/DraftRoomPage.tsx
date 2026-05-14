@@ -1416,13 +1416,37 @@ function CompletedMyTeamPanel({
   team,
   tournamentId,
   isConfirmed,
+  isAdmin = false,
 }: {
   team: DraftState['teams'][number]
   tournamentId: string
   isConfirmed: boolean
+  isAdmin?: boolean
 }) {
+  const queryClient = useQueryClient()
   const [faceitTeamUrl, setFaceitTeamUrl] = useState('')
   const [verifyResult, setVerifyResult]   = useState<VerifyResult | null>(null)
+
+  // Admin-only: inline nickname editing
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [draftNick, setDraftNick] = useState('')
+
+  const nickMutation = useMutation({
+    mutationFn: ({ userId, nickname }: { userId: string; nickname: string }) =>
+      api.patch(`/users/${userId}/faceit-nickname`, { faceitNickname: nickname }).then(r => r.data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['draft-state', tournamentId] })
+      setEditingId(null)
+    },
+  })
+
+  function startNickEdit(userId: string, current: string | null | undefined) {
+    setEditingId(userId)
+    setDraftNick(current ?? '')
+    nickMutation.reset()
+  }
+  function cancelNickEdit() { setEditingId(null); nickMutation.reset() }
+  function saveNickEdit(userId: string) { nickMutation.mutate({ userId, nickname: draftNick }) }
 
   const players = [
     { ...team.captain, isCaptain: true },
@@ -1555,7 +1579,7 @@ function CompletedMyTeamPanel({
             (verifyResult.noFaceitPlayers?.includes(p.steamUsername) ?? false)
 
           return (
-            <div key={p.id} className={`rounded-xl border overflow-hidden transition-colors ${
+            <div key={p.id} className={`group rounded-xl border overflow-hidden transition-colors ${
               isMissing   ? 'border-red-600/50 bg-red-950/15'
               : noFaceit  ? 'border-yellow-600/50 bg-yellow-950/15'
               : p.isCaptain ? 'border-brand-600/35 bg-brand-950/15'
@@ -1577,14 +1601,57 @@ function CompletedMyTeamPanel({
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1 flex-wrap">
-                      <span className="text-[11px] font-bold text-slate-100 leading-tight truncate">
-                        {p.faceitNickname ?? p.steamUsername}
-                      </span>
-                      {p.isCaptain && (
-                        <span className="text-[8px] bg-brand-500/20 text-brand-400 px-1 rounded font-black uppercase tracking-wide shrink-0">C</span>
-                      )}
-                    </div>
+                    {/* Name row + admin edit */}
+                    {isAdmin && editingId === p.id ? (
+                      <div className="flex items-center gap-1">
+                        <input
+                          autoFocus
+                          type="text"
+                          value={draftNick}
+                          onChange={e => { nickMutation.reset(); setDraftNick(e.target.value) }}
+                          onKeyDown={e => {
+                            if (e.key === 'Enter') saveNickEdit(p.id)
+                            if (e.key === 'Escape') cancelNickEdit()
+                          }}
+                          placeholder="faceit nickname"
+                          className="flex-1 min-w-0 bg-slate-900 border border-brand-500/60 rounded px-1.5 py-0.5 text-[10px] text-slate-100 font-mono focus:outline-none focus:border-brand-400"
+                          disabled={nickMutation.isPending}
+                        />
+                        <button onClick={() => saveNickEdit(p.id)} disabled={nickMutation.isPending}
+                          className="shrink-0 text-[9px] px-1.5 py-0.5 rounded bg-brand-600 text-white hover:bg-brand-500 disabled:opacity-50 font-bold">
+                          {nickMutation.isPending ? '…' : '✓'}
+                        </button>
+                        <button onClick={cancelNickEdit}
+                          className="shrink-0 text-[9px] px-1.5 py-0.5 rounded bg-slate-700 text-slate-300 hover:bg-slate-600">
+                          ✕
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-1 flex-wrap">
+                        <span className="text-[11px] font-bold text-slate-100 leading-tight truncate">
+                          {p.faceitNickname ?? p.steamUsername}
+                        </span>
+                        {p.isCaptain && (
+                          <span className="text-[8px] bg-brand-500/20 text-brand-400 px-1 rounded font-black uppercase tracking-wide shrink-0">C</span>
+                        )}
+                        {isAdmin && (
+                          <button
+                            onClick={() => startNickEdit(p.id, p.faceitNickname)}
+                            className="shrink-0 opacity-0 group-hover:opacity-100 text-slate-600 hover:text-brand-400 transition-all"
+                            title="Editar nickname FACEIT"
+                          >
+                            <svg className="w-2.5 h-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M15.232 5.232l3.536 3.536M9 13l6.586-6.586a2 2 0 012.828 0l.172.172a2 2 0 010 2.828L12 16H9v-3z"/>
+                            </svg>
+                          </button>
+                        )}
+                      </div>
+                    )}
+                    {nickMutation.isError && editingId === p.id && (
+                      <p className="text-[9px] text-red-400 mt-0.5">
+                        {(nickMutation.error as any)?.response?.data?.error ?? 'Error al guardar'}
+                      </p>
+                    )}
                     {p.faceitNickname && p.faceitNickname !== p.steamUsername && (
                       <p className="text-[9px] text-slate-500 truncate leading-tight">{p.steamUsername}</p>
                     )}
@@ -2222,6 +2289,7 @@ function LiveDraftRoom({
           team={myTeam}
           tournamentId={state.tournamentId}
           isConfirmed={state.confirmedTeams.includes(myTeam.id)}
+          isAdmin={isAdmin}
         />
       )}
       {isComplete && isAdmin && (
