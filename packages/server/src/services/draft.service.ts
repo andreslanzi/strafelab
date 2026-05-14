@@ -68,6 +68,8 @@ const PLAYER_SELECT = {
   primaryRole: true,
   secondaryRole: true,
   kd: true,
+  kr: true,
+  avgKills: true,
   winRate: true,
   hsPercent: true,
   adr: true,
