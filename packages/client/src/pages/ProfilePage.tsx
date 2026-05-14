@@ -220,6 +220,11 @@ export function ProfilePage() {
         faceitSyncStatus={faceitSyncStatus}
       />
 
+      {/* Map Stats Dashboard */}
+      {profile.faceitId && (
+        <MapStatsCard steamId={profile.steamId} />
+      )}
+
       {/* Teams + Trade URL — 2-col grid */}
       {(profile.faceitId || isOwnProfile) && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -614,6 +619,109 @@ function FaceitTeamsCard({ steamId }: { steamId: string }) {
           {showAll ? 'Ver menos ↑' : `Ver ${teams.length - LIMIT} más ↓`}
         </button>
       )}
+    </div>
+  )
+}
+
+// ── Map Stats Dashboard ───────────────────────────────────────────────────────
+
+interface MapStat {
+  map: string; matches: number; wins: number; losses: number; winRate: number
+  avgKills: number; avgKd: number; avgHs: number; avgAdr: number
+}
+
+const MAP_DISPLAY: Record<string, string> = {
+  mirage: 'Mirage', dust2: 'Dust 2', inferno: 'Inferno', nuke: 'Nuke',
+  ancient: 'Ancient', anubis: 'Anubis', vertigo: 'Vertigo', overpass: 'Overpass',
+  train: 'Train', cache: 'Cache', cobblestone: 'Cobblestone',
+}
+
+function winRateColor(wr: number) {
+  if (wr >= 60) return { bar: 'bg-green-500', text: 'text-green-400' }
+  if (wr >= 50) return { bar: 'bg-brand-500', text: 'text-brand-400' }
+  if (wr >= 40) return { bar: 'bg-yellow-500', text: 'text-yellow-400' }
+  return { bar: 'bg-red-500', text: 'text-red-400' }
+}
+
+function MapStatsCard({ steamId }: { steamId: string }) {
+  const { data: maps = [], isLoading } = useQuery<MapStat[]>({
+    queryKey: ['map-stats', steamId],
+    queryFn: () => api.get(`/users/${steamId}/map-stats`).then(r => r.data),
+    staleTime: 10 * 60 * 1000,
+  })
+
+  if (isLoading) return <div className="card animate-pulse h-48" />
+  if (maps.length === 0) return null
+
+  const best  = [...maps].sort((a, b) => b.winRate - a.winRate)[0]
+  const worst = [...maps].sort((a, b) => a.winRate - b.winRate)[0]
+
+  return (
+    <div className="card space-y-4">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="font-semibold text-slate-200">MAPAS</h2>
+          <p className="text-[10px] text-slate-500 mt-0.5 uppercase tracking-wider font-medium">Last 30 Matches · {maps.reduce((s, m) => s + m.matches, 0)} partidos</p>
+        </div>
+        <div className="flex items-center gap-3 text-[10px]">
+          {best && <span className="text-green-400 font-semibold">&#9650; {MAP_DISPLAY[best.map] ?? best.map}</span>}
+          {worst && worst.map !== best?.map && <span className="text-red-400 font-semibold">&#9660; {MAP_DISPLAY[worst.map] ?? worst.map}</span>}
+        </div>
+      </div>
+
+      {/* Map grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+        {maps.map(m => {
+          const { bar, text } = winRateColor(m.winRate)
+          const displayName = MAP_DISPLAY[m.map] ?? m.map.charAt(0).toUpperCase() + m.map.slice(1)
+          return (
+            <div
+              key={m.map}
+              className="rounded-xl border border-slate-700/60 bg-slate-800/30 p-3 space-y-2.5 hover:border-slate-600/80 hover:bg-slate-800/50 transition-all"
+            >
+              {/* Map name + match count */}
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-200 uppercase tracking-wide">{displayName}</span>
+                <span className="text-[10px] text-slate-500 font-medium">{m.matches} partidos</span>
+              </div>
+
+              {/* Winrate bar */}
+              <div className="space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] text-slate-500 font-medium">Winrate</span>
+                  <span className={`text-sm font-black tabular-nums ${text}`}>{m.winRate}%</span>
+                </div>
+                <div className="h-1.5 rounded-full bg-slate-700 overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all ${bar}`}
+                    style={{ width: `${m.winRate}%` }}
+                  />
+                </div>
+                <div className="flex justify-between text-[9px] text-slate-600 font-medium">
+                  <span className="text-green-500/70">{m.wins}V</span>
+                  <span className="text-red-500/70">{m.losses}D</span>
+                </div>
+              </div>
+
+              {/* Per-map stats grid */}
+              <div className="grid grid-cols-4 gap-1 pt-1 border-t border-slate-700/50">
+                {[
+                  { label: 'Kills', value: m.avgKills.toFixed(1) },
+                  { label: 'K/D',   value: m.avgKd.toFixed(2) },
+                  { label: 'HS%',   value: `${m.avgHs.toFixed(0)}%` },
+                  { label: 'ADR',   value: m.avgAdr.toFixed(0) },
+                ].map(({ label, value }) => (
+                  <div key={label} className="flex flex-col items-center gap-0.5">
+                    <span className="text-[9px] text-slate-500 uppercase tracking-wide font-medium">{label}</span>
+                    <span className="text-[11px] font-bold text-slate-200 tabular-nums">{value}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )
+        })}
+      </div>
     </div>
   )
 }

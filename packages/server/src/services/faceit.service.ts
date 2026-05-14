@@ -398,6 +398,61 @@ async function syncAllUsers(): Promise<void> {
   console.log('[FACEIT Sync] Done.')
 }
 
+export interface MapStat {
+  map: string
+  matches: number
+  wins: number
+  losses: number
+  winRate: number
+  avgKills: number
+  avgKd: number
+  avgHs: number
+  avgAdr: number
+}
+
+async function getMapStats(faceitId: string): Promise<MapStat[]> {
+  const response = await axios.get(
+    `${FACEIT_API}/players/${faceitId}/games/cs2/stats`,
+    { params: { limit: RECENT_MATCHES_LIMIT }, headers: faceitHeaders() }
+  )
+  const items: any[] = response.data?.items ?? []
+  if (items.length === 0) return []
+
+  const mapAgg: Record<string, {
+    matches: number; wins: number
+    sumKills: number; sumKd: number; sumHs: number; sumAdr: number
+  }> = {}
+
+  for (const item of items) {
+    const s   = item.stats ?? {}
+    const map = (s['Map'] as string | undefined)?.replace('de_', '') ?? 'unknown'
+    const won = s['Result'] === '1'
+
+    if (!mapAgg[map]) mapAgg[map] = { matches: 0, wins: 0, sumKills: 0, sumKd: 0, sumHs: 0, sumAdr: 0 }
+    const m = mapAgg[map]
+    m.matches++
+    if (won) m.wins++
+    m.sumKills += parseFloat(s['Kills']       ?? '0') || 0
+    m.sumKd    += parseFloat(s['K/D Ratio']   ?? '0') || 0
+    m.sumHs    += parseFloat(s['Headshots %'] ?? '0') || 0
+    m.sumAdr   += parseFloat(s['ADR']         ?? '0') || 0
+  }
+
+  return Object.entries(mapAgg)
+    .map(([map, d]) => ({
+      map,
+      matches:  d.matches,
+      wins:     d.wins,
+      losses:   d.matches - d.wins,
+      winRate:  Math.round((d.wins / d.matches) * 100),
+      avgKills: Math.round((d.sumKills / d.matches) * 10) / 10,
+      avgKd:    Math.round((d.sumKd    / d.matches) * 100) / 100,
+      avgHs:    Math.round((d.sumHs    / d.matches) * 10) / 10,
+      avgAdr:   Math.round((d.sumAdr   / d.matches) * 10) / 10,
+    }))
+    .sort((a, b) => b.matches - a.matches)
+}
+
 export const faceitService = {
   syncPlayer,
   syncAllUsers,
@@ -405,6 +460,7 @@ export const faceitService = {
   getTeamAvgElo,
   getTeamById,
   getPlayerByNickname,
+  getMapStats,
   isHubMember,
   forceSyncPlayer: (steamId: string, userId: string) => syncPlayer(steamId, userId, true),
 }

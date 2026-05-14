@@ -96,6 +96,23 @@ usersRouter.get('/:steamId/faceit-teams', async (req, res: Response) => {
   }
 })
 
+// GET /api/users/:steamId/map-stats — public, returns per-map stats from last 30 matches
+usersRouter.get('/:steamId/map-stats', async (req, res: Response) => {
+  const user = await prisma.user.findUnique({
+    where: { steamId: req.params.steamId },
+    select: { faceitId: true },
+  })
+  if (!user?.faceitId) return res.json([])
+  try {
+    const stats = await faceitService.getMapStats(user.faceitId)
+    res.json(stats)
+  } catch (err: any) {
+    if (err?.response?.status === 404) return res.json([])
+    console.error('[FACEIT] Error fetching map stats for', req.params.steamId, err?.message)
+    res.json([])
+  }
+})
+
 // POST /api/users/:steamId/force-sync [ADMIN] — force a full FACEIT sync for any user
 usersRouter.post('/:steamId/force-sync', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
   const user = await prisma.user.findUnique({
