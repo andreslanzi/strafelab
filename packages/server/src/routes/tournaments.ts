@@ -45,6 +45,11 @@ const PLAYER_SELECT = {
   faceitAvatar: true,
   primaryRole: true,
   secondaryRole: true,
+  kd: true,
+  kr: true,
+  avgKills: true,
+  hsPercent: true,
+  adr: true,
 }
 
 // GET /api/tournaments
