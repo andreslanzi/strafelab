@@ -228,7 +228,21 @@ matchesRouter.post('/:id/faceit-result', requireAuth, async (req: AuthRequest, r
   const scoreA = t1f1 + t2f2
   const scoreB = t1f2 + t2f1
 
-  const team1IsFaction1 = scoreA >= scoreB
+  let team1IsFaction1 = scoreA >= scoreB
+
+  // Tiebreaker when overlap is equal (including 0/0): match FACEIT team names against our DB names.
+  // Hub/premade matches preserve team names (e.g. "seems easy") so this is reliable.
+  if (scoreA === scoreB) {
+    const f1 = (firstFaceitMatch.teams?.faction1?.name ?? '').toLowerCase().trim()
+    const f2 = (firstFaceitMatch.teams?.faction2?.name ?? '').toLowerCase().trim()
+    const t1 = (match.team1.name ?? '').toLowerCase().trim()
+    const t2 = (match.team2.name ?? '').toLowerCase().trim()
+    if      (t1 && f1 === t1) team1IsFaction1 = true   // team1 name = faction1 → team1 is faction1
+    else if (t1 && f2 === t1) team1IsFaction1 = false  // team1 name = faction2 → team1 is faction2
+    else if (t2 && f1 === t2) team1IsFaction1 = false  // team2 name = faction1 → team1 is faction2
+    else if (t2 && f2 === t2) team1IsFaction1 = true   // team2 name = faction2 → team1 is faction1
+  }
+
   const team1Overlap = team1IsFaction1 ? t1f1 : t1f2
   const team2Overlap = team1IsFaction1 ? t2f2 : t2f1
 
@@ -341,22 +355,38 @@ matchesRouter.post('/:id/faceit-result', requireAuth, async (req: AuthRequest, r
   }
 
   // Cross-check computed winner against FACEIT's official result.
-  // Only safe for single-room imports (BO1, or BO3/BO5 played in one hub room):
-  // in multi-room mode each room is one map, so summaryResults.winner from the first
-  // room is just the map-1 winner — comparing it against the overall series winner
-  // would wrongly flip a BO3 where team1 lost map 1 but won the series.
+  // Only safe for single-room imports — in multi-room mode summaryResults.winner of
+  // the first room is the map-1 winner, not the series winner.
+  //
+  // IMPORTANT: this cross-check is intentionally independent of team1IsFaction1.
+  // Using team1IsFaction1 to interpret the FACEIT winner is circular: if the mapping
+  // is wrong, the cross-check would also reach the wrong conclusion and not flip.
+  // Instead we check directly which of our DB teams overlaps more with the winning faction.
   if (urls.length === 1) {
-    // `results` is an array (one entry per map) in hub/premade matches — the overall winner
-    // is in `summaryResults.winner`. Fall back to `results.winner` for standard matches.
-    const faceitOfficialWinner = (
+    const faceitWinnerFaction = (
       firstFaceitMatch.summaryResults?.winner ??
       (Array.isArray(firstFaceitMatch.results) ? undefined : firstFaceitMatch.results?.winner)
     ) as string | undefined
-    if (faceitOfficialWinner === 'faction1' || faceitOfficialWinner === 'faction2') {
-      const faceitSaysTeam1Wins = (faceitOfficialWinner === 'faction1') === team1IsFaction1
-      const faceitCorrectWinnerId = faceitSaysTeam1Wins ? match.team1Id : match.team2Id
+
+    if (faceitWinnerFaction === 'faction1' || faceitWinnerFaction === 'faction2') {
+      const winnerFacIds = faceitWinnerFaction === 'faction1' ? faction1Ids : faction2Ids
+
+      // Count how many of each DB team's players are in the winning faction
+      const t1inWinner = [...team1FaceitIds].filter(id => winnerFacIds.has(id as string)).length
+      const t2inWinner = [...team2FaceitIds].filter(id => winnerFacIds.has(id as string)).length
+
+      let faceitCorrectWinnerId: string | null = null
+      if (t1inWinner > t2inWinner) {
+        faceitCorrectWinnerId = match.team1Id  // team1 is more in the winning faction
+      } else if (t2inWinner > t1inWinner) {
+        faceitCorrectWinnerId = match.team2Id  // team2 is more in the winning faction
+      } else {
+        // No player overlap to decide → fall back to name-based or team1IsFaction1 interpretation
+        const isTeam1Winner = (faceitWinnerFaction === 'faction1') === team1IsFaction1
+        faceitCorrectWinnerId = isTeam1Winner ? match.team1Id : match.team2Id
+      }
+
       if (faceitCorrectWinnerId !== winnerId) {
-        // Faction mapping was inverted — flip map scores and player team assignments
         for (const r of mapResults) {
           const tmp = r.rounds1; r.rounds1 = r.rounds2; r.rounds2 = tmp
         }
