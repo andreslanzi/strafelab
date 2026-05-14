@@ -1,11 +1,11 @@
-import React, { useState } from 'react'
+﻿import React, { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Navigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { api } from '../lib/api'
 import { FaCoins } from 'react-icons/fa6'
 
-// ─── Types ────────────────────────────────────────────────────────────────────
+// â”€â”€â”€ Types â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 interface BillingUser {
   id: string
@@ -52,10 +52,10 @@ interface Order {
   item: OrderItem
 }
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
+// â”€â”€â”€ Helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function fmt(dt: string | null | undefined) {
-  if (!dt) return '—'
+  if (!dt) return 'â€”'
   return new Date(dt).toLocaleString('es-AR', {
     day: '2-digit', month: '2-digit', year: '2-digit',
     hour: '2-digit', minute: '2-digit',
@@ -98,7 +98,7 @@ function UserInfo({ user }: { user: BillingUser }) {
 function BillingDetail({ user }: { user: BillingUser }) {
   const parts = [user.address, user.city, user.postalCode, user.country].filter(Boolean)
   if (!user.firstName && !user.lastName && !user.email && parts.length === 0) {
-    return <p className="text-xs text-slate-600 italic">Sin datos de facturación</p>
+    return <p className="text-xs text-slate-400 italic">Sin datos de facturaciÃ³n</p>
   }
   return (
     <div className="text-xs text-slate-400 space-y-0.5">
@@ -111,7 +111,7 @@ function BillingDetail({ user }: { user: BillingUser }) {
   )
 }
 
-// ─── Deposits tab ─────────────────────────────────────────────────────────────
+// â”€â”€â”€ Deposits tab â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function DepositsTab({ deposits }: { deposits: Deposit[] }) {
   const [search, setSearch] = useState('')
@@ -182,7 +182,7 @@ function DepositsTab({ deposits }: { deposits: Deposit[] }) {
           <thead>
             <tr className="bg-slate-800/60 text-xs text-slate-400 uppercase tracking-wider">
               <th className="px-4 py-3 text-left">Usuario</th>
-              <th className="px-4 py-3 text-left">Facturación</th>
+              <th className="px-4 py-3 text-left">FacturaciÃ³n</th>
               <th className="px-4 py-3 text-right">ARS</th>
               <th className="px-4 py-3 text-right">Coins</th>
               <th className="px-4 py-3 text-center">Estado</th>
@@ -215,7 +215,7 @@ function DepositsTab({ deposits }: { deposits: Deposit[] }) {
                 <td className="px-4 py-3 text-center">{statusBadge(d.status)}</td>
                 <td className="px-4 py-3 text-xs text-slate-500 whitespace-nowrap">{fmt(d.createdAt)}</td>
                 <td className="px-4 py-3 text-xs text-slate-500 font-mono truncate max-w-[140px]">
-                  {d.mercadopagoId ?? '—'}
+                  {d.mercadopagoId ?? 'â€”'}
                 </td>
               </tr>
             ))}
@@ -226,7 +226,7 @@ function DepositsTab({ deposits }: { deposits: Deposit[] }) {
   )
 }
 
-// ─── Orders tab ───────────────────────────────────────────────────────────────
+// â”€â”€â”€ Orders tab â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function OrdersTab({ orders }: { orders: Order[] }) {
   const [search, setSearch] = useState('')
@@ -290,7 +290,7 @@ function OrdersTab({ orders }: { orders: Order[] }) {
           <thead>
             <tr className="bg-slate-800/60 text-xs text-slate-400 uppercase tracking-wider">
               <th className="px-4 py-3 text-left">Usuario</th>
-              <th className="px-4 py-3 text-left">Facturación</th>
+              <th className="px-4 py-3 text-left">FacturaciÃ³n</th>
               <th className="px-4 py-3 text-left">Item</th>
               <th className="px-4 py-3 text-right">Coins</th>
               <th className="px-4 py-3 text-center">Estado</th>
@@ -337,10 +337,10 @@ function OrdersTab({ orders }: { orders: Order[] }) {
                       rel="noopener noreferrer"
                       className="text-xs text-brand-400 hover:underline font-mono truncate block max-w-[180px]"
                     >
-                      {o.tradeUrl.slice(0, 40)}…
+                      {o.tradeUrl.slice(0, 40)}â€¦
                     </a>
                   ) : (
-                    <span className="text-xs text-slate-600">—</span>
+                    <span className="text-xs text-slate-400">â€”</span>
                   )}
                 </td>
                 <td className="px-4 py-3 text-xs text-slate-500 whitespace-nowrap">{fmt(o.createdAt)}</td>
@@ -353,7 +353,7 @@ function OrdersTab({ orders }: { orders: Order[] }) {
   )
 }
 
-// ─── Administrativas tab ──────────────────────────────────────────────────────
+// â”€â”€â”€ Administrativas tab â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function AdministrativasTab() {
   const [syncState, setSyncState] = useState<'idle' | 'pending' | 'done' | 'error'>('idle')
@@ -377,7 +377,7 @@ function AdministrativasTab() {
         <div>
           <h3 className="text-sm font-semibold text-slate-200">Sincronizar perfiles FACEIT</h3>
           <p className="text-xs text-slate-500 mt-0.5">
-            Actualiza elo, nivel, stats e información de todos los usuarios que tienen FACEIT vinculado.
+            Actualiza elo, nivel, stats e informaciÃ³n de todos los usuarios que tienen FACEIT vinculado.
             El proceso corre en background; la respuesta es inmediata.
           </p>
         </div>
@@ -387,11 +387,11 @@ function AdministrativasTab() {
             disabled={syncState === 'pending'}
             className="btn-primary text-sm disabled:opacity-60"
           >
-            {syncState === 'pending' ? '⏳ Sincronizando...' : '↻ Sync all usuarios'}
+            {syncState === 'pending' ? 'â³ Sincronizando...' : 'â†» Sync all usuarios'}
           </button>
           {syncState === 'done' && syncResult && (
             <span className="text-xs text-green-400 font-medium">
-              ✓ Sync iniciado para {syncResult.queued} usuarios
+              âœ“ Sync iniciado para {syncResult.queued} usuarios
             </span>
           )}
           {syncState === 'error' && (
@@ -403,7 +403,7 @@ function AdministrativasTab() {
   )
 }
 
-// ─── Main page ────────────────────────────────────────────────────────────────
+// â”€â”€â”€ Main page â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 type Section = 'admin' | 'finanzas'
 type FinanzasTab = 'deposits' | 'orders' | 'skin-active' | 'skin-history' | 'skin-inventory'
@@ -433,10 +433,10 @@ export function AdminPage() {
   const actionableSkinCount = skinActive.length
 
   const finanzasTabs: { id: FinanzasTab; label: string; count?: number }[] = [
-    { id: 'deposits', label: 'Depósitos MercadoPago', count: data?.deposits.length },
+    { id: 'deposits', label: 'DepÃ³sitos MercadoPago', count: data?.deposits.length },
     { id: 'orders', label: 'Pedidos Marketplace', count: data?.orders.length },
-    { id: 'skin-active', label: 'Skin deposits — Activos', count: actionableSkinCount },
-    { id: 'skin-history', label: 'Skin deposits — Histórico' },
+    { id: 'skin-active', label: 'Skin deposits â€” Activos', count: actionableSkinCount },
+    { id: 'skin-history', label: 'Skin deposits â€” HistÃ³rico' },
     { id: 'skin-inventory', label: 'Skin Inventory & P&L' },
   ]
 
@@ -452,13 +452,13 @@ export function AdminPage() {
       {/* Header */}
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-2xl font-bold text-slate-100">Panel de Administración</h1>
-          <p className="text-sm text-slate-500 mt-0.5">Herramientas y configuración de la plataforma</p>
+          <h1 className="text-2xl font-bold text-slate-100">Panel de AdministraciÃ³n</h1>
+          <p className="text-sm text-slate-500 mt-0.5">Herramientas y configuraciÃ³n de la plataforma</p>
         </div>
         <div className="flex items-center gap-3">
           {platformWalletBalance != null && (
             <div className="flex items-center gap-2 px-4 py-2 rounded-xl border border-yellow-500/20 bg-yellow-500/5">
-              <span className="text-yellow-400 text-sm">⚙️</span>
+              <span className="text-yellow-400 text-sm">âš™ï¸</span>
               <div>
                 <p className="text-[11px] text-slate-500 leading-none mb-0.5">Wallet Plataforma</p>
                 <p className="text-sm font-bold text-yellow-400 tabular-nums">{platformWalletBalance.toLocaleString()} <span className="text-xs font-normal text-slate-500">coins</span></p>
@@ -467,7 +467,7 @@ export function AdminPage() {
           )}
           {section === 'finanzas' && (
             <button onClick={() => refetch()} className="btn-ghost text-sm">
-              ↻ Actualizar
+              â†» Actualizar
             </button>
           )}
         </div>
@@ -490,10 +490,10 @@ export function AdminPage() {
         ))}
       </div>
 
-      {/* ── Administrativas ─────────────────────────────────────────────────── */}
+      {/* â”€â”€ Administrativas â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       {section === 'admin' && <AdministrativasTab />}
 
-      {/* ── Finanzas ────────────────────────────────────────────────────────── */}
+      {/* â”€â”€ Finanzas â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       {section === 'finanzas' && (
         <div className="space-y-4">
           {/* Sub-tabs */}
@@ -536,7 +536,7 @@ export function AdminPage() {
   )
 }
 
-// ─── Skin deposits — types ────────────────────────────────────────────────────
+// â”€â”€â”€ Skin deposits â€” types â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 interface SkinUser { id: string; steamUsername: string; steamAvatar: string | null; tradeUrl?: string | null }
 interface SkinItem {
@@ -602,7 +602,7 @@ function skinCountdown(toIso: string): string {
   return d > 0 ? `${d}d ${h}h` : `${h}h`
 }
 
-// ─── Skin Active tab ──────────────────────────────────────────────────────────
+// â”€â”€â”€ Skin Active tab â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function SkinActiveTab({ deposits }: { deposits: SkinDepositRow[] }) {
   const queryClient = useQueryClient()
@@ -620,7 +620,7 @@ function SkinActiveTab({ deposits }: { deposits: SkinDepositRow[] }) {
   })
 
   if (deposits.length === 0) {
-    return <div className="card text-center text-slate-500 py-12">No hay depósitos accionables actualmente.</div>
+    return <div className="card text-center text-slate-500 py-12">No hay depÃ³sitos accionables actualmente.</div>
   }
 
   return (
@@ -663,14 +663,14 @@ function SkinActiveTab({ deposits }: { deposits: SkinDepositRow[] }) {
                   : 'bg-green-500/10 border-green-500/30 text-green-400'
             }`}>
               Re-pricing live: ${d.liveTotalUSD?.toFixed(2)} USD ({d.deltaPct >= 0 ? '+' : ''}{d.deltaPct.toFixed(1)}%)
-              {d.deltaPct < -5 && ' — ⚠ El precio bajó más del 5%, considerá rechazar.'}
+              {d.deltaPct < -5 && ' â€” âš  El precio bajÃ³ mÃ¡s del 5%, considerÃ¡ rechazar.'}
             </div>
           )}
 
           {/* HELD countdown */}
           {d.status === 'HELD' && d.releaseAt && (
             <div className="text-xs bg-violet-500/10 border border-violet-500/30 rounded-lg px-3 py-2 text-violet-400">
-              🔒 Hold activo — coins se acreditan en {skinCountdown(d.releaseAt)} ({new Date(d.releaseAt).toLocaleString('es-AR')})
+              ðŸ”’ Hold activo â€” coins se acreditan en {skinCountdown(d.releaseAt)} ({new Date(d.releaseAt).toLocaleString('es-AR')})
             </div>
           )}
 
@@ -683,14 +683,14 @@ function SkinActiveTab({ deposits }: { deposits: SkinDepositRow[] }) {
                   disabled={actionMutation.isPending}
                   className="btn-primary text-xs"
                 >
-                  ✅ Acepté la trade en Steam
+                  âœ… AceptÃ© la trade en Steam
                 </button>
                 <button
                   onClick={() => setRejectingId(d.id)}
                   disabled={actionMutation.isPending}
                   className="btn-ghost text-xs text-red-400"
                 >
-                  Rechazar (cancelé en Steam)
+                  Rechazar (cancelÃ© en Steam)
                 </button>
                 {d.user.tradeUrl && (
                   <a href={d.user.tradeUrl} target="_blank" rel="noopener noreferrer" className="btn-secondary text-xs">
@@ -716,7 +716,7 @@ function SkinActiveTab({ deposits }: { deposits: SkinDepositRow[] }) {
               <textarea
                 value={rejectionReason}
                 onChange={e => setRejectionReason(e.target.value)}
-                placeholder="Razón del rechazo / revocación (visible para el user)"
+                placeholder="RazÃ³n del rechazo / revocaciÃ³n (visible para el user)"
                 className="input text-xs w-full"
                 rows={2}
               />
@@ -747,7 +747,7 @@ function SkinActiveTab({ deposits }: { deposits: SkinDepositRow[] }) {
   )
 }
 
-// ─── Skin History tab ─────────────────────────────────────────────────────────
+// â”€â”€â”€ Skin History tab â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 interface HistoryResponse {
   deposits: SkinDepositRow[]
@@ -798,7 +798,7 @@ function SkinHistoryTab() {
       {data && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <KpiCard label="Total deposits" value={data.kpis.depositsCreated.toString()} />
-          <KpiCard label="Conversion → RELEASED" value={`${data.kpis.conversionPct.toFixed(1)}%`} subtitle={`${data.kpis.releasedCount} liberados`} />
+          <KpiCard label="Conversion â†’ RELEASED" value={`${data.kpis.conversionPct.toFixed(1)}%`} subtitle={`${data.kpis.releasedCount} liberados`} />
           <KpiCard label="Coins pagadas" value={data.kpis.totalCoinsPaid.toLocaleString()} icon={<FaCoins className="w-3 h-3" />} />
           <KpiCard label="Steam Market $ acumulado" value={`$${data.kpis.totalSteamMarketUSD.toFixed(2)}`} subtitle="USD recibido" />
           <KpiCard label="P&L realizado" value={`$${data.kpis.realizedPnLUSD.toFixed(2)} USD`} subtitle={`$${data.kpis.realizedPnLARS.toFixed(0)} ARS`} className={data.kpis.realizedPnLUSD >= 0 ? 'text-green-400' : 'text-red-400'} />
@@ -861,7 +861,7 @@ function SkinHistoryTab() {
                 <td className="px-3 py-2 text-right text-xs text-slate-400">${d.totalValueARS.toLocaleString('es-AR')}</td>
                 <td className="px-3 py-2 text-center">{skinStatusBadge(d.status)}</td>
                 <td className="px-3 py-2 text-xs text-slate-500 truncate max-w-[200px]">
-                  {d.rejectionReason ?? (d.releasedAt ? `Liberado ${new Date(d.releasedAt).toLocaleDateString('es-AR')}` : '—')}
+                  {d.rejectionReason ?? (d.releasedAt ? `Liberado ${new Date(d.releasedAt).toLocaleDateString('es-AR')}` : 'â€”')}
                 </td>
               </tr>
             ))}
@@ -884,7 +884,7 @@ function KpiCard({ label, value, subtitle, icon, className = '' }: { label: stri
   )
 }
 
-// ─── Skin Inventory tab ───────────────────────────────────────────────────────
+// â”€â”€â”€ Skin Inventory tab â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 interface InventoryRow {
   id: string
@@ -957,8 +957,8 @@ function SkinInventoryTab() {
               <th className="px-3 py-2 text-right">Cost basis</th>
               <th className="px-3 py-2 text-right">Steam $ adq.</th>
               <th className="px-3 py-2 text-center">Status</th>
-              <th className="px-3 py-2 text-right">Liquidación</th>
-              <th className="px-3 py-2 text-center">Acción</th>
+              <th className="px-3 py-2 text-right">LiquidaciÃ³n</th>
+              <th className="px-3 py-2 text-center">AcciÃ³n</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-700/40">
@@ -982,7 +982,7 @@ function SkinInventoryTab() {
                 <td className="px-3 py-2 text-right text-xs">
                   {row.liquidated ? (
                     <span className="text-green-400">${row.liquidationUSD?.toFixed(2)} USD <span className="text-slate-500">({row.liquidationPlatform})</span></span>
-                  ) : <span className="text-slate-600">—</span>}
+                  ) : <span className="text-slate-400">â€”</span>}
                 </td>
                 <td className="px-3 py-2 text-center">
                   {!row.liquidated && (
@@ -1010,7 +1010,7 @@ function SkinInventoryTab() {
                 <option>Steam Market</option>
                 <option>CSFloat</option>
                 <option>DMarket</option>
-                <option>Internal redepósito</option>
+                <option>Internal redepÃ³sito</option>
               </select>
             </div>
             <div>

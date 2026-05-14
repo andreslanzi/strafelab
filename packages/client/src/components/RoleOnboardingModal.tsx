@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+﻿import React, { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
 import { useAuth } from '../hooks/useAuth'
@@ -9,7 +9,7 @@ import { FaRunning, FaHandsHelping } from 'react-icons/fa'
 import { BiSolidHide } from 'react-icons/bi'
 import { MdEmail } from 'react-icons/md'
 
-// ── Role metadata ─────────────────────────────────────────────────────────────
+// â”€â”€ Role metadata â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 const ROLE_ICONS: Record<PlayerRole, React.ReactNode> = {
   AWPER:   <AiOutlineAim />,
@@ -20,9 +20,9 @@ const ROLE_ICONS: Record<PlayerRole, React.ReactNode> = {
 }
 
 export const ROLE_DESCRIPTIONS: Record<PlayerRole, string> = {
-  IGL:     'Líder táctico. Da las órdenes y toma decisiones en tiempo real.',
-  AWPER:   'Especialista en sniper. Domina posiciones clave y rompe economías.',
-  ENTRY:   'Abre sitios. El primero en entrar — agresivo y arriesgado.',
+  IGL:     'LÃ­der tÃ¡ctico. Da las Ã³rdenes y toma decisiones en tiempo real.',
+  AWPER:   'Especialista en sniper. Domina posiciones clave y rompe economÃ­as.',
+  ENTRY:   'Abre sitios. El primero en entrar â€” agresivo y arriesgado.',
   LURKER:  'Opera solo. Corta rotaciones y presiona desde flancos inesperados.',
   SUPPORT: 'Asistente del equipo. Flashes, smokes y apoyo constante.',
 }
@@ -42,7 +42,7 @@ export const ROLE_META: Record<PlayerRole, {
   SUPPORT: { glow: 'rgba(34,197,94,0.55)',   border: 'border-green-400',  tint: 'bg-green-50 dark:bg-green-950/50',    iconBg: 'bg-green-100 dark:bg-green-900/60 text-green-500 dark:text-green-400',    badge: 'bg-green-500/20 text-green-700 dark:text-green-300',  image: '/images/roles/support.jpg' },
 }
 
-// ── Shared RoleSelector ───────────────────────────────────────────────────────
+// â”€â”€ Shared RoleSelector â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // Reusable role-card grid + save button. Used inline in ProfilePage and inside
 // the first-time onboarding modal.
 
@@ -81,14 +81,14 @@ export function RoleSelector({ onSaved, forceShowSave }: { onSaved?: () => void;
       <div className="flex items-center gap-3 text-xs text-gray-500 dark:text-slate-400">
         <span className="flex items-center gap-1">
           <span className="inline-block w-2.5 h-2.5 rounded-full bg-brand-500" />
-          1er click → <strong className="text-gray-700 dark:text-slate-300">Primario</strong>
+          1er click â†’ <strong className="text-gray-700 dark:text-slate-300">Primario</strong>
         </span>
-        <span className="text-gray-300 dark:text-slate-600">·</span>
+        <span className="text-gray-300 dark:text-slate-400">Â·</span>
         <span className="flex items-center gap-1">
           <span className="inline-block w-2.5 h-2.5 rounded-full bg-brand-300/60" />
-          2do click → <strong className="text-gray-700 dark:text-slate-300">Secundario</strong>
+          2do click â†’ <strong className="text-gray-700 dark:text-slate-300">Secundario</strong>
         </span>
-        <span className="text-gray-300 dark:text-slate-600">·</span>
+        <span className="text-gray-300 dark:text-slate-400">Â·</span>
         <span>Click en uno seleccionado para deseleccionarlo</span>
       </div>
       {/* Cards grid */}
@@ -153,7 +153,7 @@ export function RoleSelector({ onSaved, forceShowSave }: { onSaved?: () => void;
       )}
 
       {saveMutation.isSuccess && !hasChanges && (
-        <p className="text-xs text-green-500">✓ Roles guardados</p>
+        <p className="text-xs text-green-500">âœ“ Roles guardados</p>
       )}
 
       {(hasChanges || forceShowSave) && (
@@ -169,9 +169,9 @@ export function RoleSelector({ onSaved, forceShowSave }: { onSaved?: () => void;
   )
 }
 
-// ── First-time onboarding modal (wraps RoleSelector) ─────────────────────────
+// â”€â”€ First-time onboarding modal (wraps RoleSelector) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-// onClose  = dismiss button (×) — optional, if omitted the modal has no exit button
+// onClose  = dismiss button (Ã—) â€” optional, if omitted the modal has no exit button
 // onAfterSave = called after roles are successfully saved (separate from dismiss)
 export function RoleOnboardingModal({ onClose, onAfterSave }: { onClose?: () => void; onAfterSave?: () => void } = {}) {
   return (
@@ -180,13 +180,13 @@ export function RoleOnboardingModal({ onClose, onAfterSave }: { onClose?: () => 
         <div className="p-6 space-y-6">
           <div className="flex items-start justify-between gap-4">
             <div>
-              <h2 className="text-xl font-bold text-gray-900 dark:text-slate-100">¿Cuál es tu rol?</h2>
+              <h2 className="text-xl font-bold text-gray-900 dark:text-slate-100">Â¿CuÃ¡l es tu rol?</h2>
               <p className="text-sm text-gray-500 dark:text-slate-400 mt-1">
-                Elegí <span className="font-semibold text-gray-700 dark:text-slate-300">hasta 2 roles</span>: el primero que clickeás es tu <span className="font-semibold text-gray-700 dark:text-slate-300">rol primario</span>, el segundo tu <span className="font-semibold text-gray-700 dark:text-slate-300">secundario</span>. Ayuda a armar equipos balanceados. Podés cambiarlo cuando quieras desde tu perfil.
+                ElegÃ­ <span className="font-semibold text-gray-700 dark:text-slate-300">hasta 2 roles</span>: el primero que clickeÃ¡s es tu <span className="font-semibold text-gray-700 dark:text-slate-300">rol primario</span>, el segundo tu <span className="font-semibold text-gray-700 dark:text-slate-300">secundario</span>. Ayuda a armar equipos balanceados. PodÃ©s cambiarlo cuando quieras desde tu perfil.
               </p>
             </div>
             {onClose && (
-              <button onClick={onClose} className="text-gray-400 hover:text-gray-600 dark:hover:text-slate-200 text-2xl leading-none shrink-0 transition-colors">×</button>
+              <button onClick={onClose} className="text-gray-400 hover:text-gray-600 dark:hover:text-slate-200 text-2xl leading-none shrink-0 transition-colors">Ã—</button>
             )}
           </div>
           <RoleSelector onSaved={() => { onAfterSave?.(); onClose?.() }} forceShowSave />
@@ -196,22 +196,22 @@ export function RoleOnboardingModal({ onClose, onAfterSave }: { onClose?: () => 
   )
 }
 
-// ── Personal data onboarding modal ────────────────────────────────────────────
+// â”€â”€ Personal data onboarding modal â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // Shown once after roles are selected (or on first session if roles already set)
-// when the user has no email saved. Email is priority — needed for tournament notifs.
+// when the user has no email saved. Email is priority â€” needed for tournament notifs.
 
-// ── Validation helpers ────────────────────────────────────────────────────────
+// â”€â”€ Validation helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 const EMAIL_RE  = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
-const NAME_RE   = /^[a-zA-ZáéíóúÁÉÍÓÚüÜñÑ\s'\-]+$/
+const NAME_RE   = /^[a-zA-ZÃ¡Ã©Ã­Ã³ÃºÃÃ‰ÃÃ“ÃšÃ¼ÃœÃ±Ã‘\s'\-]+$/
 const MAX_EMAIL = 100
 const MAX_NAME  = 50
 
 function validateEmail(v: string): string | null {
   const t = v.trim()
-  if (!t) return null                          // optional — empty is allowed
-  if (t.length > MAX_EMAIL) return `Máximo ${MAX_EMAIL} caracteres`
-  if (!EMAIL_RE.test(t)) return 'Ingresá un email válido (ej: tu@email.com)'
+  if (!t) return null                          // optional â€” empty is allowed
+  if (t.length > MAX_EMAIL) return `MÃ¡ximo ${MAX_EMAIL} caracteres`
+  if (!EMAIL_RE.test(t)) return 'IngresÃ¡ un email vÃ¡lido (ej: tu@email.com)'
   return null
 }
 
@@ -219,7 +219,7 @@ function validateName(v: string, label: string): string | null {
   const t = v.trim()
   if (!t) return null                          // optional
   if (t.length < 2) return `El ${label} debe tener al menos 2 caracteres`
-  if (t.length > MAX_NAME) return `Máximo ${MAX_NAME} caracteres`
+  if (t.length > MAX_NAME) return `MÃ¡ximo ${MAX_NAME} caracteres`
   if (!NAME_RE.test(t)) return `El ${label} solo puede contener letras, espacios y guiones`
   return null
 }
@@ -256,13 +256,13 @@ export function PersonalDataModal({ onClose }: { onClose: () => void }) {
         <div className="p-6 space-y-5">
           {/* Header */}
           <div>
-            <h2 className="text-xl font-bold text-gray-900 dark:text-slate-100">Un último paso</h2>
+            <h2 className="text-xl font-bold text-gray-900 dark:text-slate-100">Un Ãºltimo paso</h2>
             <p className="text-sm text-gray-500 dark:text-slate-400 mt-1">
-              Completá tus datos para que podamos contactarte sobre torneos, premios y novedades de la plataforma.
+              CompletÃ¡ tus datos para que podamos contactarte sobre torneos, premios y novedades de la plataforma.
             </p>
           </div>
 
-          {/* Email — highlighted as priority */}
+          {/* Email â€” highlighted as priority */}
           <div className="rounded-xl border border-brand-400 bg-brand-50 dark:bg-brand-950/30 p-4 space-y-2">
             <label className="flex items-center gap-2 text-sm font-semibold text-brand-700 dark:text-brand-300">
               <MdEmail className="text-base shrink-0" />
@@ -301,7 +301,7 @@ export function PersonalDataModal({ onClose }: { onClose: () => void }) {
                 value={firstName}
                 onChange={e => setFirstName(e.target.value)}
                 onBlur={() => setTouched(t => ({ ...t, firstName: true }))}
-                placeholder="Ej: Andrés"
+                placeholder="Ej: AndrÃ©s"
                 maxLength={MAX_NAME}
                 className={`w-full rounded-lg border px-3 py-2 text-sm bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 placeholder-gray-400 dark:placeholder-slate-500 outline-none focus:ring-2 transition
                   ${touched.firstName && firstNameErr
@@ -320,7 +320,7 @@ export function PersonalDataModal({ onClose }: { onClose: () => void }) {
                 value={lastName}
                 onChange={e => setLastName(e.target.value)}
                 onBlur={() => setTouched(t => ({ ...t, lastName: true }))}
-                placeholder="Ej: García"
+                placeholder="Ej: GarcÃ­a"
                 maxLength={MAX_NAME}
                 className={`w-full rounded-lg border px-3 py-2 text-sm bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 placeholder-gray-400 dark:placeholder-slate-500 outline-none focus:ring-2 transition
                   ${touched.lastName && lastNameErr

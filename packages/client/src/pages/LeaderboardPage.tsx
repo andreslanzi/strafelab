@@ -1,10 +1,10 @@
-import { useState, useMemo } from 'react'
+﻿import { useState, useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
 import { FaceitLevelBadge, FACEIT_LEVEL_COLORS } from '../components/FaceitBadge'
 
-// ─── Types ────────────────────────────────────────────────────────────────────
+// â”€â”€â”€ Types â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 interface PlayerEntry {
   userId: string
@@ -37,7 +37,7 @@ interface LeaderboardData {
   officialTournaments: OfficialTournament[]
 }
 
-// ─── Sort config ──────────────────────────────────────────────────────────────
+// â”€â”€â”€ Sort config â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 type SortKey =
   | 'rank'
@@ -53,7 +53,7 @@ type SortKey =
   | 'podiums'
 
 const COLUMNS: { key: SortKey; label: string; desc?: string; defaultDesc: boolean }[] = [
-  { key: 'rank',              label: '#',          desc: 'Posición',                      defaultDesc: false },
+  { key: 'rank',              label: '#',          desc: 'PosiciÃ³n',                      defaultDesc: false },
   { key: 'tournamentsPlayed', label: 'Torneos',    desc: 'Torneos oficiales jugados',      defaultDesc: true  },
   { key: 'matchesPlayed',     label: 'Partidas',   desc: 'Partidas jugadas',               defaultDesc: true  },
   { key: 'totalKills',        label: 'Kills',      desc: 'Kills totales',                  defaultDesc: true  },
@@ -62,8 +62,8 @@ const COLUMNS: { key: SortKey; label: string; desc?: string; defaultDesc: boolea
   { key: 'avgKD',             label: 'K/D',        desc: 'K/D promedio',                   defaultDesc: true  },
   { key: 'avgHSPct',          label: 'HS%',        desc: 'Headshot % promedio',            defaultDesc: true  },
   { key: 'avgADR',            label: 'ADR',        desc: 'Average Damage per Round prom.', defaultDesc: true  },
-  { key: 'wins',              label: '🏆 Títulos', desc: 'Torneos ganados',                defaultDesc: true  },
-  { key: 'podiums',           label: '🥈 Podios',  desc: 'Top 2 en torneos',               defaultDesc: true  },
+  { key: 'wins',              label: 'ðŸ† TÃ­tulos', desc: 'Torneos ganados',                defaultDesc: true  },
+  { key: 'podiums',           label: 'ðŸ¥ˆ Podios',  desc: 'Top 2 en torneos',               defaultDesc: true  },
 ]
 
 function getValue(p: PlayerEntry, key: SortKey, rank: number): number {
@@ -81,7 +81,7 @@ function getValue(p: PlayerEntry, key: SortKey, rank: number): number {
   return 0
 }
 
-// ─── Format tab config ────────────────────────────────────────────────────────
+// â”€â”€â”€ Format tab config â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 type FormatTab = 'DRAFT' | 'PREMADE' | 'SOLO'
 
@@ -91,7 +91,7 @@ const FORMAT_TABS: { key: FormatTab; label: string; desc: string }[] = [
   { key: 'SOLO',    label: '1v1',     desc: 'Torneos individuales 1v1' },
 ]
 
-// ─── Single-format leaderboard table ─────────────────────────────────────────
+// â”€â”€â”€ Single-format leaderboard table â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function FormatLeaderboard({ format }: { format: FormatTab }) {
   const [sortKey, setSortKey] = useState<SortKey>('totalKills')
@@ -169,8 +169,8 @@ function FormatLeaderboard({ format }: { format: FormatTab }) {
           <div className="py-16 text-center text-slate-500 text-sm">Cargando leaderboard...</div>
         ) : !data || data.players.length === 0 ? (
           <div className="py-16 text-center space-y-2">
-            <p className="text-slate-400 text-base">Todavía no hay datos disponibles.</p>
-            <p className="text-slate-600 text-sm">Los stats se llenarán automáticamente cuando finalice el primer torneo oficial de este formato.</p>
+            <p className="text-slate-400 text-base">TodavÃ­a no hay datos disponibles.</p>
+            <p className="text-slate-400 text-sm">Los stats se llenarÃ¡n automÃ¡ticamente cuando finalice el primer torneo oficial de este formato.</p>
           </div>
         ) : (
           <>
@@ -193,7 +193,7 @@ function FormatLeaderboard({ format }: { format: FormatTab }) {
                         }`}>
                           {col.label}
                           {sortKey === col.key && (
-                            <span className="text-[9px] opacity-70">{sortDesc ? '↓' : '↑'}</span>
+                            <span className="text-[9px] opacity-70">{sortDesc ? 'â†“' : 'â†‘'}</span>
                           )}
                         </span>
                       </th>
@@ -229,15 +229,15 @@ function FormatLeaderboard({ format }: { format: FormatTab }) {
       </div>
 
       {data && data.players.length > 0 && (
-        <p className="text-xs text-slate-600 text-center">
-          Hacé click en los encabezados de columna para ordenar. El # de ranking está basado en kills totales.
+        <p className="text-xs text-slate-400 text-center">
+          HacÃ© click en los encabezados de columna para ordenar. El # de ranking estÃ¡ basado en kills totales.
         </p>
       )}
     </div>
   )
 }
 
-// ─── Shared leaderboard content (used in TournamentsPage tab + standalone route) ──
+// â”€â”€â”€ Shared leaderboard content (used in TournamentsPage tab + standalone route) â”€â”€
 
 export function LeaderboardContent() {
   const [activeTab, setActiveTab] = useState<FormatTab>('DRAFT')
@@ -267,21 +267,21 @@ export function LeaderboardContent() {
   )
 }
 
-// ─── Standalone page (route /leaderboard kept for direct linking) ──────────────
+// â”€â”€â”€ Standalone page (route /leaderboard kept for direct linking) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 export function LeaderboardPage() {
   return (
     <div className="space-y-4 max-w-7xl mx-auto">
       <div>
         <h1 className="text-2xl font-bold text-slate-100">Leaderboards Oficiales</h1>
-        <p className="text-sm text-slate-400 mt-1">Estadísticas acumuladas por formato — torneos oficiales de la plataforma.</p>
+        <p className="text-sm text-slate-400 mt-1">EstadÃ­sticas acumuladas por formato â€” torneos oficiales de la plataforma.</p>
       </div>
       <LeaderboardContent />
     </div>
   )
 }
 
-// ─── Desktop row ──────────────────────────────────────────────────────────────
+// â”€â”€â”€ Desktop row â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function PlayerRow({ player: p, rank, displayRank, sortKey }: {
   player: PlayerEntry
@@ -341,7 +341,7 @@ function PlayerRow({ player: p, rank, displayRank, sortKey }: {
   )
 }
 
-// ─── Mobile card ──────────────────────────────────────────────────────────────
+// â”€â”€â”€ Mobile card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function PlayerCard({ player: p, rank, displayRank }: { player: PlayerEntry; rank: number; displayRank: number }) {
   return (
@@ -354,14 +354,14 @@ function PlayerCard({ player: p, rank, displayRank }: { player: PlayerEntry; ran
       <div className="flex-1 min-w-0">
         <p className="text-sm font-semibold text-slate-200">{p.steamUsername}</p>
         {p.faceitNickname && (
-          <p className="text-[11px] text-slate-500">{p.faceitNickname} · Lvl {p.faceitLevel}</p>
+          <p className="text-[11px] text-slate-500">{p.faceitNickname} Â· Lvl {p.faceitLevel}</p>
         )}
         <div className="mt-2 grid grid-cols-3 gap-x-4 gap-y-1">
           <StatPill label="K" value={p.totalKills} />
           <StatPill label="K/D" value={p.avgKD.toFixed(2)} highlight={p.avgKD >= 1.5} />
           <StatPill label="HS%" value={`${p.avgHSPct.toFixed(1)}%`} />
           <StatPill label="ADR" value={p.avgADR.toFixed(1)} />
-          <StatPill label="🏆" value={p.wins} />
+          <StatPill label="ðŸ†" value={p.wins} />
           <StatPill label="Torneos" value={p.tournamentsPlayed} />
         </div>
       </div>
@@ -369,7 +369,7 @@ function PlayerCard({ player: p, rank, displayRank }: { player: PlayerEntry; ran
   )
 }
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
+// â”€â”€â”€ Helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function formatStat(p: PlayerEntry, key: SortKey): string {
   switch (key) {
@@ -381,16 +381,16 @@ function formatStat(p: PlayerEntry, key: SortKey): string {
     case 'avgKD':             return p.avgKD.toFixed(2)
     case 'avgHSPct':          return `${p.avgHSPct.toFixed(1)}%`
     case 'avgADR':            return p.avgADR.toFixed(1)
-    case 'wins':              return p.wins > 0 ? `🏆 ${p.wins}` : '—'
-    case 'podiums':           return p.podiums > 0 ? String(p.podiums) : '—'
-    default:                  return '—'
+    case 'wins':              return p.wins > 0 ? `ðŸ† ${p.wins}` : 'â€”'
+    case 'podiums':           return p.podiums > 0 ? String(p.podiums) : 'â€”'
+    default:                  return 'â€”'
   }
 }
 
 function RankBadge({ rank }: { rank: number }) {
-  if (rank === 1) return <span className="text-lg leading-none">🥇</span>
-  if (rank === 2) return <span className="text-lg leading-none">🥈</span>
-  if (rank === 3) return <span className="text-lg leading-none">🥉</span>
+  if (rank === 1) return <span className="text-lg leading-none">ðŸ¥‡</span>
+  if (rank === 2) return <span className="text-lg leading-none">ðŸ¥ˆ</span>
+  if (rank === 3) return <span className="text-lg leading-none">ðŸ¥‰</span>
   return (
     <span className="text-xs font-bold text-slate-500 tabular-nums w-5 text-center inline-block">
       {rank}
@@ -410,7 +410,7 @@ function KpiCard({ label, value }: { label: string; value: string | number }) {
 function StatPill({ label, value, highlight }: { label: string; value: string | number; highlight?: boolean }) {
   return (
     <div className="flex items-center gap-1">
-      <span className="text-[10px] text-slate-600">{label}</span>
+      <span className="text-[10px] text-slate-400">{label}</span>
       <span className={`text-xs font-semibold tabular-nums ${highlight ? 'text-green-400' : 'text-slate-300'}`}>
         {value}
       </span>

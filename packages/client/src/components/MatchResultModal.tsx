@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Shared modal for entering match results (FACEIT URL or manual map scores).
  * Used by both BracketPage (elimination/group stage) and SwissBracketView.
  */
@@ -57,7 +57,7 @@ export function MatchResultModal({ match, onClose, onSaved }: Props) {
         className="w-full max-w-sm bg-slate-900 border border-slate-700/70 rounded-2xl shadow-2xl overflow-hidden"
         onClick={e => e.stopPropagation()}
       >
-        {/* ── Header ── */}
+        {/* â”€â”€ Header â”€â”€ */}
         <div className="px-5 pt-4 pb-3 border-b border-slate-800 bg-slate-800/50">
           <div className="flex items-start justify-between gap-3">
             {/* Teams */}
@@ -80,13 +80,13 @@ export function MatchResultModal({ match, onClose, onSaved }: Props) {
                 onClick={onClose}
                 className="w-6 h-6 flex items-center justify-center rounded-lg text-slate-500 hover:text-slate-200 hover:bg-slate-700 transition-colors text-sm"
               >
-                ✕
+                âœ•
               </button>
             </div>
           </div>
         </div>
 
-        {/* ── Mode tabs ── */}
+        {/* â”€â”€ Mode tabs â”€â”€ */}
         <div className="flex border-b border-slate-800">
           {(['faceit', 'manual'] as const).map(m => (
             <button
@@ -106,7 +106,7 @@ export function MatchResultModal({ match, onClose, onSaved }: Props) {
           ))}
         </div>
 
-        {/* ── Body ── */}
+        {/* â”€â”€ Body â”€â”€ */}
         <div className="p-5 space-y-4">
           {mode === 'faceit' ? (
             <div className="space-y-3">
@@ -129,7 +129,7 @@ export function MatchResultModal({ match, onClose, onSaved }: Props) {
                 disabled={faceitMutation.isPending || !faceitUrl.trim()}
                 className="btn-primary text-xs w-full py-2 disabled:opacity-50"
               >
-                {faceitMutation.isPending ? 'Importando…' : 'Importar resultado'}
+                {faceitMutation.isPending ? 'Importandoâ€¦' : 'Importar resultado'}
               </button>
             </div>
           ) : (
@@ -153,7 +153,7 @@ export function MatchResultModal({ match, onClose, onSaved }: Props) {
                     onChange={e => setMap(i, 'rounds1', +e.target.value)}
                     className="input flex-1 text-center text-sm font-bold py-2 px-1"
                   />
-                  <span className="text-slate-600 font-bold text-sm shrink-0">:</span>
+                  <span className="text-slate-400 font-bold text-sm shrink-0">:</span>
                   <input
                     type="number" min={0} max={30}
                     value={map.rounds2}
@@ -174,7 +174,7 @@ export function MatchResultModal({ match, onClose, onSaved }: Props) {
                 disabled={manualMutation.isPending}
                 className="btn-primary text-xs w-full py-2"
               >
-                {manualMutation.isPending ? 'Guardando…' : 'Guardar resultado'}
+                {manualMutation.isPending ? 'Guardandoâ€¦' : 'Guardar resultado'}
               </button>
             </div>
           )}

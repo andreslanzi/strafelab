@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+﻿import React, { useState } from 'react'
 import { RoleSelector, ROLE_META, ROLE_DESCRIPTIONS } from '../components/RoleOnboardingModal'
 import { useParams, useNavigate, Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -13,7 +13,7 @@ import { PiStrategyBold } from 'react-icons/pi'
 import { FaRunning, FaHandsHelping } from 'react-icons/fa'
 import { BiSolidHide } from 'react-icons/bi'
 
-// ── Role icons ────────────────────────────────────────────────────────────────
+// â”€â”€ Role icons â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 const ROLE_ICONS: Record<PlayerRole, React.ReactNode> = {
   AWPER:   <AiOutlineAim />,
@@ -23,7 +23,7 @@ const ROLE_ICONS: Record<PlayerRole, React.ReactNode> = {
   SUPPORT: <FaHandsHelping />,
 }
 
-// ── Profile page ──────────────────────────────────────────────────────────────
+// â”€â”€ Profile page â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 export function ProfilePage() {
   const { steamId } = useParams<{ steamId?: string }>()
@@ -69,7 +69,7 @@ export function ProfilePage() {
     mutationFn: (tradeUrl: string | null) => api.put('/users/me', { tradeUrl }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['profile'] })
-      // NOTE: do NOT invalidate ['me'] here — that briefly sets user→undefined,
+      // NOTE: do NOT invalidate ['me'] here â€” that briefly sets userâ†’undefined,
       // disables the profile query, and causes the roles selector to flash open.
       setTradeUrlInput(null)
     },
@@ -85,7 +85,7 @@ export function ProfilePage() {
   if (!me && !steamId) {
     return (
       <div className="text-center py-16">
-        <p className="text-slate-400 mb-4">Iniciá sesión para ver tu perfil.</p>
+        <p className="text-slate-400 mb-4">IniciÃ¡ sesiÃ³n para ver tu perfil.</p>
         <SteamLoginButton className="btn-primary" />
       </div>
     )
@@ -154,7 +154,7 @@ export function ProfilePage() {
             </div>
           )}
 
-          {/* Organizer badge — visible to everyone when canOrganize is true */}
+          {/* Organizer badge â€” visible to everyone when canOrganize is true */}
           {profile.canOrganize && (
             <div className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-brand-500/10 border border-brand-500/30 text-brand-300">
               <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -220,7 +220,7 @@ export function ProfilePage() {
         faceitSyncStatus={faceitSyncStatus}
       />
 
-      {/* Teams + Trade URL — 2-col grid */}
+      {/* Teams + Trade URL â€” 2-col grid */}
       {(profile.faceitId || isOwnProfile) && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {profile.faceitId && (
@@ -249,7 +249,7 @@ export function ProfilePage() {
                   rel="noopener noreferrer"
                   className="text-brand-400 hover:text-brand-300 underline underline-offset-2"
                 >
-                  ¿Cómo obtenerla?
+                  Â¿CÃ³mo obtenerla?
                 </a>
               </p>
               {tradeUrlInput === null ? (
@@ -335,10 +335,10 @@ export function ProfilePage() {
                       className="w-20 h-20 object-contain drop-shadow-lg"
                     />
                   ) : (
-                    <span className="text-5xl drop-shadow-lg">{medal.placement === 1 ? '🏆' : '🥈'}</span>
+                    <span className="text-5xl drop-shadow-lg">{medal.placement === 1 ? 'ðŸ†' : 'ðŸ¥ˆ'}</span>
                   )}
 
-                  {/* Placement ribbon — bottom strip */}
+                  {/* Placement ribbon â€” bottom strip */}
                   <div className={`absolute bottom-0 left-0 right-0 h-[3px] rounded-b-2xl ${
                     medal.placement === 1 ? 'bg-gradient-to-r from-yellow-600 via-yellow-400 to-yellow-600' : 'bg-slate-500'
                   }`} />
@@ -358,10 +358,10 @@ export function ProfilePage() {
         </div>
       )}
 
-      {/* Admin controls — only visible to global admin viewing another user's profile */}
+      {/* Admin controls â€” only visible to global admin viewing another user's profile */}
       {me?.isAdmin && !isOwnProfile && (
         <div className="card space-y-3">
-          <p className="text-[10px] font-black uppercase tracking-widest text-slate-600">Admin</p>
+          <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Admin</p>
 
           {/* Force FACEIT sync */}
           <div className="flex items-center justify-between gap-4">
@@ -369,7 +369,7 @@ export function ProfilePage() {
               <p className="font-semibold text-sm text-slate-200">Actualizar perfil FACEIT</p>
               <p className="text-xs text-slate-500 mt-0.5">
                 {forceSyncMutation.isSuccess
-                  ? `✓ Actualizado — estado: ${(forceSyncMutation.data as any)?.data?.status}`
+                  ? `âœ“ Actualizado â€” estado: ${(forceSyncMutation.data as any)?.data?.status}`
                   : 'Fuerza un re-fetch de ELO, nivel, stats y hub desde FACEIT.'}
               </p>
             </div>
@@ -378,7 +378,7 @@ export function ProfilePage() {
               disabled={forceSyncMutation.isPending}
               className="shrink-0 text-sm px-3 py-1.5 rounded-lg font-semibold transition-colors disabled:opacity-50 bg-brand-500/15 border border-brand-500/40 text-brand-300 hover:bg-brand-500/25"
             >
-              {forceSyncMutation.isPending ? 'Sincronizando...' : '↻ Sincronizar'}
+              {forceSyncMutation.isPending ? 'Sincronizando...' : 'â†» Sincronizar'}
             </button>
           </div>
 
@@ -409,7 +409,7 @@ export function ProfilePage() {
         </div>
       )}
 
-      {/* Roles (own profile) — bottom */}
+      {/* Roles (own profile) â€” bottom */}
       {isOwnProfile && (
         <div className="card space-y-4">
           <div className="flex items-center justify-between">
@@ -422,7 +422,7 @@ export function ProfilePage() {
             </button>
           </div>
 
-          {/* Role grid display — all 5 roles, selected ones highlighted */}
+          {/* Role grid display â€” all 5 roles, selected ones highlighted */}
           {!editingRoles && profile.primaryRole && (
             <div className="grid grid-cols-5 gap-2">
               {PLAYER_ROLES.map(role => {
@@ -465,14 +465,14 @@ export function ProfilePage() {
             </div>
           )}
 
-          {/* Selector — shown when editing or no roles set yet */}
+          {/* Selector â€” shown when editing or no roles set yet */}
           {(editingRoles || !profile.primaryRole) && (
             <RoleSelector onSaved={() => setEditingRoles(false)} forceShowSave={editingRoles} />
           )}
 
           {!profile.primaryRole && (
             <p className="text-xs text-gray-500 dark:text-slate-500">
-              Elegí tu rol principal y secundario. Se muestran en partidas y torneos para armar equipos balanceados.
+              ElegÃ­ tu rol principal y secundario. Se muestran en partidas y torneos para armar equipos balanceados.
             </p>
           )}
         </div>
@@ -481,7 +481,7 @@ export function ProfilePage() {
   )
 }
 
-// ── Stats card (collapsible detail) ──────────────────────────────────────────
+// â”€â”€ Stats card (collapsible detail) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function StatsCard({ profile, levelColor, isOwnProfile, syncMutation, syncError, faceitSyncStatus }: {
   profile: any
@@ -506,7 +506,7 @@ function StatsCard({ profile, levelColor, isOwnProfile, syncMutation, syncError,
                 disabled={syncMutation.isPending}
                 className="btn-ghost text-xs"
               >
-                {syncMutation.isPending ? 'Actualizando...' : '↻ Actualizar'}
+                {syncMutation.isPending ? 'Actualizando...' : 'â†» Actualizar'}
               </button>
               {syncError && (
                 <p className="text-xs text-red-400">{syncError}</p>
@@ -518,18 +518,18 @@ function StatsCard({ profile, levelColor, isOwnProfile, syncMutation, syncError,
 
       {!profile.faceitId ? (
         <div className="space-y-2">
-          <p className="text-slate-500 text-sm">No se encontró cuenta FACEIT vinculada a este Steam.</p>
+          <p className="text-slate-500 text-sm">No se encontrÃ³ cuenta FACEIT vinculada a este Steam.</p>
           {faceitSyncStatus === 'not_found' && (
             <p className="text-xs text-amber-400 bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2">
-              ⚠️ No hay ninguna cuenta de FACEIT asociada a este Steam ID. Asegurate de haber vinculado tu Steam en{' '}
+              âš ï¸ No hay ninguna cuenta de FACEIT asociada a este Steam ID. Asegurate de haber vinculado tu Steam en{' '}
               <a href="https://www.faceit.com/settings/account" target="_blank" rel="noopener noreferrer" className="underline hover:text-amber-300">
-                faceit.com → Settings → Account
+                faceit.com â†’ Settings â†’ Account
               </a>.
             </p>
           )}
           {faceitSyncStatus === 'error' && (
             <p className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">
-              Error al conectar con FACEIT. Intentá de nuevo en unos minutos.
+              Error al conectar con FACEIT. IntentÃ¡ de nuevo en unos minutos.
             </p>
           )}
         </div>
@@ -537,14 +537,14 @@ function StatsCard({ profile, levelColor, isOwnProfile, syncMutation, syncError,
         <>
           {/* Core stats */}
           <div className="grid grid-cols-4 sm:grid-cols-8 gap-2">
-            <CoreStat label="Nivel"    value={profile.faceitLevel ?? '—'} color={levelColor ?? undefined} />
-            <CoreStat label="ELO"      value={profile.faceitElo?.toLocaleString() ?? '—'} color={levelColor ?? undefined} />
-            <CoreStat label="Rank SA"  value={profile.faceitRanking && profile.faceitRanking > 1 ? `#${profile.faceitRanking.toLocaleString()}` : '—'} />
-            <CoreStat label="Kills"    value={profile.avgKills != null ? String(Math.round(Number(profile.avgKills))) : '—'} />
-            <CoreStat label="K/D"      value={profile.kd?.toFixed(2) ?? '—'} />
-            <CoreStat label="Winrate"  value={profile.winRate ? `${profile.winRate}%` : '—'} />
-            <CoreStat label="HS%"      value={profile.hsPercent ? `${Number(profile.hsPercent).toFixed(1)}%` : '—'} />
-            <CoreStat label="ADR"      value={profile.adr?.toFixed(1) ?? '—'} />
+            <CoreStat label="Nivel"    value={profile.faceitLevel ?? 'â€”'} color={levelColor ?? undefined} />
+            <CoreStat label="ELO"      value={profile.faceitElo?.toLocaleString() ?? 'â€”'} color={levelColor ?? undefined} />
+            <CoreStat label="Rank SA"  value={profile.faceitRanking && profile.faceitRanking > 1 ? `#${profile.faceitRanking.toLocaleString()}` : 'â€”'} />
+            <CoreStat label="Kills"    value={profile.avgKills != null ? String(Math.round(Number(profile.avgKills))) : 'â€”'} />
+            <CoreStat label="K/D"      value={profile.kd?.toFixed(2) ?? 'â€”'} />
+            <CoreStat label="Winrate"  value={profile.winRate ? `${profile.winRate}%` : 'â€”'} />
+            <CoreStat label="HS%"      value={profile.hsPercent ? `${Number(profile.hsPercent).toFixed(1)}%` : 'â€”'} />
+            <CoreStat label="ADR"      value={profile.adr?.toFixed(1) ?? 'â€”'} />
           </div>
         </>
       )}
@@ -552,7 +552,7 @@ function StatsCard({ profile, levelColor, isOwnProfile, syncMutation, syncError,
   )
 }
 
-// ── FACEIT Teams card ─────────────────────────────────────────────────────────
+// â”€â”€ FACEIT Teams card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function FaceitTeamsCard({ steamId }: { steamId: string }) {
   const [showAll, setShowAll] = useState(false)
@@ -598,7 +598,7 @@ function FaceitTeamsCard({ steamId }: { steamId: string }) {
                 </div>
             }
             <p className="text-xs font-semibold text-slate-200 truncate flex-1 group-hover:text-orange-200 transition-colors">{team.name}</p>
-            <svg className="w-3 h-3 text-slate-600 group-hover:text-orange-400 shrink-0 transition-colors" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            <svg className="w-3 h-3 text-slate-400 group-hover:text-orange-400 shrink-0 transition-colors" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
               <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
               <polyline points="15 3 21 3 21 9"/>
               <line x1="10" y1="14" x2="21" y2="3"/>
@@ -611,7 +611,7 @@ function FaceitTeamsCard({ steamId }: { steamId: string }) {
           onClick={() => setShowAll(v => !v)}
           className="text-xs text-slate-500 hover:text-slate-300 transition-colors w-full text-center pt-0.5"
         >
-          {showAll ? 'Ver menos ↑' : `Ver ${teams.length - LIMIT} más ↓`}
+          {showAll ? 'Ver menos â†‘' : `Ver ${teams.length - LIMIT} mÃ¡s â†“`}
         </button>
       )}
     </div>
