@@ -832,21 +832,15 @@ export function DraftMatchStatsTable({ stats, team1Id, team2Id, team1Label, team
   team1Id: string; team2Id: string
   team1Label: string; team2Label: string
 }) {
-  const [sortBy, setSortBy] = useState<MatchSortKey>('kills')
-  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc')
-
-  function handleSort(key: MatchSortKey) {
-    if (sortBy === key) setSortDir(d => d === 'desc' ? 'asc' : 'desc')
-    else { setSortBy(key); setSortDir('desc') }
-  }
+  const [sort, setSort] = useState<{ key: MatchSortKey; dir: 'asc' | 'desc' }>({ key: 'kills', dir: 'desc' })
 
   const sortPlayers = (players: PlayerMatchStat[]) =>
-    [...players].sort((a, b) => (sortDir === 'desc' ? b[sortBy] - a[sortBy] : a[sortBy] - b[sortBy]))
+    [...players].sort((a, b) => sort.dir === 'desc' ? b[sort.key] - a[sort.key] : a[sort.key] - b[sort.key])
 
   const colH = (key: MatchSortKey, label: string) => (
-    <th onClick={() => handleSort(key)}
-      className={`text-center pb-1 cursor-pointer select-none transition-colors hover:text-slate-200 ${sortBy === key ? 'text-brand-400' : 'text-slate-400'}`}>
-      {label}{sortBy === key ? (sortDir === 'desc' ? ' ↓' : ' ↑') : ''}
+    <th onClick={() => setSort(prev => ({ key, dir: prev.key === key && prev.dir === 'desc' ? 'asc' : 'desc' }))}
+      className={`text-center pb-1 cursor-pointer select-none transition-colors hover:text-slate-200 ${sort.key === key ? 'text-brand-400' : 'text-slate-400'}`}>
+      {label}{sort.key === key ? (sort.dir === 'desc' ? ' ↓' : ' ↑') : ''}
     </th>
   )
 
@@ -894,8 +888,7 @@ export function DraftMatchStatsTable({ stats, team1Id, team2Id, team1Label, team
 type DraftSortKey = 'kills' | 'deaths' | 'kd' | 'avgAdr' | 'avgHs' | 'matchesPlayed'
 
 export function DraftPlayerStatsTable({ stats }: { stats: import('@drxft/shared').TournamentPlayerStat[] }) {
-  const [sortBy, setSortBy] = useState<DraftSortKey>('kills')
-  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc')
+  const [sort, setSort] = useState<{ key: DraftSortKey; dir: 'asc' | 'desc' }>({ key: 'kills', dir: 'desc' })
 
   if (!stats.length) {
     return (
@@ -905,17 +898,12 @@ export function DraftPlayerStatsTable({ stats }: { stats: import('@drxft/shared'
     )
   }
 
-  function handleSort(key: DraftSortKey) {
-    if (sortBy === key) setSortDir(d => d === 'desc' ? 'asc' : 'desc')
-    else { setSortBy(key); setSortDir('desc') }
-  }
-
-  const sorted = [...stats].sort((a, b) => sortDir === 'desc' ? b[sortBy] - a[sortBy] : a[sortBy] - b[sortBy])
+  const sorted = [...stats].sort((a, b) => sort.dir === 'desc' ? b[sort.key] - a[sort.key] : a[sort.key] - b[sort.key])
 
   const col = (key: DraftSortKey, label: string) => (
-    <th onClick={() => handleSort(key)}
-      className={`text-center pb-2 cursor-pointer select-none px-1 hover:text-slate-200 transition-colors ${sortBy === key ? 'text-brand-400' : 'text-slate-500'}`}>
-      {label}{sortBy === key ? (sortDir === 'desc' ? ' ↓' : ' ↑') : ''}
+    <th onClick={() => setSort(prev => ({ key, dir: prev.key === key && prev.dir === 'desc' ? 'asc' : 'desc' }))}
+      className={`text-center pb-2 cursor-pointer select-none px-1 hover:text-slate-200 transition-colors ${sort.key === key ? 'text-brand-400' : 'text-slate-500'}`}>
+      {label}{sort.key === key ? (sort.dir === 'desc' ? ' ↓' : ' ↑') : ''}
     </th>
   )
 
