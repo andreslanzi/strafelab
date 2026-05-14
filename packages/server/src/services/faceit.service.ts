@@ -57,6 +57,9 @@ async function getPlayerStats(faceitId: string) {
 
 const RECENT_MATCHES_LIMIT = 100
 
+// Only include official active-pool maps in all stat calculations
+const OFFICIAL_MAPS = new Set(['mirage', 'dust2', 'inferno', 'nuke', 'ancient', 'anubis', 'vertigo', 'overpass', 'train', 'cache'])
+
 async function getPlayerRecentStats(faceitId: string): Promise<{
   avgKills: number | null
   hsPercent: number | null
@@ -68,7 +71,12 @@ async function getPlayerRecentStats(faceitId: string): Promise<{
     `${FACEIT_API}/players/${faceitId}/games/cs2/stats`,
     { params: { limit: RECENT_MATCHES_LIMIT }, headers: faceitHeaders() }
   )
-  const items: any[] = response.data?.items ?? []
+  const allItems: any[] = response.data?.items ?? []
+  // Exclude non-official maps so they don't distort per-profile averages
+  const items = allItems.filter(item => {
+    const map = (item.stats?.['Map'] as string | undefined)?.replace('de_', '') ?? ''
+    return OFFICIAL_MAPS.has(map)
+  })
   if (items.length === 0) return { avgKills: null, hsPercent: null, kd: null, kr: null, adr: null }
 
   const count = items.length
@@ -415,7 +423,12 @@ async function getMapStats(faceitId: string): Promise<MapStat[]> {
     `${FACEIT_API}/players/${faceitId}/games/cs2/stats`,
     { params: { limit: RECENT_MATCHES_LIMIT }, headers: faceitHeaders() }
   )
-  const items: any[] = response.data?.items ?? []
+  const allItems: any[] = response.data?.items ?? []
+  // Only aggregate official maps
+  const items = allItems.filter(item => {
+    const map = (item.stats?.['Map'] as string | undefined)?.replace('de_', '') ?? ''
+    return OFFICIAL_MAPS.has(map)
+  })
   if (items.length === 0) return []
 
   const mapAgg: Record<string, {
