@@ -1874,7 +1874,7 @@ function DraftPlayerCard({ reg, tournamentId, isAdmin, checkInStarted = false }:
         {/* Steam username — only shown when different from FACEIT nickname */}
         {reg.user.faceitNickname && reg.user.steamUsername &&
           reg.user.steamUsername !== reg.user.faceitNickname && (
-          <div className="text-[10px] text-slate-600 leading-none mt-0.5 truncate">
+          <div className="text-[10px] text-slate-500 leading-none mt-0.5 truncate">
             {reg.user.steamUsername}
           </div>
         )}
