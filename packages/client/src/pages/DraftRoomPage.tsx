@@ -3668,8 +3668,8 @@ export function DraftRoomPage() {
                   <div className="space-y-4">
                     <div className="flex items-center justify-between">
                       <h2 className="text-base font-semibold text-slate-200">Zona {zone}</h2>
-                      <span className="text-xs text-slate-500">
-                        {completedInZone}/{zoneMatches.length} partidos completados
+                      <span className={`text-xs font-medium ${completedInZone === zoneMatches.length ? 'text-green-400' : 'text-slate-500'}`}>
+                        {completedInZone}/{zoneMatches.length} partidos finalizados
                       </span>
                     </div>
 
