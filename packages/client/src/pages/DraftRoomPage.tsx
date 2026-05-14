@@ -598,6 +598,11 @@ function MatchCard({
     onSuccess: () => { setShowForm(false); onSaved() },
   })
 
+  const clearMut = useMutation({
+    mutationFn: () => api.delete(`/matches/${match.id}/result`),
+    onSuccess: () => { setShowForm(false); onSaved() },
+  })
+
   const isCompleted = match.status === 'COMPLETED'
   const team1Label = match.team1.name ?? `Team ${match.team1.teamNumber}`
   const team2Label = match.team2.name ?? `Team ${match.team2.teamNumber}`
@@ -685,9 +690,20 @@ function MatchCard({
       {isAdmin && (
         <div className="border-t border-slate-700/50 pt-2">
           {!showForm ? (
-            <button onClick={openForm} className="btn-ghost text-xs w-full">
-              {isCompleted ? 'Editar resultado' : 'Cargar resultado'}
-            </button>
+            <div className="flex gap-2">
+              <button onClick={openForm} className="btn-ghost text-xs flex-1">
+                {isCompleted ? 'Editar resultado' : 'Cargar resultado'}
+              </button>
+              {hasResults && (
+                <button
+                  onClick={() => clearMut.mutate()}
+                  disabled={clearMut.isPending}
+                  className="text-[10px] font-semibold px-2 py-1 rounded border border-red-800/40 text-red-500/60 hover:bg-red-950/30 hover:text-red-400 transition-colors disabled:opacity-40"
+                >
+                  {clearMut.isPending ? '…' : '🗑'}
+                </button>
+              )}
+            </div>
           ) : (
             <div className="space-y-3">
               <div className="flex rounded overflow-hidden border border-slate-700 text-xs">
