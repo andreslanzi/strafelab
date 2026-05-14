@@ -1938,12 +1938,14 @@ function AdminGearDropdown({
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
   const [confirmAction, setConfirmAction] = useState<'remove' | 'waitlist' | null>(null)
-  const ref = useRef<HTMLDivElement>(null)
+  const btnRef = useRef<HTMLButtonElement>(null)
+  const [dropPos, setDropPos] = useState({ top: 0, right: 0 })
 
+  // Close dropdown on outside click
   useEffect(() => {
     if (!open) return
     const handler = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
+      if (btnRef.current && !btnRef.current.contains(e.target as Node)) setOpen(false)
     }
     document.addEventListener('mousedown', handler)
     return () => document.removeEventListener('mousedown', handler)
@@ -1981,10 +1983,20 @@ function AdminGearDropdown({
     },
   })
 
+  const handleGearClick = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    if (!open && btnRef.current) {
+      const rect = btnRef.current.getBoundingClientRect()
+      setDropPos({ top: rect.bottom + 4, right: window.innerWidth - rect.right })
+    }
+    setOpen(o => !o)
+  }
+
   return (
-    <div className="relative shrink-0" ref={ref}>
+    <div className="shrink-0">
       <button
-        onClick={e => { e.stopPropagation(); setOpen(o => !o) }}
+        ref={btnRef}
+        onClick={handleGearClick}
         title="Acciones admin"
         className={`w-5 h-5 flex items-center justify-center rounded transition-colors text-[13px] ${
           open ? 'text-slate-200 bg-slate-700/60' : 'text-slate-500 hover:text-slate-300 hover:bg-slate-700/60'
@@ -1993,8 +2005,12 @@ function AdminGearDropdown({
         &#9881;
       </button>
 
-      {open && (
-        <div className="absolute right-0 top-6 z-50 w-44 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl overflow-hidden py-1">
+      {/* Dropdown via portal — escapes transform stacking context of the card */}
+      {open && createPortal(
+        <div
+          style={{ position: 'fixed', top: dropPos.top, right: dropPos.right, zIndex: 9999 }}
+          className="w-44 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl overflow-hidden py-1"
+        >
           {showCheckin && (
             <button
               onClick={() => checkinMutation.mutate()}
@@ -2017,13 +2033,15 @@ function AdminGearDropdown({
           >
             Eliminar
           </button>
-        </div>
+        </div>,
+        document.body
       )}
 
-      {confirmAction === 'waitlist' && (
+      {/* Modals via portal — fixed inside a transform ancestor breaks without this */}
+      {confirmAction === 'waitlist' && createPortal(
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          style={{ background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)' }}
+          className="fixed inset-0 flex items-center justify-center p-4"
+          style={{ background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)', zIndex: 9999 }}
           onClick={() => setConfirmAction(null)}
         >
           <div className="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl max-w-sm w-full p-5 space-y-4" onClick={e => e.stopPropagation()}>
@@ -2044,13 +2062,14 @@ function AdminGearDropdown({
               <button onClick={() => setConfirmAction(null)} className="btn-secondary text-sm">Cancelar</button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
-      {confirmAction === 'remove' && (
+      {confirmAction === 'remove' && createPortal(
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          style={{ background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)' }}
+          className="fixed inset-0 flex items-center justify-center p-4"
+          style={{ background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)', zIndex: 9999 }}
           onClick={() => setConfirmAction(null)}
         >
           <div className="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl max-w-sm w-full p-5 space-y-4" onClick={e => e.stopPropagation()}>
@@ -2066,7 +2085,8 @@ function AdminGearDropdown({
               <button onClick={() => setConfirmAction(null)} className="btn-secondary text-sm">Cancelar</button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   )
