@@ -1843,9 +1843,8 @@ function DraftPlayerCard({ reg, tournamentId, isAdmin, checkInStarted = false }:
 
       {/* Info */}
       <div className="flex-1 min-w-0">
-        {/* Level badge (primary) + name + elite chip (secondary) */}
+        {/* Level badge + name + elite chip + ELO (right-aligned) */}
         <div className="flex items-center gap-1.5 min-w-0">
-          {/* Level badge — always shown if available */}
           {level ? (
             <span className="shrink-0"><FaceitLevelBadge level={level} size="sm" /></span>
           ) : null}
@@ -1856,7 +1855,6 @@ function DraftPlayerCard({ reg, tournamentId, isAdmin, checkInStarted = false }:
           >
             {reg.user.faceitNickname ?? reg.user.steamUsername}
           </Link>
-          {/* Elite chip — gold, compact, after the name */}
           {isElite && (
             <span
               className="shrink-0 inline-flex items-center gap-0.5 text-[9px] font-black px-1.5 py-0.5 rounded tabular-nums"
@@ -1869,6 +1867,12 @@ function DraftPlayerCard({ reg, tournamentId, isAdmin, checkInStarted = false }:
               #{reg.user.faceitRanking}
             </span>
           )}
+          {/* ELO — pushed to the far right */}
+          {reg.user.faceitElo && (
+            <span className="ml-auto shrink-0 text-[10px] font-semibold tabular-nums" style={{ color: '#f0f8ff' }}>
+              {reg.user.faceitElo}
+            </span>
+          )}
         </div>
 
         {/* Steam username — only shown when different from FACEIT nickname */}
@@ -1877,11 +1881,6 @@ function DraftPlayerCard({ reg, tournamentId, isAdmin, checkInStarted = false }:
           <div className="text-[10px] text-slate-500 leading-none mt-0.5 truncate">
             {reg.user.steamUsername}
           </div>
-        )}
-
-        {/* ELO */}
-        {reg.user.faceitElo && (
-          <div className="text-[9px] text-slate-500 tabular-nums leading-none mt-0.5 mb-2">ELO {reg.user.faceitElo}</div>
         )}
 
         {/* Roles + timestamps + status */}
