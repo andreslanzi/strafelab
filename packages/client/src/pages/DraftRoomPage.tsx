@@ -2363,48 +2363,70 @@ function LiveDraftRoom({
       {/* Confirmation modal */}
       {pendingPick && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="card max-w-sm w-full space-y-4 border-brand-700/60 shadow-2xl">
-            <h3 className="font-semibold text-slate-100 text-base">Confirmar pick</h3>
+          <div className="card max-w-xs w-full space-y-3 border-slate-700/60 shadow-2xl">
+            <p className="text-[10px] font-black uppercase tracking-widest text-slate-600">Confirmar pick</p>
 
-            <div className="flex items-center gap-3 p-3 rounded-lg bg-slate-800">
-              {pendingPick.steamAvatar
-                ? <img src={pendingPick.steamAvatar} className="w-12 h-12 rounded-full shrink-0" alt="" />
-                : <div className="w-12 h-12 rounded-full bg-slate-700 shrink-0" />
-              }
-              <div>
-                <p className="font-semibold text-slate-100">{pendingPick.steamUsername}</p>
-                {pendingPick.faceitNickname && (
-                  <p className="text-xs text-slate-400">{pendingPick.faceitNickname}</p>
+            {/* Identity */}
+            <div className="flex items-center gap-3">
+              <div className="relative shrink-0">
+                {pendingPick.steamAvatar
+                  ? <img src={pendingPick.steamAvatar} className="w-11 h-11 rounded-full ring-1 ring-slate-700" alt="" />
+                  : <div className="w-11 h-11 rounded-full bg-slate-700" />
+                }
+                {pendingPick.faceitLevel && (
+                  <div className="absolute -bottom-1.5 -right-1.5">
+                    <FaceitLevelBadge level={pendingPick.faceitLevel} size="xs" />
+                  </div>
+                )}
+              </div>
+              <div className="min-w-0">
+                {/* Show only one name: prefer faceitNickname if different from steamUsername */}
+                <p className="font-bold text-slate-100 text-sm truncate">
+                  {pendingPick.faceitNickname && pendingPick.faceitNickname !== pendingPick.steamUsername
+                    ? pendingPick.faceitNickname
+                    : pendingPick.steamUsername}
+                </p>
+                {pendingPick.faceitNickname && pendingPick.faceitNickname !== pendingPick.steamUsername && (
+                  <p className="text-[11px] text-slate-500 truncate">{pendingPick.steamUsername}</p>
                 )}
                 {pendingPick.faceitElo && (
-                  <p className="text-xs text-brand-400 font-mono">{pendingPick.faceitElo} ELO · Lv {pendingPick.faceitLevel}</p>
+                  <p className="text-[11px] text-slate-400 tabular-nums mt-0.5">
+                    {pendingPick.faceitElo} ELO
+                    {currentTeam && (
+                      <span className="text-slate-600"> · para <span className="text-slate-300 font-medium">{currentTeam.captain.steamUsername}</span></span>
+                    )}
+                  </p>
                 )}
               </div>
             </div>
 
-            <p className="text-sm text-slate-400">
-              ¿Confirmás el pick de{' '}
-              <span className="font-semibold text-slate-200">{pendingPick.steamUsername}</span>
-              {currentTeam && (
-                <> al equipo de <span className="font-semibold text-slate-200">{currentTeam.captain.steamUsername}</span></>
-              )}?
-            </p>
+            {/* Stats */}
+            <div className="grid grid-cols-5 rounded-lg overflow-hidden border border-slate-700/40 divide-x divide-slate-700/40">
+              {([
+                { label: 'Kills', stat: 'kills' as const, value: (pendingPick as any).avgKills, fmt: (v: number) => Math.round(v).toString() },
+                { label: 'K/D',   stat: 'kd'    as const, value: pendingPick.kd,                fmt: (v: number) => v.toFixed(2) },
+                { label: 'K/R',   stat: 'kr'    as const, value: (pendingPick as any).kr,        fmt: (v: number) => v.toFixed(2) },
+                { label: 'ADR',   stat: 'adr'   as const, value: pendingPick.adr,               fmt: (v: number) => v.toFixed(1) },
+                { label: 'HS%',   stat: 'hs'    as const, value: pendingPick.hsPercent,          fmt: (v: number) => `${Math.round(v)}%` },
+              ]).map(({ label, stat, value, fmt }) => (
+                <div key={label} className="flex flex-col items-center py-2 bg-slate-800/40">
+                  <span className="text-[8px] text-slate-600 uppercase tracking-wide leading-none">{label}</span>
+                  <span className={`text-[12px] font-bold leading-none mt-1 tabular-nums ${getStatColor(stat, value)}`}>
+                    {value != null ? fmt(value) : '—'}
+                  </span>
+                </div>
+              ))}
+            </div>
 
-            <div className="flex gap-2">
+            <div className="flex gap-2 pt-1">
               <button
-                onClick={() => {
-                  onPick(pendingPick.id)
-                  setPendingPick(null)
-                }}
+                onClick={() => { onPick(pendingPick.id); setPendingPick(null) }}
                 disabled={isPicking}
                 className="btn-primary flex-1 disabled:opacity-50"
               >
                 {isPicking ? 'Pickeando...' : '✓ Confirmar'}
               </button>
-              <button
-                onClick={() => setPendingPick(null)}
-                className="btn-secondary flex-1"
-              >
+              <button onClick={() => setPendingPick(null)} className="btn-secondary flex-1">
                 Cancelar
               </button>
             </div>
