@@ -37,6 +37,28 @@ type PoolPlayer = {
   faceitNickname?: string | null
 }
 
+// ─── Stat color utility ───────────────────────────────────────────────────────
+
+type StatType = 'kills' | 'kd' | 'kr' | 'adr' | 'hs'
+
+const STAT_THRESHOLDS: Record<StatType, [number, number]> = {
+  //          [high,  medium]  — below medium = low
+  kills: [18,   13],
+  kd:    [1.30, 1.00],
+  kr:    [0.80, 0.65],
+  adr:   [90,   72],
+  hs:    [58,   42],
+}
+
+// Returns a Tailwind text-color class based on competitive performance tier
+function getStatColor(stat: StatType, value: number | null | undefined): string {
+  if (value == null) return 'text-slate-500'
+  const [high, mid] = STAT_THRESHOLDS[stat]
+  if (value >= high) return 'text-emerald-400/90'
+  if (value >= mid)  return 'text-amber-400/80'
+  return 'text-slate-500'
+}
+
 // ─── DraggablePlayerRow ──────────────────────────────────────────────────────
 
 function DraggablePlayerRow({ player, isCaptain }: { player: PoolPlayer; isCaptain?: boolean }) {
@@ -2309,28 +2331,24 @@ function LiveDraftRoom({
                   {/* Bottom: stats row */}
                   <div className="grid grid-cols-5 border-t border-slate-700/30 divide-x divide-slate-700/30">
                     <div className="flex flex-col items-center py-1.5">
-                      <span className="text-[9px] text-slate-500 uppercase tracking-wide leading-none">Kills</span>
-                      <span className="text-[11px] font-semibold text-slate-300 leading-none mt-0.5 tabular-nums">{killsVal}</span>
+                      <span className="text-[9px] text-slate-600 uppercase tracking-wide leading-none">Kills</span>
+                      <span className={`text-[11px] font-semibold leading-none mt-0.5 tabular-nums ${getStatColor('kills', (player as any).avgKills)}`}>{killsVal}</span>
                     </div>
                     <div className="flex flex-col items-center py-1.5">
-                      <span className="text-[9px] text-slate-500 uppercase tracking-wide leading-none">K/D</span>
-                      <span className={`text-[11px] font-bold leading-none mt-0.5 tabular-nums ${
-                        player.kd != null ? (player.kd >= 1.2 ? 'text-green-400' : player.kd >= 0.9 ? 'text-slate-200' : 'text-red-400/80') : 'text-slate-500'
-                      }`}>{kdVal}</span>
+                      <span className="text-[9px] text-slate-600 uppercase tracking-wide leading-none">K/D</span>
+                      <span className={`text-[12px] font-bold leading-none mt-0.5 tabular-nums ${getStatColor('kd', player.kd)}`}>{kdVal}</span>
                     </div>
                     <div className="flex flex-col items-center py-1.5">
-                      <span className="text-[9px] text-slate-500 uppercase tracking-wide leading-none">K/R</span>
-                      <span className="text-[11px] font-medium text-slate-400 leading-none mt-0.5 tabular-nums">{krVal}</span>
+                      <span className="text-[9px] text-slate-600 uppercase tracking-wide leading-none">K/R</span>
+                      <span className={`text-[11px] font-medium leading-none mt-0.5 tabular-nums ${getStatColor('kr', (player as any).kr)}`}>{krVal}</span>
                     </div>
                     <div className="flex flex-col items-center py-1.5">
-                      <span className="text-[9px] text-slate-500 uppercase tracking-wide leading-none">ADR</span>
-                      <span className={`text-[11px] font-bold leading-none mt-0.5 tabular-nums ${
-                        player.adr != null ? (player.adr >= 80 ? 'text-green-400' : player.adr >= 60 ? 'text-slate-200' : 'text-slate-400') : 'text-slate-500'
-                      }`}>{adrVal}</span>
+                      <span className="text-[9px] text-slate-600 uppercase tracking-wide leading-none">ADR</span>
+                      <span className={`text-[12px] font-bold leading-none mt-0.5 tabular-nums ${getStatColor('adr', player.adr)}`}>{adrVal}</span>
                     </div>
                     <div className="flex flex-col items-center py-1.5">
-                      <span className="text-[9px] text-slate-500 uppercase tracking-wide leading-none">HS%</span>
-                      <span className="text-[11px] font-medium text-brand-400/80 leading-none mt-0.5 tabular-nums">{hsVal}</span>
+                      <span className="text-[9px] text-slate-600 uppercase tracking-wide leading-none">HS%</span>
+                      <span className={`text-[11px] font-medium leading-none mt-0.5 tabular-nums ${getStatColor('hs', player.hsPercent)}`}>{hsVal}</span>
                     </div>
                   </div>
                 </button>
