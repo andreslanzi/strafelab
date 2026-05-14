@@ -230,18 +230,19 @@ matchesRouter.post('/:id/faceit-result', requireAuth, async (req: AuthRequest, r
 
   let team1IsFaction1 = scoreA >= scoreB
 
-  // Tiebreaker when overlap is equal (including 0/0): match FACEIT team names against our DB names.
-  // Hub/premade matches preserve team names (e.g. "seems easy") so this is reliable.
-  if (scoreA === scoreB) {
-    const f1 = (firstFaceitMatch.teams?.faction1?.name ?? '').toLowerCase().trim()
-    const f2 = (firstFaceitMatch.teams?.faction2?.name ?? '').toLowerCase().trim()
-    const t1 = (match.team1.name ?? '').toLowerCase().trim()
-    const t2 = (match.team2.name ?? '').toLowerCase().trim()
-    if      (t1 && f1 === t1) team1IsFaction1 = true   // team1 name = faction1 → team1 is faction1
-    else if (t1 && f2 === t1) team1IsFaction1 = false  // team1 name = faction2 → team1 is faction2
-    else if (t2 && f1 === t2) team1IsFaction1 = false  // team2 name = faction1 → team1 is faction2
-    else if (t2 && f2 === t2) team1IsFaction1 = true   // team2 name = faction2 → team1 is faction1
-  }
+  // Primary: match FACEIT faction names against our DB team names — ALWAYS, not just on tie.
+  // Hub/premade matches preserve team names (e.g. "seems easy") so this is highly reliable.
+  // Name detection overrides the overlap-based default whenever a clear match is found.
+  // Variables are declared here so they can also be reused in the cross-check below.
+  const f1name = (firstFaceitMatch.teams?.faction1?.name ?? '').toLowerCase().trim()
+  const f2name = (firstFaceitMatch.teams?.faction2?.name ?? '').toLowerCase().trim()
+  const t1name = (match.team1.name ?? '').toLowerCase().trim()
+  const t2name = (match.team2.name ?? '').toLowerCase().trim()
+  if      (t1name && f1name && f1name === t1name) team1IsFaction1 = true   // faction1 name = team1 name
+  else if (t1name && f2name && f2name === t1name) team1IsFaction1 = false  // faction2 name = team1 name
+  else if (t2name && f1name && f1name === t2name) team1IsFaction1 = false  // faction1 name = team2 name → team1 is faction2
+  else if (t2name && f2name && f2name === t2name) team1IsFaction1 = true   // faction2 name = team2 name → team1 is faction1
+  // If no name match found, keep the overlap-based value (scoreA >= scoreB)
 
   const team1Overlap = team1IsFaction1 ? t1f1 : t1f2
   const team2Overlap = team1IsFaction1 ? t2f2 : t2f1
@@ -378,13 +379,21 @@ matchesRouter.post('/:id/faceit-result', requireAuth, async (req: AuthRequest, r
       const t1inWinner = [...team1FaceitIds].filter(id => winnerFacIds.has(id as string)).length
       const t2inWinner = [...team2FaceitIds].filter(id => winnerFacIds.has(id as string)).length
 
+      // Name-based winner detection (primary — reuses f1name/f2name/t1name/t2name from above)
+      const winnerFacName = faceitWinnerFaction === 'faction1' ? f1name : f2name
+      const loserFacName  = faceitWinnerFaction === 'faction1' ? f2name : f1name
+
       let faceitCorrectWinnerId: string | null = null
-      if (t1inWinner > t2inWinner) {
-        faceitCorrectWinnerId = match.team1Id  // team1 is more in the winning faction
-      } else if (t2inWinner > t1inWinner) {
-        faceitCorrectWinnerId = match.team2Id  // team2 is more in the winning faction
-      } else {
-        // No player overlap to decide → fall back to name-based or team1IsFaction1 interpretation
+      // Primary: match winning/losing faction name against our DB team names
+      if      (winnerFacName && t1name && winnerFacName === t1name) faceitCorrectWinnerId = match.team1Id
+      else if (winnerFacName && t2name && winnerFacName === t2name) faceitCorrectWinnerId = match.team2Id
+      else if (loserFacName  && t1name && loserFacName  === t1name) faceitCorrectWinnerId = match.team2Id
+      else if (loserFacName  && t2name && loserFacName  === t2name) faceitCorrectWinnerId = match.team1Id
+      // Fallback: player-overlap count in the winning faction
+      else if (t1inWinner > t2inWinner) faceitCorrectWinnerId = match.team1Id
+      else if (t2inWinner > t1inWinner) faceitCorrectWinnerId = match.team2Id
+      else {
+        // Last resort: use team1IsFaction1 interpretation
         const isTeam1Winner = (faceitWinnerFaction === 'faction1') === team1IsFaction1
         faceitCorrectWinnerId = isTeam1Winner ? match.team1Id : match.team2Id
       }
