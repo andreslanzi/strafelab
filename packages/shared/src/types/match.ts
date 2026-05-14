@@ -23,6 +23,7 @@ export interface PlayerMatchStat {
   hsPercent: number
   kd: number
   adr: number
+  faceitAvatar?: string | null
   user?: { steamUsername: string; steamAvatar: string | null; faceitLevel: number | null } | null
 }
 
@@ -46,6 +47,7 @@ export interface TournamentTeamStat {
 export interface TournamentPlayerStat {
   faceitId: string
   nickname: string
+  faceitAvatar?: string | null
   user?: { steamUsername: string; steamAvatar: string | null; faceitLevel: number | null } | null
   kills: number
   deaths: number

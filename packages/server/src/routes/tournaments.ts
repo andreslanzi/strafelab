@@ -1250,7 +1250,7 @@ tournamentsRouter.get('/:id/player-stats', optionalAuth, async (req: AuthRequest
   })
 
   const byPlayer = new Map<string, {
-    faceitId: string; nickname: string
+    faceitId: string; nickname: string; faceitAvatar: string | null
     user: { steamUsername: string; steamAvatar: string | null; faceitLevel: number | null } | null
     kills: number; deaths: number; assists: number; headshots: number
     _hsSum: number; _adrSum: number; matchesPlayed: number
@@ -1266,10 +1266,13 @@ tournamentsRouter.get('/:id/player-stats', optionalAuth, async (req: AuthRequest
       existing._hsSum       += s.hsPercent
       existing._adrSum      += s.adr
       existing.matchesPlayed++
+      // Keep avatar if not yet set (first match that has it wins)
+      if (!existing.faceitAvatar && s.faceitAvatar) existing.faceitAvatar = s.faceitAvatar
     } else {
       byPlayer.set(s.faceitId, {
         faceitId: s.faceitId,
         nickname: s.nickname,
+        faceitAvatar: s.faceitAvatar ?? null,
         user: s.user,
         kills: s.kills, deaths: s.deaths, assists: s.assists, headshots: s.headshots,
         _hsSum: s.hsPercent, _adrSum: s.adr,
@@ -1281,6 +1284,7 @@ tournamentsRouter.get('/:id/player-stats', optionalAuth, async (req: AuthRequest
   const result = [...byPlayer.values()].map(p => ({
     faceitId:      p.faceitId,
     nickname:      p.nickname,
+    faceitAvatar:  p.faceitAvatar,
     user:          p.user,
     kills:         p.kills,
     deaths:        p.deaths,

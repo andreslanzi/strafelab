@@ -878,8 +878,8 @@ function DraftPlayerStatsTable({ stats }: { stats: import('@drxft/shared').Tourn
             <tr key={p.faceitId} className="border-t border-slate-800">
               <td className="py-2">
                 <div className="flex items-center gap-2">
-                  {p.user?.steamAvatar && (
-                    <img src={p.user.steamAvatar} alt="" className="w-5 h-5 rounded-full shrink-0" />
+                  {(p.user?.steamAvatar || p.faceitAvatar) && (
+                    <img src={p.user?.steamAvatar ?? p.faceitAvatar!} alt="" className="w-5 h-5 rounded-full shrink-0" />
                   )}
                   <span className={`font-medium ${i === 0 ? 'text-yellow-300' : 'text-slate-200'}`}>{p.nickname}</span>
                 </div>

@@ -315,19 +315,20 @@ model MapResult {
 }
 
 model PlayerMatchStat {
-  id        String  @id @default(cuid())
-  matchId   String
-  userId    String?
-  faceitId  String
-  nickname  String
-  teamId    String
-  kills     Int
-  deaths    Int
-  assists   Int
-  headshots Int
-  hsPercent Float
-  kd        Float
-  adr       Float
+  id           String  @id @default(cuid())
+  matchId      String
+  userId       String?
+  faceitId     String
+  nickname     String
+  faceitAvatar String?
+  teamId       String
+  kills        Int
+  deaths       Int
+  assists      Int
+  headshots    Int
+  hsPercent    Float
+  kd           Float
+  adr          Float
 
   match Match @relation(fields: [matchId], references: [id])
   user  User? @relation(fields: [userId], references: [id])

@@ -203,8 +203,16 @@ matchesRouter.post('/:id/faceit-result', requireAuth, async (req: AuthRequest, r
   const team2FaceitIds = new Set(
     [match.team2.captain.faceitId, ...match.team2.members.map(m => m.user.faceitId)].filter(Boolean)
   )
-  const faction1Ids = new Set<string>((firstFaceitMatch.teams?.faction1?.roster ?? []).map((p: any) => p.player_id))
-  const faction2Ids = new Set<string>((firstFaceitMatch.teams?.faction2?.roster ?? []).map((p: any) => p.player_id))
+  const faction1Roster: any[] = firstFaceitMatch.teams?.faction1?.roster ?? []
+  const faction2Roster: any[] = firstFaceitMatch.teams?.faction2?.roster ?? []
+  const faction1Ids = new Set<string>(faction1Roster.map((p: any) => p.player_id))
+  const faction2Ids = new Set<string>(faction2Roster.map((p: any) => p.player_id))
+
+  // Build player_id → avatar map from FACEIT roster (used for players not in our DB)
+  const playerAvatarMap = new Map<string, string>()
+  for (const p of [...faction1Roster, ...faction2Roster]) {
+    if (p.player_id && p.avatar) playerAvatarMap.set(p.player_id, p.avatar)
+  }
 
   // Individual overlaps for each team × faction combination
   const t1f1 = [...team1FaceitIds].filter(id => faction1Ids.has(id as string)).length
@@ -339,18 +347,19 @@ matchesRouter.post('/:id/faceit-result', requireAuth, async (req: AuthRequest, r
   const faceitToUserId = new Map(dbUsers.map(u => [u.faceitId!, u.id]))
 
   const playerStatsData = [...playerStatMap.values()].map(p => ({
-    matchId:   match.id,
-    faceitId:  p.faceitId,
-    nickname:  p.nickname,
-    teamId:    p.teamId,
-    userId:    faceitToUserId.get(p.faceitId) ?? null,
-    kills:     p.kills,
-    deaths:    p.deaths,
-    assists:   p.assists,
-    headshots: p.headshots,
-    hsPercent: p._maps > 0 ? p._hsSum / p._maps : 0,
-    kd:        p.deaths > 0 ? p.kills / p.deaths : p.kills,
-    adr:       p._maps > 0 ? p._adrSum / p._maps : 0,
+    matchId:      match.id,
+    faceitId:     p.faceitId,
+    nickname:     p.nickname,
+    teamId:       p.teamId,
+    userId:       faceitToUserId.get(p.faceitId) ?? null,
+    kills:        p.kills,
+    deaths:       p.deaths,
+    assists:      p.assists,
+    headshots:    p.headshots,
+    hsPercent:    p._maps > 0 ? p._hsSum / p._maps : 0,
+    kd:           p.deaths > 0 ? p.kills / p.deaths : p.kills,
+    adr:          p._maps > 0 ? p._adrSum / p._maps : 0,
+    faceitAvatar: playerAvatarMap.get(p.faceitId) ?? null,
   }))
 
   // Save everything in a transaction
