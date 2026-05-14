@@ -1956,13 +1956,17 @@ function AdminGearDropdown({
   const [open, setOpen] = useState(false)
   const [confirmAction, setConfirmAction] = useState<'remove' | 'waitlist' | null>(null)
   const btnRef = useRef<HTMLButtonElement>(null)
+  const dropRef = useRef<HTMLDivElement>(null)
   const [dropPos, setDropPos] = useState({ top: 0, right: 0 })
 
-  // Close dropdown on outside click
+  // Close dropdown on outside click — must exclude both the button AND the portal div
   useEffect(() => {
     if (!open) return
     const handler = (e: MouseEvent) => {
-      if (btnRef.current && !btnRef.current.contains(e.target as Node)) setOpen(false)
+      const t = e.target as Node
+      if (btnRef.current?.contains(t)) return
+      if (dropRef.current?.contains(t)) return
+      setOpen(false)
     }
     document.addEventListener('mousedown', handler)
     return () => document.removeEventListener('mousedown', handler)
@@ -2025,6 +2029,7 @@ function AdminGearDropdown({
       {/* Dropdown via portal — escapes transform stacking context of the card */}
       {open && createPortal(
         <div
+          ref={dropRef}
           style={{ position: 'fixed', top: dropPos.top, right: dropPos.right, zIndex: 9999 }}
           className="w-44 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl overflow-hidden py-1"
         >
