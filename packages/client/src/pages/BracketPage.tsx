@@ -1,917 +1,294 @@
-import { useParams, Link, useLocation } from 'react-router-dom'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { createPortal } from 'react-dom'
+import { useParams, Link, useNavigate, useLocation } from 'react-router-dom'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
 import { useAuth } from '../hooks/useAuth'
-import { SwissBracketView } from '../components/SwissBracketView'
-import { MatchResultModal } from '../components/MatchResultModal'
-import type { Match, ZoneStanding, TournamentPlayerStat, Tournament } from '@drxft/shared'
+import type { Match, ZoneStandingsRow, TournamentPlayerStat } from '@drxft/shared'
+import {
+  TournamentBanner,
+  MatchCard,
+  BracketTree,
+  DraftPlayerStatsTable,
+  PlayoffBracketEditor,
+  CloseTournamentButton,
+} from './DraftRoomPage'
 
-const PHASE_LABELS: Record<string, string> = {
-  GROUP: 'Fase de grupos',
-  ELIMINATION: 'Eliminatorias',
-  SEMI_FINAL: 'Semifinales',
-  FINAL: 'Final',
-}
+// Re-export for backward-compat (TournamentDetailPage imports PlayerStatsTable from here)
+export { DraftPlayerStatsTable as PlayerStatsTable } from './DraftRoomPage'
 
 export function BracketPage() {
   const { id: tournamentId } = useParams<{ id: string }>()
   const location = useLocation()
+  const navigate = useNavigate()
   const { user } = useAuth()
   const queryClient = useQueryClient()
 
+  // /playoffs route redirects to /bracket
   const isPlayoffsRoute = location.pathname.endsWith('/playoffs')
+  if (isPlayoffsRoute) {
+    navigate(`/tournaments/${tournamentId}/bracket`, { replace: true })
+    return null
+  }
 
-  const { data: tournament } = useQuery<Tournament>({
+  const { data: tournament, isLoading: tournamentLoading } = useQuery({
     queryKey: ['tournament', tournamentId],
     queryFn: () => api.get(`/tournaments/${tournamentId}`).then(r => r.data),
+    enabled: !!tournamentId,
   })
 
-  const isSwiss      = tournament?.type === 'SWISS'
-  const isGroupStage = tournament?.type === 'GROUP_STAGE'
-  const isAdmin      = !!user?.isAdmin
-
-  const { data: matches = [], isLoading } = useQuery<Match[]>({
+  const { data: matches = [], isLoading: matchesLoading } = useQuery<Match[]>({
     queryKey: ['matches', tournamentId],
     queryFn: () => api.get(`/matches?tournamentId=${tournamentId}`).then(r => r.data),
     refetchInterval: 15_000,
+    enabled: !!tournamentId,
   })
 
-  const { data: standings = [] } = useQuery<{ zone: number; standings: ZoneStanding[] }[]>({
+  const { data: standings = [] } = useQuery<ZoneStandingsRow[]>({
     queryKey: ['standings', tournamentId],
     queryFn: () => api.get(`/tournaments/${tournamentId}/standings`).then(r => r.data),
     refetchInterval: 15_000,
+    enabled: !!tournamentId,
   })
 
   const { data: playerStats = [] } = useQuery<TournamentPlayerStat[]>({
     queryKey: ['player-stats', tournamentId],
     queryFn: () => api.get(`/tournaments/${tournamentId}/player-stats`).then(r => r.data),
     refetchInterval: 30_000,
+    enabled: !!tournamentId,
   })
 
-  const [statsOpen, setStatsOpen] = useState(false)
+  const [activeTab, setActiveTab] = useState<'grupos' | 'bracket' | 'stats'>('grupos')
+  const [activeZone, setActiveZone] = useState(0)
 
-  // Keep ALL non-group/non-swiss matches (includes byes needed for bracket layout)
-  const groupMatches   = matches.filter(m => m.phase === 'GROUP')
-  const playoffMatches = matches.filter(m => m.phase !== 'GROUP' && m.phase !== 'SWISS')
-  const hasPlayoffs    = playoffMatches.length > 0
+  if (tournamentLoading || matchesLoading) return <div className="animate-pulse card h-64" />
 
-  const invalidate = () => {
+  const isGroupStage = tournament?.type === 'GROUP_STAGE'
+  const isCompleted = tournament?.status === 'COMPLETED'
+
+  const groupMatches = matches.filter(m => m.phase === 'GROUP')
+  const playoffMatches = matches.filter(m => m.phase !== 'GROUP')
+  const finalMatch = matches.find(m => m.phase === 'FINAL' && m.status === 'COMPLETED')
+
+  function invalidateAll() {
     queryClient.invalidateQueries({ queryKey: ['matches', tournamentId] })
+    queryClient.invalidateQueries({ queryKey: ['standings', tournamentId] })
+    queryClient.invalidateQueries({ queryKey: ['tournament', tournamentId] })
     queryClient.invalidateQueries({ queryKey: ['player-stats', tournamentId] })
   }
 
-  const StatsModal = statsOpen ? createPortal(
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(4px)' }}
-      onClick={() => setStatsOpen(false)}
-    >
-      <div
-        className="w-full max-w-3xl bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl overflow-hidden max-h-[80vh] flex flex-col"
-        onClick={e => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between px-5 py-3 border-b border-slate-800">
-          <h3 className="font-semibold text-slate-100">Estadísticas del torneo</h3>
-          <button onClick={() => setStatsOpen(false)} className="w-6 h-6 flex items-center justify-center rounded text-slate-500 hover:text-slate-200 hover:bg-slate-700 transition-colors">✕</button>
-        </div>
-        <div className="overflow-y-auto p-5">
-          <PlayerStatsTable stats={playerStats} />
-        </div>
-      </div>
-    </div>,
-    document.body
-  ) : null
+  // Pick a sensible default tab when tournament has no group stage
+  const effectiveTab = (activeTab === 'grupos' && !isGroupStage) ? 'bracket' : activeTab
 
-  // ── /playoffs route — shared for Swiss + GROUP_STAGE ────────────────────────
-  if (isPlayoffsRoute) {
-    return (
-      <div className="space-y-6">
-        <div className="flex items-center justify-between flex-wrap gap-3">
-          <div>
-            <Link
-              to={`/tournaments/${tournamentId}/bracket`}
-              className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-300 mb-1 transition-colors"
-            >
-              ← {isSwiss ? 'Group play' : 'Fase de grupos'}
-            </Link>
-            <h1 className="text-2xl font-bold">Playoffs</h1>
-            <p className="text-sm text-slate-400 mt-0.5">Eliminación directa — {tournament?.name}</p>
-          </div>
-          <button onClick={() => setStatsOpen(true)} className="btn-secondary text-sm">Estadísticas</button>
-        </div>
-
-        {tournament?.status === 'COMPLETED' && (tournament as any).winners?.length > 0 && (
-          <TrophyBanner tournament={tournament as any} />
-        )}
-
-        {playoffMatches.length === 0 ? (
-          <div className="card text-center py-10 text-slate-500 text-sm">
-            Los playoffs se generan al finalizar la fase de grupos.
-          </div>
-        ) : (
-          <PlayoffBracket matches={playoffMatches} isAdmin={isAdmin} onResultSaved={invalidate} />
-        )}
-
-        {StatsModal}
-      </div>
-    )
-  }
-
-  // ── /bracket route ───────────────────────────────────────────────────────────
-
-  if (isLoading) return <div className="animate-pulse card h-64" />
-
-  // Playoffs link button — shown in header when playoffs have been generated
-  const PlayoffsBtn = hasPlayoffs ? (
-    <Link
-      to={`/tournaments/${tournamentId}/playoffs`}
-      className="btn-primary text-sm flex items-center gap-1.5"
-    >
-      Playoffs
-      <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M5 12h14M12 5l7 7-7 7"/>
-      </svg>
-    </Link>
-  ) : null
-
-  // ── SWISS group stage ────────────────────────────────────────────────────────
-  if (isSwiss) {
-    return (
-      <div className="space-y-6">
-        <div className="flex items-center justify-between flex-wrap gap-3">
-          <div>
-            <Link to={`/tournaments/${tournamentId}`} className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-300 mb-1 transition-colors">
-              ← Volver al torneo
-            </Link>
-            <h1 className="text-2xl font-bold">Group play</h1>
-            <p className="text-sm text-slate-400 mt-0.5">Swiss System — {tournament?.name}</p>
-          </div>
-          <div className="flex items-center gap-2">
-            {PlayoffsBtn}
-            <button onClick={() => setStatsOpen(true)} className="btn-secondary text-sm">Estadísticas</button>
-          </div>
-        </div>
-
-        {tournament?.status === 'COMPLETED' && (tournament as any).winners?.length > 0 && (
-          <TrophyBanner tournament={tournament as any} />
-        )}
-
-        <SwissBracketView tournamentId={tournamentId!} isAdmin={isAdmin} />
-
-        {StatsModal}
-      </div>
-    )
-  }
-
-  // ── GROUP_STAGE group phase ──────────────────────────────────────────────────
-  if (isGroupStage) {
-    return (
-      <div className="space-y-6">
-        <div className="flex items-center justify-between flex-wrap gap-3">
-          <div>
-            <Link to={`/tournaments/${tournamentId}`} className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-300 mb-1 transition-colors">
-              ← Volver al torneo
-            </Link>
-            <h1 className="text-2xl font-bold">{tournament?.name ?? 'Bracket'}</h1>
-            <p className="text-sm text-slate-400 mt-0.5">Fase de grupos</p>
-          </div>
-          <div className="flex items-center gap-2">
-            {PlayoffsBtn}
-            <button onClick={() => setStatsOpen(true)} className="btn-secondary text-sm">Estadísticas</button>
-          </div>
-        </div>
-
-        {tournament?.status === 'COMPLETED' && (tournament as any).winners?.length > 0 && (
-          <TrophyBanner tournament={tournament as any} />
-        )}
-
-        {standings.length > 0 && (
-          <section className="space-y-4">
-            <h2 className="text-lg font-semibold text-slate-300">Tabla de posiciones</h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
-              {standings.map(({ zone, standings: rows }) => (
-                <div key={zone} className="card self-start">
-                  <h3 className="font-medium text-slate-300 mb-3">Zona {zone}</h3>
-                  <table className="w-full text-xs">
-                    <thead>
-                      <tr className="text-slate-500 border-b border-slate-700">
-                        <th className="text-left pb-2">Team</th>
-                        <th className="text-center pb-2">PJ</th>
-                        <th className="text-center pb-2">PG</th>
-                        <th className="text-center pb-2">PP</th>
-                        <th className="text-center pb-2">RF</th>
-                        <th className="text-center pb-2">RC</th>
-                        <th className="text-center pb-2">DIFF</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {rows.map((row, i) => (
-                        <tr key={row.teamId} className={i < rows.length - 1 ? 'border-b border-slate-800' : ''}>
-                          <td className="py-1.5 font-medium text-slate-200">Team {row.teamNumber}</td>
-                          <td className="text-center text-slate-400">{row.played}</td>
-                          <td className="text-center text-green-400">{row.won}</td>
-                          <td className="text-center text-red-400">{row.lost}</td>
-                          <td className="text-center text-slate-300">{row.roundsFor}</td>
-                          <td className="text-center text-slate-300">{row.roundsAgainst}</td>
-                          <td className={`text-center font-medium ${row.roundDiff > 0 ? 'text-green-400' : row.roundDiff < 0 ? 'text-red-400' : 'text-slate-400'}`}>
-                            {row.roundDiff > 0 ? '+' : ''}{row.roundDiff}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
-
-        <section className="space-y-3">
-          <h2 className="text-lg font-semibold text-slate-300">Partidos de grupos</h2>
-          {groupMatches.length === 0 ? (
-            <p className="text-slate-500 text-sm">No hay partidos de grupos todavía.</p>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {groupMatches.map(match => (
-                <MatchCard key={match.id} match={match} isAdmin={isAdmin} onResultSaved={invalidate} />
-              ))}
-            </div>
-          )}
-        </section>
-
-        {StatsModal}
-      </div>
-    )
-  }
-
-  // ── DIRECT_ELIMINATION — bracket tree directly on /bracket ──────────────────
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between flex-wrap gap-3">
+    <div className="space-y-4">
+      <TournamentBanner name={tournament?.name} trophyImageUrl={tournament?.trophyImageUrl} />
+      <div className="flex items-center justify-between gap-3">
         <div>
-          <Link to={`/tournaments/${tournamentId}`} className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-300 mb-1 transition-colors">
+          <Link
+            to={`/tournaments/${tournamentId}`}
+            className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-300 mb-1 transition-colors"
+          >
             ← Volver al torneo
           </Link>
-          <h1 className="text-2xl font-bold">{tournament?.name ?? 'Bracket'}</h1>
-          <p className="text-sm text-slate-400 mt-0.5">Eliminación directa</p>
+          <h1 className="text-2xl font-bold">{tournament?.name ?? 'Torneo'}</h1>
         </div>
-        <button onClick={() => setStatsOpen(true)} className="btn-secondary text-sm">Estadísticas</button>
-      </div>
-
-      {tournament?.status === 'COMPLETED' && (tournament as any).winners?.length > 0 && (
-        <TrophyBanner tournament={tournament as any} />
-      )}
-
-      {playoffMatches.length === 0 ? (
-        <div className="card text-center py-10 text-slate-500 text-sm">Aún no hay partidos generados.</div>
-      ) : (
-        <PlayoffBracket matches={playoffMatches} isAdmin={isAdmin} onResultSaved={invalidate} />
-      )}
-
-      {StatsModal}
-    </div>
-  )
-}
-
-function PlayerChip({ user, size }: { user: any; size: 'lg' | 'sm' }) {
-  const avatarCls = size === 'lg'
-    ? 'w-8 h-8 rounded-full ring-2 ring-yellow-500/60'
-    : 'w-6 h-6 rounded-full ring-1 ring-slate-500/50'
-  const nameCls = size === 'lg'
-    ? 'text-sm font-semibold text-yellow-100'
-    : 'text-xs font-medium text-slate-300'
-  const chipCls = size === 'lg'
-    ? 'flex items-center gap-2 bg-yellow-500/10 border border-yellow-500/25 rounded-lg px-2.5 py-1.5 hover:bg-yellow-500/15 transition-colors'
-    : 'flex items-center gap-1.5 bg-slate-700/50 border border-slate-600/40 rounded-lg px-2 py-1 hover:bg-slate-700/80 transition-colors'
-  return (
-    <div className={chipCls}>
-      {user.steamAvatar
-        ? <img src={user.steamAvatar} className={avatarCls} alt="" />
-        : <div className={`${avatarCls} bg-slate-700 flex items-center justify-center text-[10px] font-bold text-slate-400`}>
-            {(user.steamUsername ?? '?').slice(0, 1).toUpperCase()}
-          </div>
-      }
-      <span className={nameCls}>{user.steamUsername}</span>
-    </div>
-  )
-}
-
-function TrophyBanner({ tournament }: { tournament: any }) {
-  return (
-    <div className="space-y-2.5">
-      {/* ── Champion ──────────────────────────────────────────── */}
-      <div className="relative overflow-hidden rounded-xl border border-yellow-500/40 bg-gradient-to-br from-yellow-950/70 via-yellow-900/20 to-transparent p-4">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(234,179,8,0.07),transparent_65%)] pointer-events-none" />
-        <div className="relative flex items-center gap-4">
-          {tournament.trophyImageUrl && (
-            <img
-              src={tournament.trophyImageUrl}
-              alt="Trofeo"
-              className="w-16 h-16 object-contain shrink-0 drop-shadow-[0_0_16px_rgba(234,179,8,0.45)]"
+        <div className="flex items-center gap-3">
+          {user?.isAdmin && !isCompleted && (
+            <CloseTournamentButton
+              tournamentId={tournamentId!}
+              winnerName={finalMatch?.winnerId
+                ? (finalMatch.winnerId === finalMatch.team1Id
+                  ? (finalMatch.team1.name ?? `Team ${finalMatch.team1.teamNumber}`)
+                  : (finalMatch.team2.name ?? `Team ${finalMatch.team2.teamNumber}`))
+                : null}
+              onClosed={invalidateAll}
             />
           )}
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-1.5 mb-2.5">
-              <span className="text-base leading-none">🏆</span>
-              <span className="text-[10px] font-black uppercase tracking-[0.18em] text-yellow-500">Campeón</span>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {tournament.winners.map((w: any) => (
-                <PlayerChip key={w.steamUsername} user={w} size="lg" />
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* ── Runner-up ──────────────────────────────────────────── */}
-      {tournament.runnerUp?.length > 0 && (
-        <div className="relative overflow-hidden rounded-xl border border-slate-600/50 bg-gradient-to-br from-slate-800/50 to-transparent p-4">
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(148,163,184,0.05),transparent_65%)] pointer-events-none" />
-          <div className="relative">
-            <div className="flex items-center gap-1.5 mb-2.5">
-              <span className="text-sm leading-none">🥈</span>
-              <span className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">Subcampeón</span>
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {tournament.runnerUp.map((u: any) => (
-                <PlayerChip key={u.steamUsername} user={u} size="sm" />
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-  )
-}
-
-// ResultModal is now the shared MatchResultModal component imported above.
-
-// ─────────────────────────────────────────────────────────────────────────────
-
-function MatchCard({
-  match, isAdmin, onResultSaved,
-}: {
-  match: Match
-  isAdmin: boolean
-  onResultSaved: () => void
-}) {
-  const [showModal, setShowModal] = useState(false)
-
-  const isCompleted = match.status === 'COMPLETED'
-  const isBO1 = match.format === 'BO1'
-  const hasResults = match.mapResults.length > 0
-  const mapsWon1 = match.mapResults.filter(r => r.rounds1 > r.rounds2).length
-  const mapsWon2 = match.mapResults.filter(r => r.rounds2 > r.rounds1).length
-  const team1Label = match.team1.name ?? `Team ${match.team1.teamNumber}`
-  const team2Label = match.team2.name ?? `Team ${match.team2.teamNumber}`
-  const hasStats = (match.playerStats?.length ?? 0) > 0
-  const [statsOpen, setStatsOpen] = useState(false)
-
-  return (
-    <div className={`card space-y-2 ${isCompleted ? 'opacity-80' : ''}`}>
-      <div className="flex items-center justify-between text-xs text-slate-500">
-        <span>{PHASE_LABELS[match.phase]} · {match.format}</span>
-        {isCompleted && <span className="text-green-400">Completado</span>}
-      </div>
-
-      {/* Team names + score header */}
-      <div className="flex items-center justify-between gap-3">
-        <div className={`flex-1 text-center ${match.winnerId === match.team1Id ? 'text-green-300' : 'text-slate-400'}`}>
-          <div className="font-semibold text-sm truncate">{team1Label}</div>
-          {hasResults && isBO1 && (
-            <div className="text-3xl font-bold leading-tight">{match.mapResults[0].rounds1}</div>
-          )}
-        </div>
-        <div className="text-center shrink-0">
-          {hasResults && !isBO1 ? (
-            <div className="text-xl font-bold">
-              <span className={mapsWon1 > mapsWon2 ? 'text-green-300' : 'text-slate-400'}>{mapsWon1}</span>
-              <span className="text-slate-500 mx-1">—</span>
-              <span className={mapsWon2 > mapsWon1 ? 'text-green-300' : 'text-slate-400'}>{mapsWon2}</span>
-            </div>
-          ) : (
-            <span className="text-slate-500 text-xs">VS</span>
-          )}
-        </div>
-        <div className={`flex-1 text-center ${match.winnerId === match.team2Id ? 'text-green-300' : 'text-slate-400'}`}>
-          <div className="font-semibold text-sm truncate">{team2Label}</div>
-          {hasResults && isBO1 && (
-            <div className="text-3xl font-bold leading-tight">{match.mapResults[0].rounds2}</div>
-          )}
-        </div>
-      </div>
-
-      {/* Per-map breakdown for BO3/BO5 */}
-      {!isBO1 && hasResults && (
-        <div className="border-t border-slate-700/50 pt-2 space-y-1">
-          {match.mapResults.map(map => {
-            const t1w = map.rounds1 > map.rounds2
-            const t2w = map.rounds2 > map.rounds1
-            return (
-              <div key={map.mapNumber} className="flex items-center text-sm gap-1">
-                <span className={`flex-1 text-right font-medium ${t1w ? 'text-green-300' : 'text-slate-400'}`}>{map.rounds1}</span>
-                <span className="text-slate-500 w-10 text-center text-xs">M{map.mapNumber}</span>
-                <span className={`flex-1 font-medium ${t2w ? 'text-green-300' : 'text-slate-400'}`}>{map.rounds2}</span>
-              </div>
-            )
-          })}
-        </div>
-      )}
-
-      {/* Inline player stats (when FACEIT import was used) */}
-      {hasStats && (
-        <div className="border-t border-slate-700/50 pt-2">
-          <button
-            type="button"
-            onClick={() => setStatsOpen(o => !o)}
-            className="btn-ghost text-xs w-full flex items-center justify-between"
-          >
-            <span>Estadísticas</span>
-            <span className={`text-slate-500 transition-transform ${statsOpen ? 'rotate-180' : ''}`}>▼</span>
-          </button>
-          {statsOpen && (
-            <div className="mt-2">
-              <MatchStatsTable
-                stats={match.playerStats!}
-                team1Id={match.team1Id} team2Id={match.team2Id}
-                team1Label={team1Label} team2Label={team2Label}
-              />
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Admin result button */}
-      {isAdmin && (
-        <div className="border-t border-slate-700/50 pt-2">
-          <button onClick={() => setShowModal(true)} className="btn-ghost text-xs w-full">
-            {isCompleted ? 'Editar resultado' : 'Cargar resultado'}
-          </button>
-        </div>
-      )}
-
-      {showModal && (
-        <MatchResultModal
-          match={match}
-          onClose={() => setShowModal(false)}
-          onSaved={onResultSaved}
-        />
-      )}
-    </div>
-  )
-}
-
-// ─── PlayoffBracket ───────────────────────────────────────────────────────────
-// Renders a single-elimination bracket as an SVG-connected card tree.
-
-const B_CARD_W = 230
-const B_CARD_H = 68    // height of BracketCard (2 rows + divider)
-const B_V_GAP  = 44    // vertical gap between cards — extra room for floating result form
-const B_H_GAP  = 80    // horizontal gap between columns
-const B_PAD    = 20    // outer padding inside the container
-const B_LABEL_H = 24   // height reserved for column labels at the top
-
-// Group bracket matches into display rounds by matchOrder batch.
-// Mirrors the server-side getBracketBatchBounds() ranges so new (multi-round)
-// and old (3-phase) bracket data are both displayed correctly.
-function getBracketRoundKey(matchOrder: number): number {
-  if (matchOrder >= 9999) return 9999
-  if (matchOrder >= 5000) return 5000
-  if (matchOrder >= 4000) return 4000
-  if (matchOrder >= 3000) return 3000
-  if (matchOrder >= 2000) return 2000
-  if (matchOrder >= 1000) return 1000
-  return 0
-}
-
-// Helper: extract winner name from a completed match (undefined if undecided)
-function projectedWinner(match: Match | null): string | undefined {
-  if (!match || !match.winnerId) return undefined
-  const w = match.winnerId === match.team1Id ? match.team1 : match.team2
-  return w.name ?? `Equipo ${w.teamNumber ?? '?'}`
-}
-
-// TBD placeholder card — optionally shows projected teams deduced from feeders.
-// team1 / team2: known winner name → shown dimmed but readable.
-// undefined  → true unknown, shown as italic "TBD".
-function TBDBracketCard({ team1, team2 }: { team1?: string; team2?: string }) {
-  const hasAny = team1 !== undefined || team2 !== undefined
-  return (
-    <div
-      className={`w-full rounded-lg border text-xs ${
-        hasAny
-          ? 'border-slate-600/50 bg-slate-800/40'        // projected — slightly more visible
-          : 'border-dashed border-slate-700/40 bg-slate-900/30'  // pure TBD
-      }`}
-      style={{ height: B_CARD_H }}
-    >
-      <div className="flex items-center gap-2 px-2.5 h-1/2 border-b border-slate-700/30">
-        {team1 !== undefined ? (
-          <>
-            <span className="flex-1 text-[11px] font-medium text-slate-400 truncate">{team1}</span>
-            <span className="shrink-0 text-[9px] text-slate-500 italic">proy.</span>
-          </>
-        ) : (
-          <span className="text-slate-500 italic text-[11px]">TBD</span>
-        )}
-      </div>
-      <div className="flex items-center gap-2 px-2.5 h-1/2">
-        {team2 !== undefined ? (
-          <>
-            <span className="flex-1 text-[11px] font-medium text-slate-400 truncate">{team2}</span>
-            <span className="shrink-0 text-[9px] text-slate-500 italic">proy.</span>
-          </>
-        ) : (
-          <span className="text-slate-500 italic text-[11px]">TBD</span>
-        )}
-      </div>
-    </div>
-  )
-}
-
-function PlayoffBracket({ matches, isAdmin, onResultSaved }: { matches: Match[]; isAdmin: boolean; onResultSaved: () => void }) {
-  // Group matches by matchOrder batch (handles any number of rounds)
-  const roundMap = new Map<number, Match[]>()
-  for (const m of matches) {
-    const key = getBracketRoundKey(m.matchOrder)
-    if (!roundMap.has(key)) roundMap.set(key, [])
-    roundMap.get(key)!.push(m)
-  }
-  const existingRounds = [...roundMap.entries()]
-    .sort(([a], [b]) => a - b)
-    .map(([_, ms]) => ms.sort((a, b) => a.matchOrder - b.matchOrder))
-    .filter(r => r.length > 0)
-
-  if (existingRounds.length === 0) return null
-
-  // firstBatchSize is always a power of 2 (bracketSeedOrder pads up).
-  // Use it to compute the FULL bracket depth so column labels and TBD
-  // placeholder columns are correct even when only early rounds exist in DB.
-  const firstBatchSize = existingRounds[0].length
-  const totalExpectedRounds = Math.round(Math.log2(firstBatchSize)) + 1
-
-  // Build allRounds: actual matches for existing rounds, null-filled for future ones.
-  const allRounds: (Match | null)[][] = []
-  for (let ri = 0; ri < totalExpectedRounds; ri++) {
-    const slotCount = Math.round(firstBatchSize / Math.pow(2, ri))
-    if (ri < existingRounds.length && existingRounds[ri].length === slotCount) {
-      allRounds.push(existingRounds[ri] as (Match | null)[])
-    } else {
-      allRounds.push(Array<Match | null>(slotCount).fill(null))
-    }
-  }
-
-  // Column label: position-from-end relative to TOTAL expected depth
-  function columnLabel(idx: number): string {
-    const fromEnd = totalExpectedRounds - 1 - idx
-    if (fromEnd === 0) return 'Final'
-    if (fromEnd === 1) return 'Semifinales'
-    if (fromEnd === 2) return 'Cuartos de Final'
-    return 'Eliminatorias'
-  }
-
-  // Compute Y position (top of card) for each slot in each round.
-  // Round 0: uniform spacing. Each subsequent round: center between pairs.
-  const allPositions: number[][] = [
-    allRounds[0].map((_, i) => i * (B_CARD_H + B_V_GAP)),
-  ]
-  for (let r = 1; r < allRounds.length; r++) {
-    const prev = allPositions[r - 1]
-    allPositions.push(
-      allRounds[r].map((_, i) => {
-        const c1 = (prev[i * 2] ?? 0) + B_CARD_H / 2
-        const c2 = (prev[i * 2 + 1] ?? prev[i * 2] ?? 0) + B_CARD_H / 2
-        return (c1 + c2) / 2 - B_CARD_H / 2
-      })
-    )
-  }
-
-  const firstCount = allRounds[0].length
-  const svgH = B_LABEL_H + B_PAD * 2 + firstCount * B_CARD_H + Math.max(0, firstCount - 1) * B_V_GAP
-  const svgW = B_PAD * 2 + totalExpectedRounds * B_CARD_W + Math.max(0, totalExpectedRounds - 1) * B_H_GAP
-
-  // Column X helper
-  const colX = (ri: number) => B_PAD + ri * (B_CARD_W + B_H_GAP)
-  // Card top-Y helper (adds label + top padding)
-  const cardY = (ri: number, mi: number) => B_LABEL_H + B_PAD + allPositions[ri][mi]
-  // Card vertical center helper
-  const midY  = (ri: number, mi: number) => cardY(ri, mi) + B_CARD_H / 2
-
-  // Build SVG connector paths — span all expected rounds, dim future (null) ones
-  type Connector = { key: string; d: string; dim: boolean }
-  const connectors: Connector[] = []
-  for (let r = 0; r < allRounds.length - 1; r++) {
-    const midX = colX(r) + B_CARD_W + B_H_GAP / 2
-    const nextX = colX(r + 1)
-
-    for (let ni = 0; ni < allRounds[r + 1].length; ni++) {
-      const yn = midY(r + 1, ni)
-      const i1 = ni * 2
-      const i2 = ni * 2 + 1
-      const slot1 = allRounds[r][i1] ?? null
-      const slot2 = allRounds[r][i2] ?? null
-      // Dim lines only when both source slots are null (rounds not yet in DB)
-      const bothNull = slot1 === null && slot2 === null
-
-      // Three-path bracket connector (same pattern as DraftRoomPage):
-      //   top feeder  → horizontal to midX, then vertical down to yn
-      //   bot feeder  → horizontal to midX, then vertical up   to yn
-      //   junction    → horizontal from midX to next card
-      // Both feeders always end at the same yn so there is never a gap.
-      if (i1 < allRounds[r].length) {
-        const y1 = midY(r, i1)
-        connectors.push({
-          key: `${r}-${ni}-top`,
-          d: `M ${colX(r) + B_CARD_W} ${y1} H ${midX} V ${yn}`,
-          dim: bothNull,
-        })
-      }
-      if (i2 < allRounds[r].length) {
-        const y2 = midY(r, i2)
-        connectors.push({
-          key: `${r}-${ni}-bot`,
-          d: `M ${colX(r) + B_CARD_W} ${y2} H ${midX} V ${yn}`,
-          dim: bothNull,
-        })
-      }
-      connectors.push({
-        key: `${r}-${ni}-jct`,
-        d: `M ${midX} ${yn} H ${nextX}`,
-        dim: bothNull,
-      })
-    }
-  }
-
-  return (
-    <div className="bracket-scroll overflow-x-auto rounded-xl border border-gray-200 dark:border-slate-700/60 bg-gray-50 dark:bg-slate-950/60 p-4 pb-10">
-      <div style={{ position: 'relative', width: svgW, height: svgH }}>
-
-        {/* Column labels */}
-        {allRounds.map((_round, ri) => (
-          <div
-            key={ri}
-            style={{ position: 'absolute', left: colX(ri), top: 4, width: B_CARD_W, textAlign: 'center' }}
-            className="text-[10px] font-bold uppercase tracking-widest text-gray-400 dark:text-slate-500 select-none"
-          >
-            {columnLabel(ri)}
-          </div>
-        ))}
-
-        {/* SVG connector lines */}
-        <svg
-          style={{ position: 'absolute', inset: 0, overflow: 'visible', pointerEvents: 'none' }}
-          width={svgW}
-          height={svgH}
-        >
-          {connectors.map(({ key, d, dim }) => (
-            <path
-              key={key}
-              d={d}
-              fill="none"
-              stroke={dim ? 'rgb(30 41 59)' : 'rgb(71 85 105)'}
-              strokeWidth={1.5}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          ))}
-        </svg>
-
-        {/* Match cards — real match or TBD placeholder for future rounds.
-            For TBD slots, project winners from the previous round's feeders so
-            teams appear as soon as their match finishes, before the whole round
-            is complete and the server creates the next batch. */}
-        {allRounds.map((round, ri) =>
-          round.map((match, mi) => {
-            let proj1: string | undefined
-            let proj2: string | undefined
-            if (match === null && ri > 0) {
-              proj1 = projectedWinner(allRounds[ri - 1][mi * 2] ?? null)
-              proj2 = projectedWinner(allRounds[ri - 1][mi * 2 + 1] ?? null)
-            }
-            return (
-              <div
-                key={match ? match.id : `tbd-${ri}-${mi}`}
-                style={{ position: 'absolute', left: colX(ri), top: cardY(ri, mi), width: B_CARD_W }}
-              >
-                {match === null
-                  ? <TBDBracketCard team1={proj1} team2={proj2} />
-                  : <BracketCard match={match} isAdmin={isAdmin} onResultSaved={onResultSaved} />
-                }
-              </div>
-            )
-          })
-        )}
-      </div>
-    </div>
-  )
-}
-
-function BracketCard({ match, isAdmin, onResultSaved }: { match: Match; isAdmin: boolean; onResultSaved: () => void }) {
-  const t1 = match.team1.name ?? `Team ${match.team1.teamNumber}`
-  const t2 = match.team2.name ?? `Team ${match.team2.teamNumber}`
-  const isBO1 = match.format === 'BO1'
-  const hasResults = match.mapResults.length > 0
-  const mapsWon1 = match.mapResults.filter(r => r.rounds1 > r.rounds2).length
-  const mapsWon2 = match.mapResults.filter(r => r.rounds2 > r.rounds1).length
-  const isCompleted = match.status === 'COMPLETED'
-  const score1 = isBO1 ? (match.mapResults[0]?.rounds1 ?? '') : mapsWon1
-  const score2 = isBO1 ? (match.mapResults[0]?.rounds2 ?? '') : mapsWon2
-  const isBye = match.team1Id === match.team2Id
-
-  const [open, setOpen] = useState(false)
-
-  // ── Bye card — same 2-row structure (height = B_CARD_H) so SVG positions stay intact ──
-  if (isBye) {
-    return (
-      <div className="rounded-lg overflow-hidden border border-slate-700/30 bg-slate-900/40 opacity-55">
-        <div className="flex items-center gap-2 px-2.5 py-2">
-          <span className="flex-1 text-xs font-medium truncate text-green-400/70">{t1}</span>
-          <span className="text-[9px] font-bold uppercase tracking-wider text-green-600/60 bg-green-900/30 px-1.5 py-0.5 rounded shrink-0">BYE</span>
-        </div>
-        <div className="h-px bg-slate-700/30" />
-        <div className="flex items-center px-2.5 py-2">
-          <span className="text-[10px] italic text-slate-500">Pase automático</span>
-        </div>
-      </div>
-    )
-  }
-
-  const canEdit = isAdmin
-
-  function Row({ label, isWinner, score }: { label: string; isWinner: boolean; score: number | string }) {
-    return (
-      <div className={`flex items-center gap-2 px-2.5 py-2 ${isCompleted && isWinner ? 'bg-green-500/10' : ''}`}>
-        <span className={`flex-1 text-xs font-medium truncate ${
-          isCompleted ? (isWinner ? 'text-green-300' : 'text-slate-500') : 'text-slate-200'
-        }`}>
-          {label}
-        </span>
-        {(hasResults || isCompleted) && (
-          <span className={`text-sm font-bold tabular-nums w-6 text-right shrink-0 ${
-            isCompleted ? (isWinner ? 'text-green-300' : 'text-slate-500') : 'text-slate-300'
-          }`}>
-            {score}
+          <span className={`text-sm px-3 py-1 rounded-full ${isCompleted ? 'bg-yellow-900 text-yellow-300' : 'bg-green-900 text-green-300'}`}>
+            {isCompleted ? 'Finalizado' : 'En curso'}
           </span>
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div className="flex gap-0 border-b border-slate-700">
+        {isGroupStage && (
+          <button
+            onClick={() => setActiveTab('grupos')}
+            className={`px-5 py-2 text-sm font-medium transition-colors ${
+              effectiveTab === 'grupos'
+                ? 'text-brand-400 border-b-2 border-brand-500'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            Zonas
+          </button>
         )}
-      </div>
-    )
-  }
-
-  return (
-    <div>
-      <div
-        className={`rounded-lg overflow-hidden border transition-colors ${
-          canEdit
-            ? isCompleted
-              ? 'border-slate-600/70 bg-slate-800 cursor-pointer hover:border-brand-500/30'
-              : 'border-slate-700/60 bg-slate-800/80 cursor-pointer hover:border-brand-500/40'
-            : isCompleted
-              ? 'border-slate-600/70 bg-slate-800'
-              : 'border-slate-700/60 bg-slate-800/80'
-        }`}
-        onClick={() => canEdit && setOpen(true)}
-        title={canEdit ? (isCompleted ? 'Editar resultado' : 'Cargar resultado') : undefined}
-      >
-        <Row label={t1} isWinner={match.winnerId === match.team1Id} score={score1} />
-        <div className="h-px bg-slate-700/60" />
-        <Row label={t2} isWinner={match.winnerId === match.team2Id} score={score2} />
-        {canEdit && (
-          <div className="flex justify-center py-0.5 bg-slate-700/20">
-            <span className="text-[9px] text-slate-500 uppercase tracking-widest">
-              {isCompleted ? 'Editar resultado' : 'Cargar resultado'}
-            </span>
-          </div>
-        )}
+        {(['bracket', 'stats'] as const).map(tab => (
+          <button
+            key={tab}
+            onClick={() => setActiveTab(tab)}
+            className={`px-5 py-2 text-sm font-medium transition-colors ${
+              effectiveTab === tab
+                ? 'text-brand-400 border-b-2 border-brand-500'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            {tab === 'bracket' ? 'Playoffs' : 'Estadísticas'}
+          </button>
+        ))}
       </div>
 
-      {open && (
-        <MatchResultModal
-          match={match}
-          onClose={() => setOpen(false)}
-          onSaved={onResultSaved}
-        />
-      )}
-    </div>
-  )
-}
+      {/* ── Grupos tab ──────────────────────────────────────────────────────── */}
+      {effectiveTab === 'grupos' && isGroupStage && (
+        <div className="space-y-4">
+          {standings.length === 0 && groupMatches.length === 0 ? (
+            <div className="card text-center py-8 text-slate-500">
+              No hay fase de grupos para este torneo.
+            </div>
+          ) : standings.length > 0 ? (() => {
+            const safeZone = Math.min(activeZone, standings.length - 1)
+            const { zone, standings: rows, teamsAdvancing } = standings[safeZone]
+            const zoneTeamIds = new Set(rows.map(r => r.teamId))
+            const zoneMatches = groupMatches.filter(
+              m => zoneTeamIds.has(m.team1Id) || zoneTeamIds.has(m.team2Id)
+            )
+            const completedInZone = zoneMatches.filter(m => m.status === 'COMPLETED').length
 
-// ─── MatchStatsTable ──────────────────────────────────────────────────────────
+            return (
+              <>
+                {/* Zone tab pills */}
+                {standings.length > 1 && (
+                  <div className="flex gap-2 flex-wrap">
+                    {standings.map(({ zone: z }, idx) => (
+                      <button
+                        key={z}
+                        onClick={() => setActiveZone(idx)}
+                        className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors ${
+                          idx === safeZone
+                            ? 'bg-brand-600 text-white'
+                            : 'bg-slate-800 text-slate-400 hover:text-slate-200 hover:bg-slate-700'
+                        }`}
+                      >
+                        Zona {z}
+                      </button>
+                    ))}
+                  </div>
+                )}
 
-import type { PlayerMatchStat } from '@drxft/shared'
+                {/* Zone content */}
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-base font-semibold text-slate-200">Zona {zone}</h2>
+                    <span className={`text-xs font-medium ${completedInZone === zoneMatches.length ? 'text-green-400' : 'text-slate-500'}`}>
+                      {completedInZone}/{zoneMatches.length} partidos finalizados
+                    </span>
+                  </div>
 
-function MatchStatsTable({ stats, team1Id, team2Id, team1Label, team2Label }: {
-  stats: PlayerMatchStat[]
-  team1Id: string; team2Id: string
-  team1Label: string; team2Label: string
-}) {
-  const teams = [
-    { id: team1Id, label: team1Label },
-    { id: team2Id, label: team2Label },
-  ]
-  return (
-    <div className="border-t border-slate-700/50 pt-2 space-y-3">
-      {teams.map(team => {
-        const players = stats.filter(s => s.teamId === team.id)
-        if (!players.length) return null
-        return (
-          <div key={team.id}>
-            <p className="text-[10px] text-slate-500 uppercase tracking-wide mb-1">{team.label}</p>
-            <table className="w-full text-xs table-fixed">
-              <thead>
-                <tr className="text-slate-500">
-                  <th className="text-left pb-1 w-24">Jugador</th>
-                  <th className="text-center pb-1">K</th>
-                  <th className="text-center pb-1">D</th>
-                  <th className="text-center pb-1">KD</th>
-                  <th className="text-center pb-1">ADR</th>
-                  <th className="text-center pb-1">HS%</th>
-                </tr>
-              </thead>
-              <tbody>
-                {players.map(p => (
-                  <tr key={p.faceitId} className="border-t border-slate-800">
-                    <td className="py-0.5 text-slate-300 truncate" title={p.nickname}>{p.nickname}</td>
-                    <td className="text-center text-slate-200">{p.kills}</td>
-                    <td className="text-center text-slate-400">{p.deaths}</td>
-                    <td className={`text-center font-medium ${p.kd >= 1 ? 'text-green-400' : 'text-red-400'}`}>{p.kd.toFixed(2)}</td>
-                    <td className="text-center text-slate-300">{p.adr.toFixed(0)}</td>
-                    <td className="text-center text-slate-400">{p.hsPercent.toFixed(0)}%</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )
-      })}
-    </div>
-  )
-}
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+                    {/* Standings */}
+                    <div className="card self-start">
+                      <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3">
+                        Tabla de posiciones
+                      </h3>
+                      <table className="w-full text-xs">
+                        <thead>
+                          <tr className="text-slate-500 border-b border-slate-700">
+                            <th className="text-left pb-2">Equipo</th>
+                            <th className="text-center pb-2">PJ</th>
+                            <th className="text-center pb-2">PG</th>
+                            <th className="text-center pb-2">PP</th>
+                            <th className="text-center pb-2">DIFF</th>
+                            <th className="text-center pb-2 text-yellow-400 font-bold">PTS</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {rows.map((row, i) => {
+                            const isAdvancing = i < teamsAdvancing
+                            const isLastAdvancing = i === teamsAdvancing - 1
+                            return (
+                              <tr
+                                key={row.teamId}
+                                className={[
+                                  isLastAdvancing ? 'border-b-2 border-green-700' : i < rows.length - 1 ? 'border-b border-slate-800' : '',
+                                  isAdvancing ? 'bg-green-950/20' : '',
+                                ].join(' ')}
+                              >
+                                <td className="py-1.5 font-medium text-slate-200 flex items-center gap-1.5">
+                                  {isAdvancing && (
+                                    <span className="w-1.5 h-1.5 rounded-full bg-green-500 shrink-0" />
+                                  )}
+                                  {row.name ?? `Team ${row.teamNumber}`}
+                                </td>
+                                <td className="text-center text-slate-400">{row.played}</td>
+                                <td className="text-center text-green-400">{row.won}</td>
+                                <td className="text-center text-red-400">{row.lost}</td>
+                                <td className={`text-center font-medium ${
+                                  row.roundDiff > 0 ? 'text-green-400'
+                                  : row.roundDiff < 0 ? 'text-red-400'
+                                  : 'text-slate-400'
+                                }`}>
+                                  {row.roundDiff > 0 ? '+' : ''}{row.roundDiff}
+                                </td>
+                                <td className="text-center font-bold text-yellow-300">{row.points}</td>
+                              </tr>
+                            )
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
 
-// ─── PlayerStatsTable (tournament-wide) ──────────────────────────────────────
-
-type SortKey = 'kills' | 'deaths' | 'kd' | 'avgAdr' | 'avgHs' | 'matchesPlayed'
-
-export function PlayerStatsTable({ stats }: { stats: TournamentPlayerStat[] }) {
-  const [sortBy, setSortBy] = useState<SortKey>('kills')
-
-  if (!stats.length) {
-    return (
-      <div className="card text-center py-12 text-slate-500 text-sm">
-        No hay estadísticas aún. Importá resultados desde FACEIT para verlas aquí.
-      </div>
-    )
-  }
-
-  const sorted = [...stats].sort((a, b) => b[sortBy] - a[sortBy])
-
-  const col = (key: SortKey, label: string) => (
-    <th
-      onClick={() => setSortBy(key)}
-      className={`text-center pb-2 cursor-pointer select-none px-1 hover:text-slate-200 transition-colors ${sortBy === key ? 'text-brand-400' : 'text-slate-500'}`}
-    >
-      {label}{sortBy === key ? ' ↓' : ''}
-    </th>
-  )
-
-  return (
-    <div className="card overflow-x-auto">
-      <h2 className="text-base font-semibold text-slate-200 mb-3">Estadísticas del torneo</h2>
-      <table className="w-full text-xs min-w-[520px]">
-        <thead>
-          <tr className="border-b border-slate-700">
-            <th className="text-left pb-2 text-slate-500">Jugador</th>
-            {col('matchesPlayed', 'PJ')}
-            {col('kills', 'K')}
-            {col('deaths', 'D')}
-            {col('kd', 'KD')}
-            {col('avgAdr', 'ADR')}
-            {col('avgHs', 'HS%')}
-          </tr>
-        </thead>
-        <tbody>
-          {sorted.map((p, i) => (
-            <tr key={p.faceitId} className="border-t border-slate-800">
-              <td className="py-2">
-                <div className="flex items-center gap-2">
-                  {p.user?.steamAvatar && (
-                    <img src={p.user.steamAvatar} alt="" className="w-5 h-5 rounded-full shrink-0" />
-                  )}
-                  <span className={`font-medium ${i === 0 ? 'text-yellow-300' : 'text-slate-200'}`}>{p.nickname}</span>
+                    {/* Matches */}
+                    <div className="space-y-2">
+                      <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3">
+                        Partidos
+                      </h3>
+                      {zoneMatches.map(m => (
+                        <MatchCard
+                          key={m.id}
+                          match={m}
+                          isAdmin={user?.isAdmin ?? false}
+                          onSaved={invalidateAll}
+                        />
+                      ))}
+                    </div>
+                  </div>
                 </div>
-              </td>
-              <td className="text-center text-slate-400">{p.matchesPlayed}</td>
-              <td className="text-center text-slate-100 font-semibold">{p.kills}</td>
-              <td className="text-center text-slate-400">{p.deaths}</td>
-              <td className={`text-center font-semibold ${p.kd >= 1 ? 'text-green-400' : 'text-red-400'}`}>{p.kd.toFixed(2)}</td>
-              <td className="text-center text-slate-300">{p.avgAdr.toFixed(1)}</td>
-              <td className="text-center text-slate-400">{p.avgHs.toFixed(0)}%</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+              </>
+            )
+          })() : null}
+        </div>
+      )}
+
+      {/* ── Bracket tab ─────────────────────────────────────────────────────── */}
+      {effectiveTab === 'bracket' && (
+        <div className="space-y-6">
+          {playoffMatches.length === 0 ? (
+            user?.isAdmin && groupMatches.length > 0 && groupMatches.every(m => m.status === 'COMPLETED') && standings.length > 0 ? (
+              <PlayoffBracketEditor
+                standings={standings}
+                tournamentId={tournamentId!}
+                onGenerated={invalidateAll}
+              />
+            ) : (
+              <div className="card text-center py-10 space-y-2">
+                <p className="text-slate-400 font-medium">Bracket pendiente</p>
+                <p className="text-slate-400 text-sm">
+                  Se generará cuando se completen todos los partidos de zonas.
+                </p>
+              </div>
+            )
+          ) : (
+            /* Visual bracket tree — click any card to enter result (admin) */
+            <BracketTree matches={playoffMatches} isAdmin={user?.isAdmin ?? false} onSaved={invalidateAll} />
+          )}
+        </div>
+      )}
+
+      {/* ── Stats tab ───────────────────────────────────────────────────────── */}
+      {effectiveTab === 'stats' && (
+        <DraftPlayerStatsTable stats={playerStats} />
+      )}
     </div>
   )
 }
