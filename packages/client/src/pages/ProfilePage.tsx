@@ -636,92 +636,190 @@ const MAP_DISPLAY: Record<string, string> = {
   train: 'Train', cache: 'Cache', cobblestone: 'Cobblestone',
 }
 
-function winRateColor(wr: number) {
-  if (wr >= 60) return { bar: 'bg-green-500', text: 'text-green-400' }
-  if (wr >= 50) return { bar: 'bg-brand-500', text: 'text-brand-400' }
-  if (wr >= 40) return { bar: 'bg-yellow-500', text: 'text-yellow-400' }
-  return { bar: 'bg-red-500', text: 'text-red-400' }
+// Per-map accent: [r, g, b] used for gradient tints + bar color
+const MAP_ACCENT: Record<string, [number, number, number]> = {
+  mirage:      [251, 191,  36],  // amber
+  dust2:       [234, 179,   8],  // yellow
+  inferno:     [249, 115,  22],  // orange
+  nuke:        [ 59, 130, 246],  // blue
+  ancient:     [ 16, 185, 129],  // emerald
+  anubis:      [139,  92, 246],  // violet
+  vertigo:     [ 6,  182, 212],  // cyan
+  overpass:    [ 34, 197,  94],  // green
+  train:       [148, 163, 184],  // slate
+  cache:       [132, 204,  22],  // lime
+  cobblestone: [180, 131,  70],  // stone
+}
+
+function wrTextColor(wr: number) {
+  if (wr >= 60) return '#4ade80'
+  if (wr >= 50) return '#00b4ff'
+  if (wr >= 40) return '#facc15'
+  return '#f87171'
 }
 
 function MapStatsCard({ steamId }: { steamId: string }) {
+  const [open, setOpen] = useState(false)
+
   const { data: maps = [], isLoading } = useQuery<MapStat[]>({
     queryKey: ['map-stats', steamId],
     queryFn: () => api.get(`/users/${steamId}/map-stats`).then(r => r.data),
     staleTime: 10 * 60 * 1000,
+    enabled: open, // only fetch when expanded
   })
 
-  if (isLoading) return <div className="card animate-pulse h-48" />
-  if (maps.length === 0) return null
-
-  const best  = [...maps].sort((a, b) => b.winRate - a.winRate)[0]
-  const worst = [...maps].sort((a, b) => a.winRate - b.winRate)[0]
+  const totalMatches = maps.reduce((s, m) => s + m.matches, 0)
+  const bestWr    = maps.length ? [...maps].sort((a, b) => b.winRate - a.winRate)[0] : null
+  const mostPlayed = maps.length ? [...maps].sort((a, b) => b.matches - a.matches)[0] : null
+  const bestKd    = maps.length ? [...maps].sort((a, b) => b.avgKd - a.avgKd)[0] : null
 
   return (
-    <div className="card space-y-4">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="font-semibold text-slate-200">MAPAS</h2>
-          <p className="text-[10px] text-slate-500 mt-0.5 uppercase tracking-wider font-medium">Last 30 Matches · {maps.reduce((s, m) => s + m.matches, 0)} partidos</p>
-        </div>
-        <div className="flex items-center gap-3 text-[10px]">
-          {best && <span className="text-green-400 font-semibold">&#9650; {MAP_DISPLAY[best.map] ?? best.map}</span>}
-          {worst && worst.map !== best?.map && <span className="text-red-400 font-semibold">&#9660; {MAP_DISPLAY[worst.map] ?? worst.map}</span>}
-        </div>
-      </div>
-
-      {/* Map grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
-        {maps.map(m => {
-          const { bar, text } = winRateColor(m.winRate)
-          const displayName = MAP_DISPLAY[m.map] ?? m.map.charAt(0).toUpperCase() + m.map.slice(1)
-          return (
-            <div
-              key={m.map}
-              className="rounded-xl border border-slate-700/60 bg-slate-800/30 p-3 space-y-2.5 hover:border-slate-600/80 hover:bg-slate-800/50 transition-all"
-            >
-              {/* Map name + match count */}
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-200 uppercase tracking-wide">{displayName}</span>
-                <span className="text-[10px] text-slate-500 font-medium">{m.matches} partidos</span>
-              </div>
-
-              {/* Winrate bar */}
-              <div className="space-y-1">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] text-slate-500 font-medium">Winrate</span>
-                  <span className={`text-sm font-black tabular-nums ${text}`}>{m.winRate}%</span>
-                </div>
-                <div className="h-1.5 rounded-full bg-slate-700 overflow-hidden">
-                  <div
-                    className={`h-full rounded-full transition-all ${bar}`}
-                    style={{ width: `${m.winRate}%` }}
-                  />
-                </div>
-                <div className="flex justify-between text-[9px] text-slate-600 font-medium">
-                  <span className="text-green-500/70">{m.wins}V</span>
-                  <span className="text-red-500/70">{m.losses}D</span>
-                </div>
-              </div>
-
-              {/* Per-map stats grid */}
-              <div className="grid grid-cols-4 gap-1 pt-1 border-t border-slate-700/50">
-                {[
-                  { label: 'Kills', value: m.avgKills.toFixed(1) },
-                  { label: 'K/D',   value: m.avgKd.toFixed(2) },
-                  { label: 'HS%',   value: `${m.avgHs.toFixed(0)}%` },
-                  { label: 'ADR',   value: m.avgAdr.toFixed(0) },
-                ].map(({ label, value }) => (
-                  <div key={label} className="flex flex-col items-center gap-0.5">
-                    <span className="text-[9px] text-slate-500 uppercase tracking-wide font-medium">{label}</span>
-                    <span className="text-[11px] font-bold text-slate-200 tabular-nums">{value}</span>
-                  </div>
-                ))}
-              </div>
+    <div className="card overflow-hidden">
+      {/* ── Header (always visible) ── */}
+      <button
+        onClick={() => setOpen(o => !o)}
+        className="w-full flex items-center justify-between gap-3 text-left group"
+      >
+        <div className="flex items-center gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <h2 className="font-semibold text-slate-200 text-sm tracking-wide">MAP PERFORMANCE</h2>
+              {!open && bestWr && (
+                <span className="text-[10px] font-semibold text-green-400/80 bg-green-500/10 border border-green-500/20 px-1.5 py-0.5 rounded-full">
+                  Best: {MAP_DISPLAY[bestWr.map] ?? bestWr.map} {bestWr.winRate}%
+                </span>
+              )}
             </div>
-          )
-        })}
-      </div>
+            <p className="text-[10px] text-slate-500 mt-0.5 font-medium tracking-wider">
+              LAST 30 MATCHES{totalMatches > 0 ? ` · ${totalMatches} GAMES` : ''}
+            </p>
+          </div>
+        </div>
+        <span className={`text-slate-500 group-hover:text-slate-300 transition-all duration-200 text-sm ${open ? 'rotate-180' : ''}`}>
+          &#8964;
+        </span>
+      </button>
+
+      {/* ── Collapsible body ── */}
+      {open && (
+        <div className="mt-4 space-y-3">
+          {isLoading ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+              {[...Array(6)].map((_, i) => (
+                <div key={i} className="h-36 rounded-xl bg-slate-800/40 animate-pulse" />
+              ))}
+            </div>
+          ) : maps.length === 0 ? (
+            <p className="text-sm text-slate-500 text-center py-6">Sin datos de mapas disponibles.</p>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+              {maps.map(m => {
+                const accent = MAP_ACCENT[m.map] ?? [100, 116, 139]
+                const [r, g, b] = accent
+                const displayName = MAP_DISPLAY[m.map] ?? m.map.charAt(0).toUpperCase() + m.map.slice(1)
+                const isBestWr    = bestWr?.map    === m.map
+                const isMostPlayed = mostPlayed?.map === m.map && maps.length > 1
+                const isBestKd    = bestKd?.map    === m.map && maps.length > 1
+
+                const badges = [
+                  isBestWr    && { label: 'Top WR',    color: 'text-green-400 border-green-500/30 bg-green-500/10' },
+                  isMostPlayed && { label: 'Most Played', color: 'text-blue-400 border-blue-500/30 bg-blue-500/10' },
+                  isBestKd    && { label: 'Best K/D',  color: 'text-purple-400 border-purple-500/30 bg-purple-500/10' },
+                ].filter(Boolean) as { label: string; color: string }[]
+
+                return (
+                  <div
+                    key={m.map}
+                    className="relative rounded-xl border overflow-hidden transition-all duration-200 hover:-translate-y-0.5"
+                    style={{
+                      borderColor: `rgba(${r},${g},${b},0.20)`,
+                      background: '#0d1220',
+                      boxShadow: `0 2px 12px rgba(0,0,0,0.35), 0 0 0 0 rgba(${r},${g},${b},0)`,
+                    }}
+                    onMouseEnter={e => (e.currentTarget.style.boxShadow = `0 4px 20px rgba(0,0,0,0.5), 0 0 16px rgba(${r},${g},${b},0.10)`)}
+                    onMouseLeave={e => (e.currentTarget.style.boxShadow = `0 2px 12px rgba(0,0,0,0.35), 0 0 0 0 rgba(${r},${g},${b},0)`)}
+                  >
+                    {/* Map background photo */}
+                    <div
+                      className="absolute inset-0 bg-cover bg-center"
+                      style={{ backgroundImage: `url(/maps/${m.map}.jpg)`, opacity: 0.18 }}
+                    />
+                    {/* Dark + accent tint overlay */}
+                    <div
+                      className="absolute inset-0"
+                      style={{ background: `linear-gradient(145deg, rgba(${r},${g},${b},0.07) 0%, rgba(13,18,32,0.90) 55%)` }}
+                    />
+                    {/* Subtle top accent line */}
+                    <div className="absolute top-0 left-0 right-0 h-px" style={{ background: `linear-gradient(90deg, transparent 0%, rgba(${r},${g},${b},0.55) 50%, transparent 100%)` }} />
+
+                    <div className="relative p-3.5 space-y-3">
+                      {/* Map name row */}
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <span className="text-[11px] font-black uppercase tracking-[0.12em] text-slate-200">{displayName}</span>
+                          <div className="flex items-center gap-1 mt-0.5 flex-wrap">
+                            {badges.map(b => (
+                              <span key={b.label} className={`text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded border ${b.color}`}>
+                                {b.label}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                        <span className="text-[10px] text-slate-500 font-medium shrink-0 tabular-nums mt-0.5">{m.matches}G</span>
+                      </div>
+
+                      {/* Winrate — hero element */}
+                      <div className="space-y-1.5">
+                        <div className="flex items-end justify-between">
+                          <span className="text-[9px] text-slate-500 uppercase tracking-widest font-semibold">Winrate</span>
+                          <span className="text-2xl font-black tabular-nums leading-none" style={{ color: wrTextColor(m.winRate) }}>
+                            {m.winRate}%
+                          </span>
+                        </div>
+                        {/* Thin progress bar */}
+                        <div className="h-[3px] rounded-full bg-slate-700/60 overflow-hidden">
+                          <div
+                            className="h-full rounded-full transition-all duration-500"
+                            style={{
+                              width: `${m.winRate}%`,
+                              background: `rgb(${r},${g},${b})`,
+                              boxShadow: `0 0 6px rgba(${r},${g},${b},0.6)`,
+                            }}
+                          />
+                        </div>
+                        {/* W/L centered */}
+                        <div className="text-center text-[10px] font-semibold text-slate-500 tabular-nums">
+                          <span className="text-green-400/80">{m.wins}W</span>
+                          <span className="mx-1.5 text-slate-600">•</span>
+                          <span className="text-red-400/70">{m.losses}L</span>
+                        </div>
+                      </div>
+
+                      {/* Stats row */}
+                      <div className="grid grid-cols-4 gap-0 border-t pt-2.5" style={{ borderColor: `rgba(${r},${g},${b},0.12)` }}>
+                        {[
+                          { label: 'KILLS', value: m.avgKills.toFixed(1) },
+                          { label: 'K/D',   value: m.avgKd.toFixed(2) },
+                          { label: 'HS%',   value: `${m.avgHs.toFixed(0)}%` },
+                          { label: 'ADR',   value: m.avgAdr.toFixed(0) },
+                        ].map(({ label, value }, i, arr) => (
+                          <div
+                            key={label}
+                            className={`flex flex-col items-center gap-0.5 ${i < arr.length - 1 ? 'border-r border-slate-700/40' : ''}`}
+                          >
+                            <span className="text-[8px] text-slate-600 uppercase tracking-widest font-semibold">{label}</span>
+                            <span className="text-[12px] font-bold text-slate-200 tabular-nums leading-tight">{value}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   )
 }
