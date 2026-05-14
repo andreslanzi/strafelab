@@ -3737,7 +3737,7 @@ export function DraftRoomPage() {
               ) : (
                 <div className="card text-center py-10 space-y-2">
                   <p className="text-slate-400 font-medium">Bracket pendiente</p>
-                  <p className="text-slate-600 text-sm">
+                  <p className="text-slate-400 text-sm">
                     Se generará cuando se completen todos los partidos de zonas.
                   </p>
                 </div>
