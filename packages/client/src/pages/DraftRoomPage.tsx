@@ -1752,7 +1752,20 @@ function CompletedMyTeamPanel({
           </div>
         </div>
       ) : (
-        <div className="rounded-xl border border-slate-700/40 bg-slate-800/25 p-4 space-y-3">
+        <div className="relative rounded-xl border border-orange-500/25 bg-orange-950/10 p-4 space-y-3 overflow-hidden">
+          {/* subtle orange glow top edge */}
+          <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-orange-500/60 to-transparent" />
+
+          {/* Header */}
+          <div className="flex items-center gap-2 mb-1">
+            {/* FACEIT wordmark icon */}
+            <svg className="w-4 h-4 text-orange-400 shrink-0" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M3 3h8v2H5v14h6v2H3V3zm10 0h8v18h-8v-2h6V5h-6V3z"/>
+            </svg>
+            <p className="text-[9px] uppercase tracking-widest font-bold text-orange-400/80">
+              Verificar equipo en FACEIT
+            </p>
+          </div>
 
           {/* URL input */}
           <div>
@@ -1760,7 +1773,7 @@ function CompletedMyTeamPanel({
               Link de tu equipo de FACEIT
             </label>
             <div className={`flex items-center gap-2 rounded-lg border bg-slate-900/80 px-3 transition-colors ${
-              faceitTeamUrl.includes('faceit.com') ? 'border-green-600/40' : 'border-slate-700 focus-within:border-brand-500/50'
+              faceitTeamUrl.includes('faceit.com') ? 'border-green-600/40' : 'border-slate-700/60 focus-within:border-orange-500/50'
             }`}>
               <input
                 type="text"
@@ -1827,22 +1840,23 @@ function CompletedMyTeamPanel({
             </div>
           )}
 
-          {/* Primary CTA — brand accent */}
+          {/* Primary CTA */}
           <button
             onClick={() => verifyMutation.mutate()}
             disabled={!faceitTeamUrl.trim() || verifyMutation.isPending}
             className={`w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold tracking-wide transition-all ${
               faceitTeamUrl.trim() && !verifyMutation.isPending
-                ? 'bg-[#00b4ff] hover:bg-[#22c0ff] text-white shadow-lg shadow-[#00b4ff]/20 hover:shadow-[#00b4ff]/35 hover:scale-[1.01]'
-                : 'bg-slate-700/40 text-slate-500 cursor-not-allowed'
+                ? 'bg-orange-500 hover:bg-orange-400 text-white shadow-lg shadow-orange-500/25 hover:shadow-orange-400/40 hover:scale-[1.01]'
+                : 'bg-orange-500/30 text-orange-200/50 cursor-not-allowed'
             }`}
           >
             {verifyMutation.isPending ? (
               <><Spinner size="xs" /> Verificando con FACEIT...</>
             ) : (
               <>
-                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                {/* FACEIT icon */}
+                <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M3 3h8v2H5v14h6v2H3V3zm10 0h8v18h-8v-2h6V5h-6V3z"/>
                 </svg>
                 Confirmar equipo en FACEIT
               </>
