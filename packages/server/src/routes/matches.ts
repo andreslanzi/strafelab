@@ -205,13 +205,17 @@ matchesRouter.post('/:id/faceit-result', requireAuth, async (req: AuthRequest, r
   )
   const faction1Roster: any[] = firstFaceitMatch.teams?.faction1?.roster ?? []
   const faction2Roster: any[] = firstFaceitMatch.teams?.faction2?.roster ?? []
-  const faction1Ids = new Set<string>(faction1Roster.map((p: any) => p.player_id))
-  const faction2Ids = new Set<string>(faction2Roster.map((p: any) => p.player_id))
+  // FACEIT returns player IDs as `player_id` in standard matches but as `id` in hub/premade matches.
+  // Support both formats.
+  const rosterPlayerId = (p: any): string => p.player_id ?? p.id ?? ''
+  const faction1Ids = new Set<string>(faction1Roster.map(rosterPlayerId).filter(Boolean))
+  const faction2Ids = new Set<string>(faction2Roster.map(rosterPlayerId).filter(Boolean))
 
   // Build player_id → avatar map from FACEIT roster (used for players not in our DB)
   const playerAvatarMap = new Map<string, string>()
   for (const p of [...faction1Roster, ...faction2Roster]) {
-    if (p.player_id && p.avatar) playerAvatarMap.set(p.player_id, p.avatar)
+    const pid = rosterPlayerId(p)
+    if (pid && p.avatar) playerAvatarMap.set(pid, p.avatar)
   }
 
   // Individual overlaps for each team × faction combination
@@ -341,7 +345,12 @@ matchesRouter.post('/:id/faceit-result', requireAuth, async (req: AuthRequest, r
   // the map scores and player assignments will be inverted. Detect this by comparing
   // our computed winner with FACEIT's authoritative `results.winner` field, and flip
   // everything if they disagree.
-  const faceitOfficialWinner = firstFaceitMatch.results?.winner as string | undefined
+  // `results` is an array (one entry per map) in hub/premade matches — the overall winner
+  // is in `summaryResults.winner`. Fall back to `results[0].winner` for standard matches.
+  const faceitOfficialWinner = (
+    firstFaceitMatch.summaryResults?.winner ??
+    (Array.isArray(firstFaceitMatch.results) ? undefined : firstFaceitMatch.results?.winner)
+  ) as string | undefined
   if (faceitOfficialWinner === 'faction1' || faceitOfficialWinner === 'faction2') {
     const faceitSaysTeam1Wins = (faceitOfficialWinner === 'faction1') === team1IsFaction1
     const faceitCorrectWinnerId = faceitSaysTeam1Wins ? match.team1Id : match.team2Id
