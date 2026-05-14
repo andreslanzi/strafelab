@@ -579,13 +579,12 @@ function MatchCard({
   }
 
   const faceitMut = useMutation({
-    mutationFn: () => {
+    mutationFn: (force = false) => {
       if (isBO1) {
-        return api.post(`/matches/${match.id}/faceit-result`, { faceitMatchUrl: faceitUrl })
+        return api.post(`/matches/${match.id}/faceit-result`, { faceitMatchUrl: faceitUrl, force })
       }
-      // BO3/BO5: send array of filled URLs
       const filled = faceitUrls.filter(u => u.trim())
-      return api.post(`/matches/${match.id}/faceit-result`, { faceitMatchUrls: filled })
+      return api.post(`/matches/${match.id}/faceit-result`, { faceitMatchUrls: filled, force })
     },
     onSuccess: () => { setShowForm(false); setFaceitUrl(''); setFaceitUrls(['', '']); onSaved() },
   })
@@ -763,7 +762,7 @@ function MatchCard({
                   )}
                   <div className="flex gap-2">
                     <button
-                      onClick={() => faceitMut.mutate()}
+                      onClick={() => faceitMut.mutate(false)}
                       disabled={faceitMut.isPending || (isBO1 ? !faceitUrl.trim() : faceitUrls.every(u => !u.trim()))}
                       className="btn-primary text-xs flex-1"
                     >
@@ -771,6 +770,15 @@ function MatchCard({
                     </button>
                     <button onClick={() => setShowForm(false)} className="btn-secondary text-xs">Cancelar</button>
                   </div>
+                  {(faceitMut.error as any)?.response?.data?.canForce && (
+                    <button
+                      onClick={() => faceitMut.mutate(true)}
+                      disabled={faceitMut.isPending}
+                      className="w-full text-xs font-semibold py-1.5 rounded border border-orange-700/50 text-orange-400 hover:bg-orange-950/30 transition-colors disabled:opacity-40"
+                    >
+                      {faceitMut.isPending ? 'Importando...' : 'Forzar importación (≥1 jugador por lado)'}
+                    </button>
+                  )}
                 </div>
               ) : (
                 <div className="space-y-2">
