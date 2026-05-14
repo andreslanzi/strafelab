@@ -13,54 +13,6 @@ import { PiStrategyBold } from 'react-icons/pi'
 import { FaRunning, FaHandsHelping } from 'react-icons/fa'
 import { BiSolidHide } from 'react-icons/bi'
 
-// ── Stat categories sourced from FACEIT lifetime stats keys ──────────────────
-
-// scale: 100 → multiply raw decimal (0–1) by 100 before displaying as %
-type StatDef = { key: string; label: string; suffix?: string; decimals?: number; scale?: number }
-
-const STAT_CATEGORIES: { title: string; stats: StatDef[] }[] = [
-  {
-    title: 'Entrada y Clutch',
-    stats: [
-      { key: 'Entry Success Rate', label: 'Entry Success Rate', suffix: '%', decimals: 1, scale: 100 },
-      { key: '1v1 Win Rate', label: '1v1 Win Rate', suffix: '%', decimals: 1, scale: 100 },
-      { key: '1v2 Win Rate', label: '1v2 Win Rate', suffix: '%', decimals: 1, scale: 100 },
-    ],
-  },
-  {
-    title: 'Utilidad',
-    stats: [
-      { key: 'Utility Dmg per Round', label: 'Utility Dmg per Round', decimals: 1 },
-      { key: 'Utility Success Rate', label: 'Utility Success Rate', suffix: '%', decimals: 1, scale: 100 },
-      { key: 'Utility Dmg Success Rate', label: 'Utility Dmg Success Rate', suffix: '%', decimals: 1, scale: 100 },
-      { key: 'Utility Usage per Round', label: 'Utility Usage per Round', decimals: 2 },
-    ],
-  },
-  {
-    title: 'Flash',
-    stats: [
-      { key: 'Flash Success Rate', label: 'Flash Success Rate', suffix: '%', decimals: 1, scale: 100 },
-      { key: 'Flashes per Round', label: 'Flashes per Round', decimals: 2 },
-      { key: 'Enemies Flashed per Round', label: 'Enemies Flashed per Round', decimals: 2 },
-    ],
-  },
-  {
-    title: 'Sniper',
-    stats: [
-      { key: 'Sniper Kill Rate', label: 'Sniper Kill Rate', suffix: '%', decimals: 1, scale: 100 },
-      { key: 'Sniper Kill Rate per Round', label: 'Sniper Kill Rate per Round', decimals: 2 },
-    ],
-  },
-]
-
-function formatStatValue(raw: string | number, def: StatDef): string {
-  const num = typeof raw === 'number' ? raw : parseFloat(String(raw))
-  if (isNaN(num)) return String(raw)
-  const scaled = def.scale ? num * def.scale : num
-  const formatted = def.decimals != null ? scaled.toFixed(def.decimals) : String(scaled)
-  return def.suffix ? `${formatted}${def.suffix}` : formatted
-}
-
 // ── Role icons ────────────────────────────────────────────────────────────────
 
 const ROLE_ICONS: Record<PlayerRole, React.ReactNode> = {
@@ -539,8 +491,6 @@ function StatsCard({ profile, levelColor, isOwnProfile, syncMutation, syncError,
   syncError: string | null
   faceitSyncStatus: string | null
 }) {
-  const [expanded, setExpanded] = useState(false)
-
   return (
     <div className="card space-y-4">
       <div className="flex items-center justify-between">
@@ -585,63 +535,16 @@ function StatsCard({ profile, levelColor, isOwnProfile, syncMutation, syncError,
         </div>
       ) : (
         <>
-          {/* Core stats — always visible */}
+          {/* Core stats */}
           <div className="grid grid-cols-4 sm:grid-cols-7 gap-2">
-            <CoreStat label="Nivel" value={profile.faceitLevel ?? '—'} color={levelColor ?? undefined} />
-            <CoreStat label="ELO" value={profile.faceitElo?.toLocaleString() ?? '—'} color={levelColor ?? undefined} />
-            <CoreStat label="Rank SA" value={profile.faceitRanking && profile.faceitRanking > 1 ? `#${profile.faceitRanking.toLocaleString()}` : '—'} />
-            <CoreStat label="K/D" value={profile.kd?.toFixed(2) ?? '—'} />
-            <CoreStat label="Victorias" value={profile.winRate ? `${profile.winRate}%` : '—'} />
-            <CoreStat label="HS%" value={profile.hsPercent ? `${profile.hsPercent}%` : '—'} />
-            <CoreStat label="ADR" value={profile.adr?.toFixed(1) ?? '—'} />
+            <CoreStat label="Nivel"    value={profile.faceitLevel ?? '—'} color={levelColor ?? undefined} />
+            <CoreStat label="ELO"      value={profile.faceitElo?.toLocaleString() ?? '—'} color={levelColor ?? undefined} />
+            <CoreStat label="Rank SA"  value={profile.faceitRanking && profile.faceitRanking > 1 ? `#${profile.faceitRanking.toLocaleString()}` : '—'} />
+            <CoreStat label="K/D"      value={profile.kd?.toFixed(2) ?? '—'} />
+            <CoreStat label="Winrate"  value={profile.winRate ? `${profile.winRate}%` : '—'} />
+            <CoreStat label="HS%"      value={profile.hsPercent ? `${Number(profile.hsPercent).toFixed(1)}%` : '—'} />
+            <CoreStat label="ADR"      value={profile.adr?.toFixed(1) ?? '—'} />
           </div>
-
-          {/* Detailed stats — collapsible */}
-          {profile.faceitStats && (
-            <>
-              {expanded && (
-                <div className="space-y-5 pt-3 border-t border-slate-700/60">
-                  {STAT_CATEGORIES.map(category => {
-                    const available = category.stats.filter(def => profile.faceitStats![def.key] != null)
-                    if (available.length === 0) return null
-                    return (
-                      <div key={category.title}>
-                        <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">{category.title}</h3>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8">
-                          {available.map((def, i) => (
-                            <div
-                              key={def.key}
-                              className={`flex justify-between items-center py-2 ${
-                                i < available.length - 1 || available.length % 2 === 0 ? 'border-b border-slate-700/50' : ''
-                              }`}
-                            >
-                              <span className="text-sm text-slate-300">{def.label}</span>
-                              <span className="text-sm font-bold tabular-nums text-slate-100">
-                                {formatStatValue(profile.faceitStats![def.key], def)}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
-              )}
-              <button
-                onClick={() => setExpanded(v => !v)}
-                className="w-full flex items-center justify-center gap-1.5 text-xs text-slate-500 hover:text-slate-300 transition-colors pt-1"
-              >
-                {expanded ? 'Ver menos' : 'Ver stats detalladas'}
-                <svg
-                  className={`w-3.5 h-3.5 transition-transform ${expanded ? 'rotate-180' : ''}`}
-                  viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"
-                  strokeLinecap="round" strokeLinejoin="round"
-                >
-                  <polyline points="6 9 12 15 18 9"/>
-                </svg>
-              </button>
-            </>
-          )}
         </>
       )}
     </div>
