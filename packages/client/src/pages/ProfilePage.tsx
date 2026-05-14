@@ -571,6 +571,7 @@ function ProfileHero({ profile }: { profile: any }) {
                 style={{ borderColor: 'rgba(255,255,255,0.07)', background: 'rgba(0,0,0,0.30)' }}
               >
                 {[
+                  { label: 'Kills',   value: profile.avgKills != null ? String(Math.round(Number(profile.avgKills))) : '—' },
                   { label: 'K/D',     value: profile.kd?.toFixed(2) ?? '—' },
                   { label: 'Winrate', value: profile.winRate ? `${profile.winRate}%` : '—' },
                   { label: 'HS%',     value: profile.hsPercent ? `${Number(profile.hsPercent).toFixed(0)}%` : '—' },
