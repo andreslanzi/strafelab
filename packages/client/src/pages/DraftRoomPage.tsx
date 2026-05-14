@@ -1681,7 +1681,7 @@ function CompletedMyTeamPanel({
               {/* Stats strip */}
               <div className="grid grid-cols-5 border-t border-slate-700/30 divide-x divide-slate-700/30">
                 {([
-                  { label: 'K',   stat: 'kills' as StatType, val: (p as any).avgKills, fmt: (v: number) => Math.round(v).toString() },
+                  { label: 'KILLS', stat: 'kills' as StatType, val: (p as any).avgKills, fmt: (v: number) => Math.round(v).toString() },
                   { label: 'K/D', stat: 'kd'    as StatType, val: p.kd,                fmt: (v: number) => v.toFixed(2) },
                   { label: 'WR',  stat: 'wr'    as StatType, val: p.winRate,           fmt: (v: number) => `${Math.round(v)}%` },
                   { label: 'HS',  stat: 'hs'    as StatType, val: p.hsPercent,         fmt: (v: number) => `${Math.round(v)}%` },
@@ -2509,7 +2509,7 @@ function LiveDraftRoom({
                   {/* Bottom: stats row */}
                   <div className="grid grid-cols-5 border-t border-slate-700/30 divide-x divide-slate-700/30">
                     <div className="flex flex-col items-center py-1.5">
-                      <span className="text-[9px] text-slate-600 uppercase tracking-wide leading-none">Kills</span>
+                      <span className="text-[9px] text-slate-600 uppercase tracking-wide leading-none">KILLS</span>
                       <span className={`text-[11px] font-semibold leading-none mt-0.5 tabular-nums ${getStatColor('kills', (player as any).avgKills)}`}>{killsVal}</span>
                     </div>
                     <div className="flex flex-col items-center py-1.5">
@@ -2592,7 +2592,7 @@ function LiveDraftRoom({
             {/* Stats */}
             <div className="grid grid-cols-5 rounded-lg overflow-hidden border border-slate-700/40 divide-x divide-slate-700/40">
               {([
-                { label: 'Kills', stat: 'kills' as const, value: (pendingPick as any).avgKills, fmt: (v: number) => Math.round(v).toString() },
+                { label: 'KILLS', stat: 'kills' as const, value: (pendingPick as any).avgKills, fmt: (v: number) => Math.round(v).toString() },
                 { label: 'K/D',   stat: 'kd'    as const, value: pendingPick.kd,                fmt: (v: number) => v.toFixed(2) },
                 { label: 'K/R',   stat: 'kr'    as const, value: (pendingPick as any).kr,        fmt: (v: number) => v.toFixed(2) },
                 { label: 'ADR',   stat: 'adr'   as const, value: pendingPick.adr,               fmt: (v: number) => v.toFixed(1) },
