@@ -1340,7 +1340,7 @@ function CollapsibleTeamCard({
           <span className={`text-xs tabular-nums ${emptySlots === 0 ? 'text-green-400' : 'text-slate-500'}`}>
             {5 - emptySlots}/5
           </span>
-          <span className={`text-slate-500 text-[10px] transition-transform ${open ? 'rotate-90' : ''}`}>▶</span>
+          <svg className={`w-3 h-3 text-slate-500 transition-transform shrink-0 ${open ? 'rotate-90' : ''}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
         </div>
       </button>
 
@@ -2257,22 +2257,22 @@ function LiveDraftRoom({
                       <p className="text-[11px] font-bold text-slate-100 truncate leading-tight">
                         {player.faceitNickname || player.steamUsername}
                       </p>
-                      <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                      <div className="flex items-center gap-1 mt-0.5 flex-nowrap overflow-hidden">
                         {player.faceitElo && (
-                          <span className="text-[10px] font-semibold text-slate-400 leading-none tabular-nums">
+                          <span className="text-[10px] font-semibold text-slate-400 leading-none tabular-nums shrink-0">
                             {player.faceitElo} ELO
                           </span>
                         )}
                         {(player.primaryRole || player.secondaryRole) && player.faceitElo && (
-                          <span className="text-slate-700 text-[9px]">·</span>
+                          <span className="text-slate-700 text-[9px] shrink-0">·</span>
                         )}
                         {player.primaryRole && (
-                          <span className={`text-[8px] px-1 py-0 rounded border font-semibold leading-tight ${ROLE_COLORS[player.primaryRole as PlayerRole]}`}>
+                          <span className={`text-[8px] px-1 py-0 rounded border font-semibold leading-tight shrink-0 ${ROLE_COLORS[player.primaryRole as PlayerRole]}`}>
                             {ROLE_LABELS[player.primaryRole as PlayerRole]}
                           </span>
                         )}
                         {player.secondaryRole && (
-                          <span className={`text-[8px] px-1 py-0 rounded border font-semibold leading-tight opacity-50 ${ROLE_COLORS[player.secondaryRole as PlayerRole]}`}>
+                          <span className={`text-[8px] px-1 py-0 rounded border font-semibold leading-tight shrink-0 opacity-60 ${ROLE_COLORS[player.secondaryRole as PlayerRole]}`}>
                             {ROLE_LABELS[player.secondaryRole as PlayerRole]}
                           </span>
                         )}
@@ -2302,27 +2302,27 @@ function LiveDraftRoom({
                   {/* Bottom: stats row */}
                   <div className="grid grid-cols-5 border-t border-slate-700/30 divide-x divide-slate-700/30">
                     <div className="flex flex-col items-center py-1.5">
-                      <span className="text-[7px] text-slate-600 uppercase tracking-wide leading-none">Kills</span>
+                      <span className="text-[9px] text-slate-500 uppercase tracking-wide leading-none">Kills</span>
                       <span className="text-[11px] font-semibold text-slate-300 leading-none mt-0.5 tabular-nums">{killsVal}</span>
                     </div>
                     <div className="flex flex-col items-center py-1.5">
-                      <span className="text-[7px] text-slate-600 uppercase tracking-wide leading-none">K/D</span>
+                      <span className="text-[9px] text-slate-500 uppercase tracking-wide leading-none">K/D</span>
                       <span className={`text-[11px] font-bold leading-none mt-0.5 tabular-nums ${
                         player.kd != null ? (player.kd >= 1.2 ? 'text-green-400' : player.kd >= 0.9 ? 'text-slate-200' : 'text-red-400/80') : 'text-slate-500'
                       }`}>{kdVal}</span>
                     </div>
                     <div className="flex flex-col items-center py-1.5">
-                      <span className="text-[7px] text-slate-600 uppercase tracking-wide leading-none">K/R</span>
+                      <span className="text-[9px] text-slate-500 uppercase tracking-wide leading-none">K/R</span>
                       <span className="text-[11px] font-medium text-slate-400 leading-none mt-0.5 tabular-nums">{krVal}</span>
                     </div>
                     <div className="flex flex-col items-center py-1.5">
-                      <span className="text-[7px] text-slate-600 uppercase tracking-wide leading-none">ADR</span>
+                      <span className="text-[9px] text-slate-500 uppercase tracking-wide leading-none">ADR</span>
                       <span className={`text-[11px] font-bold leading-none mt-0.5 tabular-nums ${
                         player.adr != null ? (player.adr >= 80 ? 'text-green-400' : player.adr >= 60 ? 'text-slate-200' : 'text-slate-400') : 'text-slate-500'
                       }`}>{adrVal}</span>
                     </div>
                     <div className="flex flex-col items-center py-1.5">
-                      <span className="text-[7px] text-slate-600 uppercase tracking-wide leading-none">HS%</span>
+                      <span className="text-[9px] text-slate-500 uppercase tracking-wide leading-none">HS%</span>
                       <span className="text-[11px] font-medium text-brand-400/80 leading-none mt-0.5 tabular-nums">{hsVal}</span>
                     </div>
                   </div>
