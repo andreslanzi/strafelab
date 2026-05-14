@@ -419,7 +419,7 @@ export function TournamentDetailPage() {
                       </span>
                     )}
                     {alreadyCheckedIn ? (
-                      <span className="text-xs text-slate-600 italic">Check-in realizado — no se puede desinscribir</span>
+                      <span className="text-xs text-green-400/80 font-medium">✓ Check-in realizado</span>
                     ) : (
                       <button
                         onClick={() => unregisterMutation.mutate()}

@@ -2899,6 +2899,7 @@ export function DraftRoomPage() {
   const [draftMode, setDraftMode] = useState<'live' | 'manual' | null>(null)
   const [selectedCaptains, setSelectedCaptains] = useState<string[]>([])
   const [captainPickOrder, setCaptainPickOrder] = useState<'selection' | 'random'>('selection')
+  const [captainSort, setCaptainSort] = useState<'checkin' | 'elo'>('checkin')
 
   // ── Live draft state ──────────────────────────────────────────────────────
   const [currentTurnTeamId, setCurrentTurnTeamId] = useState<string | null>(null)
@@ -3103,7 +3104,7 @@ export function DraftRoomPage() {
   const checkInRequired = !!tournament?.checkInOpenAt
   const allPlayers: PoolPlayer[] = (tournament?.registrations ?? [])
     .filter((r: any) => r.status === 'CONFIRMED' && (!checkInRequired || r.checkedIn))
-    .map((r: any) => r.user as PoolPlayer)
+    .map((r: any) => ({ ...r.user, checkedInAt: r.checkedInAt ?? null } as PoolPlayer & { checkedInAt: string | null }))
 
   const assignedIds = new Set(teamPlayers.flat().map(p => p.id))
   const availablePool = allPlayers.filter(p => !assignedIds.has(p.id))
@@ -3690,7 +3691,7 @@ export function DraftRoomPage() {
 
       {/* 2B: Live draft — captain selector */}
       {wizardStep === 2 && !isPremade && draftMode === 'live' && (
-        <div className="space-y-4 max-w-lg">
+        <div className="space-y-4 w-full">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <h2 className="text-base font-semibold text-slate-200">
               Paso 2 — Elegir Capitanes ({selectedCaptains.length}/{totalTeams})
@@ -3712,17 +3713,48 @@ export function DraftRoomPage() {
               </button>
             </div>
           </div>
-          <p className="text-xs text-slate-400">
-            Seleccioná {totalTeams} jugadores como capitanes de cada equipo.
-            El resto irá al pool de picks.
-          </p>
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <p className="text-xs text-slate-400">
+              Seleccioná {totalTeams} jugadores como capitanes de cada equipo.
+              El resto irá al pool de picks.
+            </p>
+            {/* Sort buttons */}
+            <div className="flex gap-1.5">
+              <button
+                onClick={() => setCaptainSort('checkin')}
+                className={`text-xs px-3 py-1.5 rounded-lg border transition-colors ${
+                  captainSort === 'checkin'
+                    ? 'bg-brand-500/20 border-brand-500/50 text-brand-300'
+                    : 'border-slate-700 text-slate-400 hover:border-slate-600 hover:text-slate-300'
+                }`}
+              >
+                ⏱ Check-in
+              </button>
+              <button
+                onClick={() => setCaptainSort('elo')}
+                className={`text-xs px-3 py-1.5 rounded-lg border transition-colors ${
+                  captainSort === 'elo'
+                    ? 'bg-brand-500/20 border-brand-500/50 text-brand-300'
+                    : 'border-slate-700 text-slate-400 hover:border-slate-600 hover:text-slate-300'
+                }`}
+              >
+                📊 ELO
+              </button>
+            </div>
+          </div>
           {startLiveDraftMutation.isError && (
             <p className="text-xs text-red-400">
               {(startLiveDraftMutation.error as any)?.response?.data?.error ?? 'Error al iniciar'}
             </p>
           )}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[50vh] overflow-y-auto pr-1">
-            {allPlayers.map(player => {
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 max-h-[50vh] overflow-y-auto pr-1">
+            {[...allPlayers].sort((a, b) => {
+              if (captainSort === 'elo') {
+                return ((b as any).faceitElo ?? 0) - ((a as any).faceitElo ?? 0)
+              }
+              // checkin: earliest first
+              return new Date((a as any).checkedInAt ?? 0).getTime() - new Date((b as any).checkedInAt ?? 0).getTime()
+            }).map(player => {
               const isSelected = selectedCaptains.includes(player.id)
               const selectionIndex = selectedCaptains.indexOf(player.id)
               const isDisabled = !isSelected && selectedCaptains.length >= totalTeams
