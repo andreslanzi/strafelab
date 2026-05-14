@@ -275,8 +275,8 @@ export function TournamentDetailPage() {
         <div className="absolute top-4 right-4 flex gap-2 z-20">
           {tournament.status === 'DRAFT' && !isSolo && (
             <Link to={`/tournaments/${id}/draft`}
-              className="flex items-center gap-2 text-sm font-bold px-5 py-2.5 rounded-xl bg-brand-500 border border-brand-400/60 text-white tracking-wide hover:bg-brand-400 hover:shadow-[0_0_32px_rgba(6,182,212,0.5)] active:scale-[0.97] transition-all duration-150">
-              <span className="w-2 h-2 rounded-full bg-green-400 shadow-[0_0_6px_rgba(74,222,128,0.8)] animate-pulse shrink-0" />
+              className="flex items-center gap-2 text-sm font-bold px-5 py-2.5 rounded-xl bg-red-600 border border-red-500/60 text-white tracking-wide hover:bg-red-500 hover:shadow-[0_0_32px_rgba(239,68,68,0.45)] active:scale-[0.97] transition-all duration-150">
+              <span className="w-2 h-2 rounded-full bg-red-300 shadow-[0_0_6px_rgba(252,165,165,0.9)] animate-pulse shrink-0" />
               {isPremade ? 'Configurar zonas' : 'Sala de Draft'}
             </Link>
           )}
