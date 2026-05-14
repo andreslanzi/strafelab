@@ -1704,7 +1704,7 @@ function RemoveButton({ tournamentId, registrationId, name }: { tournamentId: st
     <button
       onClick={() => setConfirm(true)}
       title={`Eliminar a ${name}`}
-      className="shrink-0 w-5 h-5 flex items-center justify-center rounded text-slate-600 hover:text-red-400 hover:bg-red-900/20 transition-colors"
+      className="shrink-0 w-5 h-5 flex items-center justify-center rounded text-slate-400 hover:text-red-400 hover:bg-red-900/20 transition-colors"
     >
       ✕
     </button>
@@ -1907,10 +1907,16 @@ function DraftPlayerCard({ reg, tournamentId, isAdmin, checkInStarted = false }:
 
       {/* Admin controls */}
       {isAdmin && (
-        <div className="opacity-0 group-hover:opacity-100 transition-opacity shrink-0 flex items-center gap-1">
+        <div className="shrink-0 flex items-center gap-1">
           {checkInStarted && !reg.checkedIn && (
             <ForceCheckInButton tournamentId={tournamentId} registrationId={reg.id} />
           )}
+          <WaitlistToggleButton
+            tournamentId={tournamentId}
+            registrationId={reg.id}
+            currentStatus={reg.status}
+            name={reg.user.faceitNickname ?? reg.user.steamUsername}
+          />
           <RemoveButton tournamentId={tournamentId} registrationId={reg.id} name={reg.user.faceitNickname ?? reg.user.steamUsername} />
         </div>
       )}
@@ -1936,6 +1942,89 @@ function ForceCheckInButton({ tournamentId, registrationId }: { tournamentId: st
     >
       {mutation.isPending ? '…' : '✓'}
     </button>
+  )
+}
+
+function WaitlistToggleButton({
+  tournamentId,
+  registrationId,
+  currentStatus,
+  name,
+}: {
+  tournamentId: string
+  registrationId: string
+  currentStatus: string
+  name: string
+}) {
+  const queryClient = useQueryClient()
+  const [showConfirm, setShowConfirm] = useState(false)
+
+  const isConfirmed = currentStatus === 'CONFIRMED'
+  const endpoint = isConfirmed
+    ? `/tournaments/${tournamentId}/registrations/${registrationId}/to-waitlist`
+    : `/tournaments/${tournamentId}/registrations/${registrationId}/promote`
+
+  const mutation = useMutation({
+    mutationFn: () => api.patch(endpoint),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tournament', tournamentId] })
+      setShowConfirm(false)
+    },
+  })
+
+  return (
+    <>
+      <button
+        onClick={e => { e.stopPropagation(); setShowConfirm(true) }}
+        title={isConfirmed ? 'Mover a lista de espera' : 'Confirmar participante'}
+        className={`text-[9px] font-bold px-1.5 py-0.5 rounded border transition-colors ${
+          isConfirmed
+            ? 'border-yellow-700/40 text-yellow-500/70 hover:bg-yellow-900/20 hover:text-yellow-400'
+            : 'border-green-700/40 text-green-500/70 hover:bg-green-900/20 hover:text-green-400'
+        }`}
+      >
+        {isConfirmed ? '↓' : '↑'}
+      </button>
+
+      {/* Confirmation modal */}
+      {showConfirm && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          style={{ background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)' }}
+          onClick={() => setShowConfirm(false)}
+        >
+          <div
+            className="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl max-w-sm w-full p-5 space-y-4"
+            onClick={e => e.stopPropagation()}
+          >
+            <h3 className="font-bold text-slate-100 text-base">
+              {isConfirmed ? 'Mover a lista de espera' : 'Confirmar participante'}
+            </h3>
+            <p className="text-sm text-slate-400">
+              {isConfirmed
+                ? <>¿Mover a <span className="font-semibold text-slate-200">{name}</span> de <span className="text-green-400">confirmado</span> a <span className="text-yellow-400">lista de espera</span>?</>
+                : <>¿Confirmar a <span className="font-semibold text-slate-200">{name}</span> desde <span className="text-yellow-400">lista de espera</span> a <span className="text-green-400">confirmado</span>?</>
+              }
+            </p>
+            <div className="flex gap-2">
+              <button
+                onClick={() => mutation.mutate()}
+                disabled={mutation.isPending}
+                className={`btn-primary text-sm flex-1 ${isConfirmed ? 'bg-yellow-600 hover:bg-yellow-700' : ''}`}
+              >
+                {mutation.isPending ? '...' : 'Confirmar'}
+              </button>
+              <button
+                onClick={() => setShowConfirm(false)}
+                className="btn-secondary text-sm"
+              >
+                Cancelar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   )
 }
 

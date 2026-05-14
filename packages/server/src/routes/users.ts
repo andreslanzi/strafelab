@@ -168,6 +168,24 @@ usersRouter.patch('/:id/faceit-nickname', requireAuth, requireAdmin, async (req:
   res.json(user)
 })
 
+// POST /api/users/sync-all [ADMIN] — kick off a full FACEIT sync for every user that has a faceitId
+// Runs fire-and-forget; responds immediately with how many users will be synced.
+usersRouter.post('/sync-all', requireAuth, requireAdmin, async (_req: AuthRequest, res: Response) => {
+  const users = await prisma.user.findMany({
+    where: { faceitId: { not: null } },
+    select: { id: true, steamId: true },
+  })
+  res.json({ ok: true, queued: users.length })
+  // Run in background — don't await so the HTTP response is already sent
+  Promise.allSettled(
+    users.map(u => faceitService.syncPlayer(u.steamId, u.id).catch(() => null))
+  ).then(results => {
+    const ok  = results.filter(r => r.status === 'fulfilled').length
+    const err = results.filter(r => r.status === 'rejected').length
+    console.log(`[sync-all] done — ${ok} ok, ${err} errors out of ${users.length} users`)
+  })
+})
+
 usersRouter.post('/me/sync-faceit', requireAuth, async (req: AuthRequest, res: Response) => {
   const user = await prisma.user.findUnique({ where: { id: req.userId } })
   if (!user) return res.status(404).json({ error: 'User not found' })

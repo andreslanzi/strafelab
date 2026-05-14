@@ -353,13 +353,65 @@ function OrdersTab({ orders }: { orders: Order[] }) {
   )
 }
 
+// ─── Administrativas tab ──────────────────────────────────────────────────────
+
+function AdministrativasTab() {
+  const [syncState, setSyncState] = useState<'idle' | 'pending' | 'done' | 'error'>('idle')
+  const [syncResult, setSyncResult] = useState<{ queued: number } | null>(null)
+
+  async function handleSyncAll() {
+    setSyncState('pending')
+    try {
+      const { data } = await api.post<{ ok: boolean; queued: number }>('/users/sync-all')
+      setSyncResult(data)
+      setSyncState('done')
+    } catch {
+      setSyncState('error')
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Sync all profiles */}
+      <div className="card space-y-3">
+        <div>
+          <h3 className="text-sm font-semibold text-slate-200">Sincronizar perfiles FACEIT</h3>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Actualiza elo, nivel, stats e información de todos los usuarios que tienen FACEIT vinculado.
+            El proceso corre en background; la respuesta es inmediata.
+          </p>
+        </div>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={handleSyncAll}
+            disabled={syncState === 'pending'}
+            className="btn-primary text-sm disabled:opacity-60"
+          >
+            {syncState === 'pending' ? '⏳ Sincronizando...' : '↻ Sync all usuarios'}
+          </button>
+          {syncState === 'done' && syncResult && (
+            <span className="text-xs text-green-400 font-medium">
+              ✓ Sync iniciado para {syncResult.queued} usuarios
+            </span>
+          )}
+          {syncState === 'error' && (
+            <span className="text-xs text-red-400 font-medium">Error al iniciar sync</span>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 // ─── Main page ────────────────────────────────────────────────────────────────
 
-type Tab = 'deposits' | 'orders' | 'skin-active' | 'skin-history' | 'skin-inventory'
+type Section = 'admin' | 'finanzas'
+type FinanzasTab = 'deposits' | 'orders' | 'skin-active' | 'skin-history' | 'skin-inventory'
 
 export function AdminPage() {
   const { user, isLoading: authLoading } = useAuth()
-  const [tab, setTab] = useState<Tab>('deposits')
+  const [section, setSection] = useState<Section>('admin')
+  const [finanzasTab, setFinanzasTab] = useState<FinanzasTab>('deposits')
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['admin-transactions'],
@@ -380,7 +432,7 @@ export function AdminPage() {
 
   const actionableSkinCount = skinActive.length
 
-  const tabs: { id: Tab; label: string; count?: number }[] = [
+  const finanzasTabs: { id: FinanzasTab; label: string; count?: number }[] = [
     { id: 'deposits', label: 'Depósitos MercadoPago', count: data?.deposits.length },
     { id: 'orders', label: 'Pedidos Marketplace', count: data?.orders.length },
     { id: 'skin-active', label: 'Skin deposits — Activos', count: actionableSkinCount },
@@ -390,13 +442,18 @@ export function AdminPage() {
 
   const platformWalletBalance: number | null = (user as any)?.platformWalletBalance ?? null
 
+  const sections: { id: Section; label: string }[] = [
+    { id: 'admin', label: 'Administrativas' },
+    { id: 'finanzas', label: 'Finanzas' },
+  ]
+
   return (
     <div className="max-w-7xl mx-auto px-4 py-8 space-y-6">
       {/* Header */}
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-2xl font-bold text-slate-100">Panel de Transacciones</h1>
-          <p className="text-sm text-slate-500 mt-0.5">Depósitos y retiros de usuarios</p>
+          <h1 className="text-2xl font-bold text-slate-100">Panel de Administración</h1>
+          <p className="text-sm text-slate-500 mt-0.5">Herramientas y configuración de la plataforma</p>
         </div>
         <div className="flex items-center gap-3">
           {platformWalletBalance != null && (
@@ -408,49 +465,73 @@ export function AdminPage() {
               </div>
             </div>
           )}
-          <button
-            onClick={() => refetch()}
-            className="btn-ghost text-sm"
-          >
-            ↻ Actualizar
-          </button>
+          {section === 'finanzas' && (
+            <button onClick={() => refetch()} className="btn-ghost text-sm">
+              ↻ Actualizar
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Tabs */}
-      <div className="flex gap-1 bg-slate-800/50 rounded-xl p-1 w-fit">
-        {tabs.map(t => (
+      {/* Top-level section tabs */}
+      <div className="flex gap-0 border-b border-slate-700">
+        {sections.map(s => (
           <button
-            key={t.id}
-            onClick={() => setTab(t.id)}
-            className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-2 ${
-              tab === t.id
-                ? 'bg-slate-700 text-slate-100'
+            key={s.id}
+            onClick={() => setSection(s.id)}
+            className={`px-5 py-2.5 text-sm font-medium transition-colors ${
+              section === s.id
+                ? 'text-brand-400 border-b-2 border-brand-500'
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
-            {t.label}
-            {t.count !== undefined && (
-              <span className="text-xs bg-slate-600/60 text-slate-300 px-1.5 py-0.5 rounded-full">
-                {t.count}
-              </span>
-            )}
+            {s.label}
           </button>
         ))}
       </div>
 
-      {/* Content */}
-      {isLoading && (
-        <div className="card text-center text-slate-500 py-12">Cargando transacciones...</div>
+      {/* ── Administrativas ─────────────────────────────────────────────────── */}
+      {section === 'admin' && <AdministrativasTab />}
+
+      {/* ── Finanzas ────────────────────────────────────────────────────────── */}
+      {section === 'finanzas' && (
+        <div className="space-y-4">
+          {/* Sub-tabs */}
+          <div className="flex gap-1 bg-slate-800/50 rounded-xl p-1 w-fit flex-wrap">
+            {finanzasTabs.map(t => (
+              <button
+                key={t.id}
+                onClick={() => setFinanzasTab(t.id)}
+                className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-2 ${
+                  finanzasTab === t.id
+                    ? 'bg-slate-700 text-slate-100'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {t.label}
+                {t.count !== undefined && (
+                  <span className="text-xs bg-slate-600/60 text-slate-300 px-1.5 py-0.5 rounded-full">
+                    {t.count}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+
+          {/* Content */}
+          {isLoading && (
+            <div className="card text-center text-slate-500 py-12">Cargando transacciones...</div>
+          )}
+          {isError && (
+            <div className="card text-center text-red-400 py-8">Error al cargar los datos.</div>
+          )}
+          {data && finanzasTab === 'deposits' && <DepositsTab deposits={data.deposits} />}
+          {data && finanzasTab === 'orders' && <OrdersTab orders={data.orders} />}
+          {finanzasTab === 'skin-active' && <SkinActiveTab deposits={skinActive} />}
+          {finanzasTab === 'skin-history' && <SkinHistoryTab />}
+          {finanzasTab === 'skin-inventory' && <SkinInventoryTab />}
+        </div>
       )}
-      {isError && (
-        <div className="card text-center text-red-400 py-8">Error al cargar los datos.</div>
-      )}
-      {data && tab === 'deposits' && <DepositsTab deposits={data.deposits} />}
-      {data && tab === 'orders' && <OrdersTab orders={data.orders} />}
-      {tab === 'skin-active' && <SkinActiveTab deposits={skinActive} />}
-      {tab === 'skin-history' && <SkinHistoryTab />}
-      {tab === 'skin-inventory' && <SkinInventoryTab />}
     </div>
   )
 }
