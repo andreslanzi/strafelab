@@ -1752,17 +1752,17 @@ function CompletedMyTeamPanel({
           </div>
         </div>
       ) : (
-        <div className="relative rounded-xl border border-orange-500/25 bg-orange-950/10 p-4 space-y-3 overflow-hidden">
-          {/* subtle orange glow top edge */}
-          <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-orange-500/60 to-transparent" />
+        <div className="relative rounded-xl border border-[#FF5500]/25 bg-[#FF5500]/[0.06] p-4 space-y-3 overflow-hidden">
+          {/* subtle FACEIT orange glow top edge */}
+          <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#FF5500]/60 to-transparent" />
 
           {/* Header */}
           <div className="flex items-center gap-2 mb-1">
             {/* FACEIT logo */}
-            <svg className="w-4 h-4 text-orange-400 shrink-0" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <svg className="w-4 h-4 text-[#FF5500] shrink-0" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
               <path d="M21 4.134c0-.143-.17-.18-.238-.071-2.177 3.553-3.436 5.563-4.525 7.429H3.174c-.17 0-.238.215-.102.287 5.41 2.153 13.233 5.42 17.622 7.214.102.036.306-.072.306-.144V4.134z" fill="currentColor"/>
             </svg>
-            <p className="text-[9px] uppercase tracking-widest font-bold text-orange-400/80">
+            <p className="text-[9px] uppercase tracking-widest font-bold text-[#FF5500]/80">
               Verificar equipo en FACEIT
             </p>
           </div>
@@ -1773,7 +1773,7 @@ function CompletedMyTeamPanel({
               Link de tu equipo de FACEIT
             </label>
             <div className={`flex items-center gap-2 rounded-lg border bg-slate-900/80 px-3 transition-colors ${
-              faceitTeamUrl.includes('faceit.com') ? 'border-green-600/40' : 'border-slate-700/60 focus-within:border-orange-500/50'
+              faceitTeamUrl.includes('faceit.com') ? 'border-green-600/40' : 'border-slate-700/60 focus-within:border-[#FF5500]/50'
             }`}>
               <input
                 type="text"
@@ -1846,8 +1846,8 @@ function CompletedMyTeamPanel({
             disabled={!faceitTeamUrl.trim() || verifyMutation.isPending}
             className={`w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold tracking-wide transition-all ${
               faceitTeamUrl.trim() && !verifyMutation.isPending
-                ? 'bg-orange-500 hover:bg-orange-400 text-white shadow-lg shadow-orange-500/25 hover:shadow-orange-400/40 hover:scale-[1.01]'
-                : 'bg-orange-500/30 text-orange-200/50 cursor-not-allowed'
+                ? 'bg-[#FF5500] hover:bg-[#FF5500]/85 text-white shadow-lg shadow-[#FF5500]/25 hover:shadow-[#FF5500]/40 hover:scale-[1.01]'
+                : 'bg-[#FF5500]/25 text-[#FF5500]/50 cursor-not-allowed'
             }`}
           >
             {verifyMutation.isPending ? (
