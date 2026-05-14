@@ -1844,7 +1844,7 @@ function DraftPlayerCard({ reg, tournamentId, isAdmin, checkInStarted = false }:
 
       {/* Info */}
       <div className="flex-1 min-w-0">
-        {/* Level badge + name + elite chip + ELO (right-aligned) */}
+        {/* Row 1: Level badge + name + elite chip */}
         <div className="flex items-center gap-1.5 min-w-0">
           {level ? (
             <span className="shrink-0"><FaceitLevelBadge level={level} size="sm" /></span>
@@ -1868,24 +1868,22 @@ function DraftPlayerCard({ reg, tournamentId, isAdmin, checkInStarted = false }:
               #{reg.user.faceitRanking}
             </span>
           )}
-          {/* ELO — pushed to the far right */}
+        </div>
+
+        {/* Row 2: Steam username (always) + ELO */}
+        <div className="flex items-center justify-between gap-1 mt-0.5">
+          <div className="text-[10px] text-slate-500 leading-none truncate">
+            {reg.user.steamUsername ?? '—'}
+          </div>
           {reg.user.faceitElo && (
-            <span className="ml-auto shrink-0 text-[10px] font-semibold tabular-nums" style={{ color: '#f0f8ff' }}>
-              {reg.user.faceitElo}
+            <span className="shrink-0 text-[10px] font-semibold tabular-nums text-slate-400">
+              ELO {reg.user.faceitElo}
             </span>
           )}
         </div>
 
-        {/* Steam username — only shown when different from FACEIT nickname */}
-        {reg.user.faceitNickname && reg.user.steamUsername &&
-          reg.user.steamUsername !== reg.user.faceitNickname && (
-          <div className="text-[10px] text-slate-500 leading-none mt-0.5 truncate">
-            {reg.user.steamUsername}
-          </div>
-        )}
-
-        {/* Roles + timestamps + status */}
-        <div className="flex items-center gap-1 flex-wrap mt-0.5">
+        {/* Row 3: Roles + timestamps + status */}
+        <div className="flex items-center gap-1 flex-wrap mt-1.5">
           {reg.user.primaryRole && (
             <span className={`text-[8px] font-bold uppercase tracking-wide px-1 py-px rounded border ${ROLE_COLORS[reg.user.primaryRole as keyof typeof ROLE_COLORS] ?? 'bg-slate-500/10 text-slate-400 border-slate-500/20'}`}>
               {reg.user.primaryRole}
