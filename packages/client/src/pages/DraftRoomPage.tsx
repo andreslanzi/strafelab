@@ -2224,7 +2224,7 @@ function LiveDraftRoom({
             </div>
           )}
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-1.5">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-1.5">
             {filteredPool.length === 0 && (
               <p className="col-span-full text-center text-sm text-slate-500 py-4">
                 No hay jugadores con los filtros seleccionados.
