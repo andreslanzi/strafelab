@@ -188,7 +188,11 @@ usersRouter.patch('/:id/faceit-nickname', requireAuth, requireAdmin, async (req:
 // GET /api/users/admin/metrics [ADMIN] — platform user metrics
 usersRouter.get('/admin/metrics', requireAuth, requireAdmin, async (_req: AuthRequest, res: Response) => {
   const now = new Date()
-  const startOfToday = new Date(now); startOfToday.setHours(0, 0, 0, 0)
+  // Argentina = UTC-3 — shift now to ART, floor to midnight, shift back to UTC
+  const ART_OFFSET_MS = 3 * 60 * 60 * 1000
+  const nowART = new Date(now.getTime() - ART_OFFSET_MS)
+  const midnightART = new Date(Date.UTC(nowART.getUTCFullYear(), nowART.getUTCMonth(), nowART.getUTCDate()))
+  const startOfToday = new Date(midnightART.getTime() + ART_OFFSET_MS) // back to UTC
   const ago7d  = new Date(now.getTime() - 7  * 24 * 60 * 60 * 1000)
   const ago30d = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
 
