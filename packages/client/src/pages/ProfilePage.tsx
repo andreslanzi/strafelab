@@ -815,45 +815,14 @@ function MapStatsCard({ steamId }: { steamId: string }) {
         onClick={() => setOpen(o => !o)}
         className="w-full flex items-center justify-between gap-4 text-left group"
       >
-        <div className="flex items-center gap-3 min-w-0 flex-1 flex-wrap">
-          <div className="flex items-center gap-2 shrink-0">
-            <svg className="w-3.5 h-3.5 text-slate-400 shrink-0" fill="currentColor" viewBox="0 0 16 16">
-              <rect x="1" y="9" width="3" height="6" rx="0.75" />
-              <rect x="6.5" y="5" width="3" height="10" rx="0.75" />
-              <rect x="12" y="1" width="3" height="14" rx="0.75" />
-            </svg>
-            <h2 className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-200">Map Performance</h2>
-            <span className="text-[9px] font-medium text-slate-500 uppercase tracking-widest">Last 100 matches</span>
-          </div>
-          {/* Inline summary — always visible */}
-          {activeMaps.length > 0 && (
-            <div className="flex items-center gap-2.5 text-[9px] font-medium">
-              {bestWr && (
-                <span className="flex items-center gap-1">
-                  <span className="text-slate-600">Best</span>
-                  <span className="text-emerald-400/80 tabular-nums">{MAP_DISPLAY[bestWr.map] ?? bestWr.map} {bestWr.winRate}%</span>
-                </span>
-              )}
-              {worstWr && (
-                <>
-                  <span className="text-slate-700">·</span>
-                  <span className="flex items-center gap-1">
-                    <span className="text-slate-600">Worst</span>
-                    <span className="text-red-400/70 tabular-nums">{MAP_DISPLAY[worstWr.map] ?? worstWr.map} {worstWr.winRate}%</span>
-                  </span>
-                </>
-              )}
-              {avgWr !== null && (
-                <>
-                  <span className="text-slate-700">·</span>
-                  <span className="flex items-center gap-1">
-                    <span className="text-slate-600">Avg WR</span>
-                    <span className={`tabular-nums ${avgWr >= 50 ? 'text-slate-300' : 'text-slate-400'}`}>{avgWr}%</span>
-                  </span>
-                </>
-              )}
-            </div>
-          )}
+        <div className="flex items-center gap-2">
+          <svg className="w-3.5 h-3.5 text-slate-400 shrink-0" fill="currentColor" viewBox="0 0 16 16">
+            <rect x="1" y="9" width="3" height="6" rx="0.75" />
+            <rect x="6.5" y="5" width="3" height="10" rx="0.75" />
+            <rect x="12" y="1" width="3" height="14" rx="0.75" />
+          </svg>
+          <h2 className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-200">Map Performance</h2>
+          <span className="text-[9px] font-medium text-slate-500 uppercase tracking-widest">Last 100 matches</span>
         </div>
         <svg
           className={`w-3.5 h-3.5 text-slate-500 group-hover:text-slate-300 transition-all duration-300 shrink-0 mt-0.5 ${open ? 'rotate-180' : ''}`}
