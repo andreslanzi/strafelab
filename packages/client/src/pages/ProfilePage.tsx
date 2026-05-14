@@ -110,8 +110,8 @@ export function ProfilePage() {
             <FaceitTeamsCard steamId={profile.steamId} />
           )}
 
-          {/* Steam Trade URL (own profile) */}
-          {isOwnProfile && (
+          {/* Steam Trade URL (own profile or admin viewing) */}
+          {(isOwnProfile || me?.isAdmin) && (
             <div className="card space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="font-semibold text-slate-200 text-sm uppercase tracking-wider">Steam Trade URL</h2>
@@ -140,12 +140,14 @@ export function ProfilePage() {
                   <span className="flex-1 text-sm text-slate-400 truncate font-mono">
                     {profile.tradeUrl ?? 'No configurada'}
                   </span>
-                  <button
-                    onClick={() => setTradeUrlInput(profile.tradeUrl ?? '')}
-                    className="btn-secondary text-xs py-1 px-3 shrink-0"
-                  >
-                    {profile.tradeUrl ? 'Editar' : 'Agregar'}
-                  </button>
+                  {isOwnProfile && (
+                    <button
+                      onClick={() => setTradeUrlInput(profile.tradeUrl ?? '')}
+                      className="btn-secondary text-xs py-1 px-3 shrink-0"
+                    >
+                      {profile.tradeUrl ? 'Editar' : 'Agregar'}
+                    </button>
+                  )}
                 </div>
               ) : (
                 <div className="space-y-2">
