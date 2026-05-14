@@ -5,7 +5,6 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
 import axios from 'axios'
 import { useAuth } from '../hooks/useAuth'
-import { FaceitLevelBadge, FACEIT_LEVEL_COLORS } from '../components/FaceitBadge'
 import { PLAYER_ROLES, ROLE_LABELS, ROLE_COLORS, type PlayerRole } from '@drxft/shared'
 import { SteamLoginButton } from '../components/SteamLoginButton'
 import { AiOutlineAim } from 'react-icons/ai'
@@ -94,130 +93,18 @@ export function ProfilePage() {
   if (isLoading) return <div className="animate-pulse card h-64" />
   if (!profile) return <div className="text-slate-400">Perfil no encontrado.</div>
 
-  const levelColor = profile.faceitLevel ? FACEIT_LEVEL_COLORS[profile.faceitLevel] : null
-
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="card flex items-center gap-4 flex-wrap">
-        {profile.steamAvatar && (
-          <img src={profile.steamAvatar} alt={profile.steamUsername} className="w-16 h-16 rounded-full" />
-        )}
-        <div className="flex-1 min-w-0">
-          <h1 className="text-2xl font-bold">{profile.steamUsername}</h1>
-          {/* External profile links */}
-          <div className="flex items-center gap-2 mt-1.5">
-            {/* Steam */}
-            <a
-              href={`https://steamcommunity.com/profiles/${profile.steamId}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              title="Ver perfil de Steam"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-[#1b2838] hover:bg-[#2a475e] border border-[#2a475e] text-[#c7d5e0] hover:text-white transition-colors"
-            >
-              {/* Steam logo SVG */}
-              <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M11.979 0C5.678 0 .511 4.86.022 11.037l6.432 2.658c.545-.371 1.203-.59 1.912-.59.063 0 .125.004.188.006l2.861-4.142V8.91c0-2.495 2.028-4.524 4.524-4.524 2.494 0 4.524 2.029 4.524 4.524s-2.03 4.525-4.524 4.525h-.105l-4.076 2.911c0 .052.004.105.004.159 0 1.875-1.515 3.396-3.39 3.396-1.635 0-3.016-1.173-3.331-2.727L.436 15.27C1.862 20.307 6.486 24 11.979 24c6.627 0 11.999-5.373 11.999-12S18.606 0 11.979 0zM7.54 18.21l-1.473-.61c.262.543.714.999 1.314 1.25 1.297.539 2.793-.076 3.332-1.375.263-.63.264-1.319.005-1.949s-.75-1.121-1.377-1.383c-.624-.26-1.29-.249-1.878-.03l1.523.63c.956.4 1.409 1.5 1.009 2.455-.397.957-1.497 1.41-2.454 1.012H7.54zm11.415-9.303c0-1.662-1.353-3.015-3.015-3.015-1.665 0-3.015 1.353-3.015 3.015 0 1.665 1.35 3.015 3.015 3.015 1.662 0 3.015-1.35 3.015-3.015zm-5.273-.005c0-1.252 1.013-2.266 2.265-2.266 1.249 0 2.266 1.014 2.266 2.266 0 1.251-1.017 2.265-2.266 2.265-1.252 0-2.265-1.014-2.265-2.265z"/>
-              </svg>
-              Steam
-            </a>
-            {/* FACEIT */}
-            {profile.faceitNickname && (
-              <a
-                href={`https://www.faceit.com/en/players/${profile.faceitNickname}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                title={`Ver perfil de FACEIT: ${profile.faceitNickname}`}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-[#ff5500]/10 hover:bg-[#ff5500]/20 border border-[#ff5500]/40 text-[#ff7733] hover:text-[#ff5500] transition-colors"
-              >
-                {/* FACEIT logo */}
-                <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M21 4.134c0-.143-.17-.18-.238-.071-2.177 3.553-3.436 5.563-4.525 7.429H3.174c-.17 0-.238.215-.102.287 5.41 2.153 13.233 5.42 17.622 7.214.102.036.306-.072.306-.144V4.134z" fill="currentColor"/>
-                </svg>
-                {profile.faceitNickname}
-              </a>
-            )}
-          </div>
-          {/* Role badges (view mode) */}
-          {!isOwnProfile && (profile.primaryRole || profile.secondaryRole) && (
-            <div className="flex gap-2 mt-2 flex-wrap">
-              {profile.primaryRole && (
-                <span className={`text-xs px-2 py-0.5 rounded-full border font-medium ${ROLE_COLORS[profile.primaryRole as PlayerRole]}`}>
-                  {ROLE_LABELS[profile.primaryRole as PlayerRole]}
-                </span>
-              )}
-              {profile.secondaryRole && (
-                <span className={`text-xs px-2 py-0.5 rounded-full border opacity-70 ${ROLE_COLORS[profile.secondaryRole as PlayerRole]}`}>
-                  {ROLE_LABELS[profile.secondaryRole as PlayerRole]}
-                </span>
-              )}
-            </div>
-          )}
-
-          {/* Organizer badge — visible to everyone when canOrganize is true */}
-          {profile.canOrganize && (
-            <div className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-brand-500/10 border border-brand-500/30 text-brand-300">
-              <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z"/>
-              </svg>
-              Organizador de Torneos
-            </div>
-          )}
-        </div>
-        <div className="text-right">
-          {isOwnProfile && (
-          <><div className="text-2xl font-bold text-yellow-400">{profile.coins.toLocaleString()}</div>
-          <div className="text-xs text-slate-500">Coins</div></>
-          )}
-          {isOwnProfile && (
-            <div className="relative mt-1">
-              <button
-                onClick={() => setShowDepositMenu(v => !v)}
-                className="text-xs text-brand-400 hover:text-brand-300 underline underline-offset-2 focus:outline-none"
-              >
-                Recargar
-              </button>
-              {showDepositMenu && (
-                <>
-                  {/* backdrop to close on outside click */}
-                  <div className="fixed inset-0 z-10" onClick={() => setShowDepositMenu(false)} />
-                  <div className="absolute right-0 mt-1.5 z-20 w-48 rounded-xl border border-slate-700 bg-slate-900 shadow-xl overflow-hidden">
-                    <button
-                      onClick={() => { setShowDepositMenu(false); navigate('/wallet/deposit-money') }}
-                      className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-sm text-slate-200 hover:bg-slate-800 transition-colors text-left"
-                    >
-                      <svg className="w-4 h-4 text-green-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/>
-                      </svg>
-                      Depositar dinero
-                    </button>
-                    <div className="h-px bg-slate-700/60 mx-3" />
-                    <button
-                      onClick={() => { setShowDepositMenu(false); navigate('/wallet/deposit-skins') }}
-                      className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-sm text-slate-200 hover:bg-slate-800 transition-colors text-left"
-                    >
-                      <svg className="w-4 h-4 text-orange-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>
-                      </svg>
-                      Depositar skins
-                    </button>
-                  </div>
-                </>
-              )}
-            </div>
-          )}
-        </div>
-      </div>
-
-
-      {/* FACEIT Stats */}
-      <StatsCard
+      {/* ── Hero: identity + stats merged ── */}
+      <ProfileHero
         profile={profile}
-        levelColor={levelColor}
         isOwnProfile={isOwnProfile}
         syncMutation={syncMutation}
         syncError={syncError}
         faceitSyncStatus={faceitSyncStatus}
+        showDepositMenu={showDepositMenu}
+        setShowDepositMenu={setShowDepositMenu}
+        navigate={navigate}
       />
 
       {/* Map Stats Dashboard */}
@@ -486,73 +373,308 @@ export function ProfilePage() {
   )
 }
 
-// ── Stats card (collapsible detail) ──────────────────────────────────────────
+// ── Profile hero (identity + stats merged) ───────────────────────────────────
 
-function StatsCard({ profile, levelColor, isOwnProfile, syncMutation, syncError, faceitSyncStatus }: {
+function ProfileHero({
+  profile, isOwnProfile, syncMutation, syncError, faceitSyncStatus,
+  showDepositMenu, setShowDepositMenu, navigate,
+}: {
   profile: any
-  levelColor: string | null
   isOwnProfile: boolean
   syncMutation: any
   syncError: string | null
   faceitSyncStatus: string | null
+  showDepositMenu: boolean
+  setShowDepositMenu: (v: boolean) => void
+  navigate: (path: string) => void
 }) {
+  const level   = profile.faceitLevel  as number | null
+  const ranking = profile.faceitRanking as number | null
+  const isElite = level === 10 && ranking != null && ranking > 0 && ranking <= 1000
+
+  // Atmospheric theme based on FACEIT level
+  const [r, g, b]: [number, number, number] = (() => {
+    if (isElite)              return [212, 175,  55]   // gold
+    if (level === 10)         return [255,  55,  55]   // red
+    if (level === 9)          return [255,  70,  70]   // red
+    if (level === 8)          return [255, 100,  10]   // orange
+    if (level && level >= 4)  return [255, 200,   0]   // amber
+    return                          [100, 116, 139]    // slate
+  })()
+
+  const badgeTextColor = (level ?? 0) >= 8 ? '#fff' : '#111'
+
   return (
-    <div className="card space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="font-semibold text-slate-200">STATS</h2>
-          <p className="text-[10px] text-slate-500 mt-0.5 uppercase tracking-wider font-medium">Last 100 Matches</p>
-        </div>
-        <div className="flex items-center gap-3">
-          {isOwnProfile && (
-            <div className="flex flex-col items-end gap-1">
-              <button
-                onClick={() => syncMutation.mutate()}
-                disabled={syncMutation.isPending}
-                className="btn-ghost text-xs"
-              >
-                {syncMutation.isPending ? 'Actualizando...' : '↻ Actualizar'}
-              </button>
-              {syncError && (
-                <p className="text-xs text-red-400">{syncError}</p>
+    <div className="relative overflow-hidden rounded-2xl" style={{ background: '#090d17' }}>
+      <style>{`
+        @keyframes heroBreathe {
+          0%,100% { opacity: 0.55; transform: scale(1); }
+          50%      { opacity: 0.80; transform: scale(1.08); }
+        }
+        .hero-breathe { animation: heroBreathe 7s ease-in-out infinite; }
+      `}</style>
+
+      {/* ── Background atmosphere ── */}
+      <div
+        className="hero-breathe absolute pointer-events-none"
+        style={{
+          top: '-50%', left: '-15%', width: '70%', height: '200%',
+          background: `radial-gradient(ellipse, rgba(${r},${g},${b},0.09) 0%, transparent 65%)`,
+        }}
+      />
+      <div
+        className="absolute inset-0 pointer-events-none"
+        style={{ background: `radial-gradient(ellipse at 90% 0%, rgba(${r},${g},${b},0.05) 0%, transparent 55%)` }}
+      />
+      <div
+        className="absolute inset-0 pointer-events-none"
+        style={{ background: 'linear-gradient(to bottom, transparent 55%, rgba(0,0,0,0.28) 100%)' }}
+      />
+      {/* Elite diagonal texture */}
+      {isElite && (
+        <div
+          className="absolute inset-0 pointer-events-none opacity-[0.025]"
+          style={{
+            backgroundImage: 'repeating-linear-gradient(45deg,#d4af37 0,#d4af37 1px,transparent 0,transparent 16px)',
+            backgroundSize: '16px 16px',
+          }}
+        />
+      )}
+      {/* Border + top hairline */}
+      <div
+        className="absolute inset-0 rounded-2xl border pointer-events-none"
+        style={{ borderColor: `rgba(${r},${g},${b},0.15)` }}
+      />
+      <div
+        className="absolute top-0 left-0 right-0 h-px pointer-events-none"
+        style={{ background: `linear-gradient(90deg, transparent 0%, rgba(${r},${g},${b},0.55) 35%, rgba(${r},${g},${b},0.30) 65%, transparent 100%)` }}
+      />
+
+      {/* ── Content ── */}
+      <div className="relative flex flex-col sm:flex-row gap-5 sm:gap-6 p-5 sm:p-6">
+
+        {/* ══ LEFT: identity ══ */}
+        <div className="flex items-start gap-4 flex-1 min-w-0">
+          {/* Avatar with level ring + badge */}
+          {profile.steamAvatar && (
+            <div className="relative shrink-0">
+              <img
+                src={profile.steamAvatar}
+                alt={profile.steamUsername}
+                className="w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-full block"
+                style={{
+                  boxShadow: `0 0 0 2px rgba(${r},${g},${b},0.55), 0 0 0 5px rgba(${r},${g},${b},0.10), 0 8px 28px rgba(0,0,0,0.55)`,
+                }}
+              />
+              {level && (
+                <div
+                  className="absolute -bottom-1 -right-1.5 w-[22px] h-[22px] rounded-full flex items-center justify-center text-[10px] font-black leading-none border-2"
+                  style={{ background: `rgb(${r},${g},${b})`, borderColor: '#090d17', color: badgeTextColor }}
+                >
+                  {level}
+                </div>
               )}
+            </div>
+          )}
+
+          {/* Name + chips + links */}
+          <div className="min-w-0 flex-1">
+            <h1
+              className="text-[22px] sm:text-[28px] font-black leading-none tracking-tight text-white truncate"
+              style={{ textShadow: `0 2px 20px rgba(${r},${g},${b},0.22)` }}
+            >
+              {profile.steamUsername}
+            </h1>
+            {profile.faceitNickname && (
+              <p className="text-[10px] text-slate-500 mt-0.5 font-medium tracking-wide">
+                @{profile.faceitNickname}
+              </p>
+            )}
+
+            {/* Identity chips */}
+            <div className="flex items-center gap-1.5 mt-2 flex-wrap">
+              {isElite && (
+                <span
+                  className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-[0.12em] px-2 py-0.5 rounded-full border"
+                  style={{ background: 'rgba(212,175,55,0.10)', borderColor: 'rgba(212,175,55,0.35)', color: '#d4af37' }}
+                >
+                  ★ Top 1000
+                </span>
+              )}
+              {level === 10 && !isElite && (
+                <span
+                  className="inline-flex items-center text-[9px] font-bold uppercase tracking-[0.12em] px-2 py-0.5 rounded-full border"
+                  style={{ background: `rgba(${r},${g},${b},0.08)`, borderColor: `rgba(${r},${g},${b},0.28)`, color: `rgb(${r},${g},${b})` }}
+                >
+                  Level 10
+                </span>
+              )}
+              {profile.primaryRole && (
+                <span className={`text-[9px] px-2 py-0.5 rounded-full border font-bold uppercase tracking-wide ${ROLE_COLORS[profile.primaryRole as PlayerRole]}`}>
+                  {ROLE_LABELS[profile.primaryRole as PlayerRole]}
+                </span>
+              )}
+              {profile.secondaryRole && (
+                <span className={`text-[9px] px-2 py-0.5 rounded-full border font-medium uppercase tracking-wide opacity-70 ${ROLE_COLORS[profile.secondaryRole as PlayerRole]}`}>
+                  {ROLE_LABELS[profile.secondaryRole as PlayerRole]}
+                </span>
+              )}
+              {profile.canOrganize && (
+                <span className="text-[9px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full border bg-brand-500/10 border-brand-500/30 text-brand-300">
+                  Organizador
+                </span>
+              )}
+            </div>
+
+            {/* Platform links */}
+            <div className="flex items-center gap-1.5 mt-2.5 flex-wrap">
+              <a
+                href={`https://steamcommunity.com/profiles/${profile.steamId}`}
+                target="_blank" rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-[#1b2838] hover:bg-[#2a475e] border border-[#2a475e] text-[#c7d5e0] hover:text-white transition-colors"
+              >
+                <svg className="w-3 h-3" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M11.979 0C5.678 0 .511 4.86.022 11.037l6.432 2.658c.545-.371 1.203-.59 1.912-.59.063 0 .125.004.188.006l2.861-4.142V8.91c0-2.495 2.028-4.524 4.524-4.524 2.494 0 4.524 2.029 4.524 4.524s-2.03 4.525-4.524 4.525h-.105l-4.076 2.911c0 .052.004.105.004.159 0 1.875-1.515 3.396-3.39 3.396-1.635 0-3.016-1.173-3.331-2.727L.436 15.27C1.862 20.307 6.486 24 11.979 24c6.627 0 11.999-5.373 11.999-12S18.606 0 11.979 0zM7.54 18.21l-1.473-.61c.262.543.714.999 1.314 1.25 1.297.539 2.793-.076 3.332-1.375.263-.63.264-1.319.005-1.949s-.75-1.121-1.377-1.383c-.624-.26-1.29-.249-1.878-.03l1.523.63c.956.4 1.409 1.5 1.009 2.455-.397.957-1.497 1.41-2.454 1.012H7.54zm11.415-9.303c0-1.662-1.353-3.015-3.015-3.015-1.665 0-3.015 1.353-3.015 3.015 0 1.665 1.35 3.015 3.015 3.015 1.662 0 3.015-1.35 3.015-3.015zm-5.273-.005c0-1.252 1.013-2.266 2.265-2.266 1.249 0 2.266 1.014 2.266 2.266 0 1.251-1.017 2.265-2.266 2.265-1.252 0-2.265-1.014-2.265-2.265z"/>
+                </svg>
+                Steam
+              </a>
+              {profile.faceitNickname && (
+                <a
+                  href={`https://www.faceit.com/en/players/${profile.faceitNickname}`}
+                  target="_blank" rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-[#ff5500]/10 hover:bg-[#ff5500]/20 border border-[#ff5500]/40 text-[#ff7733] hover:text-[#ff5500] transition-colors"
+                >
+                  <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none">
+                    <path d="M21 4.134c0-.143-.17-.18-.238-.071-2.177 3.553-3.436 5.563-4.525 7.429H3.174c-.17 0-.238.215-.102.287 5.41 2.153 13.233 5.42 17.622 7.214.102.036.306-.072.306-.144V4.134z" fill="currentColor"/>
+                  </svg>
+                  {profile.faceitNickname}
+                </a>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* ══ RIGHT: competitive stats ══ */}
+        <div className="flex flex-col justify-between gap-3 sm:items-end sm:shrink-0">
+          {profile.faceitId ? (
+            <>
+              {/* ELO — dominant metric */}
+              <div className="sm:text-right">
+                <p
+                  className="text-[9px] font-bold uppercase tracking-[0.16em] mb-0.5"
+                  style={{ color: `rgba(${r},${g},${b},0.65)` }}
+                >
+                  ELO
+                </p>
+                <p
+                  className="text-3xl sm:text-4xl font-black tabular-nums leading-none text-white"
+                  style={{ textShadow: `0 0 24px rgba(${r},${g},${b},0.35)` }}
+                >
+                  {profile.faceitElo?.toLocaleString() ?? '—'}
+                </p>
+                {ranking != null && ranking > 0 && (
+                  <p
+                    className="text-[10px] font-semibold tabular-nums mt-1"
+                    style={{ color: isElite ? '#d4af37' : `rgba(${r},${g},${b},0.75)` }}
+                  >
+                    #{ranking.toLocaleString()} SA
+                  </p>
+                )}
+              </div>
+
+              {/* Secondary stats strip */}
+              <div
+                className="flex rounded-lg overflow-hidden border"
+                style={{ borderColor: 'rgba(255,255,255,0.07)', background: 'rgba(0,0,0,0.30)' }}
+              >
+                {[
+                  { label: 'K/D',     value: profile.kd?.toFixed(2) ?? '—' },
+                  { label: 'Winrate', value: profile.winRate ? `${profile.winRate}%` : '—' },
+                  { label: 'HS%',     value: profile.hsPercent ? `${Number(profile.hsPercent).toFixed(0)}%` : '—' },
+                  { label: 'ADR',     value: profile.adr?.toFixed(0) ?? '—' },
+                ].map(({ label, value }, i, arr) => (
+                  <div
+                    key={label}
+                    className="flex flex-col items-center px-3 py-2"
+                    style={{ borderRight: i < arr.length - 1 ? '1px solid rgba(255,255,255,0.07)' : 'none' }}
+                  >
+                    <span className="text-[8px] text-slate-500 uppercase tracking-widest font-medium">{label}</span>
+                    <span className="text-[13px] font-bold text-slate-200 tabular-nums leading-none mt-0.5">{value}</span>
+                  </div>
+                ))}
+              </div>
+            </>
+          ) : (
+            <div>
+              <p className="text-sm text-slate-500">Sin cuenta FACEIT vinculada.</p>
+              {faceitSyncStatus === 'not_found' && (
+                <p className="text-xs text-amber-400 bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2 mt-2 max-w-xs">
+                  ⚠️ Vinculá tu Steam en{' '}
+                  <a href="https://www.faceit.com/settings/account" target="_blank" rel="noopener noreferrer" className="underline hover:text-amber-300">
+                    faceit.com → Settings → Account
+                  </a>.
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* Coins + actions (own profile only) */}
+          {isOwnProfile && (
+            <div className="flex items-center gap-3 sm:flex-col sm:items-end sm:gap-1.5">
+              <div className="sm:text-right">
+                <div className="text-xl font-black text-yellow-400 tabular-nums leading-none">
+                  {profile.coins?.toLocaleString()}
+                </div>
+                <div className="text-[9px] text-slate-500 uppercase tracking-widest">Coins</div>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="relative">
+                  <button
+                    onClick={() => setShowDepositMenu(v => !v)}
+                    className="text-xs text-brand-400 hover:text-brand-300 underline underline-offset-2 focus:outline-none"
+                  >
+                    Recargar
+                  </button>
+                  {showDepositMenu && (
+                    <>
+                      <div className="fixed inset-0 z-10" onClick={() => setShowDepositMenu(false)} />
+                      <div className="absolute right-0 mt-1.5 z-20 w-48 rounded-xl border border-slate-700 bg-slate-900 shadow-xl overflow-hidden">
+                        <button
+                          onClick={() => { setShowDepositMenu(false); navigate('/wallet/deposit-money') }}
+                          className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-sm text-slate-200 hover:bg-slate-800 transition-colors text-left"
+                        >
+                          <svg className="w-4 h-4 text-green-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/>
+                          </svg>
+                          Depositar dinero
+                        </button>
+                        <div className="h-px bg-slate-700/60 mx-3" />
+                        <button
+                          onClick={() => { setShowDepositMenu(false); navigate('/wallet/deposit-skins') }}
+                          className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-sm text-slate-200 hover:bg-slate-800 transition-colors text-left"
+                        >
+                          <svg className="w-4 h-4 text-orange-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>
+                          </svg>
+                          Depositar skins
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
+                <button
+                  onClick={() => syncMutation.mutate()}
+                  disabled={syncMutation.isPending}
+                  className="btn-ghost text-xs"
+                >
+                  {syncMutation.isPending ? 'Actualizando...' : '↻ Sync'}
+                </button>
+              </div>
+              {syncError && <p className="text-xs text-red-400">{syncError}</p>}
             </div>
           )}
         </div>
       </div>
-
-      {!profile.faceitId ? (
-        <div className="space-y-2">
-          <p className="text-slate-500 text-sm">No se encontró cuenta FACEIT vinculada a este Steam.</p>
-          {faceitSyncStatus === 'not_found' && (
-            <p className="text-xs text-amber-400 bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2">
-              ⚠️ No hay ninguna cuenta de FACEIT asociada a este Steam ID. Asegurate de haber vinculado tu Steam en{' '}
-              <a href="https://www.faceit.com/settings/account" target="_blank" rel="noopener noreferrer" className="underline hover:text-amber-300">
-                faceit.com → Settings → Account
-              </a>.
-            </p>
-          )}
-          {faceitSyncStatus === 'error' && (
-            <p className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">
-              Error al conectar con FACEIT. Intentá de nuevo en unos minutos.
-            </p>
-          )}
-        </div>
-      ) : (
-        <>
-          {/* Core stats */}
-          <div className="grid grid-cols-4 sm:grid-cols-8 gap-2">
-            <CoreStat label="Nivel"    value={profile.faceitLevel ?? '—'} color={levelColor ?? undefined} />
-            <CoreStat label="ELO"      value={profile.faceitElo?.toLocaleString() ?? '—'} color={levelColor ?? undefined} />
-            <CoreStat label="Rank SA"  value={profile.faceitRanking && profile.faceitRanking > 1 ? `#${profile.faceitRanking.toLocaleString()}` : '—'} />
-            <CoreStat label="Kills"    value={profile.avgKills != null ? String(Math.round(Number(profile.avgKills))) : '—'} />
-            <CoreStat label="K/D"      value={profile.kd?.toFixed(2) ?? '—'} />
-            <CoreStat label="Winrate"  value={profile.winRate ? `${profile.winRate}%` : '—'} />
-            <CoreStat label="HS%"      value={profile.hsPercent ? `${Number(profile.hsPercent).toFixed(1)}%` : '—'} />
-            <CoreStat label="ADR"      value={profile.adr?.toFixed(1) ?? '—'} />
-          </div>
-        </>
-      )}
     </div>
   )
 }
@@ -866,25 +988,3 @@ function MapStatsCard({ steamId }: { steamId: string }) {
   )
 }
 
-// Compact stat tile used in the core stats row
-function CoreStat({
-  label,
-  value,
-  color,
-}: {
-  label: string
-  value: string | number
-  color?: string
-}) {
-  return (
-    <div className="bg-slate-800 rounded-lg px-3 py-2.5 flex flex-col items-center justify-center text-center">
-      <span className="text-xs font-medium text-slate-400 mb-1 leading-tight">{label}</span>
-      <span
-        className="text-lg font-bold tabular-nums leading-none text-slate-100"
-        style={color ? { color } : undefined}
-      >
-        {value}
-      </span>
-    </div>
-  )
-}
