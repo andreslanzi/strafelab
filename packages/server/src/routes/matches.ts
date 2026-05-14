@@ -291,7 +291,7 @@ matchesRouter.post('/:id/faceit-result', requireAuth, async (req: AuthRequest, r
   const required = { BO1: 1, BO3: 2, BO5: 3 }[match.format]
   const mapsT1 = mapResults.filter(r => r.rounds1 > r.rounds2).length
   const mapsT2 = mapResults.filter(r => r.rounds2 > r.rounds1).length
-  const winnerId =
+  let winnerId: string | null =
     mapsT1 >= required ? match.team1Id :
     mapsT2 >= required ? match.team2Id :
     null
@@ -333,6 +333,27 @@ matchesRouter.post('/:id/faceit-result', requireAuth, async (req: AuthRequest, r
           })
         }
       }
+    }
+  }
+
+  // Cross-check computed winner against FACEIT's official result.
+  // If the faction-to-team mapping was wrong (e.g. low overlap → wrong default guess),
+  // the map scores and player assignments will be inverted. Detect this by comparing
+  // our computed winner with FACEIT's authoritative `results.winner` field, and flip
+  // everything if they disagree.
+  const faceitOfficialWinner = firstFaceitMatch.results?.winner as string | undefined
+  if (faceitOfficialWinner === 'faction1' || faceitOfficialWinner === 'faction2') {
+    const faceitSaysTeam1Wins = (faceitOfficialWinner === 'faction1') === team1IsFaction1
+    const faceitCorrectWinnerId = faceitSaysTeam1Wins ? match.team1Id : match.team2Id
+    if (faceitCorrectWinnerId !== winnerId) {
+      // Faction mapping was inverted — flip map scores and player team assignments
+      for (const r of mapResults) {
+        const tmp = r.rounds1; r.rounds1 = r.rounds2; r.rounds2 = tmp
+      }
+      for (const entry of playerStatMap.values()) {
+        entry.teamId = entry.teamId === match.team1Id ? match.team2Id : match.team1Id
+      }
+      winnerId = faceitCorrectWinnerId
     }
   }
 
