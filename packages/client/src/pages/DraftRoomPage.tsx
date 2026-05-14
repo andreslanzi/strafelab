@@ -229,11 +229,21 @@ function BracketMatchCard({ match, isAdmin, onSaved }: { match: Match; isAdmin: 
       {/* Card */}
       <div
         className={`w-full h-full rounded-lg border overflow-hidden bg-slate-900 shadow-md text-xs transition-colors ${
-          isAdmin && !isCompleted
+          isAdmin
             ? 'border-slate-700 hover:border-brand-500/50 cursor-pointer'
             : 'border-slate-700'
         }`}
-        onClick={() => isAdmin && !isCompleted && setOpen(o => !o)}
+        onClick={() => {
+          if (!isAdmin) return
+          if (hasResult) {
+            setMapInputs(Array.from({ length: mapsCount }, (_, i) => {
+              const r = match.mapResults.find(m => m.mapNumber === i + 1)
+              return r ? { rounds1: r.rounds1, rounds2: r.rounds2 } : { rounds1: 0, rounds2: 0 }
+            }))
+            if (match.faceitMatchId) setFaceitUrl(`https://www.faceit.com/en/cs2/room/${match.faceitMatchId}`)
+          }
+          setOpen(o => !o)
+        }}
       >
         {/* Team 1 row */}
         <div className={`flex items-center justify-between px-3 border-b border-slate-700/60 ${team1Won ? 'bg-green-950/50' : ''}`} style={{ height: '50%' }}>
@@ -287,7 +297,7 @@ function BracketMatchCard({ match, isAdmin, onSaved }: { match: Match; isAdmin: 
                     {clearMut.isPending ? '…' : '🗑 Limpiar resultado'}
                   </button>
                 )}
-                <button onClick={() => setOpen(false)} className="text-slate-600 hover:text-slate-300 text-lg leading-none mt-0.5">✕</button>
+                <button onClick={() => setOpen(false)} className="text-slate-400 hover:text-slate-100 text-lg leading-none mt-0.5">✕</button>
               </div>
             </div>
 
