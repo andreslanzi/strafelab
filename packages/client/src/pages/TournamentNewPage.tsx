@@ -612,6 +612,7 @@ export function TournamentNewPage() {
               <select className="input text-sm" value={form.checkInMinutesBefore}
                 onChange={e => set('checkInMinutesBefore', +e.target.value)}>
                 <option value={0}>Sin check-in</option>
+                <option value={10}>10 min antes</option>
                 <option value={30}>30 min antes</option>
                 <option value={60}>60 min antes</option>
                 <option value={90}>90 min antes</option>
@@ -620,8 +621,8 @@ export function TournamentNewPage() {
               {form.checkInMinutesBefore > 0 && form.scheduledStartAt && (() => {
                 const fmt = (d: Date) => d.toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
                 const start = new Date(form.scheduledStartAt)
-                const opensAt = new Date(start.getTime() - (form.checkInMinutesBefore + 15) * 60000)
-                const closesAt = new Date(start.getTime() - 15 * 60000)
+                const opensAt = new Date(start.getTime() - (form.checkInMinutesBefore + 1) * 60000)
+                const closesAt = new Date(start.getTime() - 1 * 60000)
                 return (
                   <p className="text-xs text-yellow-400 mt-1">
                     ⏰ Abre el {fmt(opensAt)} · Cierra el {fmt(closesAt)}
