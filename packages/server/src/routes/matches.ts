@@ -341,28 +341,30 @@ matchesRouter.post('/:id/faceit-result', requireAuth, async (req: AuthRequest, r
   }
 
   // Cross-check computed winner against FACEIT's official result.
-  // If the faction-to-team mapping was wrong (e.g. low overlap → wrong default guess),
-  // the map scores and player assignments will be inverted. Detect this by comparing
-  // our computed winner with FACEIT's authoritative `results.winner` field, and flip
-  // everything if they disagree.
-  // `results` is an array (one entry per map) in hub/premade matches — the overall winner
-  // is in `summaryResults.winner`. Fall back to `results[0].winner` for standard matches.
-  const faceitOfficialWinner = (
-    firstFaceitMatch.summaryResults?.winner ??
-    (Array.isArray(firstFaceitMatch.results) ? undefined : firstFaceitMatch.results?.winner)
-  ) as string | undefined
-  if (faceitOfficialWinner === 'faction1' || faceitOfficialWinner === 'faction2') {
-    const faceitSaysTeam1Wins = (faceitOfficialWinner === 'faction1') === team1IsFaction1
-    const faceitCorrectWinnerId = faceitSaysTeam1Wins ? match.team1Id : match.team2Id
-    if (faceitCorrectWinnerId !== winnerId) {
-      // Faction mapping was inverted — flip map scores and player team assignments
-      for (const r of mapResults) {
-        const tmp = r.rounds1; r.rounds1 = r.rounds2; r.rounds2 = tmp
+  // Only safe for single-room imports (BO1, or BO3/BO5 played in one hub room):
+  // in multi-room mode each room is one map, so summaryResults.winner from the first
+  // room is just the map-1 winner — comparing it against the overall series winner
+  // would wrongly flip a BO3 where team1 lost map 1 but won the series.
+  if (urls.length === 1) {
+    // `results` is an array (one entry per map) in hub/premade matches — the overall winner
+    // is in `summaryResults.winner`. Fall back to `results.winner` for standard matches.
+    const faceitOfficialWinner = (
+      firstFaceitMatch.summaryResults?.winner ??
+      (Array.isArray(firstFaceitMatch.results) ? undefined : firstFaceitMatch.results?.winner)
+    ) as string | undefined
+    if (faceitOfficialWinner === 'faction1' || faceitOfficialWinner === 'faction2') {
+      const faceitSaysTeam1Wins = (faceitOfficialWinner === 'faction1') === team1IsFaction1
+      const faceitCorrectWinnerId = faceitSaysTeam1Wins ? match.team1Id : match.team2Id
+      if (faceitCorrectWinnerId !== winnerId) {
+        // Faction mapping was inverted — flip map scores and player team assignments
+        for (const r of mapResults) {
+          const tmp = r.rounds1; r.rounds1 = r.rounds2; r.rounds2 = tmp
+        }
+        for (const entry of playerStatMap.values()) {
+          entry.teamId = entry.teamId === match.team1Id ? match.team2Id : match.team1Id
+        }
+        winnerId = faceitCorrectWinnerId
       }
-      for (const entry of playerStatMap.values()) {
-        entry.teamId = entry.teamId === match.team1Id ? match.team2Id : match.team1Id
-      }
-      winnerId = faceitCorrectWinnerId
     }
   }
 
