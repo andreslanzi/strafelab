@@ -210,8 +210,12 @@ function BracketMatchCard({ match, isAdmin, onSaved }: { match: Match; isAdmin: 
   )
 
   const faceitMut = useMutation({
-    mutationFn: () => api.post(`/matches/${match.id}/faceit-result`, { faceitMatchUrl: faceitUrl }),
+    mutationFn: (force = false) => api.post(`/matches/${match.id}/faceit-result`, { faceitMatchUrl: faceitUrl, force }),
     onSuccess: () => { setOpen(false); setFaceitUrl(''); onSaved() },
+  })
+  const clearMut = useMutation({
+    mutationFn: () => api.delete(`/matches/${match.id}/result`),
+    onSuccess: () => { setOpen(false); onSaved() },
   })
   const manualMut = useMutation({
     mutationFn: () => api.put(`/matches/${match.id}/result`, {
@@ -272,7 +276,19 @@ function BracketMatchCard({ match, isAdmin, onSaved }: { match: Match; isAdmin: 
                 <p className="text-sm font-semibold text-slate-200 leading-snug">{t1} <span className="text-slate-500">vs</span> {t2}</p>
                 <p className="text-[10px] text-slate-600 mt-0.5">{match.format}</p>
               </div>
-              <button onClick={() => setOpen(false)} className="text-slate-600 hover:text-slate-300 text-lg leading-none mt-0.5 shrink-0">✕</button>
+              <div className="flex items-center gap-2 shrink-0">
+                {hasResult && (
+                  <button
+                    onClick={() => clearMut.mutate()}
+                    disabled={clearMut.isPending}
+                    title="Limpiar resultado y estadísticas"
+                    className="text-[10px] font-semibold px-2 py-1 rounded border border-red-700/40 text-red-400/70 hover:bg-red-950/30 hover:text-red-400 transition-colors disabled:opacity-40"
+                  >
+                    {clearMut.isPending ? '…' : '🗑 Limpiar resultado'}
+                  </button>
+                )}
+                <button onClick={() => setOpen(false)} className="text-slate-600 hover:text-slate-300 text-lg leading-none mt-0.5">✕</button>
+              </div>
             </div>
 
             {/* Mode tabs */}
@@ -293,15 +309,26 @@ function BracketMatchCard({ match, isAdmin, onSaved }: { match: Match; isAdmin: 
             {inputMode === 'faceit' ? (
               <div className="space-y-3">
                 <input type="text" placeholder="https://www.faceit.com/en/cs2/room/..."
-                  value={faceitUrl} onChange={e => setFaceitUrl(e.target.value)}
+                  value={faceitUrl} onChange={e => { setFaceitUrl(e.target.value); faceitMut.reset() }}
                   className="input text-sm w-full" />
                 {faceitMut.isError && (
-                  <p className="text-xs text-red-400">{(faceitMut.error as any)?.response?.data?.error ?? 'Error al importar'}</p>
+                  <div className="space-y-2">
+                    <p className="text-xs text-red-400">{(faceitMut.error as any)?.response?.data?.error ?? 'Error al importar'}</p>
+                    {(faceitMut.error as any)?.response?.data?.canForce && (
+                      <button
+                        onClick={() => faceitMut.mutate(true)}
+                        disabled={faceitMut.isPending}
+                        className="w-full text-xs py-1.5 rounded-lg border border-yellow-600/40 bg-yellow-950/20 text-yellow-400 hover:bg-yellow-950/40 hover:text-yellow-300 transition-colors font-semibold disabled:opacity-50"
+                      >
+                        ⚠ Forzar importación de todas formas
+                      </button>
+                    )}
+                  </div>
                 )}
                 <div className="flex gap-2">
-                  <button onClick={() => faceitMut.mutate()} disabled={faceitMut.isPending || !faceitUrl.trim()}
+                  <button onClick={() => faceitMut.mutate(false)} disabled={faceitMut.isPending || !faceitUrl.trim()}
                     className="btn-primary text-sm flex-1 disabled:opacity-50">
-                    {faceitMut.isPending ? 'Importando...' : 'Importar'}
+                    {faceitMut.isPending ? 'Importando...' : 'Importar de FACEIT'}
                   </button>
                   <button onClick={() => setOpen(false)} className="btn-secondary text-sm">Cancelar</button>
                 </div>

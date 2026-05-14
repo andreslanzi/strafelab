@@ -143,9 +143,10 @@ matchesRouter.put('/:id/result', requireAuth, async (req: AuthRequest, res: Resp
 //   { faceitMatchUrl: string }          — single room (all maps in one room, for BO1 or hubs with built-in BO3)
 //   { faceitMatchUrls: string[] }       — one URL per map (for BO3/BO5 with separate rooms per map)
 matchesRouter.post('/:id/faceit-result', requireAuth, async (req: AuthRequest, res: Response) => {
-  const { faceitMatchUrl, faceitMatchUrls } = req.body as {
+  const { faceitMatchUrl, faceitMatchUrls, force = false } = req.body as {
     faceitMatchUrl?: string
     faceitMatchUrls?: string[]
+    force?: boolean
   }
 
   // Normalize to an array of URLs
@@ -227,11 +228,12 @@ matchesRouter.post('/:id/faceit-result', requireAuth, async (req: AuthRequest, r
     })
   }
 
-  if (team1Overlap < MIN_OVERLAP || team2Overlap < MIN_OVERLAP) {
+  if (!force && (team1Overlap < MIN_OVERLAP || team2Overlap < MIN_OVERLAP)) {
     const t1Name = match.team1.name ?? `Equipo 1`
     const t2Name = match.team2.name ?? `Equipo 2`
     return res.status(400).json({
       error: `El match no corresponde a este enfrentamiento del torneo. Se requieren al menos ${MIN_OVERLAP}/5 jugadores coincidentes por equipo — ${t1Name}: ${team1Overlap}/5, ${t2Name}: ${team2Overlap}/5.`,
+      canForce: true,
     })
   }
   const team1Faction = team1IsFaction1 ? 'faction1' : 'faction2'
@@ -422,6 +424,28 @@ matchesRouter.post('/:id/faceit-result', requireAuth, async (req: AuthRequest, r
   }
 
   res.json(updated)
+})
+
+// DELETE /api/matches/:id/result [ADMIN or TOURNAMENT CREATOR]
+// Clears map results, player stats, winner and resets status to ONGOING.
+matchesRouter.delete('/:id/result', requireAuth, async (req: AuthRequest, res: Response) => {
+  const match = await prisma.match.findUnique({ where: { id: req.params.id } })
+  if (!match) return res.status(404).json({ error: 'Match not found' })
+  if (!await assertCanManage(req, res, match.tournamentId)) return
+
+  await prisma.$transaction([
+    prisma.mapResult.deleteMany({ where: { matchId: match.id } }),
+    prisma.playerMatchStat.deleteMany({ where: { matchId: match.id } }),
+    prisma.match.update({
+      where: { id: match.id },
+      data: { status: 'ONGOING', winnerId: null, completedAt: null, faceitMatchId: null },
+    }),
+  ])
+
+  const io = getSocketServer()
+  io.to(`tournament:${match.tournamentId}`).emit('match:result_updated', { matchId: match.id, winnerId: '' })
+
+  res.json({ ok: true })
 })
 
 // POST /api/matches/generate-playoffs [ADMIN or TOURNAMENT CREATOR] — fallback manual trigger
