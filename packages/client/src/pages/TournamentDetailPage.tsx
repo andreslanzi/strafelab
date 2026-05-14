@@ -1873,7 +1873,7 @@ function DraftPlayerCard({ reg, tournamentId, isAdmin, checkInStarted = false }:
 
         {/* ELO */}
         {reg.user.faceitElo && (
-          <div className="text-[9px] text-slate-500 tabular-nums leading-none mt-0.5 mb-1">ELO {reg.user.faceitElo}</div>
+          <div className="text-[9px] text-slate-500 tabular-nums leading-none mt-0.5 mb-2">ELO {reg.user.faceitElo}</div>
         )}
 
         {/* Roles + timestamps + status */}
