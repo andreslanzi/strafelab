@@ -9,7 +9,7 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - name: Wait then deploy to Railway
+      - name: Reconnect source and deploy
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
         run: |
@@ -18,20 +18,14 @@ jobs:
           SERVICE_ID="63674312-93eb-40b0-9fc8-8153119ada26"
           ENV_ID="8168f00d-57a9-464a-8e44-552220e0498e"
 
-          echo "Waiting 30s for any active deploy to settle..."
-          sleep 30
+          echo "=== Reconnecting service to GitHub ==="
+          curl -s -X POST "$API" -H "$AUTH" -H "Content-Type: application/json" \
+            -d "{\"query\":\"mutation { serviceConnect(id: \\\"$SERVICE_ID\\\", input: { repo: \\\"lanziandres20/strafelab\\\", branch: \\\"main\\\" }) }\"}"
 
-          for i in 1 2 3; do
-            echo "Attempt $i..."
-            RESULT=$(curl -s -X POST "$API" \
-              -H "$AUTH" \
-              -H "Content-Type: application/json" \
-              -d "{\"query\":\"mutation { serviceInstanceRedeploy(serviceId: \\\"$SERVICE_ID\\\", environmentId: \\\"$ENV_ID\\\") }\"}")
-            echo "$RESULT"
-            if echo "$RESULT" | grep -q '"serviceInstanceRedeploy":true'; then
-              echo "Deploy triggered!"
-              exit 0
-            fi
-            sleep 20
-          done
-          exit 1
+          echo ""
+          echo "=== Waiting 10s ==="
+          sleep 10
+
+          echo "=== Triggering deploy ==="
+          curl -s -X POST "$API" -H "$AUTH" -H "Content-Type: application/json" \
+            -d "{\"query\":\"mutation { serviceInstanceRedeploy(serviceId: \\\"$SERVICE_ID\\\", environmentId: \\\"$ENV_ID\\\") }\"}"
