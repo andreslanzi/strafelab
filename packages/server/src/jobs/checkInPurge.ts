@@ -1,12 +1,16 @@
 import cron from 'node-cron'
 import { prisma } from '../lib/prisma'
 import { getSocketServer } from '../socket'
-import { notifyCheckInOpen, notifyCheckInSoon, notifyCheckInClosingSoon } from '../services/discord.service'
+import { notifyCheckInOpen, notifyCheckInSoon, notifyCheckInClosingSoon, notifyWaitlistCheckInOpen } from '../services/discord.service'
 
 // Track tournaments already notified this process lifetime to avoid duplicate events
 const notifiedCheckInOpen      = new Set<string>()
 const notifiedCheckInSoon      = new Set<string>()  // 30 min before open
-const notifiedCheckInClosing   = new Set<string>()  // 15 min before close
+const notifiedCheckInClosing   = new Set<string>()  // before close
+const notifiedWaitlistOpen     = new Set<string>()  // midpoint — waitlisted window opens
+
+// 1 min close buffer — must match CHECKIN_CLOSE_BUFFER_MIN in routes/tournaments.ts
+const CHECKIN_CLOSE_BUFFER_MS = 1 * 60_000
 
 /**
  * Runs every minute.
@@ -78,21 +82,20 @@ export async function runCheckInPurge(): Promise<void> {
     }
   }
 
-  // ── 1c. Warn 15 min before check-in closes (= scheduledStartAt - 30 min) ────
-  // Check-in closes at scheduledStartAt - 15 min, so 15 min before that = start - 30 min
+  // ── 1c. Warn 15 min before check-in closes (close = start - 1 min → warn at start - 16 min) ──
   const closingSoon = await prisma.tournament.findMany({
     where: {
       status: 'REGISTRATION_OPEN',
       discordWebhookUrl: { not: null },
       checkInOpenAt: { not: null },
       scheduledStartAt: {
-        gte: new Date(now.getTime() + 30 * 60_000 - CYCLE),
-        lte: new Date(now.getTime() + 30 * 60_000),
+        gte: new Date(now.getTime() + 16 * 60_000 - CYCLE),
+        lte: new Date(now.getTime() + 16 * 60_000),
       },
     },
     include: {
       registrations: {
-        where: { status: 'CONFIRMED' },
+        where: { status: { in: ['CONFIRMED', 'WAITLISTED'] } },
         select: { userId: true, checkedIn: true },
       },
     },
@@ -100,10 +103,51 @@ export async function runCheckInPurge(): Promise<void> {
   for (const t of closingSoon) {
     if (notifiedCheckInClosing.has(t.id)) continue
     notifiedCheckInClosing.add(t.id)
-    const closeAt = new Date(t.scheduledStartAt!.getTime() - 15 * 60_000)
+    const closeAt = new Date(t.scheduledStartAt!.getTime() - CHECKIN_CLOSE_BUFFER_MS)
     const checkedInCount = t.registrations.filter(r => r.checkedIn).length
-    console.log(`[CheckIn] 15-min closing warning for "${t.name}" (${checkedInCount}/${t.registrations.length} checked in)`)
+    console.log(`[CheckIn] closing-soon warning for "${t.name}" (${checkedInCount}/${t.registrations.length} checked in)`)
     void notifyCheckInClosingSoon({ id: t.id, name: t.name, scheduledStartAt: t.scheduledStartAt, confirmedCount: t.registrations.length, discordWebhookUrl: t.discordWebhookUrl }, closeAt, checkedInCount)
+  }
+
+  // ── 1d. Notify WAITLISTED players when their half of the window opens (midpoint) ──
+  const checkInActive = await prisma.tournament.findMany({
+    where: {
+      status: 'REGISTRATION_OPEN',
+      checkInOpenAt: { lte: now, not: null },
+      scheduledStartAt: { gt: now },
+    },
+    include: {
+      registrations: {
+        where: { status: 'WAITLISTED' },
+        select: { userId: true },
+      },
+    },
+  })
+  for (const t of checkInActive) {
+    if (notifiedWaitlistOpen.has(t.id)) continue
+    const closeAt  = new Date(t.scheduledStartAt!.getTime() - CHECKIN_CLOSE_BUFFER_MS)
+    const midPoint = new Date(t.checkInOpenAt!.getTime() + (closeAt.getTime() - t.checkInOpenAt!.getTime()) / 2)
+    if (now < midPoint || now > new Date(midPoint.getTime() + CYCLE)) continue
+
+    notifiedWaitlistOpen.add(t.id)
+    console.log(`[CheckIn] Waitlist window opened for "${t.name}" — notifying ${t.registrations.length} waitlisted players`)
+
+    void notifyWaitlistCheckInOpen({
+      id:               t.id,
+      name:             t.name,
+      checkInOpenAt:    t.checkInOpenAt!,
+      scheduledStartAt: t.scheduledStartAt,
+      confirmedCount:   t.registrations.length,
+      discordWebhookUrl: t.discordWebhookUrl,
+    }, midPoint, closeAt)
+
+    for (const reg of t.registrations) {
+      io.to(`matchmaking:${reg.userId}`).emit('tournament:checkin_open', {
+        tournamentId:  t.id,
+        tournamentName: t.name,
+        waitlist: true,
+      })
+    }
   }
 
   // ── 2. Settle check-in when scheduledStartAt is reached ─────────────────────

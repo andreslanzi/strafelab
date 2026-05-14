@@ -387,7 +387,7 @@ export async function pollTournamentMatches(): Promise<void> {
 // left by CONFIRMED players who never checked in.
 // Guard: waitlistPromotedAt prevents running more than once per tournament.
 
-const CHECKIN_CLOSE_BUFFER_MS = 15 * 60 * 1000
+const CHECKIN_CLOSE_BUFFER_MS = 1 * 60 * 1000 // check-in closes 1 min before scheduledStartAt
 
 async function promoteWaitlistedAfterCheckIn(): Promise<void> {
   const now = new Date()
@@ -397,7 +397,7 @@ async function promoteWaitlistedAfterCheckIn(): Promise<void> {
     where: {
       status: 'REGISTRATION_OPEN',
       checkInOpenAt: { not: null },
-      // check-in closes at scheduledStartAt - 15 min
+      // check-in closes at scheduledStartAt - 1 min
       scheduledStartAt: { lte: new Date(now.getTime() + CHECKIN_CLOSE_BUFFER_MS) },
       waitlistPromotedAt: null,
     },

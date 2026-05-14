@@ -184,13 +184,25 @@ export function TournamentDetailPage() {
   const isPaid = tournament.entryFee > 0
   const canRegister = tournament.status === 'UPCOMING' || tournament.status === 'REGISTRATION_OPEN'
 
-  // Check-in state — `now` is a reactive state that ticks every 30s (see useEffect above)
-  const checkInOpenAt = tournament.checkInOpenAt ? new Date(tournament.checkInOpenAt) : null
+  // Check-in state — `now` is a reactive state that ticks every second (see useEffect above)
+  const checkInOpenAt    = tournament.checkInOpenAt  ? new Date(tournament.checkInOpenAt)  : null
   const scheduledStartAt = tournament.scheduledStartAt ? new Date(tournament.scheduledStartAt) : null
-  const checkInCloseAt = scheduledStartAt ? new Date(scheduledStartAt.getTime() - 15 * 60 * 1000) : null
-  const isCheckInWindowOpen = !!(checkInOpenAt && checkInCloseAt && now >= checkInOpenAt && now < checkInCloseAt)
-  const isCheckInUpcoming = !!(checkInOpenAt && now < checkInOpenAt)
-  const alreadyCheckedIn = !!tournament.myRegistration?.checkedIn
+  // Close = 1 min before start (must match CHECKIN_CLOSE_BUFFER_MIN on the server)
+  const checkInCloseAt   = scheduledStartAt ? new Date(scheduledStartAt.getTime() - 1 * 60 * 1000) : null
+  // Midpoint: first half = CONFIRMED only; second half = WAITLISTED allowed
+  const checkInMidAt     = (checkInOpenAt && checkInCloseAt)
+    ? new Date(checkInOpenAt.getTime() + (checkInCloseAt.getTime() - checkInOpenAt.getTime()) / 2)
+    : null
+
+  const isCheckInWindowOpen       = !!(checkInOpenAt && checkInCloseAt && now >= checkInOpenAt && now < checkInCloseAt)
+  const isCheckInUpcoming         = !!(checkInOpenAt && now < checkInOpenAt)
+  const isWaitlistWindowOpen      = !!(isCheckInWindowOpen && checkInMidAt && now >= checkInMidAt)
+  const isWaitlistWindowUpcoming  = !!(isCheckInWindowOpen && checkInMidAt && now < checkInMidAt)
+  const alreadyCheckedIn          = !!tournament.myRegistration?.checkedIn
+
+  // Check-in full: N check-ins reached (only relevant when maxPlayers is set)
+  const checkedInCount  = (tournament as any).checkedInCount ?? 0
+  const isCheckInFull   = tournament.maxPlayers !== null && checkedInCount >= tournament.maxPlayers
 
   const formatLabel = TOURNAMENT_FORMAT_LABELS[tournament.format] ?? tournament.format
   const bracketLabel = BRACKET_LABELS[tournament.type] ?? tournament.type
@@ -509,6 +521,7 @@ export function TournamentDetailPage() {
           <div className="px-4 py-3 flex items-center gap-4 flex-wrap">
             {(isConfirmed || isWaitlisted) && (
               alreadyCheckedIn ? (
+                /* ── Already checked in ── */
                 <div className="flex items-center gap-2 text-sm font-semibold">
                   <span className="w-2 h-2 rounded-full bg-green-400 shrink-0" />
                   {isWaitlisted
@@ -516,7 +529,32 @@ export function TournamentDetailPage() {
                     : <span className="text-green-400/90">Asistencia confirmada</span>
                   }
                 </div>
+              ) : isCheckInFull && !alreadyCheckedIn ? (
+                /* ── Tournament full — N check-ins reached ── */
+                <div className="flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-red-500 shrink-0" />
+                  <p className="text-sm font-semibold text-red-400">El torneo está lleno — todos los cupos fueron confirmados.</p>
+                </div>
+              ) : isCheckInWindowOpen && isWaitlisted && isWaitlistWindowUpcoming ? (
+                /* ── Waitlisted, window not yet open for them ── */
+                <div className="flex items-center gap-3 flex-wrap flex-1">
+                  <button disabled className="font-bold text-base px-10 py-3.5 rounded-2xl bg-slate-700/60 border border-slate-600/40 text-slate-500 tracking-wide cursor-not-allowed">
+                    Confirmar asistencia ✓
+                  </button>
+                  <p className="text-xs text-amber-400/80 leading-snug">
+                    Tu ventana de check-in abre en{' '}
+                    <strong className="text-amber-300">
+                      {(() => {
+                        const totalSec = Math.ceil((checkInMidAt!.getTime() - now.getTime()) / 1000)
+                        const m = Math.floor(totalSec / 60), s = totalSec % 60
+                        return m > 0 ? `${m}m ${String(s).padStart(2,'0')}s` : `${s}s`
+                      })()}
+                    </strong>
+                    {' '}— Los inscriptos tienen prioridad durante la primera mitad.
+                  </p>
+                </div>
               ) : isCheckInWindowOpen ? (
+                /* ── Window open and player can check in ── */
                 <div className="flex items-center gap-4 flex-wrap flex-1">
                   <button
                     onClick={() => checkInMutation.mutate()}
@@ -532,11 +570,12 @@ export function TournamentDetailPage() {
                   <p className="text-xs text-slate-400 leading-snug">
                     {isWaitlisted
                       ? <>Estás en lista de espera. Hacé check-in — si hay un lugar libre, <strong className="text-yellow-300/80">entrás al instante</strong>.</>
-                      : <>Confirmá antes de las <strong className="text-green-300">{checkInCloseAt!.toLocaleTimeString('es-AR', { timeStyle: 'short' })}</strong> <span className="text-slate-500">(15 min antes del inicio)</span> o serás removido.</>
+                      : <>Confirmá antes de las <strong className="text-green-300">{checkInCloseAt!.toLocaleTimeString('es-AR', { timeStyle: 'short' })}</strong> <span className="text-slate-500">(1 min antes del inicio)</span> o serás removido.</>
                     }
                   </p>
                 </div>
               ) : isCheckInUpcoming ? (
+                /* ── Window not open yet ── */
                 <div className="flex items-center gap-3">
                   <span className="w-2 h-2 rounded-full bg-green-600 shrink-0" />
                   <p className="text-sm font-semibold text-green-400/80">

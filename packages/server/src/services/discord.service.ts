@@ -447,7 +447,7 @@ export async function notifyCheckInOpen(t: CheckInNotifyBase & { checkInOpenAt: 
     ? `<t:${Math.floor(t.scheduledStartAt.getTime() / 1000)}:t>`
     : null
   const closeTs = t.scheduledStartAt
-    ? `<t:${Math.floor((t.scheduledStartAt.getTime() - 15 * 60 * 1000) / 1000)}:t>`
+    ? `<t:${Math.floor((t.scheduledStartAt.getTime() - 1 * 60 * 1000) / 1000)}:t>`
     : null
 
   const lines = [
@@ -469,7 +469,38 @@ export async function notifyCheckInOpen(t: CheckInNotifyBase & { checkInOpenAt: 
   })
 }
 
-/** Fires 15 min before check-in closes — tournament webhook only. */
+/** Fires at the midpoint of the check-in window when WAITLISTED players can now check in. */
+export async function notifyWaitlistCheckInOpen(
+  t: CheckInNotifyBase & { checkInOpenAt: Date },
+  midPoint: Date,
+  closeAt: Date,
+): Promise<void> {
+  const url = t.discordWebhookUrl ?? PLATFORM_WEBHOOK ?? null
+  if (!url) return
+
+  const midTs   = `<t:${Math.floor(midPoint.getTime() / 1000)}:t>`
+  const closeTs = `<t:${Math.floor(closeAt.getTime()  / 1000)}:t>`
+
+  const lines = [
+    `⏳ Si estás en la **lista de espera** de **${t.name}**, ya podés hacer tu check-in.`,
+    `⏰ Tu ventana: **${midTs}** → **${closeTs}** hs.`,
+    `👥 **${t.confirmedCount}** jugadores en lista de espera. El que llegue primero, gana el cupo.`,
+    `\n📋 Entrá ahora y confirmá tu asistencia para asegurarte un lugar.`,
+  ]
+
+  await send(url, {
+    embeds: [{
+      color:       0xF59E0B,  // amber — same as waitlist color
+      title:       `⏳  ${t.name} — ¡Check-in abierto para lista de espera!`,
+      description: lines.join('\n'),
+      url:         link(t.id),
+      footer:      footer(),
+      timestamp:   new Date().toISOString(),
+    }],
+  })
+}
+
+/** Fires before check-in closes — tournament webhook only. */
 export async function notifyCheckInClosingSoon(t: CheckInNotifyBase, closeAt: Date, checkedInCount: number): Promise<void> {
   const url = t.discordWebhookUrl
   if (!url) return

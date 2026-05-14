@@ -173,12 +173,11 @@ tournamentsRouter.get('/:id', optionalAuth, async (req: AuthRequest, res: Respon
   if (!tournament) return res.status(404).json({ error: 'Tournament not found' })
   if (tournament.testMode && !req.isAdmin) return res.status(404).json({ error: 'Tournament not found' })
 
-  const confirmedCount = await prisma.tournamentRegistration.count({
-    where: { tournamentId: tournament.id, status: 'CONFIRMED' },
-  })
-  const waitlistedCount = await prisma.tournamentRegistration.count({
-    where: { tournamentId: tournament.id, status: 'WAITLISTED' },
-  })
+  const [confirmedCount, waitlistedCount, checkedInCount] = await Promise.all([
+    prisma.tournamentRegistration.count({ where: { tournamentId: tournament.id, status: 'CONFIRMED' } }),
+    prisma.tournamentRegistration.count({ where: { tournamentId: tournament.id, status: 'WAITLISTED' } }),
+    prisma.tournamentRegistration.count({ where: { tournamentId: tournament.id, checkedIn: true } }),
+  ])
 
   // Check if current user is registered
   let myRegistration = null as Awaited<ReturnType<typeof prisma.tournamentRegistration.findUnique>>
@@ -230,13 +229,14 @@ tournamentsRouter.get('/:id', optionalAuth, async (req: AuthRequest, res: Respon
     actualPrizeCreator  = creatorTx?.amount   ?? 0
   }
 
-  res.json({ ...tournament, confirmedCount, waitlistedCount, myRegistration, registrations, winners, runnerUp, actualPrizeWinner, actualPrizeRunnerUp, actualPrizeCreator })
+  res.json({ ...tournament, confirmedCount, waitlistedCount, checkedInCount, myRegistration, registrations, winners, runnerUp, actualPrizeWinner, actualPrizeRunnerUp, actualPrizeCreator })
 })
 
-// Check-in always closes 15 min before scheduledStartAt to give time for waitlist promotion.
+// Check-in closes 1 min before scheduledStartAt.
 // The open time adds that buffer so the window the user configured is preserved.
-// e.g. "30 min before" → opens 45 min before start, closes 15 min before start = 30 min window.
-const CHECKIN_CLOSE_BUFFER_MIN = 15
+// e.g. "30 min before" → opens 31 min before start, closes 1 min before start = 30 min window.
+// The window is split in half: first half = CONFIRMED only, second half = CONFIRMED + WAITLISTED.
+const CHECKIN_CLOSE_BUFFER_MIN = 1
 
 function computeCheckInOpenAt(scheduledStartAt: string | null | undefined, checkInMinutesBefore: number | null | undefined): Date | null {
   if (!scheduledStartAt || !checkInMinutesBefore) return null
@@ -1534,6 +1534,12 @@ tournamentsRouter.post('/:id/checkin', requireAuth, async (req: AuthRequest, res
     return res.status(400).json({ error: 'El check-in ya cerró' })
   }
 
+  // ── Midpoint: first half = CONFIRMED only; second half = WAITLISTED allowed ──
+  const checkInMidAt = new Date(
+    tournament.checkInOpenAt.getTime() +
+    (checkInCloseAt!.getTime() - tournament.checkInOpenAt.getTime()) / 2
+  )
+
   const registration = await prisma.tournamentRegistration.findUnique({
     where: { userId_tournamentId: { userId: req.userId!, tournamentId: req.params.id } },
   })
@@ -1542,6 +1548,24 @@ tournamentsRouter.post('/:id/checkin', requireAuth, async (req: AuthRequest, res
     return res.status(400).json({ error: 'No podés hacer check-in con tu estado actual' })
   }
   if (registration.checkedIn) return res.status(200).json({ ok: true, alreadyCheckedIn: true, promoted: false })
+
+  // Block waitlisted players during the first half of the check-in window
+  if (registration.status === 'WAITLISTED' && now < checkInMidAt) {
+    return res.status(400).json({
+      error: 'Tu ventana de check-in aún no abrió. Los de lista de espera pueden hacer check-in a partir de la segunda mitad del tiempo.',
+      waitlistCheckInOpenAt: checkInMidAt.toISOString(),
+    })
+  }
+
+  // Check if tournament is already full (N check-ins reached)
+  if (tournament.maxPlayers !== null) {
+    const totalCheckedIn = await prisma.tournamentRegistration.count({
+      where: { tournamentId: req.params.id, checkedIn: true },
+    })
+    if (totalCheckedIn >= tournament.maxPlayers) {
+      return res.status(400).json({ error: 'El torneo ya está lleno', full: true })
+    }
+  }
 
   // Check-in is open to ALL registered players (CONFIRMED + WAITLISTED).
   // If WAITLISTED and a confirmed spot is available, promote instantly.
