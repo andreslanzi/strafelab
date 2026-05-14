@@ -2364,7 +2364,7 @@ function LiveDraftRoom({
       {pendingPick && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
           <div className="card max-w-xs w-full space-y-3 border-slate-700/60 shadow-2xl">
-            <p className="text-[10px] font-black uppercase tracking-widest text-slate-600">Confirmar pick</p>
+            <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Confirmar pick</p>
 
             {/* Identity */}
             <div className="flex items-center gap-3">
@@ -2380,7 +2380,6 @@ function LiveDraftRoom({
                 )}
               </div>
               <div className="min-w-0">
-                {/* Show only one name: prefer faceitNickname if different from steamUsername */}
                 <p className="font-bold text-slate-100 text-sm truncate">
                   {pendingPick.faceitNickname && pendingPick.faceitNickname !== pendingPick.steamUsername
                     ? pendingPick.faceitNickname
@@ -2389,11 +2388,26 @@ function LiveDraftRoom({
                 {pendingPick.faceitNickname && pendingPick.faceitNickname !== pendingPick.steamUsername && (
                   <p className="text-[11px] text-slate-500 truncate">{pendingPick.steamUsername}</p>
                 )}
+                {/* Roles */}
+                {(pendingPick.primaryRole || pendingPick.secondaryRole) && (
+                  <div className="flex items-center gap-1 mt-0.5 flex-nowrap">
+                    {pendingPick.primaryRole && (
+                      <span className={`text-[8px] px-1.5 py-0 rounded border font-semibold leading-tight ${ROLE_COLORS[pendingPick.primaryRole as PlayerRole]}`}>
+                        {ROLE_LABELS[pendingPick.primaryRole as PlayerRole]}
+                      </span>
+                    )}
+                    {pendingPick.secondaryRole && (
+                      <span className={`text-[8px] px-1.5 py-0 rounded border font-semibold leading-tight opacity-60 ${ROLE_COLORS[pendingPick.secondaryRole as PlayerRole]}`}>
+                        {ROLE_LABELS[pendingPick.secondaryRole as PlayerRole]}
+                      </span>
+                    )}
+                  </div>
+                )}
                 {pendingPick.faceitElo && (
                   <p className="text-[11px] text-slate-400 tabular-nums mt-0.5">
                     {pendingPick.faceitElo} ELO
                     {currentTeam && (
-                      <span className="text-slate-600"> · para <span className="text-slate-300 font-medium">{currentTeam.captain.steamUsername}</span></span>
+                      <span className="text-slate-600"> · <span className="text-slate-300 font-medium">{currentTeam.captain.steamUsername}</span></span>
                     )}
                   </p>
                 )}
