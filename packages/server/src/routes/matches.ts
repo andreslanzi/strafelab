@@ -205,20 +205,35 @@ matchesRouter.post('/:id/faceit-result', requireAuth, async (req: AuthRequest, r
   const faction1Ids = new Set<string>((firstFaceitMatch.teams?.faction1?.roster ?? []).map((p: any) => p.player_id))
   const faction2Ids = new Set<string>((firstFaceitMatch.teams?.faction2?.roster ?? []).map((p: any) => p.player_id))
 
-  const scoreA =
-    [...team1FaceitIds].filter(id => faction1Ids.has(id as string)).length +
-    [...team2FaceitIds].filter(id => faction2Ids.has(id as string)).length
-  const scoreB =
-    [...team1FaceitIds].filter(id => faction2Ids.has(id as string)).length +
-    [...team2FaceitIds].filter(id => faction1Ids.has(id as string)).length
+  // Individual overlaps for each team × faction combination
+  const t1f1 = [...team1FaceitIds].filter(id => faction1Ids.has(id as string)).length
+  const t1f2 = [...team1FaceitIds].filter(id => faction2Ids.has(id as string)).length
+  const t2f1 = [...team2FaceitIds].filter(id => faction1Ids.has(id as string)).length
+  const t2f2 = [...team2FaceitIds].filter(id => faction2Ids.has(id as string)).length
 
-  if (scoreA === 0 && scoreB === 0) {
+  // scoreA: team1=faction1, team2=faction2 | scoreB: team1=faction2, team2=faction1
+  const scoreA = t1f1 + t2f2
+  const scoreB = t1f2 + t2f1
+
+  const team1IsFaction1 = scoreA >= scoreB
+  const team1Overlap = team1IsFaction1 ? t1f1 : t1f2
+  const team2Overlap = team1IsFaction1 ? t2f2 : t2f1
+
+  const MIN_OVERLAP = 3
+
+  if (team1Overlap === 0 && team2Overlap === 0) {
     return res.status(400).json({
       error: 'No se pudo determinar qué equipo corresponde a qué faction de FACEIT. Verificá que los jugadores tengan FACEIT vinculado en sus perfiles.',
     })
   }
 
-  const team1IsFaction1 = scoreA >= scoreB
+  if (team1Overlap < MIN_OVERLAP || team2Overlap < MIN_OVERLAP) {
+    const t1Name = match.team1.name ?? `Equipo 1`
+    const t2Name = match.team2.name ?? `Equipo 2`
+    return res.status(400).json({
+      error: `El match no corresponde a este enfrentamiento del torneo. Se requieren al menos ${MIN_OVERLAP}/5 jugadores coincidentes por equipo — ${t1Name}: ${team1Overlap}/5, ${t2Name}: ${team2Overlap}/5.`,
+    })
+  }
   const team1Faction = team1IsFaction1 ? 'faction1' : 'faction2'
   const team2Faction = team1IsFaction1 ? 'faction2' : 'faction1'
   const team1FactionId: string = firstFaceitMatch.teams?.[team1Faction]?.faction_id ?? ''
