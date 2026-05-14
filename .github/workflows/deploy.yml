@@ -9,30 +9,11 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - name: Test Railway API mutations
+      - name: Deploy to Railway
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
         run: |
-          API="https://backboard.railway.com/graphql/v2"
-          AUTH="Authorization: Bearer $RAILWAY_TOKEN"
-          SERVICE_ID="63674312-93eb-40b0-9fc8-8153119ada26"
-          ENV_ID="8168f00d-57a9-464a-8e44-552220e0498e"
-
-          echo "=== Testing serviceInstanceRedeploy ==="
-          curl -s -X POST "$API" \
-            -H "$AUTH" \
+          curl -s -X POST https://backboard.railway.com/graphql/v2 \
+            -H "Authorization: Bearer $RAILWAY_TOKEN" \
             -H "Content-Type: application/json" \
-            -d "{\"query\":\"mutation { serviceInstanceRedeploy(serviceId: \\\"$SERVICE_ID\\\", environmentId: \\\"$ENV_ID\\\") }\"}"
-
-          echo ""
-          echo "=== Testing deploymentRedeploy with latest ==="
-          LATEST=$(curl -s -X POST "$API" \
-            -H "$AUTH" \
-            -H "Content-Type: application/json" \
-            -d "{\"query\":\"{ deployments(input: { serviceId: \\\"$SERVICE_ID\\\", environmentId: \\\"$ENV_ID\\\" }) { edges { node { id status } } } }\"}" \
-            | grep -o '"id":"[^"]*"' | head -1 | cut -d'"' -f4)
-          echo "Latest deployment ID: $LATEST"
-          curl -s -X POST "$API" \
-            -H "$AUTH" \
-            -H "Content-Type: application/json" \
-            -d "{\"query\":\"mutation { deploymentRedeploy(id: \\\"$LATEST\\\") { id status } }\"}"
+            -d '{"query":"mutation { serviceInstanceRedeploy(serviceId: \"63674312-93eb-40b0-9fc8-8153119ada26\", environmentId: \"8168f00d-57a9-464a-8e44-552220e0498e\") }"}'
