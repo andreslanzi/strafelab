@@ -840,7 +840,7 @@ export function DraftMatchStatsTable({ stats, team1Id, team2Id, team1Label, team
             <p className="text-[10px] text-slate-500 uppercase tracking-wide mb-1">{team.label}</p>
             <table className="w-full text-xs table-fixed">
               <thead>
-                <tr className="text-slate-600">
+                <tr className="text-slate-400">
                   <th className="text-left pb-1 w-24">Jugador</th>
                   <th className="text-center pb-1">K</th>
                   <th className="text-center pb-1">D</th>
