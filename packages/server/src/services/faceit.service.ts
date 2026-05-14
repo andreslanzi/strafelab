@@ -298,6 +298,18 @@ async function syncPlayer(steamId: string, userId: string, force = false): Promi
 
     console.log(`[FACEIT Sync] writing DB for steamId=${steamId} faceitId=${faceitId} hub=${hubMember} kd=${kd} elo=${faceitElo}`)
 
+    // Only overwrite stat fields when we actually got data — never overwrite good data with null
+    const statFields = {
+      ...(kd             !== null && { kd }),
+      ...(kr             !== null && { kr }),
+      ...(avgKills       !== null && { avgKills }),
+      ...(winRate        !== null && { winRate }),
+      ...(hsPercent      !== null && { hsPercent }),
+      ...(adr            !== null && { adr }),
+      ...(faceitStats    !== null && { faceitStats }),
+      ...(faceitMatchesPlayed !== null && { faceitMatchesPlayed }),
+    }
+
     try {
       await prisma.user.update({
         where: { id: userId },
@@ -308,14 +320,7 @@ async function syncPlayer(steamId: string, userId: string, force = false): Promi
           faceitLevel,
           faceitElo,
           faceitRanking,
-          kd,
-          kr,
-          avgKills,
-          winRate,
-          hsPercent,
-          adr,
-          ...(faceitStats !== null && { faceitStats }),
-          ...(faceitMatchesPlayed !== null && { faceitMatchesPlayed }),
+          ...statFields,
           ...(hubMember !== null && { faceitHubMember: hubMember }),
           ...(country !== null && { country }),
           lastFaceitSync: new Date(),
@@ -324,10 +329,17 @@ async function syncPlayer(steamId: string, userId: string, force = false): Promi
     } catch (dbErr: any) {
       console.error(`[FACEIT Sync] DB update failed for steamId=${steamId}:`, dbErr?.message, dbErr?.code)
       // Retry without faceitStats in case the JSON payload is the culprit
+      const { faceitStats: _dropped, ...statFieldsNoBlob } = statFields as any
       await prisma.user.update({
         where: { id: userId },
-        data: { faceitId, faceitNickname, ...(faceitAvatar !== null && { faceitAvatar }), faceitLevel, faceitElo, faceitRanking, kd, kr, avgKills, winRate, hsPercent, adr,
-          ...(faceitMatchesPlayed !== null && { faceitMatchesPlayed }),
+        data: {
+          faceitId,
+          faceitNickname,
+          ...(faceitAvatar !== null && { faceitAvatar }),
+          faceitLevel,
+          faceitElo,
+          faceitRanking,
+          ...statFieldsNoBlob,
           ...(hubMember !== null && { faceitHubMember: hubMember }),
           ...(country !== null && { country }),
           lastFaceitSync: new Date(),
