@@ -617,12 +617,11 @@ export function TournamentDetailPage() {
             const half = Math.round(tournament.checkInMinutesBefore / 2)
             return (
               <div className="px-4 pb-4 pt-0">
-                <div className="border-t border-slate-800/50 pt-3 flex flex-col gap-2">
+                <div className="border-t border-slate-800/50 pt-3 flex flex-col">
                   {/* Step 1 */}
                   <div className="flex items-stretch gap-3 rounded-lg bg-green-500/5 border border-green-500/15 px-3 py-2.5">
-                    <div className="flex flex-col items-center gap-1 shrink-0">
+                    <div className="shrink-0 flex items-center justify-center">
                       <span className="w-4 h-4 rounded-full bg-green-500/20 border border-green-500/40 flex items-center justify-center text-[9px] font-bold text-green-400">1</span>
-                      <div className="w-px flex-1 bg-green-500/15 rounded-full" />
                     </div>
                     <p className="text-[11px] text-slate-400 leading-snug py-0.5">
                       <span className="font-semibold text-green-400">Primera mitad — {half} min</span>
@@ -630,9 +629,13 @@ export function TournamentDetailPage() {
                       Solo los <span className="text-slate-200 font-medium">inscriptos confirmados</span> pueden hacer check-in y asegurar su lugar.
                     </p>
                   </div>
+
+                  {/* Connector between cards — aligned to the circle badges (px-3 + w-4/2 = 20px center) */}
+                  <div className="ml-[19px] w-px h-2.5 bg-gradient-to-b from-green-500/30 to-yellow-500/30" />
+
                   {/* Step 2 */}
                   <div className="flex items-stretch gap-3 rounded-lg bg-yellow-500/5 border border-yellow-500/15 px-3 py-2.5">
-                    <div className="flex flex-col items-center gap-1 shrink-0">
+                    <div className="shrink-0 flex items-center justify-center">
                       <span className="w-4 h-4 rounded-full bg-yellow-500/20 border border-yellow-500/40 flex items-center justify-center text-[9px] font-bold text-yellow-400">2</span>
                     </div>
                     <p className="text-[11px] text-slate-400 leading-snug py-0.5">
