@@ -826,6 +826,30 @@ tournamentsRouter.patch('/:id/registrations/:registrationId/uncheckin', requireA
   res.json({ ok: true })
 })
 
+// PATCH /api/tournaments/:id/registrations/:registrationId/to-waitlist [ADMIN or CREATOR]
+// Used in the roster step when check-in is NOT required: demotes a CONFIRMED player to WAITLISTED
+// so they appear in the right column without affecting coins or deleting the registration.
+tournamentsRouter.patch('/:id/registrations/:registrationId/to-waitlist', requireAuth, async (req: AuthRequest, res: Response) => {
+  if (!await assertCanManage(req, res, req.params.id)) return
+
+  const registration = await prisma.tournamentRegistration.findUnique({
+    where: { id: req.params.registrationId },
+  })
+  if (!registration || registration.tournamentId !== req.params.id) {
+    return res.status(404).json({ error: 'Registration not found' })
+  }
+  if (registration.status !== 'CONFIRMED') {
+    return res.status(400).json({ error: 'El jugador no está confirmado' })
+  }
+
+  await prisma.tournamentRegistration.update({
+    where: { id: registration.id },
+    data: { status: 'WAITLISTED' },
+  })
+
+  res.json({ ok: true })
+})
+
 // GET /api/tournaments/:id/registrations [ADMIN or CREATOR]
 tournamentsRouter.get('/:id/registrations', requireAuth, async (req: AuthRequest, res: Response) => {
   if (!await assertCanManage(req, res, req.params.id)) return

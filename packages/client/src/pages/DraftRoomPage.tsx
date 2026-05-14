@@ -2605,9 +2605,15 @@ function PlayerRosterStep({
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [bulkConfirm, setBulkConfirm] = useState(false)
 
+  // When check-in is required: uncheckin (checkedIn=false) moves player to right column.
+  // When check-in is NOT required: demote to WAITLISTED status so the filter works correctly.
+  const removeEndpoint = (regId: string) =>
+    checkInRequired
+      ? `/tournaments/${tournamentId}/registrations/${regId}/uncheckin`
+      : `/tournaments/${tournamentId}/registrations/${regId}/to-waitlist`
+
   const removeMut = useMutation({
-    mutationFn: (regId: string) =>
-      api.patch(`/tournaments/${tournamentId}/registrations/${regId}/uncheckin`),
+    mutationFn: (regId: string) => api.patch(removeEndpoint(regId)),
     onSuccess: () => {
       setConfirmId(null)
       queryClient.invalidateQueries({ queryKey: ['tournament', tournamentId] })
@@ -2617,7 +2623,7 @@ function PlayerRosterStep({
 
   const bulkRemoveMut = useMutation({
     mutationFn: (ids: string[]) =>
-      Promise.all(ids.map(id => api.patch(`/tournaments/${tournamentId}/registrations/${id}/uncheckin`))),
+      Promise.all(ids.map(id => api.patch(removeEndpoint(id)))),
     onSuccess: () => {
       setSelectedIds(new Set())
       setBulkConfirm(false)
