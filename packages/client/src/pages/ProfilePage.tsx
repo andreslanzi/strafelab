@@ -636,6 +636,9 @@ const MAP_DISPLAY: Record<string, string> = {
   train: 'Train', cache: 'Cache', cobblestone: 'Cobblestone',
 }
 
+// Only maps that have a background image in public/maps/
+const ACTIVE_MAPS = new Set(['mirage', 'dust2', 'inferno', 'nuke', 'ancient', 'anubis', 'vertigo', 'overpass', 'train', 'cache'])
+
 // Per-map accent: [r, g, b] used for gradient tints + bar color
 const MAP_ACCENT: Record<string, [number, number, number]> = {
   mirage:      [251, 191,  36],  // amber
@@ -658,15 +661,27 @@ function wrTextColor(wr: number) {
   return '#f87171'
 }
 
-// ── Individual collapsible map card ──────────────────────────────────────────
+// Returns a color class comparing a stat value against the cross-map average
+function statColor(val: number, avg: number): string {
+  if (avg === 0) return 'text-slate-200'
+  const ratio = val / avg
+  if (ratio >= 1.08) return 'text-emerald-400'
+  if (ratio <= 0.92) return 'text-red-400'
+  return 'text-slate-200'
+}
 
-function MapCard({ m, isBestWr, isMostPlayed, isBestKd }: {
+// ── Map card (always fully expanded) ─────────────────────────────────────────
+
+function MapCard({ m, isBestWr, isMostPlayed, isBestKd, avgKills, avgKd, avgHs, avgAdr }: {
   m: MapStat
   isBestWr: boolean
   isMostPlayed: boolean
   isBestKd: boolean
+  avgKills: number
+  avgKd: number
+  avgHs: number
+  avgAdr: number
 }) {
-  const [expanded, setExpanded] = useState(false)
   const accent = MAP_ACCENT[m.map] ?? [100, 116, 139]
   const [r, g, b] = accent
   const displayName = MAP_DISPLAY[m.map] ?? m.map.charAt(0).toUpperCase() + m.map.slice(1)
@@ -679,38 +694,35 @@ function MapCard({ m, isBestWr, isMostPlayed, isBestKd }: {
 
   return (
     <div
-      className="relative rounded-xl border overflow-hidden transition-all duration-300"
+      className="relative rounded-xl border overflow-hidden transition-all duration-300 hover:-translate-y-0.5"
       style={{
-        borderColor: `rgba(${r},${g},${b},0.12)`,
+        borderColor: `rgba(${r},${g},${b},0.14)`,
         background: '#0b0f1a',
         boxShadow: '0 1px 8px rgba(0,0,0,0.45)',
       }}
-      onMouseEnter={e => (e.currentTarget.style.boxShadow = `0 6px 22px rgba(0,0,0,0.55), 0 0 0 1px rgba(${r},${g},${b},0.08)`)}
+      onMouseEnter={e => (e.currentTarget.style.boxShadow = `0 6px 22px rgba(0,0,0,0.55), 0 0 0 1px rgba(${r},${g},${b},0.10)`)}
       onMouseLeave={e => (e.currentTarget.style.boxShadow = '0 1px 8px rgba(0,0,0,0.45)')}
     >
-      {/* Map background */}
+      {/* Map background — more visible */}
       <div
         className="absolute inset-0 bg-cover bg-center scale-105"
-        style={{ backgroundImage: `url(/maps/${m.map}.jpeg)`, opacity: 0.08, filter: 'blur(2px) saturate(0.45)' }}
+        style={{ backgroundImage: `url(/maps/${m.map}.jpeg)`, opacity: 0.22, filter: 'blur(1px) saturate(0.6)' }}
       />
       <div
         className="absolute inset-0"
-        style={{ background: `linear-gradient(160deg, rgba(${r},${g},${b},0.035) 0%, rgba(11,15,26,0.96) 50%)` }}
+        style={{ background: `linear-gradient(160deg, rgba(${r},${g},${b},0.06) 0%, rgba(11,15,26,0.83) 50%)` }}
       />
       <div
         className="absolute top-0 left-0 right-0 h-px"
-        style={{ background: `linear-gradient(90deg, transparent 5%, rgba(${r},${g},${b},0.25) 50%, transparent 95%)` }}
+        style={{ background: `linear-gradient(90deg, transparent 5%, rgba(${r},${g},${b},0.30) 50%, transparent 95%)` }}
       />
 
-      <div className="relative">
-        {/* ── Clickable header: map name + WR ── */}
-        <button
-          onClick={() => setExpanded(e => !e)}
-          className="w-full p-4 pb-3 flex items-start justify-between gap-3 text-left group"
-        >
+      <div className="relative p-4 flex flex-col gap-3">
+        {/* Map name + badges | WR% */}
+        <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-[11px] font-bold uppercase tracking-[0.10em] text-white leading-none">{displayName}</p>
-            {expanded && badges.length > 0 && (
+            {badges.length > 0 && (
               <div className="flex items-center gap-1 mt-1.5 flex-wrap">
                 {badges.map(b => (
                   <span key={b.label} className={`text-[8px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded border ${b.color}`}>
@@ -720,59 +732,46 @@ function MapCard({ m, isBestWr, isMostPlayed, isBestKd }: {
               </div>
             )}
           </div>
-          <div className="shrink-0 flex items-start gap-1.5">
-            <div className="text-right leading-none">
-              <p className="text-[8px] text-slate-400 uppercase tracking-widest font-medium mb-1">WR</p>
-              <p className="text-[18px] font-black tabular-nums text-white leading-none">{m.winRate}%</p>
-            </div>
-            <svg
-              className={`w-3 h-3 text-slate-500 group-hover:text-slate-300 transition-all duration-300 mt-1 shrink-0 ${expanded ? 'rotate-180' : ''}`}
-              fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-            </svg>
+          <div className="shrink-0 text-right leading-none">
+            <p className="text-[8px] text-slate-400 uppercase tracking-widest font-medium mb-1">WR</p>
+            <p className="text-[18px] font-black tabular-nums text-white leading-none">{m.winRate}%</p>
           </div>
-        </button>
+        </div>
 
-        {/* ── Expanded: progress bar + W/L ── */}
-        {expanded && (
-          <div className="px-4 pb-3 space-y-1.5">
-            <div className="h-[3px] rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.06)' }}>
-              <div
-                className="h-full rounded-full transition-all duration-700 ease-out"
-                style={{
-                  width: `${m.winRate}%`,
-                  background: `linear-gradient(90deg, rgba(${r},${g},${b},0.50) 0%, rgba(${r},${g},${b},0.85) 100%)`,
-                  boxShadow: `0 0 4px rgba(${r},${g},${b},0.22)`,
-                }}
-              />
-            </div>
-            <p className="text-center text-[10px] font-medium tabular-nums">
-              <span className="text-emerald-400/70">{m.wins}W</span>
-              <span className="mx-1.5 text-slate-600">•</span>
-              <span className="text-red-400/60">{m.losses}L</span>
-            </p>
+        {/* Progress bar + W/L */}
+        <div className="space-y-1.5">
+          <div className="h-[3px] rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.08)' }}>
+            <div
+              className="h-full rounded-full transition-all duration-700 ease-out"
+              style={{
+                width: `${m.winRate}%`,
+                background: `linear-gradient(90deg, rgba(${r},${g},${b},0.55) 0%, rgba(${r},${g},${b},0.90) 100%)`,
+                boxShadow: `0 0 4px rgba(${r},${g},${b},0.25)`,
+              }}
+            />
           </div>
-        )}
+          <p className="text-center text-[10px] font-medium tabular-nums">
+            <span className="text-emerald-400/70">{m.wins}W</span>
+            <span className="mx-1.5 text-slate-600">•</span>
+            <span className="text-red-400/60">{m.losses}L</span>
+          </p>
+        </div>
 
-        {/* ── Stats row — always visible ── */}
-        <div
-          className="grid grid-cols-4 border-t"
-          style={{ borderColor: 'rgba(255,255,255,0.06)' }}
-        >
+        {/* Stats — colored relative to cross-map averages */}
+        <div className="grid grid-cols-4 border-t" style={{ borderColor: 'rgba(255,255,255,0.07)' }}>
           {[
-            { label: 'Kills', value: Math.round(m.avgKills).toString() },
-            { label: 'K/D',   value: m.avgKd.toFixed(2) },
-            { label: 'HS%',   value: `${m.avgHs.toFixed(0)}%` },
-            { label: 'ADR',   value: m.avgAdr.toFixed(0) },
-          ].map(({ label, value }, i, arr) => (
+            { label: 'Kills', value: Math.round(m.avgKills).toString(), color: statColor(m.avgKills, avgKills) },
+            { label: 'K/D',   value: m.avgKd.toFixed(2),                color: statColor(m.avgKd,    avgKd)    },
+            { label: 'HS%',   value: `${m.avgHs.toFixed(0)}%`,          color: statColor(m.avgHs,    avgHs)    },
+            { label: 'ADR',   value: m.avgAdr.toFixed(0),               color: statColor(m.avgAdr,   avgAdr)   },
+          ].map(({ label, value, color }, i, arr) => (
             <div
               key={label}
               className={`flex flex-col items-center py-2.5 gap-1 ${i < arr.length - 1 ? 'border-r' : ''}`}
-              style={{ borderColor: 'rgba(255,255,255,0.06)' }}
+              style={{ borderColor: 'rgba(255,255,255,0.07)' }}
             >
               <span className="text-[8px] text-slate-400 uppercase tracking-widest font-medium">{label}</span>
-              <span className="text-[13px] font-bold text-slate-200 tabular-nums leading-none">{value}</span>
+              <span className={`text-[13px] font-bold tabular-nums leading-none ${color}`}>{value}</span>
             </div>
           ))}
         </div>
@@ -793,13 +792,23 @@ function MapStatsCard({ steamId }: { steamId: string }) {
     enabled: open,
   })
 
-  const bestWr     = maps.length     ? [...maps].sort((a, b) => b.winRate - a.winRate)[0] : null
-  const worstWr    = maps.length > 2 ? [...maps].sort((a, b) => a.winRate - b.winRate)[0] : null
-  const mostPlayed = maps.length     ? [...maps].sort((a, b) => b.matches  - a.matches)[0] : null
-  const bestKd     = maps.length     ? [...maps].sort((a, b) => b.avgKd    - a.avgKd)[0]   : null
-  const avgWr      = maps.length     ? Math.round(maps.reduce((s, m) => s + m.winRate, 0) / maps.length) : null
+  // Only show active maps (those with background images)
+  const activeMaps = maps.filter(m => ACTIVE_MAPS.has(m.map))
 
-  const collapsedChips = maps.length > 0 ? [
+  const bestWr     = activeMaps.length     ? [...activeMaps].sort((a, b) => b.winRate - a.winRate)[0] : null
+  const worstWr    = activeMaps.length > 2 ? [...activeMaps].sort((a, b) => a.winRate - b.winRate)[0] : null
+  const mostPlayed = activeMaps.length     ? [...activeMaps].sort((a, b) => b.matches  - a.matches)[0] : null
+  const bestKd     = activeMaps.length     ? [...activeMaps].sort((a, b) => b.avgKd    - a.avgKd)[0]   : null
+  const avgWr      = activeMaps.length     ? Math.round(activeMaps.reduce((s, m) => s + m.winRate, 0) / activeMaps.length) : null
+
+  // Cross-map averages used to color-code individual stat cells
+  const n = activeMaps.length || 1
+  const avgKills = activeMaps.reduce((s, m) => s + m.avgKills, 0) / n
+  const avgKd    = activeMaps.reduce((s, m) => s + m.avgKd,    0) / n
+  const avgHs    = activeMaps.reduce((s, m) => s + m.avgHs,    0) / n
+  const avgAdr   = activeMaps.reduce((s, m) => s + m.avgAdr,   0) / n
+
+  const collapsedChips = activeMaps.length > 0 ? [
     bestWr  && { label: 'Best map',  value: `${MAP_DISPLAY[bestWr.map]  ?? bestWr.map} · ${bestWr.winRate}%`,  accent: 'text-emerald-400/75' },
     worstWr && { label: 'Worst map', value: `${MAP_DISPLAY[worstWr.map] ?? worstWr.map} · ${worstWr.winRate}%`, accent: 'text-red-400/65' },
     avgWr !== null && { label: 'Avg WR', value: `${avgWr}%`, accent: avgWr >= 50 ? 'text-slate-300' : 'text-slate-400' },
@@ -851,17 +860,21 @@ function MapStatsCard({ steamId }: { steamId: string }) {
                 <div key={i} className="h-24 rounded-xl bg-slate-800/40 animate-pulse" />
               ))}
             </div>
-          ) : maps.length === 0 ? (
+          ) : activeMaps.length === 0 ? (
             <p className="text-sm text-slate-500 text-center py-6">Sin datos de mapas disponibles.</p>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
-              {maps.map(m => (
+              {activeMaps.map(m => (
                 <MapCard
                   key={m.map}
                   m={m}
                   isBestWr={bestWr?.map === m.map}
-                  isMostPlayed={mostPlayed?.map === m.map && maps.length > 1}
-                  isBestKd={bestKd?.map === m.map && maps.length > 1}
+                  isMostPlayed={mostPlayed?.map === m.map && activeMaps.length > 1}
+                  isBestKd={bestKd?.map === m.map && activeMaps.length > 1}
+                  avgKills={avgKills}
+                  avgKd={avgKd}
+                  avgHs={avgHs}
+                  avgAdr={avgAdr}
                 />
               ))}
             </div>
