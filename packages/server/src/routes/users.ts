@@ -178,7 +178,7 @@ usersRouter.post('/sync-all', requireAuth, requireAdmin, async (_req: AuthReques
   res.json({ ok: true, queued: users.length })
   // Run in background — don't await so the HTTP response is already sent
   Promise.allSettled(
-    users.map(u => faceitService.syncPlayer(u.steamId, u.id).catch(() => null))
+    users.map(u => faceitService.forceSyncPlayer(u.steamId, u.id).catch(() => null))
   ).then(results => {
     const ok  = results.filter(r => r.status === 'fulfilled').length
     const err = results.filter(r => r.status === 'rejected').length
