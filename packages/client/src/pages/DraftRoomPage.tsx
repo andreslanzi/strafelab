@@ -1421,7 +1421,6 @@ function CompletedMyTeamPanel({
   tournamentId: string
   isConfirmed: boolean
 }) {
-  const [copiedId, setCopiedId]           = useState<string | null>(null)
   const [faceitTeamUrl, setFaceitTeamUrl] = useState('')
   const [verifyResult, setVerifyResult]   = useState<VerifyResult | null>(null)
 
@@ -1443,10 +1442,17 @@ function CompletedMyTeamPanel({
 
   const teamDisplayName = team.name ?? `Team ${team.captain.steamUsername}`
 
-  function copyLink(nickname: string, id: string) {
-    navigator.clipboard.writeText(`https://www.faceit.com/en/players/${nickname}`)
-    setCopiedId(id)
-    setTimeout(() => setCopiedId(c => (c === id ? null : c)), 2000)
+  // Team stat averages (skip nulls)
+  function teamAvg(getter: (p: typeof players[number]) => number | null | undefined) {
+    const vals = players.map(getter).filter((v): v is number => v != null)
+    return vals.length > 0 ? vals.reduce((a, b) => a + b, 0) / vals.length : null
+  }
+  const teamStats = {
+    kills:   teamAvg(p => (p as any).avgKills),
+    kd:      teamAvg(p => p.kd),
+    wr:      teamAvg(p => p.winRate),
+    hs:      teamAvg(p => p.hsPercent),
+    adr:     teamAvg(p => p.adr),
   }
 
   const verifyMutation = useMutation({
@@ -1544,7 +1550,7 @@ function CompletedMyTeamPanel({
                 </div>
               )}
             </div>
-            <div className="shrink-0 text-right space-y-1.5">
+            <div className="shrink-0 text-right">
               {isConfirmed ? (
                 <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-green-400 bg-green-900/40 px-2.5 py-1 rounded-full border border-green-700/40">
                   <svg className="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="20 6 9 17 4 12"/></svg>
@@ -1556,8 +1562,25 @@ function CompletedMyTeamPanel({
                   PENDIENTE
                 </span>
               )}
-              <p className="text-[9px] text-slate-600">{players.length}/5 jugadores</p>
             </div>
+          </div>
+
+          {/* Team avg stats strip */}
+          <div className="grid grid-cols-5 mt-3 rounded-lg overflow-hidden border border-slate-700/40 divide-x divide-slate-700/40">
+            {([
+              { label: 'AVG K',  stat: 'kills' as StatType, val: teamStats.kills, fmt: (v: number) => Math.round(v).toString() },
+              { label: 'K/D',    stat: 'kd'    as StatType, val: teamStats.kd,    fmt: (v: number) => v.toFixed(2) },
+              { label: 'WR',     stat: 'wr'    as StatType, val: teamStats.wr,    fmt: (v: number) => `${Math.round(v)}%` },
+              { label: 'HS%',    stat: 'hs'    as StatType, val: teamStats.hs,    fmt: (v: number) => `${Math.round(v)}%` },
+              { label: 'ADR',    stat: 'adr'   as StatType, val: teamStats.adr,   fmt: (v: number) => v.toFixed(0) },
+            ]).map(({ label, stat, val, fmt }) => (
+              <div key={label} className="flex flex-col items-center py-2 bg-slate-900/40">
+                <span className="text-[8px] text-slate-500 leading-none font-medium uppercase tracking-wide">{label}</span>
+                <span className={`text-sm font-black leading-none mt-1 tabular-nums ${getStatColor(stat, val)}`}>
+                  {val != null ? fmt(val) : '—'}
+                </span>
+              </div>
+            ))}
           </div>
         </div>
       </div>
@@ -1645,36 +1668,24 @@ function CompletedMyTeamPanel({
                 ))}
               </div>
 
-              {/* FACEIT link actions */}
-              {p.faceitNickname ? (
-                <div className="flex items-center gap-1 px-2 py-1.5 bg-slate-900/20">
-                  <button
-                    onClick={() => copyLink(p.faceitNickname!, p.id)}
-                    className={`flex-1 text-[9px] font-semibold py-1 rounded transition-all ${
-                      copiedId === p.id
-                        ? 'bg-green-600/25 text-green-400 border border-green-600/35'
-                        : 'bg-slate-700/50 text-slate-400 border border-slate-600/35 hover:bg-brand-600/25 hover:text-brand-300 hover:border-brand-600/35'
-                    }`}
-                  >
-                    {copiedId === p.id ? '✓ Copiado' : '⊕ Copiar link'}
-                  </button>
+              {/* FACEIT profile link */}
+              <div className="px-2 pb-2">
+                {p.faceitNickname ? (
                   <a
                     href={`https://www.faceit.com/en/players/${p.faceitNickname}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="shrink-0 flex items-center justify-center w-6 h-6 rounded bg-slate-700/50 border border-slate-600/35 text-slate-500 hover:bg-orange-600/20 hover:text-orange-400 hover:border-orange-600/30 transition-colors"
-                    title="Abrir en FACEIT"
+                    className="flex items-center justify-center gap-1.5 w-full text-[9px] font-semibold py-1 rounded border border-slate-600/35 bg-slate-700/40 text-slate-400 hover:bg-orange-600/15 hover:text-orange-400 hover:border-orange-600/30 transition-colors"
                   >
-                    <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                    FACEIT
+                    <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
                     </svg>
                   </a>
-                </div>
-              ) : (
-                <div className="px-2 py-1.5 bg-slate-900/20">
-                  <p className="text-[9px] text-slate-600 italic text-center">Sin cuenta FACEIT</p>
-                </div>
-              )}
+                ) : (
+                  <p className="text-[9px] text-slate-600 italic text-center py-1">Sin cuenta FACEIT</p>
+                )}
+              </div>
 
               {/* Error flags */}
               {(isMissing || noFaceit) && (
@@ -1689,155 +1700,129 @@ function CompletedMyTeamPanel({
         })}
       </div>
 
-      {/* ── 4. SETUP STEPS + VERIFY ────────────────────────────────────── */}
-      <div className="flex gap-4 items-start">
-
-        {/* Compact progress tracker */}
-        <div className="shrink-0 w-40 space-y-1.5 pt-1">
-          <p className="text-[8px] uppercase tracking-widest text-slate-600 font-bold mb-2">Match Setup</p>
-          {([
-            { label: 'Copiar links',          done: true },
-            { label: 'Crear equipo en FACEIT', done: true },
-            { label: 'Invitar miembros',       done: false },
-            { label: 'Verificar equipo',       done: isConfirmed },
-          ] as { label: string; done: boolean }[]).map(({ label, done }) => (
-            <div key={label} className="flex items-center gap-2">
-              <span className={`shrink-0 w-4 h-4 rounded-full flex items-center justify-center text-[8px] font-bold border ${
-                done
-                  ? 'bg-green-500/15 text-green-400 border-green-600/35'
-                  : 'bg-slate-800 text-slate-600 border-slate-700'
-              }`}>
-                {done ? '✓' : '○'}
-              </span>
-              <span className={`text-[10px] leading-tight ${
-                done ? 'text-slate-500 line-through decoration-slate-700' : 'text-slate-400'
-              }`}>
-                {label}
-              </span>
-            </div>
-          ))}
+      {/* ── 4. INFO BOX + VERIFY ───────────────────────────────────────── */}
+      {!isConfirmed && (
+        <div className="rounded-xl border border-slate-700/40 bg-slate-800/20 px-4 py-3 flex items-start gap-3">
+          <svg className="w-4 h-4 text-brand-400 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+          <p className="text-xs text-slate-400 leading-relaxed">
+            Agregá a tus teammates a FACEIT como amigo, invitalos al equipo y una vez que estén todos dentro confirmá el team.
+          </p>
         </div>
+      )}
 
-        {/* Verification panel */}
-        <div className="flex-1 min-w-0">
-          {isConfirmed ? (
-            <div className="rounded-xl border border-green-600/30 bg-green-950/15 px-5 py-4 flex items-center gap-3">
-              <div className="w-9 h-9 rounded-full bg-green-500/15 border border-green-500/35 flex items-center justify-center shrink-0">
-                <svg className="w-4 h-4 text-green-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-              </div>
-              <div>
-                <p className="text-sm font-bold text-green-300 leading-tight">Equipo verificado</p>
-                <p className="text-[11px] text-slate-400 mt-0.5">
-                  Roster confirmado — esperando al organizador para generar el bracket.
-                </p>
-              </div>
-            </div>
-          ) : (
-            <div className="rounded-xl border border-slate-700/40 bg-slate-800/25 p-4 space-y-3">
+      {/* ── 5. VERIFY PANEL ────────────────────────────────────────────── */}
+      {isConfirmed ? (
+        <div className="rounded-xl border border-green-600/30 bg-green-950/15 px-5 py-4 flex items-center gap-3">
+          <div className="w-9 h-9 rounded-full bg-green-500/15 border border-green-500/35 flex items-center justify-center shrink-0">
+            <svg className="w-4 h-4 text-green-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+          </div>
+          <div>
+            <p className="text-sm font-bold text-green-300 leading-tight">Equipo verificado</p>
+            <p className="text-[11px] text-slate-400 mt-0.5">
+              Roster confirmado — esperando al organizador para generar el bracket.
+            </p>
+          </div>
+        </div>
+      ) : (
+        <div className="rounded-xl border border-slate-700/40 bg-slate-800/25 p-4 space-y-3">
 
-              {/* URL input — premium dark */}
-              <div>
-                <label className="text-[8px] uppercase tracking-widest font-bold text-slate-500 block mb-1.5">
-                  Link de tu equipo de FACEIT
-                </label>
-                <div className={`flex items-center gap-2 rounded-lg border bg-slate-900/80 px-3 transition-colors ${
-                  faceitTeamUrl.includes('faceit.com') ? 'border-green-600/40' : 'border-slate-700 focus-within:border-brand-500/50'
-                }`}>
-                  {/* FACEIT-style icon */}
-                  <svg className="w-3.5 h-3.5 text-orange-500/60 shrink-0" viewBox="0 0 20 20" fill="currentColor">
-                    <path fillRule="evenodd" d="M12.395 2.553a1 1 0 00-1.45-.385c-.345.23-.614.558-.822.88-.214.33-.403.713-.57 1.116-.334.804-.614 1.768-.84 2.734a31.365 31.365 0 00-.613 3.58 2.64 2.64 0 01-.945-1.067c-.328-.68-.398-1.534-.398-2.654A1 1 0 005.05 6.05 6.981 6.981 0 003 11a7 7 0 1011.95-4.95c-.592-.591-.98-.985-1.348-1.467-.363-.476-.724-1.063-1.207-2.03zM12.12 15.12A3 3 0 017 13s.879.5 2.5.5c0-1 .5-4 1.25-4.5.5 1 .786 1.293 1.371 1.879A2.99 2.99 0 0113 13a2.99 2.99 0 01-.879 2.121z" clipRule="evenodd"/>
-                  </svg>
-                  <input
-                    type="text"
-                    value={faceitTeamUrl}
-                    onChange={e => { setFaceitTeamUrl(e.target.value); setVerifyResult(null) }}
-                    placeholder="https://www.faceit.com/en/teams/..."
-                    className="flex-1 bg-transparent py-2.5 text-sm text-slate-200 placeholder:text-slate-600 outline-none font-mono"
-                    disabled={verifyMutation.isPending}
-                  />
-                  {faceitTeamUrl.includes('faceit.com') && (
-                    <svg className="w-3 h-3 text-green-500 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="20 6 9 17 4 12"/></svg>
-                  )}
-                </div>
-                <p className="text-[9px] text-slate-600 mt-1">
-                  FACEIT → Teams → tu equipo → copiar URL del navegador
-                </p>
-              </div>
-
-              {/* Error panel */}
-              {verifyResult?.ok === false && (
-                <div className="rounded-lg border border-red-700/35 bg-red-950/20 p-3 space-y-2">
-                  <p className="text-xs font-bold text-red-400 flex items-center gap-1.5">
-                    <svg className="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-                    Verificación fallida
-                  </p>
-                  <p className="text-[11px] text-red-300/80">{verifyResult.error}</p>
-                  {verifyResult.missingPlayers && verifyResult.missingPlayers.length > 0 && (
-                    <ul className="space-y-1">
-                      {verifyResult.missingPlayers.map(nick => (
-                        <li key={nick} className="text-[10px] text-red-300 flex items-center gap-1.5">
-                          <span className="text-red-500 shrink-0">✗</span>
-                          <span className="font-mono">{nick}</span>
-                          <span className="text-red-400/50">no está en el equipo</span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  {verifyResult.debug && (
-                    <details className="mt-1">
-                      <summary className="text-[9px] text-slate-600 cursor-pointer hover:text-slate-400 select-none">🔍 Debug info</summary>
-                      <div className="mt-2 space-y-2 text-[9px] font-mono">
-                        <div>
-                          <p className="text-slate-500 mb-1">IDs del equipo FACEIT ({verifyResult.debug.faceitTeamMemberIds.length}):</p>
-                          {verifyResult.debug.faceitTeamMemberIds.length > 0
-                            ? verifyResult.debug.faceitTeamMemberIds.map(id => <p key={id} className="text-slate-400 pl-2">• {id}</p>)
-                            : <p className="text-yellow-400 pl-2">⚠ Sin IDs — posible problema con el campo del API</p>
-                          }
-                        </div>
-                        <div>
-                          <p className="text-slate-500 mb-1">Campos raw del miembro:</p>
-                          <p className="text-slate-400 pl-2 break-all">{JSON.stringify(Object.keys(verifyResult.debug.faceitMembersRaw[0] ?? {}))}</p>
-                        </div>
-                        <div>
-                          <p className="text-slate-500 mb-1">Nuestros jugadores:</p>
-                          {verifyResult.debug.ourPlayers.map(op => (
-                            <p key={op.display} className={`pl-2 ${op.inTeam ? 'text-green-400' : 'text-red-400'}`}>
-                              {op.inTeam ? '✓' : '✗'} {op.display} — {op.faceitId ?? 'sin ID'}
-                            </p>
-                          ))}
-                        </div>
-                      </div>
-                    </details>
-                  )}
-                </div>
+          {/* URL input */}
+          <div>
+            <label className="text-[8px] uppercase tracking-widest font-bold text-slate-500 block mb-1.5">
+              Link de tu equipo de FACEIT
+            </label>
+            <div className={`flex items-center gap-2 rounded-lg border bg-slate-900/80 px-3 transition-colors ${
+              faceitTeamUrl.includes('faceit.com') ? 'border-green-600/40' : 'border-slate-700 focus-within:border-brand-500/50'
+            }`}>
+              <input
+                type="text"
+                value={faceitTeamUrl}
+                onChange={e => { setFaceitTeamUrl(e.target.value); setVerifyResult(null) }}
+                placeholder="https://www.faceit.com/en/teams/..."
+                className="flex-1 bg-transparent py-2.5 text-sm text-slate-200 placeholder:text-slate-600 outline-none font-mono"
+                disabled={verifyMutation.isPending}
+              />
+              {faceitTeamUrl.includes('faceit.com') && (
+                <svg className="w-3 h-3 text-green-500 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="20 6 9 17 4 12"/></svg>
               )}
+            </div>
+            <p className="text-[9px] text-slate-500 mt-1">
+              FACEIT → Teams → tu equipo → copiar URL del navegador
+            </p>
+          </div>
 
-              {/* Primary CTA */}
-              <button
-                onClick={() => verifyMutation.mutate()}
-                disabled={!faceitTeamUrl.trim() || verifyMutation.isPending}
-                className={`w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold tracking-wide transition-all ${
-                  faceitTeamUrl.trim() && !verifyMutation.isPending
-                    ? 'bg-brand-600 hover:bg-brand-500 text-white shadow-lg hover:shadow-brand-500/20 hover:scale-[1.01]'
-                    : 'bg-slate-700/40 text-slate-500 cursor-not-allowed'
-                }`}
-              >
-                {verifyMutation.isPending ? (
-                  <><Spinner size="xs" /> Verificando con FACEIT...</>
-                ) : (
-                  <>
-                    <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-                    </svg>
-                    Verificar equipo en FACEIT
-                  </>
-                )}
-              </button>
-
+          {/* Error panel */}
+          {verifyResult?.ok === false && (
+            <div className="rounded-lg border border-red-700/35 bg-red-950/20 p-3 space-y-2">
+              <p className="text-xs font-bold text-red-400 flex items-center gap-1.5">
+                <svg className="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                Verificación fallida
+              </p>
+              <p className="text-[11px] text-red-300/80">{verifyResult.error}</p>
+              {verifyResult.missingPlayers && verifyResult.missingPlayers.length > 0 && (
+                <ul className="space-y-1">
+                  {verifyResult.missingPlayers.map(nick => (
+                    <li key={nick} className="text-[10px] text-red-300 flex items-center gap-1.5">
+                      <span className="text-red-500 shrink-0">✗</span>
+                      <span className="font-mono">{nick}</span>
+                      <span className="text-red-400/50">no está en el equipo</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {verifyResult.debug && (
+                <details className="mt-1">
+                  <summary className="text-[9px] text-slate-600 cursor-pointer hover:text-slate-400 select-none">🔍 Debug info</summary>
+                  <div className="mt-2 space-y-2 text-[9px] font-mono">
+                    <div>
+                      <p className="text-slate-500 mb-1">IDs del equipo FACEIT ({verifyResult.debug.faceitTeamMemberIds.length}):</p>
+                      {verifyResult.debug.faceitTeamMemberIds.length > 0
+                        ? verifyResult.debug.faceitTeamMemberIds.map(id => <p key={id} className="text-slate-400 pl-2">• {id}</p>)
+                        : <p className="text-yellow-400 pl-2">⚠ Sin IDs — posible problema con el campo del API</p>
+                      }
+                    </div>
+                    <div>
+                      <p className="text-slate-500 mb-1">Campos raw del miembro:</p>
+                      <p className="text-slate-400 pl-2 break-all">{JSON.stringify(Object.keys(verifyResult.debug.faceitMembersRaw[0] ?? {}))}</p>
+                    </div>
+                    <div>
+                      <p className="text-slate-500 mb-1">Nuestros jugadores:</p>
+                      {verifyResult.debug.ourPlayers.map(op => (
+                        <p key={op.display} className={`pl-2 ${op.inTeam ? 'text-green-400' : 'text-red-400'}`}>
+                          {op.inTeam ? '✓' : '✗'} {op.display} — {op.faceitId ?? 'sin ID'}
+                        </p>
+                      ))}
+                    </div>
+                  </div>
+                </details>
+              )}
             </div>
           )}
+
+          {/* Primary CTA — brand accent */}
+          <button
+            onClick={() => verifyMutation.mutate()}
+            disabled={!faceitTeamUrl.trim() || verifyMutation.isPending}
+            className={`w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold tracking-wide transition-all ${
+              faceitTeamUrl.trim() && !verifyMutation.isPending
+                ? 'bg-[#00b4ff] hover:bg-[#22c0ff] text-white shadow-lg shadow-[#00b4ff]/20 hover:shadow-[#00b4ff]/35 hover:scale-[1.01]'
+                : 'bg-slate-700/40 text-slate-500 cursor-not-allowed'
+            }`}
+          >
+            {verifyMutation.isPending ? (
+              <><Spinner size="xs" /> Verificando con FACEIT...</>
+            ) : (
+              <>
+                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                </svg>
+                Confirmar equipo en FACEIT
+              </>
+            )}
+          </button>
+
         </div>
-      </div>
+      )}
 
     </div>
   )
