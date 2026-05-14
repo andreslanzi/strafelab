@@ -1471,45 +1471,7 @@ function CompletedMyTeamPanel({
   return (
     <div className="space-y-4">
 
-      {/* ── 1. ROSTER LOCKED HERO ──────────────────────────────────────── */}
-      <div className={`relative overflow-hidden rounded-xl border px-5 py-4 ${
-        isConfirmed
-          ? 'border-green-500/30 bg-green-950/20'
-          : 'border-brand-500/25 bg-brand-950/15'
-      }`}>
-        <div className={`absolute inset-0 opacity-[0.07] bg-gradient-to-r ${
-          isConfirmed ? 'from-green-400 to-emerald-300' : 'from-brand-400 to-violet-400'
-        }`} />
-        <div className="relative flex items-center gap-3">
-          <div className={`shrink-0 w-9 h-9 rounded-full flex items-center justify-center border ${
-            isConfirmed
-              ? 'bg-green-500/15 border-green-500/40'
-              : 'bg-brand-500/15 border-brand-500/40'
-          }`}>
-            {isConfirmed
-              ? <svg className="w-4.5 h-4.5 text-green-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-              : <svg className="w-4 h-4 text-brand-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-            }
-          </div>
-          <div>
-            <p className="text-[9px] uppercase tracking-widest font-bold text-slate-500 mb-0.5">
-              {isConfirmed ? 'EQUIPO LISTO' : 'DRAFT COMPLETADO'}
-            </p>
-            <h2 className={`text-lg font-black tracking-tight leading-none ${
-              isConfirmed ? 'text-green-300' : 'text-slate-100'
-            }`}>
-              {isConfirmed ? 'Equipo verificado ✓' : 'Roster Bloqueado'}
-            </h2>
-            <p className="text-[11px] text-slate-400 mt-0.5">
-              {isConfirmed
-                ? 'Tu equipo está confirmado — esperando al organizador para generar el bracket.'
-                : 'Tu squad está formado. Armá el equipo en FACEIT y verificalo para continuar.'}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* ── 2. TEAM IDENTITY CARD ──────────────────────────────────────── */}
+      {/* ── 1. TEAM IDENTITY CARD ──────────────────────────────────────── */}
       <div className={`relative rounded-xl border overflow-hidden ${
         isConfirmed ? 'border-green-700/40' : 'border-slate-600/40'
       }`}>
@@ -1526,18 +1488,16 @@ function CompletedMyTeamPanel({
                   {teamDisplayName}
                 </h3>
               </div>
-              <div className="flex items-center gap-2.5 flex-wrap text-xs">
+              <div className="flex items-center gap-2 flex-wrap">
                 {avgElo && (
-                  <span className="tabular-nums font-semibold text-slate-200">
-                    <span className="text-slate-500 font-normal">AVG ELO </span>{avgElo}
+                  <span className="inline-flex items-center gap-1 text-[10px] font-bold tabular-nums bg-slate-700/60 border border-slate-600/40 px-2 py-1 rounded-md text-slate-200">
+                    <span className="text-[8px] text-slate-500 uppercase tracking-wide font-semibold">AVG ELO</span>
+                    <span className="text-brand-300">{avgElo}</span>
                   </span>
                 )}
-                {avgElo && <span className="text-slate-700">·</span>}
-                <span className="text-slate-400">
-                  <span className="text-slate-500">CAP </span>
-                  <span className="text-slate-200 font-semibold">
-                    {team.captain.faceitNickname ?? team.captain.steamUsername}
-                  </span>
+                <span className="inline-flex items-center gap-1 text-[10px] bg-slate-700/60 border border-slate-600/40 px-2 py-1 rounded-md">
+                  <span className="text-[8px] text-slate-500 uppercase tracking-wide font-semibold">CAP</span>
+                  <span className="font-bold text-slate-100">{team.captain.faceitNickname ?? team.captain.steamUsername}</span>
                 </span>
               </div>
               {uniqueRoles.length > 0 && (
@@ -1566,7 +1526,8 @@ function CompletedMyTeamPanel({
           </div>
 
           {/* Team avg stats strip */}
-          <div className="grid grid-cols-5 mt-3 rounded-lg overflow-hidden border border-slate-700/40 divide-x divide-slate-700/40">
+          <p className="text-[9px] uppercase tracking-widest text-slate-500 font-bold mt-3 mb-1.5">Team Stats</p>
+          <div className="grid grid-cols-5 rounded-lg overflow-hidden border border-slate-700/40 divide-x divide-slate-700/40">
             {([
               { label: 'AVG K',  stat: 'kills' as StatType, val: teamStats.kills, fmt: (v: number) => Math.round(v).toString() },
               { label: 'K/D',    stat: 'kd'    as StatType, val: teamStats.kd,    fmt: (v: number) => v.toFixed(2) },
