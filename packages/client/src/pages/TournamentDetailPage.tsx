@@ -1897,13 +1897,37 @@ function DraftPlayerCard({ reg, tournamentId, isAdmin, checkInStarted = false }:
         </div>
       </div>
 
-      {/* Admin remove */}
+      {/* Admin controls */}
       {isAdmin && (
-        <div className="opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
+        <div className="opacity-0 group-hover:opacity-100 transition-opacity shrink-0 flex items-center gap-1">
+          {checkInStarted && !reg.checkedIn && (
+            <ForceCheckInButton tournamentId={tournamentId} registrationId={reg.id} />
+          )}
           <RemoveButton tournamentId={tournamentId} registrationId={reg.id} name={reg.user.faceitNickname ?? reg.user.steamUsername} />
         </div>
       )}
     </div>
+  )
+}
+
+function ForceCheckInButton({ tournamentId, registrationId }: { tournamentId: string; registrationId: string }) {
+  const queryClient = useQueryClient()
+  const mutation = useMutation({
+    mutationFn: () => api.post(`/tournaments/${tournamentId}/registrations/${registrationId}/force-checkin`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tournament', tournamentId] })
+      queryClient.invalidateQueries({ queryKey: ['checkin-status', tournamentId] })
+    },
+  })
+  return (
+    <button
+      onClick={e => { e.stopPropagation(); mutation.mutate() }}
+      disabled={mutation.isPending || mutation.isSuccess}
+      title="Forzar check-in"
+      className="text-[9px] font-bold px-1.5 py-0.5 rounded border border-green-700/40 text-green-400/70 hover:bg-green-900/30 hover:text-green-300 transition-colors disabled:opacity-40"
+    >
+      {mutation.isPending ? '…' : '✓'}
+    </button>
   )
 }
 
