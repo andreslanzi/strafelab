@@ -722,91 +722,101 @@ function MapStatsCard({ steamId }: { steamId: string }) {
                 const isBestKd    = bestKd?.map    === m.map && maps.length > 1
 
                 const badges = [
-                  isBestWr    && { label: 'Top WR',    color: 'text-green-400 border-green-500/30 bg-green-500/10' },
-                  isMostPlayed && { label: 'Most Played', color: 'text-blue-400 border-blue-500/30 bg-blue-500/10' },
-                  isBestKd    && { label: 'Best K/D',  color: 'text-purple-400 border-purple-500/30 bg-purple-500/10' },
+                  isBestWr     && { label: 'Top WR',     color: 'text-emerald-400/70 border-emerald-500/20' },
+                  isMostPlayed && { label: 'Most Played', color: 'text-sky-400/70 border-sky-500/20' },
+                  isBestKd     && { label: 'Best K/D',   color: 'text-violet-400/70 border-violet-500/20' },
                 ].filter(Boolean) as { label: string; color: string }[]
 
                 return (
                   <div
                     key={m.map}
-                    className="relative rounded-xl border overflow-hidden transition-all duration-200 hover:-translate-y-0.5"
+                    className="relative rounded-xl border overflow-hidden transition-all duration-300 hover:-translate-y-0.5"
                     style={{
-                      borderColor: `rgba(${r},${g},${b},0.20)`,
-                      background: '#0d1220',
-                      boxShadow: `0 2px 12px rgba(0,0,0,0.35), 0 0 0 0 rgba(${r},${g},${b},0)`,
+                      borderColor: `rgba(${r},${g},${b},0.11)`,
+                      background: '#0b0f1a',
+                      boxShadow: '0 1px 8px rgba(0,0,0,0.45)',
                     }}
-                    onMouseEnter={e => (e.currentTarget.style.boxShadow = `0 4px 20px rgba(0,0,0,0.5), 0 0 16px rgba(${r},${g},${b},0.10)`)}
-                    onMouseLeave={e => (e.currentTarget.style.boxShadow = `0 2px 12px rgba(0,0,0,0.35), 0 0 0 0 rgba(${r},${g},${b},0)`)}
+                    onMouseEnter={e => (e.currentTarget.style.boxShadow = `0 6px 20px rgba(0,0,0,0.55), 0 0 0 1px rgba(${r},${g},${b},0.08)`)}
+                    onMouseLeave={e => (e.currentTarget.style.boxShadow = '0 1px 8px rgba(0,0,0,0.45)')}
                   >
-                    {/* Map background photo */}
+                    {/* Map background — very subtle, desaturated, slightly blurred */}
                     <div
-                      className="absolute inset-0 bg-cover bg-center"
-                      style={{ backgroundImage: `url(/maps/${m.map}.jpeg)`, opacity: 0.18 }}
+                      className="absolute inset-0 bg-cover bg-center scale-105"
+                      style={{
+                        backgroundImage: `url(/maps/${m.map}.jpeg)`,
+                        opacity: 0.09,
+                        filter: 'blur(2px) saturate(0.55)',
+                      }}
                     />
-                    {/* Dark + accent tint overlay */}
+                    {/* Dark gradient overlay */}
                     <div
                       className="absolute inset-0"
-                      style={{ background: `linear-gradient(145deg, rgba(${r},${g},${b},0.07) 0%, rgba(13,18,32,0.90) 55%)` }}
+                      style={{ background: `linear-gradient(160deg, rgba(${r},${g},${b},0.04) 0%, rgba(11,15,26,0.94) 50%)` }}
                     />
-                    {/* Subtle top accent line */}
-                    <div className="absolute top-0 left-0 right-0 h-px" style={{ background: `linear-gradient(90deg, transparent 0%, rgba(${r},${g},${b},0.55) 50%, transparent 100%)` }} />
+                    {/* Top hairline accent */}
+                    <div
+                      className="absolute top-0 left-0 right-0 h-px"
+                      style={{ background: `linear-gradient(90deg, transparent 5%, rgba(${r},${g},${b},0.28) 50%, transparent 95%)` }}
+                    />
 
-                    <div className="relative p-3.5 space-y-3">
-                      {/* Map name row */}
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <span className="text-[11px] font-black uppercase tracking-[0.12em] text-slate-200">{displayName}</span>
-                          <div className="flex items-center gap-1 mt-0.5 flex-wrap">
-                            {badges.map(b => (
-                              <span key={b.label} className={`text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded border ${b.color}`}>
-                                {b.label}
-                              </span>
-                            ))}
-                          </div>
+                    <div className="relative p-4 flex flex-col gap-3">
+                      {/* ── Header: map name left, winrate right ── */}
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="text-[11px] font-bold uppercase tracking-[0.10em] text-white leading-none">{displayName}</p>
+                          {badges.length > 0 && (
+                            <div className="flex items-center gap-1 mt-1.5 flex-wrap">
+                              {badges.map(b => (
+                                <span
+                                  key={b.label}
+                                  className={`text-[8px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded border ${b.color}`}
+                                >
+                                  {b.label}
+                                </span>
+                              ))}
+                            </div>
+                          )}
                         </div>
-                        <div className="shrink-0 mt-0.5 text-right">
-                          <span className="text-[11px] font-black uppercase tracking-[0.08em] text-slate-100">
-                            Winrate {m.winRate}%
-                          </span>
+                        <div className="shrink-0 text-right leading-none">
+                          <p className="text-[8px] text-slate-500 uppercase tracking-widest font-medium mb-1">Winrate</p>
+                          <p className="text-[18px] font-black tabular-nums text-white leading-none">{m.winRate}%</p>
                         </div>
                       </div>
 
-                      {/* Progress bar + W/L */}
+                      {/* ── Progress bar + W/L ── */}
                       <div className="space-y-1.5">
-                        {/* Thin progress bar */}
-                        <div className="h-[3px] rounded-full bg-slate-700/60 overflow-hidden">
+                        <div className="h-[3px] rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.07)' }}>
                           <div
-                            className="h-full rounded-full transition-all duration-500"
+                            className="h-full rounded-full transition-all duration-700 ease-out"
                             style={{
                               width: `${m.winRate}%`,
-                              background: `rgb(${r},${g},${b})`,
-                              boxShadow: `0 0 6px rgba(${r},${g},${b},0.6)`,
+                              background: `linear-gradient(90deg, rgba(${r},${g},${b},0.6) 0%, rgba(${r},${g},${b},0.9) 100%)`,
+                              boxShadow: `0 0 4px rgba(${r},${g},${b},0.28)`,
                             }}
                           />
                         </div>
-                        {/* W/L centered */}
-                        <div className="text-center text-[10px] font-semibold tabular-nums">
-                          <span className="text-green-400">{m.wins}W</span>
-                          <span className="mx-1.5 text-slate-500">•</span>
-                          <span className="text-red-400">{m.losses}L</span>
-                        </div>
+                        <p className="text-center text-[10px] font-medium tabular-nums">
+                          <span className="text-emerald-400/65">{m.wins}W</span>
+                          <span className="mx-1.5 text-slate-600">•</span>
+                          <span className="text-red-400/55">{m.losses}L</span>
+                        </p>
                       </div>
 
-                      {/* Stats row */}
-                      <div className="grid grid-cols-4 gap-0 border-t pt-2.5" style={{ borderColor: `rgba(${r},${g},${b},0.15)` }}>
+                      {/* ── Bottom stats ── */}
+                      <div className="grid grid-cols-4 border-t pt-2.5" style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
                         {[
-                          { label: 'KILLS', value: m.avgKills.toFixed(1) },
+                          { label: 'Kills', value: m.avgKills.toFixed(1) },
                           { label: 'K/D',   value: m.avgKd.toFixed(2) },
                           { label: 'HS%',   value: `${m.avgHs.toFixed(0)}%` },
                           { label: 'ADR',   value: m.avgAdr.toFixed(0) },
                         ].map(({ label, value }, i, arr) => (
                           <div
                             key={label}
-                            className={`flex flex-col items-center gap-0.5 ${i < arr.length - 1 ? 'border-r border-slate-700/40' : ''}`}
+                            className={`flex flex-col items-center gap-1 ${i < arr.length - 1 ? 'border-r' : ''}`}
+                            style={{ borderColor: 'rgba(255,255,255,0.06)' }}
                           >
-                            <span className="text-[9px] text-slate-400 uppercase tracking-wider font-semibold">{label}</span>
-                            <span className="text-[13px] font-bold text-slate-100 tabular-nums leading-tight">{value}</span>
+                            <span className="text-[8px] text-slate-500 uppercase tracking-widest font-medium">{label}</span>
+                            <span className="text-[13px] font-bold text-slate-200 tabular-nums leading-none">{value}</span>
                           </div>
                         ))}
                       </div>
