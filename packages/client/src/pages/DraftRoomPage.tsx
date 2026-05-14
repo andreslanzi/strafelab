@@ -2224,87 +2224,106 @@ function LiveDraftRoom({
             </div>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-1.5">
             {filteredPool.length === 0 && (
               <p className="col-span-full text-center text-sm text-slate-500 py-4">
                 No hay jugadores con los filtros seleccionados.
               </p>
             )}
             {filteredPool.map(player => {
-              const statCells: { label: string; value?: string; node?: React.ReactNode }[] = [
-                { label: 'Kills', value: (player as any).avgKills  != null ? Number((player as any).avgKills).toFixed(1)  : '—' },
-                { label: 'HS%',   value: player.hsPercent          != null ? `${Number(player.hsPercent).toFixed(1)}%`   : '—' },
-                { label: 'K/D',   value: player.kd                 != null ? Number(player.kd).toFixed(2)                : '—' },
-                { label: 'K/R',   value: (player as any).kr        != null ? Number((player as any).kr).toFixed(2)       : '—' },
-                { label: 'ADR',   value: player.adr                != null ? Number(player.adr).toFixed(1)               : '—' },
-              ]
+              const kdVal  = player.kd                 != null ? Number(player.kd).toFixed(2)               : '—'
+              const krVal  = (player as any).kr        != null ? Number((player as any).kr).toFixed(2)      : '—'
+              const adrVal = player.adr                != null ? Number(player.adr).toFixed(1)              : '—'
+              const hsVal  = player.hsPercent          != null ? `${Number(player.hsPercent).toFixed(0)}%`  : '—'
+              const killsVal = (player as any).avgKills != null ? Number((player as any).avgKills).toFixed(1) : '—'
 
               return (
                 <button
                   key={player.id}
                   onClick={() => canPick && setPendingPick(player)}
-                  className={`w-full flex overflow-hidden rounded-lg border text-left transition-all ${
+                  className={`w-full flex flex-col overflow-hidden rounded-lg border text-left transition-all ${
                     canPick
-                      ? 'border-slate-700 hover:border-brand-500 cursor-pointer active:scale-[0.98]'
-                      : 'border-slate-700/50 cursor-default opacity-60'
+                      ? 'border-slate-700/60 hover:border-brand-500/70 bg-slate-900/80 hover:bg-slate-800/60 cursor-pointer active:scale-[0.985]'
+                      : 'border-slate-700/30 bg-slate-900/50 cursor-default opacity-50'
                   }`}
                 >
-                  {/* Left: avatar + name + roles */}
-                  <div className="flex flex-col items-center justify-center gap-1 px-2 py-2.5 bg-slate-800/50 w-[110px] shrink-0 border-r border-slate-700/40">
+                  {/* Top: identity */}
+                  <div className="flex items-center gap-2 px-3 pt-2.5 pb-1.5">
                     {player.steamAvatar
-                      ? <img src={player.steamAvatar} className="w-9 h-9 rounded-full ring-1 ring-slate-600" alt="" />
-                      : <div className="w-9 h-9 rounded-full bg-slate-700" />
+                      ? <img src={player.steamAvatar} className="w-7 h-7 rounded-full shrink-0 ring-1 ring-slate-700" alt="" />
+                      : <div className="w-7 h-7 rounded-full bg-slate-700 shrink-0" />
                     }
-                    <p className="text-[10px] font-semibold text-slate-200 text-center w-full truncate leading-none px-1 mt-0.5">
-                      {player.faceitNickname || player.steamUsername}
-                    </p>
-                    {(player.primaryRole || player.secondaryRole) && (
-                      <div className="flex gap-1 flex-nowrap justify-center mt-0.5">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[11px] font-bold text-slate-100 truncate leading-tight">
+                        {player.faceitNickname || player.steamUsername}
+                      </p>
+                      <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                        {player.faceitElo && (
+                          <span className="text-[10px] font-semibold text-slate-400 leading-none tabular-nums">
+                            {player.faceitElo} ELO
+                          </span>
+                        )}
+                        {(player.primaryRole || player.secondaryRole) && player.faceitElo && (
+                          <span className="text-slate-700 text-[9px]">·</span>
+                        )}
                         {player.primaryRole && (
-                          <span className={`text-[9px] px-1.5 py-0 rounded-full border font-medium leading-tight whitespace-nowrap ${ROLE_COLORS[player.primaryRole as PlayerRole]}`}>
+                          <span className={`text-[8px] px-1 py-0 rounded border font-semibold leading-tight ${ROLE_COLORS[player.primaryRole as PlayerRole]}`}>
                             {ROLE_LABELS[player.primaryRole as PlayerRole]}
                           </span>
                         )}
                         {player.secondaryRole && (
-                          <span className={`text-[9px] px-1.5 py-0 rounded-full border font-medium leading-tight whitespace-nowrap opacity-60 ${ROLE_COLORS[player.secondaryRole as PlayerRole]}`}>
+                          <span className={`text-[8px] px-1 py-0 rounded border font-semibold leading-tight opacity-50 ${ROLE_COLORS[player.secondaryRole as PlayerRole]}`}>
                             {ROLE_LABELS[player.secondaryRole as PlayerRole]}
                           </span>
                         )}
                       </div>
-                    )}
-                    {/* Trophies */}
+                    </div>
+                    {/* Trophies — right side */}
                     {player.medals && player.medals.length > 0 && (
-                      <div className="flex gap-0.5 flex-wrap justify-center mt-0.5">
-                        {player.medals.slice(0, 4).map(medal => (
+                      <div className="flex gap-0.5 shrink-0">
+                        {player.medals.slice(0, 2).map(medal => (
                           <div
                             key={medal.id}
                             title={`${medal.placement === 1 ? '🥇' : '🥈'} ${medal.tournamentName}`}
-                            className={`w-5 h-5 rounded flex items-center justify-center border ${
-                              medal.placement === 1 ? 'border-yellow-600/50 bg-yellow-900/30' : 'border-slate-500/40 bg-slate-700/30'
+                            className={`w-4 h-4 rounded flex items-center justify-center border ${
+                              medal.placement === 1 ? 'border-yellow-600/40 bg-yellow-900/20' : 'border-slate-600/30 bg-slate-800/30'
                             }`}
                           >
-                            {medal.trophyImageUrl ? (
-                              <img src={medal.trophyImageUrl} alt="" className="w-3.5 h-3.5 object-contain" />
-                            ) : (
-                              <span className="text-[9px]">{medal.placement === 1 ? '🏆' : '🥈'}</span>
-                            )}
+                            {medal.trophyImageUrl
+                              ? <img src={medal.trophyImageUrl} alt="" className="w-3 h-3 object-contain" />
+                              : <span className="text-[8px]">{medal.placement === 1 ? '🏆' : '🥈'}</span>
+                            }
                           </div>
                         ))}
                       </div>
                     )}
                   </div>
 
-                  {/* Right: stats grid — Nivel + ELO first, then combat stats */}
-                  <div className="flex-1 flex flex-col justify-center px-3 py-2.5">
-                    <div className="grid grid-cols-3 gap-x-3 gap-y-2.5">
-                      {statCells.map(({ label, value, node }) => (
-                        <div key={label} className="flex flex-col items-center text-center">
-                          <p className="text-[8px] text-slate-500 leading-none uppercase tracking-wide">{label}</p>
-                          <div className="mt-0.5 flex items-center justify-center">
-                            {node ?? <p className="text-[13px] font-bold text-slate-100 leading-none">{value}</p>}
-                          </div>
-                        </div>
-                      ))}
+                  {/* Bottom: stats row */}
+                  <div className="grid grid-cols-5 border-t border-slate-700/30 divide-x divide-slate-700/30">
+                    <div className="flex flex-col items-center py-1.5">
+                      <span className="text-[7px] text-slate-600 uppercase tracking-wide leading-none">Kills</span>
+                      <span className="text-[11px] font-semibold text-slate-300 leading-none mt-0.5 tabular-nums">{killsVal}</span>
+                    </div>
+                    <div className="flex flex-col items-center py-1.5">
+                      <span className="text-[7px] text-slate-600 uppercase tracking-wide leading-none">K/D</span>
+                      <span className={`text-[11px] font-bold leading-none mt-0.5 tabular-nums ${
+                        player.kd != null ? (player.kd >= 1.2 ? 'text-green-400' : player.kd >= 0.9 ? 'text-slate-200' : 'text-red-400/80') : 'text-slate-500'
+                      }`}>{kdVal}</span>
+                    </div>
+                    <div className="flex flex-col items-center py-1.5">
+                      <span className="text-[7px] text-slate-600 uppercase tracking-wide leading-none">K/R</span>
+                      <span className="text-[11px] font-medium text-slate-400 leading-none mt-0.5 tabular-nums">{krVal}</span>
+                    </div>
+                    <div className="flex flex-col items-center py-1.5">
+                      <span className="text-[7px] text-slate-600 uppercase tracking-wide leading-none">ADR</span>
+                      <span className={`text-[11px] font-bold leading-none mt-0.5 tabular-nums ${
+                        player.adr != null ? (player.adr >= 80 ? 'text-green-400' : player.adr >= 60 ? 'text-slate-200' : 'text-slate-400') : 'text-slate-500'
+                      }`}>{adrVal}</span>
+                    </div>
+                    <div className="flex flex-col items-center py-1.5">
+                      <span className="text-[7px] text-slate-600 uppercase tracking-wide leading-none">HS%</span>
+                      <span className="text-[11px] font-medium text-brand-400/80 leading-none mt-0.5 tabular-nums">{hsVal}</span>
                     </div>
                   </div>
                 </button>
