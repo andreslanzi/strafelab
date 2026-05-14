@@ -2363,15 +2363,15 @@ function LiveDraftRoom({
       {/* Confirmation modal */}
       {pendingPick && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="card max-w-xs w-full space-y-3 border-slate-700/60 shadow-2xl">
+          <div className="card max-w-sm w-full space-y-3 border-slate-700/60 shadow-2xl">
             <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Confirmar pick</p>
 
             {/* Identity */}
             <div className="flex items-center gap-3">
               <div className="relative shrink-0">
                 {pendingPick.steamAvatar
-                  ? <img src={pendingPick.steamAvatar} className="w-11 h-11 rounded-full ring-1 ring-slate-700" alt="" />
-                  : <div className="w-11 h-11 rounded-full bg-slate-700" />
+                  ? <img src={pendingPick.steamAvatar} className="w-14 h-14 rounded-full ring-1 ring-slate-700" alt="" />
+                  : <div className="w-14 h-14 rounded-full bg-slate-700" />
                 }
                 {pendingPick.faceitLevel && (
                   <div className="absolute -bottom-1.5 -right-1.5">
@@ -2379,36 +2379,33 @@ function LiveDraftRoom({
                   </div>
                 )}
               </div>
-              <div className="min-w-0">
-                <p className="font-bold text-slate-100 text-sm truncate">
+              <div className="min-w-0 flex-1">
+                <p className="font-bold text-slate-100 text-base truncate">
                   {pendingPick.faceitNickname && pendingPick.faceitNickname !== pendingPick.steamUsername
                     ? pendingPick.faceitNickname
                     : pendingPick.steamUsername}
                 </p>
                 {pendingPick.faceitNickname && pendingPick.faceitNickname !== pendingPick.steamUsername && (
-                  <p className="text-[11px] text-slate-500 truncate">{pendingPick.steamUsername}</p>
+                  <p className="text-xs text-slate-500 truncate">{pendingPick.steamUsername}</p>
                 )}
                 {/* Roles */}
                 {(pendingPick.primaryRole || pendingPick.secondaryRole) && (
-                  <div className="flex items-center gap-1 mt-0.5 flex-nowrap">
+                  <div className="flex items-center gap-1 mt-1 flex-nowrap">
                     {pendingPick.primaryRole && (
-                      <span className={`text-[8px] px-1.5 py-0 rounded border font-semibold leading-tight ${ROLE_COLORS[pendingPick.primaryRole as PlayerRole]}`}>
+                      <span className={`text-[9px] px-1.5 py-0.5 rounded border font-semibold leading-tight ${ROLE_COLORS[pendingPick.primaryRole as PlayerRole]}`}>
                         {ROLE_LABELS[pendingPick.primaryRole as PlayerRole]}
                       </span>
                     )}
                     {pendingPick.secondaryRole && (
-                      <span className={`text-[8px] px-1.5 py-0 rounded border font-semibold leading-tight opacity-60 ${ROLE_COLORS[pendingPick.secondaryRole as PlayerRole]}`}>
+                      <span className={`text-[9px] px-1.5 py-0.5 rounded border font-semibold leading-tight opacity-60 ${ROLE_COLORS[pendingPick.secondaryRole as PlayerRole]}`}>
                         {ROLE_LABELS[pendingPick.secondaryRole as PlayerRole]}
                       </span>
                     )}
                   </div>
                 )}
                 {pendingPick.faceitElo && (
-                  <p className="text-[11px] text-slate-400 tabular-nums mt-0.5">
+                  <p className="text-xs text-slate-400 tabular-nums mt-0.5">
                     {pendingPick.faceitElo} ELO
-                    {currentTeam && (
-                      <span className="text-slate-600"> · <span className="text-slate-300 font-medium">{currentTeam.captain.steamUsername}</span></span>
-                    )}
                   </p>
                 )}
               </div>
@@ -2424,7 +2421,7 @@ function LiveDraftRoom({
                 { label: 'HS%',   stat: 'hs'    as const, value: pendingPick.hsPercent,          fmt: (v: number) => `${Math.round(v)}%` },
               ]).map(({ label, stat, value, fmt }) => (
                 <div key={label} className="flex flex-col items-center py-2 bg-slate-800/40">
-                  <span className="text-[8px] text-slate-600 uppercase tracking-wide leading-none">{label}</span>
+                  <span className="text-[9px] text-slate-400 uppercase tracking-wide leading-none font-medium">{label}</span>
                   <span className={`text-[12px] font-bold leading-none mt-1 tabular-nums ${getStatColor(stat, value)}`}>
                     {value != null ? fmt(value) : '—'}
                   </span>
