@@ -152,6 +152,34 @@ draftRouter.post('/:id/draft/pick', requireAuth, async (req: AuthRequest, res: R
   res.json(state)
 })
 
+// DELETE /api/tournaments/:id/draft/undo-pick [ADMIN only]
+// Removes the single last pick (highest pickOrder across all teams) and broadcasts fresh state.
+draftRouter.delete('/:id/draft/undo-pick', requireAuth, async (req: AuthRequest, res: Response) => {
+  if (!await assertCanManage(req, res, req.params.id)) return
+
+  const tournamentId = req.params.id
+
+  // Find the most recently placed pick across all teams in this tournament
+  const lastPick = await prisma.teamMember.findFirst({
+    where: { team: { tournamentId } },
+    orderBy: { pickOrder: 'desc' },
+    select: { id: true, pickOrder: true, userId: true, team: { select: { teamNumber: true } } },
+  })
+
+  if (!lastPick) {
+    return res.status(400).json({ error: 'No hay picks para deshacer.' })
+  }
+
+  await prisma.teamMember.delete({ where: { id: lastPick.id } })
+
+  const state = await getDraftState(tournamentId)
+  const io = getSocketServer()
+  const room = `tournament:${tournamentId}`
+  if (state) io.to(room).emit('draft:state', state)
+
+  res.json({ ok: true, undone: { pickOrder: lastPick.pickOrder, teamNumber: lastPick.team.teamNumber }, state })
+})
+
 // POST /api/tournaments/:id/draft/setup-and-generate [ADMIN or CREATOR]
 // DRAFT:   Body: { zones?: ZoneConfig[], teams: string[][] }  — teams[i] = player IDs (first = captain)
 // PREMADE: Body: { zones?: ZoneConfig[] }                     — teams auto-built from registrations

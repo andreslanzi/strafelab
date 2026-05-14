@@ -2162,6 +2162,60 @@ function AdminTeamsOverview({
   )
 }
 
+// ─── UndoPickButton ──────────────────────────────────────────────────────────
+
+function UndoPickButton({ tournamentId }: { tournamentId: string }) {
+  const queryClient = useQueryClient()
+  const [confirm, setConfirm] = useState(false)
+
+  const undoMutation = useMutation({
+    mutationFn: () =>
+      api.delete(`/tournaments/${tournamentId}/draft/undo-pick`).then(r => r.data),
+    onSuccess: (data) => {
+      // Server already broadcast draft:state via socket, but also update cache directly
+      if (data.state) {
+        queryClient.setQueryData(['draft-state', tournamentId], data.state)
+      }
+      setConfirm(false)
+    },
+    onError: () => setConfirm(false),
+  })
+
+  if (confirm) {
+    return (
+      <div className="flex items-center gap-2 rounded-lg border border-red-700/40 bg-red-950/20 px-3 py-1.5">
+        <span className="text-xs text-red-300">¿Deshacer último pick?</span>
+        <button
+          onClick={() => undoMutation.mutate()}
+          disabled={undoMutation.isPending}
+          className="text-[10px] font-bold px-2 py-0.5 rounded bg-red-600 hover:bg-red-500 text-white disabled:opacity-50 transition-colors"
+        >
+          {undoMutation.isPending ? '...' : 'Sí'}
+        </button>
+        <button
+          onClick={() => setConfirm(false)}
+          className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-slate-300 transition-colors"
+        >
+          No
+        </button>
+      </div>
+    )
+  }
+
+  return (
+    <button
+      onClick={() => setConfirm(true)}
+      className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-800/60 text-slate-400 hover:border-red-700/50 hover:text-red-400 hover:bg-red-950/20 transition-all"
+      title="Deshacer último pick (solo admin)"
+    >
+      <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M3 7v6h6"/><path d="M21 17a9 9 0 00-9-9 9 9 0 00-6 2.3L3 13"/>
+      </svg>
+      Deshacer pick
+    </button>
+  )
+}
+
 function LiveDraftRoom({
   state,
   isAdmin,
@@ -2270,6 +2324,11 @@ function LiveDraftRoom({
 
           {isComplete && !isAdmin && !myTeam && (
             <span className="text-xs text-slate-400">Esperando que el organizador genere el bracket...</span>
+          )}
+
+          {/* Admin undo last pick */}
+          {isAdmin && !isComplete && state.currentPickIndex > 0 && (
+            <UndoPickButton tournamentId={state.tournamentId} />
           )}
         </div>
 
