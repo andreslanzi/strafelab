@@ -2594,7 +2594,7 @@ function LiveDraftRoom({
               const krVal  = (player as any).kr        != null ? Number((player as any).kr).toFixed(2)      : '—'
               const adrVal = player.adr                != null ? Number(player.adr).toFixed(1)              : '—'
               const hsVal  = player.hsPercent          != null ? `${Number(player.hsPercent).toFixed(0)}%`  : '—'
-              const killsVal = (player as any).avgKills != null ? Number((player as any).avgKills).toFixed(1) : '—'
+              const killsVal = (player as any).avgKills != null ? Math.round(Number((player as any).avgKills)).toString() : '—'
 
               return (
                 <button

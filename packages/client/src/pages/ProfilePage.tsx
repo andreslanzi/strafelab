@@ -658,6 +658,131 @@ function wrTextColor(wr: number) {
   return '#f87171'
 }
 
+// ── Individual collapsible map card ──────────────────────────────────────────
+
+function MapCard({ m, isBestWr, isMostPlayed, isBestKd }: {
+  m: MapStat
+  isBestWr: boolean
+  isMostPlayed: boolean
+  isBestKd: boolean
+}) {
+  const [expanded, setExpanded] = useState(false)
+  const accent = MAP_ACCENT[m.map] ?? [100, 116, 139]
+  const [r, g, b] = accent
+  const displayName = MAP_DISPLAY[m.map] ?? m.map.charAt(0).toUpperCase() + m.map.slice(1)
+
+  const badges = [
+    isBestWr     && { label: 'Top WR',     color: 'text-emerald-400/70 border-emerald-500/25' },
+    isMostPlayed && { label: 'Most Played', color: 'text-sky-400/70 border-sky-500/25' },
+    isBestKd     && { label: 'Best K/D',   color: 'text-violet-400/70 border-violet-500/25' },
+  ].filter(Boolean) as { label: string; color: string }[]
+
+  return (
+    <div
+      className="relative rounded-xl border overflow-hidden transition-all duration-300"
+      style={{
+        borderColor: `rgba(${r},${g},${b},0.12)`,
+        background: '#0b0f1a',
+        boxShadow: '0 1px 8px rgba(0,0,0,0.45)',
+      }}
+      onMouseEnter={e => (e.currentTarget.style.boxShadow = `0 6px 22px rgba(0,0,0,0.55), 0 0 0 1px rgba(${r},${g},${b},0.08)`)}
+      onMouseLeave={e => (e.currentTarget.style.boxShadow = '0 1px 8px rgba(0,0,0,0.45)')}
+    >
+      {/* Map background */}
+      <div
+        className="absolute inset-0 bg-cover bg-center scale-105"
+        style={{ backgroundImage: `url(/maps/${m.map}.jpeg)`, opacity: 0.08, filter: 'blur(2px) saturate(0.45)' }}
+      />
+      <div
+        className="absolute inset-0"
+        style={{ background: `linear-gradient(160deg, rgba(${r},${g},${b},0.035) 0%, rgba(11,15,26,0.96) 50%)` }}
+      />
+      <div
+        className="absolute top-0 left-0 right-0 h-px"
+        style={{ background: `linear-gradient(90deg, transparent 5%, rgba(${r},${g},${b},0.25) 50%, transparent 95%)` }}
+      />
+
+      <div className="relative">
+        {/* ── Clickable header: map name + WR ── */}
+        <button
+          onClick={() => setExpanded(e => !e)}
+          className="w-full p-4 pb-3 flex items-start justify-between gap-3 text-left group"
+        >
+          <div className="min-w-0">
+            <p className="text-[11px] font-bold uppercase tracking-[0.10em] text-white leading-none">{displayName}</p>
+            {expanded && badges.length > 0 && (
+              <div className="flex items-center gap-1 mt-1.5 flex-wrap">
+                {badges.map(b => (
+                  <span key={b.label} className={`text-[8px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded border ${b.color}`}>
+                    {b.label}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+          <div className="shrink-0 flex items-start gap-1.5">
+            <div className="text-right leading-none">
+              <p className="text-[8px] text-slate-400 uppercase tracking-widest font-medium mb-1">WR</p>
+              <p className="text-[18px] font-black tabular-nums text-white leading-none">{m.winRate}%</p>
+            </div>
+            <svg
+              className={`w-3 h-3 text-slate-500 group-hover:text-slate-300 transition-all duration-300 mt-1 shrink-0 ${expanded ? 'rotate-180' : ''}`}
+              fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+            </svg>
+          </div>
+        </button>
+
+        {/* ── Expanded: progress bar + W/L ── */}
+        {expanded && (
+          <div className="px-4 pb-3 space-y-1.5">
+            <div className="h-[3px] rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.06)' }}>
+              <div
+                className="h-full rounded-full transition-all duration-700 ease-out"
+                style={{
+                  width: `${m.winRate}%`,
+                  background: `linear-gradient(90deg, rgba(${r},${g},${b},0.50) 0%, rgba(${r},${g},${b},0.85) 100%)`,
+                  boxShadow: `0 0 4px rgba(${r},${g},${b},0.22)`,
+                }}
+              />
+            </div>
+            <p className="text-center text-[10px] font-medium tabular-nums">
+              <span className="text-emerald-400/70">{m.wins}W</span>
+              <span className="mx-1.5 text-slate-600">•</span>
+              <span className="text-red-400/60">{m.losses}L</span>
+            </p>
+          </div>
+        )}
+
+        {/* ── Stats row — always visible ── */}
+        <div
+          className="grid grid-cols-4 border-t"
+          style={{ borderColor: 'rgba(255,255,255,0.06)' }}
+        >
+          {[
+            { label: 'Kills', value: Math.round(m.avgKills).toString() },
+            { label: 'K/D',   value: m.avgKd.toFixed(2) },
+            { label: 'HS%',   value: `${m.avgHs.toFixed(0)}%` },
+            { label: 'ADR',   value: m.avgAdr.toFixed(0) },
+          ].map(({ label, value }, i, arr) => (
+            <div
+              key={label}
+              className={`flex flex-col items-center py-2.5 gap-1 ${i < arr.length - 1 ? 'border-r' : ''}`}
+              style={{ borderColor: 'rgba(255,255,255,0.06)' }}
+            >
+              <span className="text-[8px] text-slate-400 uppercase tracking-widest font-medium">{label}</span>
+              <span className="text-[13px] font-bold text-slate-200 tabular-nums leading-none">{value}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ── Section wrapper ───────────────────────────────────────────────────────────
+
 function MapStatsCard({ steamId }: { steamId: string }) {
   const [open, setOpen] = useState(false)
 
@@ -670,45 +795,38 @@ function MapStatsCard({ steamId }: { steamId: string }) {
 
   const bestWr     = maps.length     ? [...maps].sort((a, b) => b.winRate - a.winRate)[0] : null
   const worstWr    = maps.length > 2 ? [...maps].sort((a, b) => a.winRate - b.winRate)[0] : null
-  const mostPlayed = maps.length     ? [...maps].sort((a, b) => b.matches  - a.matches)[0]  : null
-  const bestKd     = maps.length     ? [...maps].sort((a, b) => b.avgKd    - a.avgKd)[0]    : null
+  const mostPlayed = maps.length     ? [...maps].sort((a, b) => b.matches  - a.matches)[0] : null
+  const bestKd     = maps.length     ? [...maps].sort((a, b) => b.avgKd    - a.avgKd)[0]   : null
   const avgWr      = maps.length     ? Math.round(maps.reduce((s, m) => s + m.winRate, 0) / maps.length) : null
 
-  // Collapsed insight chips — cached after first expand
   const collapsedChips = maps.length > 0 ? [
-    bestWr  && { label: 'Best map',  value: `${MAP_DISPLAY[bestWr.map]  ?? bestWr.map}  · ${bestWr.winRate}%`,  accent: 'text-emerald-400/75' },
+    bestWr  && { label: 'Best map',  value: `${MAP_DISPLAY[bestWr.map]  ?? bestWr.map} · ${bestWr.winRate}%`,  accent: 'text-emerald-400/75' },
     worstWr && { label: 'Worst map', value: `${MAP_DISPLAY[worstWr.map] ?? worstWr.map} · ${worstWr.winRate}%`, accent: 'text-red-400/65' },
     avgWr !== null && { label: 'Avg WR', value: `${avgWr}%`, accent: avgWr >= 50 ? 'text-slate-300' : 'text-slate-400' },
   ].filter(Boolean) as { label: string; value: string; accent: string }[] : []
 
   return (
     <div className="card overflow-hidden">
-      {/* ── Header ── */}
+      {/* ── Section header ── */}
       <button
         onClick={() => setOpen(o => !o)}
         className="w-full flex items-start justify-between gap-4 text-left group"
       >
         <div className="flex flex-col gap-2.5 min-w-0 flex-1">
-          {/* Title row */}
           <div className="flex items-center gap-2">
-            {/* Bar chart icon */}
-            <svg className="w-3.5 h-3.5 text-slate-500 shrink-0" fill="currentColor" viewBox="0 0 16 16">
+            <svg className="w-3.5 h-3.5 text-slate-400 shrink-0" fill="currentColor" viewBox="0 0 16 16">
               <rect x="1" y="9" width="3" height="6" rx="0.75" />
               <rect x="6.5" y="5" width="3" height="10" rx="0.75" />
               <rect x="12" y="1" width="3" height="14" rx="0.75" />
             </svg>
             <h2 className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-200">Map Performance</h2>
-            <span className="text-[9px] font-medium text-slate-600 uppercase tracking-widest">Last 100 matches</span>
+            <span className="text-[9px] font-medium text-slate-500 uppercase tracking-widest">Last 100 matches</span>
           </div>
-          {/* Collapsed insight chips */}
           {!open && collapsedChips.length > 0 && (
             <div className="flex items-center gap-1.5 flex-wrap">
               {collapsedChips.map(chip => (
-                <span
-                  key={chip.label}
-                  className="inline-flex items-center gap-1.5 text-[9px] bg-slate-800/50 border border-slate-700/30 px-2 py-0.5 rounded-full"
-                >
-                  <span className="text-slate-500 font-medium">{chip.label}</span>
+                <span key={chip.label} className="inline-flex items-center gap-1.5 text-[9px] bg-slate-800/50 border border-slate-700/30 px-2 py-0.5 rounded-full">
+                  <span className="text-slate-400 font-medium">{chip.label}</span>
                   <span className="w-px h-2.5 bg-slate-700/60 rounded-full inline-block" />
                   <span className={`font-semibold tabular-nums ${chip.accent}`}>{chip.value}</span>
                 </span>
@@ -716,7 +834,6 @@ function MapStatsCard({ steamId }: { steamId: string }) {
             </div>
           )}
         </div>
-        {/* Animated chevron */}
         <svg
           className={`w-3.5 h-3.5 text-slate-500 group-hover:text-slate-300 transition-all duration-300 shrink-0 mt-0.5 ${open ? 'rotate-180' : ''}`}
           fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}
@@ -725,130 +842,28 @@ function MapStatsCard({ steamId }: { steamId: string }) {
         </svg>
       </button>
 
-      {/* ── Expanded body ── */}
+      {/* ── Expanded grid ── */}
       {open && (
         <div className="mt-3 pt-3 border-t border-slate-800/60 space-y-3">
           {isLoading ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
               {[...Array(6)].map((_, i) => (
-                <div key={i} className="h-36 rounded-xl bg-slate-800/40 animate-pulse" />
+                <div key={i} className="h-24 rounded-xl bg-slate-800/40 animate-pulse" />
               ))}
             </div>
           ) : maps.length === 0 ? (
             <p className="text-sm text-slate-500 text-center py-6">Sin datos de mapas disponibles.</p>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
-              {maps.map(m => {
-                const accent = MAP_ACCENT[m.map] ?? [100, 116, 139]
-                const [r, g, b] = accent
-                const displayName = MAP_DISPLAY[m.map] ?? m.map.charAt(0).toUpperCase() + m.map.slice(1)
-                const isBestWr     = bestWr?.map     === m.map
-                const isMostPlayed = mostPlayed?.map  === m.map && maps.length > 1
-                const isBestKd     = bestKd?.map      === m.map && maps.length > 1
-
-                const badges = [
-                  isBestWr     && { label: 'Top WR',     color: 'text-emerald-400/65 border-emerald-500/20' },
-                  isMostPlayed && { label: 'Most Played', color: 'text-sky-400/65 border-sky-500/20' },
-                  isBestKd     && { label: 'Best K/D',   color: 'text-violet-400/65 border-violet-500/20' },
-                ].filter(Boolean) as { label: string; color: string }[]
-
-                return (
-                  <div
-                    key={m.map}
-                    className="relative rounded-xl border overflow-hidden transition-all duration-300 hover:-translate-y-0.5"
-                    style={{
-                      borderColor: `rgba(${r},${g},${b},0.10)`,
-                      background: '#0b0f1a',
-                      boxShadow: '0 1px 8px rgba(0,0,0,0.45)',
-                    }}
-                    onMouseEnter={e => (e.currentTarget.style.boxShadow = `0 6px 22px rgba(0,0,0,0.55), 0 0 0 1px rgba(${r},${g},${b},0.07)`)}
-                    onMouseLeave={e => (e.currentTarget.style.boxShadow = '0 1px 8px rgba(0,0,0,0.45)')}
-                  >
-                    {/* Map background — desaturated, blurred, barely visible */}
-                    <div
-                      className="absolute inset-0 bg-cover bg-center scale-105"
-                      style={{
-                        backgroundImage: `url(/maps/${m.map}.jpeg)`,
-                        opacity: 0.08,
-                        filter: 'blur(2px) saturate(0.45)',
-                      }}
-                    />
-                    {/* Dark overlay */}
-                    <div
-                      className="absolute inset-0"
-                      style={{ background: `linear-gradient(160deg, rgba(${r},${g},${b},0.035) 0%, rgba(11,15,26,0.96) 50%)` }}
-                    />
-                    {/* Top hairline */}
-                    <div
-                      className="absolute top-0 left-0 right-0 h-px"
-                      style={{ background: `linear-gradient(90deg, transparent 5%, rgba(${r},${g},${b},0.22) 50%, transparent 95%)` }}
-                    />
-
-                    <div className="relative p-4 flex flex-col gap-3">
-                      {/* Map name + WR% */}
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <p className="text-[11px] font-bold uppercase tracking-[0.10em] text-white leading-none">{displayName}</p>
-                          {badges.length > 0 && (
-                            <div className="flex items-center gap-1 mt-1.5 flex-wrap">
-                              {badges.map(b => (
-                                <span
-                                  key={b.label}
-                                  className={`text-[8px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded border ${b.color}`}
-                                >
-                                  {b.label}
-                                </span>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                        <div className="shrink-0 text-right leading-none">
-                          <p className="text-[8px] text-slate-600 uppercase tracking-widest font-medium mb-1">WR</p>
-                          <p className="text-[18px] font-black tabular-nums text-white leading-none">{m.winRate}%</p>
-                        </div>
-                      </div>
-
-                      {/* Progress bar */}
-                      <div className="space-y-1.5">
-                        <div className="h-[3px] rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.06)' }}>
-                          <div
-                            className="h-full rounded-full transition-all duration-700 ease-out"
-                            style={{
-                              width: `${m.winRate}%`,
-                              background: `linear-gradient(90deg, rgba(${r},${g},${b},0.50) 0%, rgba(${r},${g},${b},0.85) 100%)`,
-                              boxShadow: `0 0 4px rgba(${r},${g},${b},0.22)`,
-                            }}
-                          />
-                        </div>
-                        <p className="text-center text-[10px] font-medium tabular-nums">
-                          <span className="text-emerald-400/60">{m.wins}W</span>
-                          <span className="mx-1.5 text-slate-700">•</span>
-                          <span className="text-red-400/50">{m.losses}L</span>
-                        </p>
-                      </div>
-
-                      {/* Stats */}
-                      <div className="grid grid-cols-4 border-t" style={{ borderColor: 'rgba(255,255,255,0.05)', paddingTop: '10px' }}>
-                        {[
-                          { label: 'Kills', value: m.avgKills.toFixed(1) },
-                          { label: 'K/D',   value: m.avgKd.toFixed(2)   },
-                          { label: 'HS%',   value: `${m.avgHs.toFixed(0)}%` },
-                          { label: 'ADR',   value: m.avgAdr.toFixed(0)  },
-                        ].map(({ label, value }, i, arr) => (
-                          <div
-                            key={label}
-                            className={`flex flex-col items-center gap-1 pb-0.5 ${i < arr.length - 1 ? 'border-r' : ''}`}
-                            style={{ borderColor: 'rgba(255,255,255,0.05)' }}
-                          >
-                            <span className="text-[8px] text-slate-600 uppercase tracking-widest font-medium">{label}</span>
-                            <span className="text-[13px] font-bold text-slate-200 tabular-nums leading-none">{value}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                )
-              })}
+              {maps.map(m => (
+                <MapCard
+                  key={m.map}
+                  m={m}
+                  isBestWr={bestWr?.map === m.map}
+                  isMostPlayed={mostPlayed?.map === m.map && maps.length > 1}
+                  isBestKd={bestKd?.map === m.map && maps.length > 1}
+                />
+              ))}
             </div>
           )}
         </div>
