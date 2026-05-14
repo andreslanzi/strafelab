@@ -16,6 +16,7 @@ export interface DraftTeam {
   teamNumber: number
   captainId: string
   zoneId: string | null
+  name: string | null
   captain: DraftPlayer
   members: DraftTeamMember[]
 }
