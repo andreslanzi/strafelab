@@ -551,7 +551,7 @@ export function TournamentDetailPage() {
                 /* ── Waitlisted, window not yet open for them ── */
                 <div className="flex items-center gap-3 flex-wrap flex-1">
                   <button disabled className="font-bold text-base px-10 py-3.5 rounded-2xl bg-slate-700/60 border border-slate-600/40 text-slate-500 tracking-wide cursor-not-allowed">
-                    Confirmar asistencia ✓
+                    CHECK-IN ✓
                   </button>
                   <p className="text-xs text-amber-400/80 leading-snug">
                     Tu ventana de check-in abre en{' '}
@@ -572,7 +572,7 @@ export function TournamentDetailPage() {
                     onClick={() => checkInMutation.mutate()}
                     disabled={checkInMutation.isPending || checkInMutation.isSuccess}
                     className="font-bold text-base px-10 py-3.5 rounded-2xl bg-green-600 border border-green-500/60 text-white tracking-wide hover:bg-green-500 hover:shadow-[0_0_40px_rgba(34,197,94,0.35)] active:scale-[0.97] transition-all duration-150 disabled:opacity-50">
-                    {checkInMutation.isPending ? 'Confirmando...' : 'Confirmar asistencia ✓'}
+                    {checkInMutation.isPending ? 'Haciendo check-in...' : 'CHECK-IN ✓'}
                   </button>
                   {checkInMutation.isError && (
                     <p className="text-sm font-semibold text-red-400 bg-red-900/20 border border-red-700/30 rounded-lg px-3 py-2">

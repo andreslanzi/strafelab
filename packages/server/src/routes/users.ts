@@ -96,6 +96,18 @@ usersRouter.get('/:steamId/faceit-teams', async (req, res: Response) => {
   }
 })
 
+// POST /api/users/:steamId/force-sync [ADMIN] — force a full FACEIT sync for any user
+usersRouter.post('/:steamId/force-sync', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
+  const user = await prisma.user.findUnique({
+    where: { steamId: req.params.steamId },
+    select: { id: true, steamId: true },
+  })
+  if (!user) return res.status(404).json({ error: 'User not found' })
+
+  const status = await faceitService.forceSyncPlayer(user.steamId, user.id)
+  res.json({ ok: true, status })
+})
+
 // PATCH /api/users/:id/organizer [ADMIN] — grant or revoke tournament organizer access
 usersRouter.patch('/:id/organizer', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
   const { canOrganize } = req.body as { canOrganize: boolean }

@@ -108,6 +108,11 @@ export function ProfilePage() {
     },
   })
 
+  const forceSyncMutation = useMutation({
+    mutationFn: () => api.post(`/users/${profile?.steamId}/force-sync`),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['profile', steamId ?? me?.steamId] }),
+  })
+
   const tradeUrlMutation = useMutation({
     mutationFn: (tradeUrl: string | null) => api.put('/users/me', { tradeUrl }),
     onSuccess: () => {
@@ -401,30 +406,54 @@ export function ProfilePage() {
         </div>
       )}
 
-      {/* Organizer toggle — only visible to global admin viewing another user's profile */}
+      {/* Admin controls — only visible to global admin viewing another user's profile */}
       {me?.isAdmin && !isOwnProfile && (
-        <div className="card flex items-center justify-between gap-4">
-          <div>
-            <p className="font-semibold text-sm text-slate-200">Organizador de torneos</p>
-            <p className="text-xs text-slate-500 mt-0.5">
-              {profile.canOrganize
-                ? 'Este usuario puede crear y administrar sus propios torneos.'
-                : 'Sin acceso de organizador.'}
-            </p>
+        <div className="card space-y-3">
+          <p className="text-[10px] font-black uppercase tracking-widest text-slate-600">Admin</p>
+
+          {/* Force FACEIT sync */}
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <p className="font-semibold text-sm text-slate-200">Actualizar perfil FACEIT</p>
+              <p className="text-xs text-slate-500 mt-0.5">
+                {forceSyncMutation.isSuccess
+                  ? `✓ Actualizado — estado: ${(forceSyncMutation.data as any)?.data?.status}`
+                  : 'Fuerza un re-fetch de ELO, nivel, stats y hub desde FACEIT.'}
+              </p>
+            </div>
+            <button
+              onClick={() => forceSyncMutation.mutate()}
+              disabled={forceSyncMutation.isPending}
+              className="shrink-0 text-sm px-3 py-1.5 rounded-lg font-semibold transition-colors disabled:opacity-50 bg-brand-500/15 border border-brand-500/40 text-brand-300 hover:bg-brand-500/25"
+            >
+              {forceSyncMutation.isPending ? 'Sincronizando...' : '↻ Sincronizar'}
+            </button>
           </div>
-          <button
-            onClick={() => toggleOrganizerMutation.mutate(!profile.canOrganize)}
-            disabled={toggleOrganizerMutation.isPending}
-            className={`shrink-0 text-sm px-3 py-1.5 rounded-lg font-semibold transition-colors disabled:opacity-50 ${
-              profile.canOrganize
-                ? 'bg-red-900/30 border border-red-700/50 text-red-400 hover:bg-red-900/50'
-                : 'btn-primary'
-            }`}
-          >
-            {toggleOrganizerMutation.isPending
-              ? '...'
-              : profile.canOrganize ? 'Revocar acceso' : 'Dar acceso'}
-          </button>
+
+          {/* Organizer toggle */}
+          <div className="flex items-center justify-between gap-4 pt-2 border-t border-slate-800">
+            <div>
+              <p className="font-semibold text-sm text-slate-200">Organizador de torneos</p>
+              <p className="text-xs text-slate-500 mt-0.5">
+                {profile.canOrganize
+                  ? 'Este usuario puede crear y administrar sus propios torneos.'
+                  : 'Sin acceso de organizador.'}
+              </p>
+            </div>
+            <button
+              onClick={() => toggleOrganizerMutation.mutate(!profile.canOrganize)}
+              disabled={toggleOrganizerMutation.isPending}
+              className={`shrink-0 text-sm px-3 py-1.5 rounded-lg font-semibold transition-colors disabled:opacity-50 ${
+                profile.canOrganize
+                  ? 'bg-red-900/30 border border-red-700/50 text-red-400 hover:bg-red-900/50'
+                  : 'btn-primary'
+              }`}
+            >
+              {toggleOrganizerMutation.isPending
+                ? '...'
+                : profile.canOrganize ? 'Revocar acceso' : 'Dar acceso'}
+            </button>
+          </div>
         </div>
       )}
 
