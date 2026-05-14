@@ -353,6 +353,79 @@ function OrdersTab({ orders }: { orders: Order[] }) {
   )
 }
 
+// ─── Métricas tab ─────────────────────────────────────────────────────────────
+
+function MetricasTab() {
+  const { data, isLoading } = useQuery<{ total: number; today: number; last7d: number; last30d: number }>({
+    queryKey: ['admin-metrics'],
+    queryFn: () => api.get('/users/admin/metrics').then(r => r.data),
+    staleTime: 60_000,
+  })
+
+  const metrics = [
+    {
+      label: 'Total usuarios',
+      value: data?.total,
+      icon: '👥',
+      sub: 'registrados en la plataforma',
+      color: 'text-brand-400',
+      bg: 'border-brand-500/20 bg-brand-500/5',
+    },
+    {
+      label: 'Nuevos hoy',
+      value: data?.today,
+      icon: '🆕',
+      sub: 'desde las 00:00 hs',
+      color: 'text-green-400',
+      bg: 'border-green-500/20 bg-green-500/5',
+    },
+    {
+      label: 'Últimos 7 días',
+      value: data?.last7d,
+      icon: '📅',
+      sub: 'nuevos usuarios',
+      color: 'text-yellow-400',
+      bg: 'border-yellow-500/20 bg-yellow-500/5',
+    },
+    {
+      label: 'Últimos 30 días',
+      value: data?.last30d,
+      icon: '📆',
+      sub: 'nuevos usuarios',
+      color: 'text-orange-400',
+      bg: 'border-orange-500/20 bg-orange-500/5',
+    },
+  ]
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h2 className="text-base font-bold text-slate-200">Usuarios</h2>
+        <p className="text-xs text-slate-500 mt-0.5">Crecimiento de la base de usuarios</p>
+      </div>
+
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {metrics.map(m => (
+          <div key={m.label} className={`rounded-xl border p-5 space-y-3 ${m.bg}`}>
+            <div className="flex items-center justify-between">
+              <span className="text-xl">{m.icon}</span>
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">{m.label}</span>
+            </div>
+            {isLoading ? (
+              <div className="h-8 w-16 rounded bg-slate-700 animate-pulse" />
+            ) : (
+              <p className={`text-4xl font-black tabular-nums ${m.color}`}>
+                {m.value?.toLocaleString() ?? '—'}
+              </p>
+            )}
+            <p className="text-[11px] text-slate-500">{m.sub}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 // ─── Administrativas tab ──────────────────────────────────────────────────────
 
 function AdministrativasTab() {
@@ -405,7 +478,7 @@ function AdministrativasTab() {
 
 // ─── Main page ────────────────────────────────────────────────────────────────
 
-type Section = 'admin' | 'finanzas'
+type Section = 'admin' | 'finanzas' | 'metricas'
 type FinanzasTab = 'deposits' | 'orders' | 'skin-active' | 'skin-history' | 'skin-inventory'
 
 export function AdminPage() {
@@ -445,6 +518,7 @@ export function AdminPage() {
   const sections: { id: Section; label: string }[] = [
     { id: 'admin', label: 'Administrativas' },
     { id: 'finanzas', label: 'Finanzas' },
+    { id: 'metricas', label: 'Métricas' },
   ]
 
   return (
@@ -492,6 +566,9 @@ export function AdminPage() {
 
       {/* ── Administrativas ─────────────────────────────────────────────────── */}
       {section === 'admin' && <AdministrativasTab />}
+
+      {/* ── Métricas ────────────────────────────────────────────────────────── */}
+      {section === 'metricas' && <MetricasTab />}
 
       {/* ── Finanzas ────────────────────────────────────────────────────────── */}
       {section === 'finanzas' && (

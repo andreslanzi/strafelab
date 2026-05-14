@@ -185,6 +185,23 @@ usersRouter.patch('/:id/faceit-nickname', requireAuth, requireAdmin, async (req:
   res.json(user)
 })
 
+// GET /api/users/admin/metrics [ADMIN] — platform user metrics
+usersRouter.get('/admin/metrics', requireAuth, requireAdmin, async (_req: AuthRequest, res: Response) => {
+  const now = new Date()
+  const startOfToday = new Date(now); startOfToday.setHours(0, 0, 0, 0)
+  const ago7d  = new Date(now.getTime() - 7  * 24 * 60 * 60 * 1000)
+  const ago30d = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
+
+  const [total, today, last7d, last30d] = await Promise.all([
+    prisma.user.count(),
+    prisma.user.count({ where: { createdAt: { gte: startOfToday } } }),
+    prisma.user.count({ where: { createdAt: { gte: ago7d } } }),
+    prisma.user.count({ where: { createdAt: { gte: ago30d } } }),
+  ])
+
+  res.json({ total, today, last7d, last30d })
+})
+
 // POST /api/users/sync-all [ADMIN] — kick off a full FACEIT sync for every user that has a faceitId
 // Runs fire-and-forget; responds immediately with how many users will be synced.
 usersRouter.post('/sync-all', requireAuth, requireAdmin, async (_req: AuthRequest, res: Response) => {
