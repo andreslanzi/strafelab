@@ -657,6 +657,11 @@ tournamentsRouter.delete('/:id/register', requireAuth, async (req: AuthRequest, 
   })
   if (!registration) return res.status(404).json({ error: 'Not registered' })
 
+  // Once a player has checked in they cannot unregister — their spot is locked
+  if (registration.checkedIn) {
+    return res.status(400).json({ error: 'Ya realizaste el check-in. No es posible desinscribirse una vez confirmada la asistencia.' })
+  }
+
   // All paid players can only cancel while REGISTRATION_OPEN (everyone paid at registration)
   if (tournament.entryFee > 0 && tournament.status !== 'REGISTRATION_OPEN') {
     return res.status(400).json({ error: 'No es posible desinscribirse de un torneo de pago que ya no está en inscripción abierta.' })

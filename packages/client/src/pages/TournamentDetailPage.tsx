@@ -410,12 +410,16 @@ export function TournamentDetailPage() {
                         )}
                       </span>
                     )}
-                    <button
-                      onClick={() => unregisterMutation.mutate()}
-                      disabled={unregisterMutation.isPending}
-                      className="text-sm font-semibold px-4 py-2 rounded-xl border border-red-700/40 text-red-400/80 hover:bg-red-900/20 hover:border-red-600/60 hover:text-red-300 transition-all duration-150 disabled:opacity-40">
-                      {unregisterMutation.isPending ? '...' : 'Desinscribirse'}
-                    </button>
+                    {alreadyCheckedIn ? (
+                      <span className="text-xs text-slate-600 italic">Check-in realizado — no se puede desinscribir</span>
+                    ) : (
+                      <button
+                        onClick={() => unregisterMutation.mutate()}
+                        disabled={unregisterMutation.isPending}
+                        className="text-sm font-semibold px-4 py-2 rounded-xl border border-red-700/40 text-red-400/80 hover:bg-red-900/20 hover:border-red-600/60 hover:text-red-300 transition-all duration-150 disabled:opacity-40">
+                        {unregisterMutation.isPending ? '...' : 'Desinscribirse'}
+                      </button>
+                    )}
                   </div>
                 ) : isPremade ? (
                   <button
