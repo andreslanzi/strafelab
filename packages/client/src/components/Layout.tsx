@@ -356,12 +356,12 @@ function TournamentStartBanner({ userId }: { userId: string }) {
         return (
           <div
             key={t.id}
-            className="flex items-center justify-between gap-3 px-4 py-3 rounded-xl border border-brand-500/40 bg-brand-500/8 dark:bg-brand-500/10"
+            className="flex items-center justify-between gap-3 px-4 py-3 rounded-xl border border-brand-500/30 bg-slate-900"
           >
             <div className="flex items-center gap-2 min-w-0">
               <span className="w-2 h-2 rounded-full bg-brand-400 shrink-0 animate-pulse inline-block" />
               <span className="text-sm font-semibold text-brand-700 dark:text-brand-300 truncate">
-                {isDraft ? 'Tu torneo comenzó:' : 'Tu torneo está en curso:'}
+                {'Torneo en curso:'}
                 {' '}
                 <span className="text-gray-900 dark:text-white">{t.name}</span>
               </span>

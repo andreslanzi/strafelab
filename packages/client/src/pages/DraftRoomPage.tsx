@@ -1493,7 +1493,7 @@ function CompletedMyTeamPanel({
   })
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
 
       {/* ── 1. TEAM IDENTITY CARD ──────────────────────────────────────── */}
       <div className={`relative rounded-xl border overflow-hidden ${
@@ -1524,15 +1524,6 @@ function CompletedMyTeamPanel({
                   <span className="font-bold text-slate-100">{team.captain.faceitNickname ?? team.captain.steamUsername}</span>
                 </span>
               </div>
-              {uniqueRoles.length > 0 && (
-                <div className="flex flex-wrap gap-1">
-                  {uniqueRoles.map(role => (
-                    <span key={role} className={`text-[9px] px-1.5 py-0.5 rounded border font-semibold leading-tight ${ROLE_COLORS[role as PlayerRole]}`}>
-                      {ROLE_LABELS[role as PlayerRole]}
-                    </span>
-                  ))}
-                </div>
-              )}
             </div>
             <div className="shrink-0 text-right">
               {isConfirmed ? (
@@ -1571,6 +1562,7 @@ function CompletedMyTeamPanel({
       </div>
 
       {/* ── 3. PLAYER MINI CARDS ───────────────────────────────────────── */}
+      <div className="border-t border-slate-700/40" />
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-2">
         {players.map(p => {
           const isMissing = verifyResult?.ok === false && !!p.faceitNickname &&
