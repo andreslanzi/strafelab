@@ -13,29 +13,11 @@ jobs:
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
         run: |
-          API="https://backboard.railway.com/graphql/v2"
-          AUTH="Authorization: Bearer $RAILWAY_TOKEN"
-          SERVICE_ID="63674312-93eb-40b0-9fc8-8153119ada26"
-          ENV_ID="8168f00d-57a9-464a-8e44-552220e0498e"
-          PROJECT_ID="25f109f2-e8f3-4741-9b64-4a6f0965dd62"
-
-          echo "Trying serviceInstanceDeployV2..."
-          RESULT=$(curl -s -X POST "$API" -H "$AUTH" -H "Content-Type: application/json" \
-            -d "{\"query\":\"mutation { serviceInstanceDeployV2(serviceId: \\\"$SERVICE_ID\\\", environmentId: \\\"$ENV_ID\\\") }\"}")
+          RESULT=$(curl -s -X POST https://backboard.railway.com/graphql/v2 \
+            -H "Authorization: Bearer $RAILWAY_TOKEN" \
+            -H "Content-Type: application/json" \
+            -H "Origin: https://railway.com" \
+            -H "Referer: https://railway.com/" \
+            -d '{"query":"mutation { serviceInstanceRedeploy(serviceId: \"63674312-93eb-40b0-9fc8-8153119ada26\", environmentId: \"8168f00d-57a9-464a-8e44-552220e0498e\") }"}')
           echo "$RESULT"
-          if echo "$RESULT" | grep -qv "error"; then
-            echo "Success!"
-            exit 0
-          fi
-
-          echo "Trying serviceInstanceRedeploy..."
-          RESULT=$(curl -s -X POST "$API" -H "$AUTH" -H "Content-Type: application/json" \
-            -d "{\"query\":\"mutation { serviceInstanceRedeploy(serviceId: \\\"$SERVICE_ID\\\", environmentId: \\\"$ENV_ID\\\") }\"}")
-          echo "$RESULT"
-          if echo "$RESULT" | grep -q "true"; then
-            echo "Success!"
-            exit 0
-          fi
-
-          echo "Both mutations failed"
-          exit 1
+          echo "$RESULT" | grep -q "true" && echo "Deploy triggered!" || exit 1
