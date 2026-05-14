@@ -264,8 +264,11 @@ matchesRouter.post('/:id/faceit-result', requireAuth, async (req: AuthRequest, r
   }
   const team1Faction = team1IsFaction1 ? 'faction1' : 'faction2'
   const team2Faction = team1IsFaction1 ? 'faction2' : 'faction1'
-  const team1FactionId: string = firstFaceitMatch.teams?.[team1Faction]?.faction_id ?? ''
-  const team2FactionId: string = firstFaceitMatch.teams?.[team2Faction]?.faction_id ?? ''
+  // Hub/premade matches use `id` instead of `faction_id` on the team object
+  const team1FactionId: string = firstFaceitMatch.teams?.[team1Faction]?.faction_id
+    ?? firstFaceitMatch.teams?.[team1Faction]?.id ?? ''
+  const team2FactionId: string = firstFaceitMatch.teams?.[team2Faction]?.faction_id
+    ?? firstFaceitMatch.teams?.[team2Faction]?.id ?? ''
 
   // Build mapResults and aggregate player stats across all rooms.
   // Single-room mode: use all rounds[] from that one room (each round = one map).

@@ -276,7 +276,7 @@ function BracketMatchCard({ match, isAdmin, onSaved }: { match: Match; isAdmin: 
 
           {/* Dialog */}
           <div
-            className="relative bg-slate-900 border border-slate-600 rounded-2xl shadow-2xl w-full max-w-sm p-5 space-y-4"
+            className="relative bg-slate-900 border border-slate-600 rounded-2xl shadow-2xl w-full max-w-lg p-5 space-y-4"
             onClick={e => e.stopPropagation()}
           >
             {/* Header */}
@@ -347,22 +347,22 @@ function BracketMatchCard({ match, isAdmin, onSaved }: { match: Match; isAdmin: 
               /* Manual score */
               <div className="space-y-3">
                 {/* Column headers */}
-                <div className="grid grid-cols-[1fr_auto_auto_auto] gap-x-3 items-center text-[10px] font-bold uppercase tracking-widest text-slate-600 pr-1">
+                <div className="grid grid-cols-[80px_1fr_24px_1fr] gap-x-3 items-center text-[11px] font-semibold text-slate-400">
                   <span />
-                  <span className="w-16 text-center truncate">{t1}</span>
-                  <span className="w-4 text-center" />
-                  <span className="w-16 text-center truncate">{t2}</span>
+                  <span className="text-center truncate">{t1}</span>
+                  <span />
+                  <span className="text-center truncate">{t2}</span>
                 </div>
                 {mapInputs.map((map, i) => (
-                  <div key={i} className="grid grid-cols-[1fr_auto_auto_auto] gap-x-3 items-center">
+                  <div key={i} className="grid grid-cols-[80px_1fr_24px_1fr] gap-x-3 items-center">
                     <span className="text-xs text-slate-500">Mapa {i + 1}</span>
                     <input type="number" min={0} max={30} value={map.rounds1}
                       onChange={e => setMapInputs(p => p.map((m, j) => j === i ? { ...m, rounds1: +e.target.value } : m))}
-                      className="input w-16 text-center text-sm py-1.5" />
-                    <span className="text-slate-600 text-sm font-bold text-center w-4">:</span>
+                      className="input w-full text-center text-sm py-1.5" />
+                    <span className="text-slate-600 text-sm font-bold text-center">:</span>
                     <input type="number" min={0} max={30} value={map.rounds2}
                       onChange={e => setMapInputs(p => p.map((m, j) => j === i ? { ...m, rounds2: +e.target.value } : m))}
-                      className="input w-16 text-center text-sm py-1.5" />
+                      className="input w-full text-center text-sm py-1.5" />
                   </div>
                 ))}
                 {manualMut.isError && (
