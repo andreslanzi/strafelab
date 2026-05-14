@@ -1589,7 +1589,7 @@ function CompletedMyTeamPanel({
               {/* Identity section */}
               <div className="p-3 space-y-2">
                 <div className="flex items-center gap-2">
-                  <div className="relative shrink-0">
+                  <Link to={`/profile/${p.steamId}`} className="relative shrink-0 block">
                     {p.steamAvatar
                       ? <img src={p.steamAvatar} className="w-9 h-9 rounded-lg object-cover" alt="" />
                       : <div className="w-9 h-9 rounded-lg bg-slate-700" />
@@ -1599,7 +1599,7 @@ function CompletedMyTeamPanel({
                         <FaceitLevelBadge level={p.faceitLevel} elo={null} size="sm" />
                       </span>
                     )}
-                  </div>
+                  </Link>
                   <div className="min-w-0 flex-1">
                     {/* Name row + admin edit */}
                     {isAdmin && editingId === p.id ? (
@@ -1628,9 +1628,9 @@ function CompletedMyTeamPanel({
                       </div>
                     ) : (
                       <div className="flex items-center gap-1 flex-wrap">
-                        <span className="text-[11px] font-bold text-slate-100 leading-tight truncate">
+                        <Link to={`/profile/${p.steamId}`} className="text-[11px] font-bold text-slate-100 leading-tight truncate hover:text-[#00b4ff] transition-colors">
                           {p.faceitNickname ?? p.steamUsername}
-                        </span>
+                        </Link>
                         {p.isCaptain && (
                           <span className="text-[8px] bg-brand-500/20 text-brand-400 px-1 rounded font-black uppercase tracking-wide shrink-0">C</span>
                         )}
@@ -2093,11 +2093,13 @@ function AdminTeamsOverview({
                   <div key={p.id}>
                     {/* Steam username row */}
                     <div className="flex items-center gap-2">
-                      {p.steamAvatar
-                        ? <img src={p.steamAvatar} className="w-6 h-6 rounded-full shrink-0" alt="" />
-                        : <div className="w-6 h-6 rounded-full bg-slate-700 shrink-0" />
-                      }
-                      <span className="text-xs text-slate-200 truncate flex-1">{p.steamUsername}</span>
+                      <Link to={`/profile/${p.steamId}`} className="shrink-0">
+                        {p.steamAvatar
+                          ? <img src={p.steamAvatar} className="w-6 h-6 rounded-full shrink-0" alt="" />
+                          : <div className="w-6 h-6 rounded-full bg-slate-700 shrink-0" />
+                        }
+                      </Link>
+                      <Link to={`/profile/${p.steamId}`} className="text-xs text-slate-200 truncate flex-1 hover:text-[#00b4ff] transition-colors">{p.steamUsername}</Link>
                       {p.isCaptain && (
                         <span className="text-[9px] text-brand-400 font-bold shrink-0">CAP</span>
                       )}
