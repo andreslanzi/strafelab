@@ -1355,7 +1355,7 @@ function CollapsibleTeamCard({
         <div className="flex items-center gap-1.5 min-w-0">
           {isCurrentTeam && <span className="text-yellow-400 text-sm animate-pulse shrink-0">🎙</span>}
           <span className={`text-[11px] font-extrabold tracking-wide uppercase truncate ${isCurrentTeam ? 'text-yellow-400' : 'text-slate-300'}`}>
-            Team {team.captain.steamUsername}
+            {team.name ?? `Team ${team.captain.steamUsername}`}
           </span>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
@@ -1463,7 +1463,7 @@ function CompletedMyTeamPanel({
           </li>
           <li className="flex gap-2">
             <span className="shrink-0 w-5 h-5 rounded-full bg-brand-600 text-white text-[10px] font-bold flex items-center justify-center">2</span>
-            <span>Creá el equipo en FACEIT con <strong className="text-slate-100">cualquier nombre</strong> e invitá a los 5 miembros. Verificamos por los IDs de jugador, no por el nombre.</span>
+            <span>Creá el equipo en FACEIT con el nombre que quieras. Al verificar, ese nombre se usará en el bracket del torneo.</span>
           </li>
           <li className="flex gap-2">
             <span className="shrink-0 w-5 h-5 rounded-full bg-brand-600 text-white text-[10px] font-bold flex items-center justify-center">3</span>
@@ -1482,8 +1482,8 @@ function CompletedMyTeamPanel({
         <div className="flex items-center gap-2 pb-2 border-b border-slate-700/50">
           <div className="flex-1">
             <p className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">Tu equipo</p>
-            <p className="text-lg font-bold text-slate-100 mt-0.5">Team {team.captain.steamUsername}</p>
-            <p className="text-[11px] text-slate-500 mt-0.5">El nombre en FACEIT puede ser cualquiera — verificamos por IDs de jugador.</p>
+            <p className="text-lg font-bold text-slate-100 mt-0.5">{team.name ?? `Team ${team.captain.steamUsername}`}</p>
+            <p className="text-[11px] text-slate-500 mt-0.5">Al verificar, el nombre de tu equipo en FACEIT se usará en el bracket.</p>
           </div>
           {isConfirmed && (
             <span className="text-sm font-bold text-green-400 flex items-center gap-1.5">
@@ -1883,7 +1883,7 @@ function AdminTeamsOverview({
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <p className="text-[10px] text-slate-500 uppercase tracking-wide">Equipo {team.teamNumber}</p>
-                  <p className="text-sm font-bold text-slate-100 leading-tight">Team {team.captain.steamUsername}</p>
+                  <p className="text-sm font-bold text-slate-100 leading-tight">{team.name ?? `Team ${team.captain.steamUsername}`}</p>
                 </div>
                 {isConfirmed ? (
                   <span className="text-xs font-bold text-green-400 bg-green-900/40 px-2 py-0.5 rounded-full border border-green-700/40">
@@ -3071,10 +3071,14 @@ export function DraftRoomPage() {
     socket.on('draft:complete', () => {
       setCurrentTurnTeamId(null)
     })
-    socket.on('draft:team_confirmed', ({ confirmedTeams }: { teamId: string; confirmedTeams: string[] }) => {
-      queryClient.setQueryData(['draft-state', tournamentId], (prev: DraftState | undefined) =>
-        prev ? { ...prev, confirmedTeams } : prev
-      )
+    socket.on('draft:team_confirmed', ({ teamId, confirmedTeams, teamName }: { teamId: string; confirmedTeams: string[]; teamName?: string }) => {
+      queryClient.setQueryData(['draft-state', tournamentId], (prev: DraftState | undefined) => {
+        if (!prev) return prev
+        const teams = teamName
+          ? prev.teams.map(t => t.id === teamId ? { ...t, name: teamName } : t)
+          : prev.teams
+        return { ...prev, confirmedTeams, teams }
+      })
     })
     socket.on('tournament:status_change', ({ status }: { status: string }) => {
       queryClient.invalidateQueries({ queryKey: ['tournament', tournamentId] })

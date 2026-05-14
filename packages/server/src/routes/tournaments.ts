@@ -1518,11 +1518,18 @@ tournamentsRouter.post('/:id/teams/:teamId/verify-faceit', requireAuth, async (r
     })
   }
 
-  // All players verified — confirm the team and broadcast via socket
+  // All players verified — persist the FACEIT team name on the DraftTeam record
+  // so it shows up in zones, standings, and bracket display.
+  await prisma.draftTeam.update({
+    where: { id: teamId },
+    data:  { name: faceitTeam.name },
+  })
+
+  // Confirm the team and broadcast via socket
   const confirmedTeams = confirmTeam(tournamentId, teamId)
   try {
     const io = getSocketServer()
-    io.to(`tournament:${tournamentId}`).emit('draft:team_confirmed', { teamId, confirmedTeams })
+    io.to(`tournament:${tournamentId}`).emit('draft:team_confirmed', { teamId, confirmedTeams, teamName: faceitTeam.name })
   } catch {
     // Socket may not be initialized in test environments
   }
