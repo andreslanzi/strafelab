@@ -11,7 +11,7 @@ jobs:
     steps:
       - name: Recreate Railway deployment trigger
         env:
-          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          RAILWAY_TOKEN: ${{ secrets.GITHUB }}
         run: |
           PROJECT_ID="25f109f2-e8f3-4741-9b64-4a6f0965dd62"
           SERVICE_ID="63674312-93eb-40b0-9fc8-8153119ada26"
