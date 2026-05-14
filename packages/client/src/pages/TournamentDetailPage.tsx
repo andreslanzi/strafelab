@@ -475,12 +475,6 @@ export function TournamentDetailPage() {
             </div>
           )}
 
-          {/* Check-in slots explanation */}
-          {tournament.checkInOpenAt && canRegister && (
-            <p className="text-xs text-slate-300 font-medium mt-4">
-              Los inscriptos tienen prioridad de cupo. Los lugares restantes se completan con la lista de espera en orden de check-in.
-            </p>
-          )}
 
         </div>
       </div>
@@ -617,6 +611,31 @@ export function TournamentDetailPage() {
               </div>
             )}
           </div>
+
+          {/* ── Cómo funciona el check-in ── */}
+          {tournament.checkInMinutesBefore && (isCheckInUpcoming || isCheckInWindowOpen) && (() => {
+            const half = Math.round(tournament.checkInMinutesBefore / 2)
+            return (
+              <div className="px-4 pb-3 pt-0">
+                <div className="border-t border-slate-800/50 pt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div className="flex items-start gap-2">
+                    <span className="mt-0.5 w-1.5 h-1.5 rounded-full bg-green-500 shrink-0" />
+                    <p className="text-[11px] text-slate-400 leading-snug">
+                      <span className="font-semibold text-green-400">Primera mitad ({half} min)</span>
+                      {' '}— solo los <span className="text-slate-200 font-medium">inscriptos confirmados</span> pueden hacer check-in y asegurar su lugar.
+                    </p>
+                  </div>
+                  <div className="flex items-start gap-2">
+                    <span className="mt-0.5 w-1.5 h-1.5 rounded-full bg-yellow-500 shrink-0" />
+                    <p className="text-[11px] text-slate-400 leading-snug">
+                      <span className="font-semibold text-yellow-400">Segunda mitad ({half} min)</span>
+                      {' '}— la <span className="text-slate-200 font-medium">lista de espera</span> puede hacer check-in para ocupar los cupos que hayan quedado libres.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )
+          })()}
         </div>
       )}
 
