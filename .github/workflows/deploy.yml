@@ -13,7 +13,21 @@ jobs:
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
         run: |
-          curl -s -X POST https://backboard.railway.com/graphql/v2 \
-            -H "Authorization: Bearer $RAILWAY_TOKEN" \
-            -H "Content-Type: application/json" \
-            -d '{"query":"mutation { serviceInstanceRedeploy(serviceId: \"63674312-93eb-40b0-9fc8-8153119ada26\", environmentId: \"8168f00d-57a9-464a-8e44-552220e0498e\") }"}'
+          API="https://backboard.railway.com/graphql/v2"
+          AUTH="Authorization: Bearer $RAILWAY_TOKEN"
+          MUTATION='{"query":"mutation { serviceInstanceRedeploy(serviceId: \"63674312-93eb-40b0-9fc8-8153119ada26\", environmentId: \"8168f00d-57a9-464a-8e44-552220e0498e\") }"}'
+
+          for i in 1 2 3 4 5; do
+            echo "Attempt $i..."
+            RESULT=$(curl -s -X POST "$API" -H "$AUTH" -H "Content-Type: application/json" -d "$MUTATION")
+            echo "$RESULT"
+            if echo "$RESULT" | grep -q '"serviceInstanceRedeploy":true'; then
+              echo "Deploy triggered successfully!"
+              exit 0
+            fi
+            echo "Not ready yet, waiting 15s..."
+            sleep 15
+          done
+
+          echo "All attempts failed"
+          exit 1
