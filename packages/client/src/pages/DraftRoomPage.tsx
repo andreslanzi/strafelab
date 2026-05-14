@@ -3724,12 +3724,14 @@ export function DraftRoomPage() {
     return (
       <div className="space-y-4">
         <TournamentBanner name={tournament?.name} trophyImageUrl={tournament?.trophyImageUrl} />
-        <div className="flex items-center justify-between flex-wrap gap-2">
-          <h1 className="text-2xl font-bold">🎙 Draft en Vivo</h1>
-          <span className="text-sm px-3 py-1 rounded-full bg-yellow-900/40 text-yellow-300 border border-yellow-700/40">
-            En draft
-          </span>
-        </div>
+        {liveDraftData?.status !== 'COMPLETE' && (
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <h1 className="text-2xl font-bold">🎙 Draft en Vivo</h1>
+            <span className="text-sm px-3 py-1 rounded-full bg-yellow-900/40 text-yellow-300 border border-yellow-700/40">
+              En draft
+            </span>
+          </div>
+        )}
         {liveDraftData ? (
           <LiveDraftRoom
             state={liveDraftData}
