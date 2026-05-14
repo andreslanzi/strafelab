@@ -55,7 +55,7 @@ async function getPlayerStats(faceitId: string) {
   return response.data
 }
 
-const RECENT_MATCHES_LIMIT = 30
+const RECENT_MATCHES_LIMIT = 100
 
 async function getPlayerRecentStats(faceitId: string): Promise<{
   avgKills: number | null
@@ -301,7 +301,7 @@ async function syncPlayer(steamId: string, userId: string, force = false): Promi
       // Stats endpoint may fail; continue with basic info
     }
 
-    // Fetch per-match averages from the last 30 matches
+    // Fetch per-match averages from the last 100 matches
     try {
       const recent = await fetchWithRetry(() => getPlayerRecentStats(faceitId))
       kd        = recent.kd

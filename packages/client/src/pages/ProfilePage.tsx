@@ -501,7 +501,7 @@ function StatsCard({ profile, levelColor, isOwnProfile, syncMutation, syncError,
       <div className="flex items-center justify-between">
         <div>
           <h2 className="font-semibold text-slate-200">STATS</h2>
-          <p className="text-[10px] text-slate-500 mt-0.5 uppercase tracking-wider font-medium">Last 30 Matches</p>
+          <p className="text-[10px] text-slate-500 mt-0.5 uppercase tracking-wider font-medium">Last 100 Matches</p>
         </div>
         <div className="flex items-center gap-3">
           {isOwnProfile && (
@@ -698,7 +698,7 @@ function MapStatsCard({ steamId }: { steamId: string }) {
               <rect x="12" y="1" width="3" height="14" rx="0.75" />
             </svg>
             <h2 className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-200">Map Performance</h2>
-            <span className="text-[9px] font-medium text-slate-600 uppercase tracking-widest">Last 30 matches</span>
+            <span className="text-[9px] font-medium text-slate-600 uppercase tracking-widest">Last 100 matches</span>
           </div>
           {/* Collapsed insight chips */}
           {!open && collapsedChips.length > 0 && (
