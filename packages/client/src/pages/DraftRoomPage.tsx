@@ -825,28 +825,48 @@ export function MatchCard({
 
 import type { PlayerMatchStat } from '@drxft/shared'
 
+type MatchSortKey = 'kills' | 'deaths' | 'kd' | 'adr' | 'hsPercent'
+
 export function DraftMatchStatsTable({ stats, team1Id, team2Id, team1Label, team2Label }: {
   stats: PlayerMatchStat[]
   team1Id: string; team2Id: string
   team1Label: string; team2Label: string
 }) {
+  const [sortBy, setSortBy] = useState<MatchSortKey>('kills')
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc')
+
+  function handleSort(key: MatchSortKey) {
+    if (sortBy === key) setSortDir(d => d === 'desc' ? 'asc' : 'desc')
+    else { setSortBy(key); setSortDir('desc') }
+  }
+
+  const sortPlayers = (players: PlayerMatchStat[]) =>
+    [...players].sort((a, b) => (sortDir === 'desc' ? b[sortBy] - a[sortBy] : a[sortBy] - b[sortBy]))
+
+  const colH = (key: MatchSortKey, label: string) => (
+    <th onClick={() => handleSort(key)}
+      className={`text-center pb-1 cursor-pointer select-none transition-colors hover:text-slate-200 ${sortBy === key ? 'text-brand-400' : 'text-slate-400'}`}>
+      {label}{sortBy === key ? (sortDir === 'desc' ? ' ↓' : ' ↑') : ''}
+    </th>
+  )
+
   return (
     <div className="border-t border-slate-700/50 pt-2 space-y-3">
       {[{ id: team1Id, label: team1Label }, { id: team2Id, label: team2Label }].map(team => {
-        const players = stats.filter(s => s.teamId === team.id)
+        const players = sortPlayers(stats.filter(s => s.teamId === team.id))
         if (!players.length) return null
         return (
           <div key={team.id}>
             <p className="text-[10px] text-slate-500 uppercase tracking-wide mb-1">{team.label}</p>
             <table className="w-full text-xs table-fixed">
               <thead>
-                <tr className="text-slate-400">
-                  <th className="text-left pb-1 w-24">Jugador</th>
-                  <th className="text-center pb-1">K</th>
-                  <th className="text-center pb-1">D</th>
-                  <th className="text-center pb-1">KD</th>
-                  <th className="text-center pb-1">ADR</th>
-                  <th className="text-center pb-1">HS%</th>
+                <tr>
+                  <th className="text-left pb-1 w-24 text-slate-400">Jugador</th>
+                  {colH('kills', 'K')}
+                  {colH('deaths', 'D')}
+                  {colH('kd', 'KD')}
+                  {colH('adr', 'ADR')}
+                  {colH('hsPercent', 'HS%')}
                 </tr>
               </thead>
               <tbody>
@@ -875,6 +895,7 @@ type DraftSortKey = 'kills' | 'deaths' | 'kd' | 'avgAdr' | 'avgHs' | 'matchesPla
 
 export function DraftPlayerStatsTable({ stats }: { stats: import('@drxft/shared').TournamentPlayerStat[] }) {
   const [sortBy, setSortBy] = useState<DraftSortKey>('kills')
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc')
 
   if (!stats.length) {
     return (
@@ -884,12 +905,17 @@ export function DraftPlayerStatsTable({ stats }: { stats: import('@drxft/shared'
     )
   }
 
-  const sorted = [...stats].sort((a, b) => b[sortBy] - a[sortBy])
+  function handleSort(key: DraftSortKey) {
+    if (sortBy === key) setSortDir(d => d === 'desc' ? 'asc' : 'desc')
+    else { setSortBy(key); setSortDir('desc') }
+  }
+
+  const sorted = [...stats].sort((a, b) => sortDir === 'desc' ? b[sortBy] - a[sortBy] : a[sortBy] - b[sortBy])
 
   const col = (key: DraftSortKey, label: string) => (
-    <th onClick={() => setSortBy(key)}
+    <th onClick={() => handleSort(key)}
       className={`text-center pb-2 cursor-pointer select-none px-1 hover:text-slate-200 transition-colors ${sortBy === key ? 'text-brand-400' : 'text-slate-500'}`}>
-      {label}{sortBy === key ? ' ↓' : ''}
+      {label}{sortBy === key ? (sortDir === 'desc' ? ' ↓' : ' ↑') : ''}
     </th>
   )
 

@@ -1475,6 +1475,7 @@ type TeamSortKey = 'wins' | 'roundDiff' | 'roundsWon' | 'kd' | 'avgAdr' | 'match
 
 function TeamStatsTable({ stats }: { stats: TournamentTeamStat[] }) {
   const [sortBy, setSortBy] = useState<TeamSortKey>('wins')
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc')
 
   if (!stats.length) {
     return (
@@ -1484,13 +1485,19 @@ function TeamStatsTable({ stats }: { stats: TournamentTeamStat[] }) {
     )
   }
 
+  function handleSort(col: TeamSortKey) {
+    if (sortBy === col) setSortDir(d => d === 'desc' ? 'asc' : 'desc')
+    else { setSortBy(col); setSortDir('desc') }
+  }
+
+  const mult = sortDir === 'desc' ? 1 : -1
   const sorted = [...stats].sort((a, b) => {
-    if (sortBy === 'wins')         return b.wins - a.wins || b.roundDiff - a.roundDiff
-    if (sortBy === 'roundDiff')    return b.roundDiff - a.roundDiff
-    if (sortBy === 'roundsWon')    return b.roundsWon - a.roundsWon
-    if (sortBy === 'kd')           return b.kd - a.kd
-    if (sortBy === 'avgAdr')       return b.avgAdr - a.avgAdr
-    if (sortBy === 'matchesPlayed') return b.matchesPlayed - a.matchesPlayed
+    if (sortBy === 'wins')          return (b.wins - a.wins || b.roundDiff - a.roundDiff) * mult
+    if (sortBy === 'roundDiff')     return (b.roundDiff - a.roundDiff) * mult
+    if (sortBy === 'roundsWon')     return (b.roundsWon - a.roundsWon) * mult
+    if (sortBy === 'kd')            return (b.kd - a.kd) * mult
+    if (sortBy === 'avgAdr')        return (b.avgAdr - a.avgAdr) * mult
+    if (sortBy === 'matchesPlayed') return (b.matchesPlayed - a.matchesPlayed) * mult
     return 0
   })
 
@@ -1499,9 +1506,9 @@ function TeamStatsTable({ stats }: { stats: TournamentTeamStat[] }) {
       className={`px-3 py-2 text-right text-[10px] font-black uppercase tracking-widest cursor-pointer select-none whitespace-nowrap transition-colors ${
         sortBy === col ? 'text-brand-400' : 'text-slate-500 hover:text-slate-300'
       }`}
-      onClick={() => setSortBy(col)}
+      onClick={() => handleSort(col)}
     >
-      {label} {sortBy === col && '↓'}
+      {label} {sortBy === col ? (sortDir === 'desc' ? '↓' : '↑') : ''}
     </th>
   )
 
