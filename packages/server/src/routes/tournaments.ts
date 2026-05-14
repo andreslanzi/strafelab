@@ -1521,6 +1521,28 @@ tournamentsRouter.post('/:id/bulk-checkin', requireAuth, async (req: AuthRequest
   res.json({ ok: true, updated: result.count })
 })
 
+// POST /api/tournaments/:id/registrations/:registrationId/force-checkin [ADMIN or CREATOR]
+tournamentsRouter.post('/:id/registrations/:registrationId/force-checkin', requireAuth, async (req: AuthRequest, res: Response) => {
+  if (!await assertCanManage(req, res, req.params.id)) return
+
+  const registration = await prisma.tournamentRegistration.findUnique({
+    where: { id: req.params.registrationId },
+  })
+  if (!registration || registration.tournamentId !== req.params.id) {
+    return res.status(404).json({ error: 'Registration not found' })
+  }
+  if (registration.checkedIn) {
+    return res.status(200).json({ ok: true, alreadyCheckedIn: true })
+  }
+
+  await prisma.tournamentRegistration.update({
+    where: { id: registration.id },
+    data: { checkedIn: true, checkedInAt: new Date() },
+  })
+
+  res.json({ ok: true })
+})
+
 // POST /api/tournaments/:id/checkin — player confirms attendance
 tournamentsRouter.post('/:id/checkin', requireAuth, async (req: AuthRequest, res: Response) => {
   const tournament = await prisma.tournament.findUnique({ where: { id: req.params.id } })

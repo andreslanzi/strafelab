@@ -125,6 +125,14 @@ export function TournamentDetailPage() {
     },
   })
 
+  const forceCheckInMutation = useMutation({
+    mutationFn: (registrationId: string) => api.post(`/tournaments/${id}/registrations/${registrationId}/force-checkin`),
+    onSuccess: () => {
+      queryClient.refetchQueries({ queryKey: ['checkin-status', id] })
+      queryClient.refetchQueries({ queryKey: ['tournament', id] })
+    },
+  })
+
   // Admin/organizer check-in status
   const canManageForCheckin = !!(user?.isAdmin || (user && tournament?.creatorId === user?.id))
   const { data: checkInStatus, refetch: refetchCheckIn } = useQuery({
@@ -1218,9 +1226,16 @@ export function TournamentDetailPage() {
                               </span>
                             )}
                           </div>
-                          <span className={`shrink-0 text-[10px] font-bold uppercase ${checkInListModal === 'confirmed' ? 'text-green-500' : 'text-red-500'}`}>
-                            {checkInListModal === 'confirmed' ? '✓' : '—'}
-                          </span>
+                          {checkInListModal === 'pending' ? (
+                            <button
+                              onClick={() => forceCheckInMutation.mutate(r.id)}
+                              disabled={forceCheckInMutation.isPending && forceCheckInMutation.variables === r.id}
+                              className="shrink-0 text-[10px] font-bold px-2 py-1 rounded border border-green-700/40 text-green-400/70 hover:bg-green-900/30 hover:text-green-300 transition-colors disabled:opacity-40">
+                              ✓ Forzar
+                            </button>
+                          ) : (
+                            <span className="shrink-0 text-[10px] font-bold text-green-500">✓</span>
+                          )}
                         </div>
                       )
                     })}
