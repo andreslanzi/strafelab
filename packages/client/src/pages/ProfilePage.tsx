@@ -783,7 +783,7 @@ function MapCard({ m, isBestWr, isMostPlayed, isBestKd, avgKills, avgKd, avgHs, 
 // ── Section wrapper ───────────────────────────────────────────────────────────
 
 function MapStatsCard({ steamId }: { steamId: string }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(true)
 
   const { data: maps = [], isLoading } = useQuery<MapStat[]>({
     queryKey: ['map-stats', steamId],
@@ -808,21 +808,15 @@ function MapStatsCard({ steamId }: { steamId: string }) {
   const avgHs    = activeMaps.reduce((s, m) => s + m.avgHs,    0) / n
   const avgAdr   = activeMaps.reduce((s, m) => s + m.avgAdr,   0) / n
 
-  const collapsedChips = activeMaps.length > 0 ? [
-    bestWr  && { label: 'Best map',  value: `${MAP_DISPLAY[bestWr.map]  ?? bestWr.map} · ${bestWr.winRate}%`,  accent: 'text-emerald-400/75' },
-    worstWr && { label: 'Worst map', value: `${MAP_DISPLAY[worstWr.map] ?? worstWr.map} · ${worstWr.winRate}%`, accent: 'text-red-400/65' },
-    avgWr !== null && { label: 'Avg WR', value: `${avgWr}%`, accent: avgWr >= 50 ? 'text-slate-300' : 'text-slate-400' },
-  ].filter(Boolean) as { label: string; value: string; accent: string }[] : []
-
   return (
     <div className="card overflow-hidden">
       {/* ── Section header ── */}
       <button
         onClick={() => setOpen(o => !o)}
-        className="w-full flex items-start justify-between gap-4 text-left group"
+        className="w-full flex items-center justify-between gap-4 text-left group"
       >
-        <div className="flex flex-col gap-2.5 min-w-0 flex-1">
-          <div className="flex items-center gap-2">
+        <div className="flex items-center gap-3 min-w-0 flex-1 flex-wrap">
+          <div className="flex items-center gap-2 shrink-0">
             <svg className="w-3.5 h-3.5 text-slate-400 shrink-0" fill="currentColor" viewBox="0 0 16 16">
               <rect x="1" y="9" width="3" height="6" rx="0.75" />
               <rect x="6.5" y="5" width="3" height="10" rx="0.75" />
@@ -831,15 +825,33 @@ function MapStatsCard({ steamId }: { steamId: string }) {
             <h2 className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-200">Map Performance</h2>
             <span className="text-[9px] font-medium text-slate-500 uppercase tracking-widest">Last 100 matches</span>
           </div>
-          {!open && collapsedChips.length > 0 && (
-            <div className="flex items-center gap-1.5 flex-wrap">
-              {collapsedChips.map(chip => (
-                <span key={chip.label} className="inline-flex items-center gap-1.5 text-[9px] bg-slate-800/50 border border-slate-700/30 px-2 py-0.5 rounded-full">
-                  <span className="text-slate-400 font-medium">{chip.label}</span>
-                  <span className="w-px h-2.5 bg-slate-700/60 rounded-full inline-block" />
-                  <span className={`font-semibold tabular-nums ${chip.accent}`}>{chip.value}</span>
+          {/* Inline summary — always visible */}
+          {activeMaps.length > 0 && (
+            <div className="flex items-center gap-2.5 text-[9px] font-medium">
+              {bestWr && (
+                <span className="flex items-center gap-1">
+                  <span className="text-slate-600">Best</span>
+                  <span className="text-emerald-400/80 tabular-nums">{MAP_DISPLAY[bestWr.map] ?? bestWr.map} {bestWr.winRate}%</span>
                 </span>
-              ))}
+              )}
+              {worstWr && (
+                <>
+                  <span className="text-slate-700">·</span>
+                  <span className="flex items-center gap-1">
+                    <span className="text-slate-600">Worst</span>
+                    <span className="text-red-400/70 tabular-nums">{MAP_DISPLAY[worstWr.map] ?? worstWr.map} {worstWr.winRate}%</span>
+                  </span>
+                </>
+              )}
+              {avgWr !== null && (
+                <>
+                  <span className="text-slate-700">·</span>
+                  <span className="flex items-center gap-1">
+                    <span className="text-slate-600">Avg WR</span>
+                    <span className={`tabular-nums ${avgWr >= 50 ? 'text-slate-300' : 'text-slate-400'}`}>{avgWr}%</span>
+                  </span>
+                </>
+              )}
             </div>
           )}
         </div>
@@ -855,7 +867,7 @@ function MapStatsCard({ steamId }: { steamId: string }) {
       {open && (
         <div className="mt-3 pt-3 border-t border-slate-800/60 space-y-3">
           {isLoading ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
               {[...Array(6)].map((_, i) => (
                 <div key={i} className="h-24 rounded-xl bg-slate-800/40 animate-pulse" />
               ))}
@@ -863,7 +875,7 @@ function MapStatsCard({ steamId }: { steamId: string }) {
           ) : activeMaps.length === 0 ? (
             <p className="text-sm text-slate-500 text-center py-6">Sin datos de mapas disponibles.</p>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
               {activeMaps.map(m => (
                 <MapCard
                   key={m.map}
