@@ -8,6 +8,25 @@ function faceitHeaders() {
   return { Authorization: `Bearer ${process.env.FACEIT_API_KEY}` }
 }
 
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
+
+// Retry up to `attempts` times on 429 (rate limit), doubling the wait each time
+async function fetchWithRetry<T>(fn: () => Promise<T>, attempts = 4, baseDelayMs = 2000): Promise<T> {
+  for (let i = 0; i < attempts; i++) {
+    try {
+      return await fn()
+    } catch (err: any) {
+      const is429 = err?.response?.status === 429
+      const isLast = i === attempts - 1
+      if (!is429 || isLast) throw err
+      const wait = baseDelayMs * Math.pow(2, i) // 2s, 4s, 8s
+      console.warn(`[FACEIT] 429 rate limit — retrying in ${wait}ms (attempt ${i + 1}/${attempts - 1})`)
+      await sleep(wait)
+    }
+  }
+  throw new Error('fetchWithRetry exhausted') // unreachable but satisfies TS
+}
+
 async function getPlayerBySteamId(steamId: string) {
   const response = await axios.get(`${FACEIT_API}/players`, {
     params: { game: 'cs2', game_player_id: steamId },
@@ -271,7 +290,7 @@ async function syncPlayer(steamId: string, userId: string, force = false): Promi
 
     // Fetch lifetime stats for winRate, matchesPlayed and the full faceitStats blob
     try {
-      const stats = await getPlayerStats(faceitId)
+      const stats = await fetchWithRetry(() => getPlayerStats(faceitId))
       const lifetime = stats.lifetime
       winRate = parseFloat(lifetime?.['Win Rate %'] ?? '0') || null
       faceitMatchesPlayed = parseInt(lifetime?.['Matches'] ?? '0') || null
@@ -284,7 +303,7 @@ async function syncPlayer(steamId: string, userId: string, force = false): Promi
 
     // Fetch per-match averages from the last 30 matches
     try {
-      const recent = await getPlayerRecentStats(faceitId)
+      const recent = await fetchWithRetry(() => getPlayerRecentStats(faceitId))
       kd        = recent.kd
       kr        = recent.kr
       avgKills  = recent.avgKills

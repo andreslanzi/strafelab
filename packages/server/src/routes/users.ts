@@ -176,14 +176,21 @@ usersRouter.post('/sync-all', requireAuth, requireAdmin, async (_req: AuthReques
     select: { id: true, steamId: true },
   })
   res.json({ ok: true, queued: users.length })
-  // Run in background — don't await so the HTTP response is already sent
-  Promise.allSettled(
-    users.map(u => faceitService.forceSyncPlayer(u.steamId, u.id).catch(() => null))
-  ).then(results => {
-    const ok  = results.filter(r => r.status === 'fulfilled').length
-    const err = results.filter(r => r.status === 'rejected').length
+  // Run sequentially in background with a delay between each user to avoid FACEIT rate limits
+  ;(async () => {
+    let ok = 0, err = 0
+    for (const u of users) {
+      try {
+        await faceitService.forceSyncPlayer(u.steamId, u.id)
+        ok++
+      } catch {
+        err++
+      }
+      // 800ms between users → ~96 users takes ~77s but avoids rate limiting
+      await new Promise(r => setTimeout(r, 800))
+    }
     console.log(`[sync-all] done — ${ok} ok, ${err} errors out of ${users.length} users`)
-  })
+  })()
 })
 
 usersRouter.post('/me/sync-faceit', requireAuth, async (req: AuthRequest, res: Response) => {
