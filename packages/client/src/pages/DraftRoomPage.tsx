@@ -1516,7 +1516,7 @@ function CompletedMyTeamPanel({
                 {avgElo && (
                   <span className="inline-flex items-center gap-1 text-[10px] font-bold tabular-nums bg-slate-700/60 border border-slate-600/40 px-2 py-1 rounded-md text-slate-200">
                     <span className="text-[8px] text-slate-500 uppercase tracking-wide font-semibold">AVG ELO</span>
-                    <span className="text-brand-300">{avgElo}</span>
+                    <span style={{ color: '#f0f8ff' }}>{avgElo}</span>
                   </span>
                 )}
                 <span className="inline-flex items-center gap-1 text-[10px] bg-slate-700/60 border border-slate-600/40 px-2 py-1 rounded-md">
@@ -1553,7 +1553,7 @@ function CompletedMyTeamPanel({
           <p className="text-[9px] uppercase tracking-widest text-slate-500 font-bold mt-3 mb-1.5">Team Stats</p>
           <div className="grid grid-cols-5 rounded-lg overflow-hidden border border-slate-700/40 divide-x divide-slate-700/40">
             {([
-              { label: 'AVG K',  stat: 'kills' as StatType, val: teamStats.kills, fmt: (v: number) => Math.round(v).toString() },
+              { label: 'KILLS',  stat: 'kills' as StatType, val: teamStats.kills, fmt: (v: number) => Math.round(v).toString() },
               { label: 'K/D',    stat: 'kd'    as StatType, val: teamStats.kd,    fmt: (v: number) => v.toFixed(2) },
               { label: 'WR',     stat: 'wr'    as StatType, val: teamStats.wr,    fmt: (v: number) => `${Math.round(v)}%` },
               { label: 'HS%',    stat: 'hs'    as StatType, val: teamStats.hs,    fmt: (v: number) => `${Math.round(v)}%` },
