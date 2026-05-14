@@ -9,22 +9,11 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - name: Reconnect source and deploy
+      - name: Reconnect Railway source to GitHub
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
         run: |
-          API="https://backboard.railway.com/graphql/v2"
-          AUTH="Authorization: Bearer $RAILWAY_TOKEN"
-          SERVICE_ID="63674312-93eb-40b0-9fc8-8153119ada26"
-          ENV_ID="8168f00d-57a9-464a-8e44-552220e0498e"
-
-          echo "=== Reconnecting service to GitHub ==="
-          curl -s -X POST "$API" -H "$AUTH" -H "Content-Type: application/json" \
-            -d "{\"query\":\"mutation { serviceConnect(id: \\\"$SERVICE_ID\\\", input: { repo: \\\"lanziandres20/strafelab\\\", branch: \\\"main\\\" }) { id name } }\"}"
-
-          echo ""
-          sleep 15
-
-          echo "=== Triggering deploy ==="
-          curl -s -X POST "$API" -H "$AUTH" -H "Content-Type: application/json" \
-            -d "{\"query\":\"mutation { serviceInstanceRedeploy(serviceId: \\\"$SERVICE_ID\\\", environmentId: \\\"$ENV_ID\\\") }\"}"
+          curl -s -X POST https://backboard.railway.com/graphql/v2 \
+            -H "Authorization: Bearer $RAILWAY_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d '{"query":"mutation { serviceConnect(id: \"63674312-93eb-40b0-9fc8-8153119ada26\", input: { repo: \"lanziandres20/strafelab\", branch: \"main\" }) { id } }"}'
