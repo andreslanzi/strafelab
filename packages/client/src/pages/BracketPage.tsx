@@ -5,7 +5,6 @@ import { api } from '../lib/api'
 import { useAuth } from '../hooks/useAuth'
 import type { Match, ZoneStandingsRow, TournamentPlayerStat } from '@drxft/shared'
 import {
-  TournamentBanner,
   MatchCard,
   BracketTree,
   DraftPlayerStatsTable,
@@ -81,16 +80,15 @@ export function BracketPage() {
 
   return (
     <div className="space-y-4">
-      <TournamentBanner name={tournament?.name} trophyImageUrl={tournament?.trophyImageUrl} />
       <div className="flex items-center justify-between gap-3">
         <div>
           <Link
             to={`/tournaments/${tournamentId}`}
-            className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-300 mb-1 transition-colors"
+            className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-300 mb-3 transition-colors"
           >
             ← Volver al torneo
           </Link>
-          <h1 className="text-2xl font-bold">{tournament?.name ?? 'Torneo'}</h1>
+          <h1 className="text-3xl font-bold">{tournament?.name ?? 'Torneo'}</h1>
         </div>
         <div className="flex items-center gap-3">
           {user?.isAdmin && !isCompleted && (

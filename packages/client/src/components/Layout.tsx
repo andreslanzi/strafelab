@@ -806,7 +806,7 @@ export function Layout() {
       )}
 
       <main className="flex-1 max-w-6xl mx-auto w-full px-3 sm:px-4 py-6 sm:py-8">
-        {user && <TournamentStartBanner userId={user.id} />}
+        {user && !/\/tournaments\/[^/]+/.test(location.pathname) && <TournamentStartBanner userId={user.id} />}
         <Outlet />
       </main>
 
