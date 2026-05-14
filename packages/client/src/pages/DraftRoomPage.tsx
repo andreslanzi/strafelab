@@ -2245,10 +2245,27 @@ function LiveDraftRoom({
   isGenerating: boolean
   onConfirmTeam: (teamId: string) => void
 }) {
+  const queryClient = useQueryClient()
   const [pendingPick, setPendingPick] = useState<DraftPoolPlayer | null>(null)
   const [roleFilters, setRoleFilters]   = useState<PlayerRole[]>([])
   const [levelFilters, setLevelFilters] = useState<number[]>([])
   const [nameFilter, setNameFilter]     = useState('')
+
+  // Optimistic confirm/unconfirm — update cache immediately without waiting for socket echo
+  function handleConfirmTeam(teamId: string) {
+    onConfirmTeam(teamId)
+    queryClient.setQueryData(['draft-state', state.tournamentId], (prev: DraftState | undefined) => {
+      if (!prev) return prev
+      return { ...prev, confirmedTeams: Array.from(new Set([...prev.confirmedTeams, teamId])) }
+    })
+  }
+  function handleUnconfirmTeam(teamId: string) {
+    socket.emit('client:unconfirm_team', { tournamentId: state.tournamentId, teamId })
+    queryClient.setQueryData(['draft-state', state.tournamentId], (prev: DraftState | undefined) => {
+      if (!prev) return prev
+      return { ...prev, confirmedTeams: prev.confirmedTeams.filter(id => id !== teamId) }
+    })
+  }
 
   // Derived: which levels / roles actually exist in the pool right now
   const availableLevels = Array.from(
@@ -2364,8 +2381,8 @@ function LiveDraftRoom({
           teams={state.teams}
           confirmedTeams={state.confirmedTeams}
           tournamentId={state.tournamentId}
-          onConfirmTeam={onConfirmTeam}
-          onUnconfirmTeam={(teamId) => socket.emit('client:unconfirm_team', { tournamentId: state.tournamentId, teamId })}
+          onConfirmTeam={handleConfirmTeam}
+          onUnconfirmTeam={handleUnconfirmTeam}
           onGenerateBracket={onGenerateBracket}
           isGenerating={isGenerating}
         />
