@@ -20,11 +20,10 @@ jobs:
 
           echo "=== Reconnecting service to GitHub ==="
           curl -s -X POST "$API" -H "$AUTH" -H "Content-Type: application/json" \
-            -d "{\"query\":\"mutation { serviceConnect(id: \\\"$SERVICE_ID\\\", input: { repo: \\\"lanziandres20/strafelab\\\", branch: \\\"main\\\" }) }\"}"
+            -d "{\"query\":\"mutation { serviceConnect(id: \\\"$SERVICE_ID\\\", input: { repo: \\\"lanziandres20/strafelab\\\", branch: \\\"main\\\" }) { id name } }\"}"
 
           echo ""
-          echo "=== Waiting 10s ==="
-          sleep 10
+          sleep 15
 
           echo "=== Triggering deploy ==="
           curl -s -X POST "$API" -H "$AUTH" -H "Content-Type: application/json" \
