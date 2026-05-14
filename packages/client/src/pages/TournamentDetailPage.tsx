@@ -478,7 +478,7 @@ export function TournamentDetailPage() {
           {/* Check-in slots explanation */}
           {tournament.checkInOpenAt && canRegister && (
             <p className="text-xs text-slate-300 font-medium mt-4">
-              Los cupos finales se asignan por orden de check-in. Anotarte en lista de espera vale — si hacés check-in antes que alguien, el lugar es tuyo.
+              Los inscriptos tienen prioridad de cupo. Los lugares restantes se completan con la lista de espera en orden de check-in.
             </p>
           )}
 
@@ -1312,8 +1312,8 @@ export function TournamentDetailPage() {
                 <div className="space-y-1">
                   <p className="text-sm font-bold text-brand-300">Hacelo lo antes posible</p>
                   <p className="text-xs text-slate-400 leading-relaxed">
-                    Los primeros en hacer check-in aseguran su lugar. Si el torneo está lleno,{' '}
-                    <strong className="text-slate-200">el orden de check-in define quién entra</strong>.
+                    Los <strong className="text-slate-200">inscriptos tienen prioridad</strong> de cupo al hacer check-in.{' '}
+                    Los lugares restantes se asignan a la lista de espera en orden de check-in.
                   </p>
                 </div>
               </div>
