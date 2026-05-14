@@ -616,20 +616,29 @@ export function TournamentDetailPage() {
           {tournament.checkInMinutesBefore && (isCheckInUpcoming || isCheckInWindowOpen) && (() => {
             const half = Math.round(tournament.checkInMinutesBefore / 2)
             return (
-              <div className="px-4 pb-3 pt-0">
-                <div className="border-t border-slate-800/50 pt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <div className="flex items-start gap-2">
-                    <span className="mt-0.5 w-1.5 h-1.5 rounded-full bg-green-500 shrink-0" />
-                    <p className="text-[11px] text-slate-400 leading-snug">
-                      <span className="font-semibold text-green-400">Primera mitad ({half} min)</span>
-                      {' '}— solo los <span className="text-slate-200 font-medium">inscriptos confirmados</span> pueden hacer check-in y asegurar su lugar.
+              <div className="px-4 pb-4 pt-0">
+                <div className="border-t border-slate-800/50 pt-3 flex flex-col gap-2">
+                  {/* Step 1 */}
+                  <div className="flex items-stretch gap-3 rounded-lg bg-green-500/5 border border-green-500/15 px-3 py-2.5">
+                    <div className="flex flex-col items-center gap-1 shrink-0">
+                      <span className="w-4 h-4 rounded-full bg-green-500/20 border border-green-500/40 flex items-center justify-center text-[9px] font-bold text-green-400">1</span>
+                      <div className="w-px flex-1 bg-green-500/15 rounded-full" />
+                    </div>
+                    <p className="text-[11px] text-slate-400 leading-snug py-0.5">
+                      <span className="font-semibold text-green-400">Primera mitad — {half} min</span>
+                      <br />
+                      Solo los <span className="text-slate-200 font-medium">inscriptos confirmados</span> pueden hacer check-in y asegurar su lugar.
                     </p>
                   </div>
-                  <div className="flex items-start gap-2">
-                    <span className="mt-0.5 w-1.5 h-1.5 rounded-full bg-yellow-500 shrink-0" />
-                    <p className="text-[11px] text-slate-400 leading-snug">
-                      <span className="font-semibold text-yellow-400">Segunda mitad ({half} min)</span>
-                      {' '}— la <span className="text-slate-200 font-medium">lista de espera</span> puede hacer check-in para ocupar los cupos que hayan quedado libres.
+                  {/* Step 2 */}
+                  <div className="flex items-stretch gap-3 rounded-lg bg-yellow-500/5 border border-yellow-500/15 px-3 py-2.5">
+                    <div className="flex flex-col items-center gap-1 shrink-0">
+                      <span className="w-4 h-4 rounded-full bg-yellow-500/20 border border-yellow-500/40 flex items-center justify-center text-[9px] font-bold text-yellow-400">2</span>
+                    </div>
+                    <p className="text-[11px] text-slate-400 leading-snug py-0.5">
+                      <span className="font-semibold text-yellow-400">Segunda mitad — {half} min</span>
+                      <br />
+                      La <span className="text-slate-200 font-medium">lista de espera</span> puede hacer check-in para ocupar los cupos que hayan quedado libres.
                     </p>
                   </div>
                 </div>
