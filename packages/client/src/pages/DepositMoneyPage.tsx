@@ -1,4 +1,4 @@
-﻿import { useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation } from '@tanstack/react-query'
 import { api } from '../lib/api'
@@ -6,7 +6,7 @@ import { useAuth } from '../hooks/useAuth'
 import { FaCoins } from 'react-icons/fa6'
 import { SteamLoginButton } from '../components/SteamLoginButton'
 
-const MP_FEE_RATE = 0.0799 // ~8%: MercadoPago 5.99% + IVA 21% sobre la comisiÃ³n
+const MP_FEE_RATE = 0.0799 // ~8%: MercadoPago 5.99% + IVA 21% sobre la comisión
 
 export function DepositMoneyPage() {
   const { user } = useAuth()
@@ -26,7 +26,7 @@ export function DepositMoneyPage() {
   if (!user) {
     return (
       <div className="text-center py-20 space-y-4">
-        <p className="text-slate-400">IniciÃ¡ sesiÃ³n para recargar coins.</p>
+        <p className="text-slate-400">Iniciá sesión para recargar coins.</p>
         <SteamLoginButton className="btn-primary" />
       </div>
     )
@@ -36,7 +36,7 @@ export function DepositMoneyPage() {
     <div className="max-w-lg mx-auto px-4 py-8 space-y-6">
       {/* Back link */}
       <Link to="/wallet" className="inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-slate-200 transition-colors">
-        â† Volver a mi billetera
+        ← Volver a mi billetera
       </Link>
 
       {/* Header */}
@@ -55,7 +55,7 @@ export function DepositMoneyPage() {
 
       {/* Quick amounts */}
       <div className="space-y-2">
-        <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Montos rÃ¡pidos</p>
+        <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Montos rápidos</p>
         <div className="grid grid-cols-4 gap-2">
           {[500, 1000, 2000, 5000].map(amt => (
             <button
@@ -75,7 +75,7 @@ export function DepositMoneyPage() {
 
       {/* Custom amount */}
       <div className="space-y-2">
-        <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">O ingresÃ¡ un monto personalizado</label>
+        <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">O ingresá un monto personalizado</label>
         <div className="relative">
           <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-base font-medium">$</span>
           <input
@@ -92,10 +92,10 @@ export function DepositMoneyPage() {
         </div>
         <div className="flex justify-between text-xs">
           <span className={!rechargeValid && rechargeRaw !== '' ? 'text-red-400' : 'text-slate-500'}>
-            {rechargeAmount < 100 && rechargeRaw !== '' ? 'MÃ­nimo $100 ARS' : rechargeAmount > 50000 ? 'MÃ¡ximo $50.000 ARS' : 'MÃ­nimo $100 â€” MÃ¡ximo $50.000 ARS'}
+            {rechargeAmount < 100 && rechargeRaw !== '' ? 'Mínimo $100 ARS' : rechargeAmount > 50000 ? 'Máximo $50.000 ARS' : 'Mínimo $100 — Máximo $50.000 ARS'}
           </span>
           {rechargeValid && (
-            <span className="text-yellow-400 font-semibold">ðŸª™ {rechargeAmount.toLocaleString()} coins</span>
+            <span className="text-yellow-400 font-semibold">🪙 {rechargeAmount.toLocaleString()} coins</span>
           )}
         </div>
       </div>
@@ -104,13 +104,13 @@ export function DepositMoneyPage() {
       {rechargeValid && (
         <div className="rounded-xl border border-slate-700 bg-slate-800/60 divide-y divide-slate-700">
           <div className="flex justify-between items-center px-5 py-3">
-            <span className="text-sm text-slate-300">ðŸª™ {rechargeAmount.toLocaleString()} coins</span>
+            <span className="text-sm text-slate-300">🪙 {rechargeAmount.toLocaleString()} coins</span>
             <span className="text-sm text-slate-300">${rechargeAmount.toLocaleString()}</span>
           </div>
           <div className="flex justify-between items-center px-5 py-3">
             <span className="text-sm text-slate-500">
               Cargo MercadoPago (~8%)
-              <span className="block text-xs text-slate-400 mt-0.5">ComisiÃ³n de la plataforma de pagos</span>
+              <span className="block text-xs text-slate-400 mt-0.5">Comisión de la plataforma de pagos</span>
             </span>
             <span className="text-sm text-slate-500">+${feeAmount.toLocaleString()}</span>
           </div>

@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, useDroppable, useDraggable } from '@dnd-kit/core'
@@ -11,7 +11,7 @@ import { FaceitLevelBadge } from '../components/FaceitBadge'
 import { NumberInput } from '../components/NumberInput'
 import { Spinner } from '../components/Spinner'
 
-// â”€â”€â”€ Tournament context banner â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Tournament context banner ────────────────────────────────────────────────
 export function TournamentBanner({ name, trophyImageUrl }: { name?: string; trophyImageUrl?: string | null }) {
   if (!name) return null
   return (
@@ -24,7 +24,7 @@ export function TournamentBanner({ name, trophyImageUrl }: { name?: string; trop
   )
 }
 
-// â”€â”€â”€ Types â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Types ───────────────────────────────────────────────────────────────────
 
 type ZoneConfig = { teams: number; advancing: number }
 
@@ -37,12 +37,12 @@ type PoolPlayer = {
   faceitNickname?: string | null
 }
 
-// â”€â”€â”€ Stat color utility â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Stat color utility ───────────────────────────────────────────────────────
 
 export type StatType = 'kills' | 'kd' | 'kr' | 'adr' | 'hs' | 'wr'
 
 const STAT_THRESHOLDS: Record<StatType, [number, number]> = {
-  //          [high,  medium]  â€” below medium = low
+  //          [high,  medium]  — below medium = low
   kills: [18,   13],
   kd:    [1.30, 1.00],
   kr:    [0.80, 0.65],
@@ -60,7 +60,7 @@ export function getStatColor(stat: StatType, value: number | null | undefined): 
   return 'text-slate-500'
 }
 
-// â”€â”€â”€ DraggablePlayerRow â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── DraggablePlayerRow ──────────────────────────────────────────────────────
 
 function DraggablePlayerRow({ player, isCaptain }: { player: PoolPlayer; isCaptain?: boolean }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: player.id })
@@ -91,7 +91,7 @@ function DraggablePlayerRow({ player, isCaptain }: { player: PoolPlayer; isCapta
   )
 }
 
-// â”€â”€â”€ DroppableTeamColumn â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── DroppableTeamColumn ─────────────────────────────────────────────────────
 
 function DroppableTeamColumn({
   teamIndex,
@@ -141,7 +141,7 @@ function DroppableTeamColumn({
                 text-slate-500 hover:text-red-400 text-xs w-5 h-5 flex items-center justify-center
                 transition-opacity z-10"
             >
-              âœ•
+              ✕
             </button>
           </div>
         ))}
@@ -152,7 +152,7 @@ function DroppableTeamColumn({
             className={`h-9 rounded-lg border-2 border-dashed flex items-center justify-center text-xs
               ${isOver && !isFull ? 'border-green-700 text-green-700' : 'border-slate-700 text-slate-700'}`}
           >
-            {i === 0 && players.length === 0 ? 'CapitÃ¡n' : `Slot ${players.length + i + 1}`}
+            {i === 0 && players.length === 0 ? 'Capitán' : `Slot ${players.length + i + 1}`}
           </div>
         ))}
       </div>
@@ -160,7 +160,7 @@ function DroppableTeamColumn({
   )
 }
 
-// â”€â”€â”€ BracketTree â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── BracketTree ─────────────────────────────────────────────────────────────
 
 // Group bracket matches by matchOrder range (mirrors server getBracketBatchBounds).
 // Supports any number of rounds without relying on phase names.
@@ -248,24 +248,24 @@ export function BracketMatchCard({ match, isAdmin, onSaved }: { match: Match; is
         {/* Team 1 row */}
         <div className={`flex items-center justify-between px-3 border-b border-slate-700/60 ${team1Won ? 'bg-green-950/50' : ''}`} style={{ height: '50%' }}>
           <span className={`font-semibold truncate flex-1 ${team1Won ? 'text-green-300' : 'text-slate-200'}`}>
-            {team1Won && <span className="mr-1 text-green-400">â€º</span>}{t1}
+            {team1Won && <span className="mr-1 text-green-400">›</span>}{t1}
           </span>
           <span className={`font-bold ml-2 w-5 text-right tabular-nums ${team1Won ? 'text-green-300' : score1 !== null ? 'text-slate-400' : 'text-slate-700'}`}>
-            {score1 !== null ? score1 : 'â€“'}
+            {score1 !== null ? score1 : '–'}
           </span>
         </div>
         {/* Team 2 row */}
         <div className={`flex items-center justify-between px-3 ${team2Won ? 'bg-green-950/50' : ''}`} style={{ height: '50%' }}>
           <span className={`font-semibold truncate flex-1 ${team2Won ? 'text-green-300' : 'text-slate-200'}`}>
-            {team2Won && <span className="mr-1 text-green-400">â€º</span>}{t2}
+            {team2Won && <span className="mr-1 text-green-400">›</span>}{t2}
           </span>
           <span className={`font-bold ml-2 w-5 text-right tabular-nums ${team2Won ? 'text-green-300' : score2 !== null ? 'text-slate-400' : 'text-slate-700'}`}>
-            {score2 !== null ? score2 : 'â€“'}
+            {score2 !== null ? score2 : '–'}
           </span>
         </div>
       </div>
 
-      {/* Result modal â€” fixed overlay, never clipped by bracket container */}
+      {/* Result modal — fixed overlay, never clipped by bracket container */}
       {open && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4"
@@ -291,13 +291,13 @@ export function BracketMatchCard({ match, isAdmin, onSaved }: { match: Match; is
                   <button
                     onClick={() => clearMut.mutate()}
                     disabled={clearMut.isPending}
-                    title="Limpiar resultado y estadÃ­sticas"
+                    title="Limpiar resultado y estadísticas"
                     className="text-[10px] font-semibold px-2 py-1 rounded border border-red-700/40 text-red-400/70 hover:bg-red-950/30 hover:text-red-400 transition-colors disabled:opacity-40"
                   >
-                    {clearMut.isPending ? 'â€¦' : 'ðŸ—‘ Limpiar resultado'}
+                    {clearMut.isPending ? '…' : '🗑 Limpiar resultado'}
                   </button>
                 )}
-                <button onClick={() => setOpen(false)} className="text-slate-400 hover:text-slate-100 text-lg leading-none mt-0.5">âœ•</button>
+                <button onClick={() => setOpen(false)} className="text-slate-400 hover:text-slate-100 text-lg leading-none mt-0.5">✕</button>
               </div>
             </div>
 
@@ -330,7 +330,7 @@ export function BracketMatchCard({ match, isAdmin, onSaved }: { match: Match; is
                         disabled={faceitMut.isPending}
                         className="w-full text-xs py-1.5 rounded-lg border border-yellow-600/40 bg-yellow-950/20 text-yellow-400 hover:bg-yellow-950/40 hover:text-yellow-300 transition-colors font-semibold disabled:opacity-50"
                       >
-                        âš  Forzar importaciÃ³n de todas formas
+                        ⚠ Forzar importación de todas formas
                       </button>
                     )}
                   </div>
@@ -431,9 +431,9 @@ export function BracketTree({ matches, isAdmin, onSaved }: { matches: Match[]; i
 
   if (existingBatches.length === 0) return null
 
-  // First batch includes byes â€” its length determines the full bracket shape
+  // First batch includes byes — its length determines the full bracket shape
   const firstBatchSize = existingBatches[0].length
-  // Total rounds = round(log2(firstBatchSize)) + 1  (e.g. 8 matches â†’ 4 rounds, 1 match â†’ 1 round)
+  // Total rounds = round(log2(firstBatchSize)) + 1  (e.g. 8 matches → 4 rounds, 1 match → 1 round)
   // Math.round (not ceil) is needed so firstBatchSize=1 (single final) gives 1, not 2.
   const totalRounds = Math.round(Math.log2(Math.max(firstBatchSize, 1))) + 1
 
@@ -483,7 +483,7 @@ export function BracketTree({ matches, isAdmin, onSaved }: { matches: Match[]; i
       {/* Bracket canvas */}
       <div style={{ position: 'relative', width: totalWidth, height: totalHeight }}>
 
-        {/* SVG connector lines â€” always drawn for all rounds */}
+        {/* SVG connector lines — always drawn for all rounds */}
         <svg
           style={{ position: 'absolute', inset: 0, width: totalWidth, height: totalHeight, overflow: 'visible' }}
           className="pointer-events-none"
@@ -517,7 +517,7 @@ export function BracketTree({ matches, isAdmin, onSaved }: { matches: Match[]; i
           })}
         </svg>
 
-        {/* Cards â€” real match, BYE, or TBD placeholder */}
+        {/* Cards — real match, BYE, or TBD placeholder */}
         {rounds.map((r, ri) =>
           r.slots.map((match, si) => (
             <div
@@ -544,7 +544,7 @@ export function BracketTree({ matches, isAdmin, onSaved }: { matches: Match[]; i
   )
 }
 
-// â”€â”€â”€ MatchCard â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── MatchCard ───────────────────────────────────────────────────────────────
 
 const PHASE_LABELS: Record<string, string> = {
   GROUP: 'Grupos',
@@ -625,7 +625,7 @@ export function MatchCard({
     <div className={`card space-y-2 ${isCompleted ? 'opacity-75' : ''}`}>
       <div className="flex items-center justify-between text-xs text-slate-500">
         <span>{match.format}</span>
-        {isCompleted && <span className="text-green-400 font-medium">âœ“ Completado</span>}
+        {isCompleted && <span className="text-green-400 font-medium">✓ Completado</span>}
       </div>
 
       {/* Team names + score header */}
@@ -640,7 +640,7 @@ export function MatchCard({
           {hasResults && !isBO1 ? (
             <div className="text-base font-bold">
               <span className={mapsWon1 > mapsWon2 ? 'text-green-300' : 'text-slate-400'}>{mapsWon1}</span>
-              <span className="text-slate-400 mx-1">â€”</span>
+              <span className="text-slate-400 mx-1">—</span>
               <span className={mapsWon2 > mapsWon1 ? 'text-green-300' : 'text-slate-400'}>{mapsWon2}</span>
             </div>
           ) : (
@@ -680,8 +680,8 @@ export function MatchCard({
             onClick={() => setStatsOpen(o => !o)}
             className="btn-ghost text-xs w-full flex items-center justify-between"
           >
-            <span>EstadÃ­sticas</span>
-            <span className={`text-slate-500 transition-transform ${statsOpen ? 'rotate-180' : ''}`}>â–¼</span>
+            <span>Estadísticas</span>
+            <span className={`text-slate-500 transition-transform ${statsOpen ? 'rotate-180' : ''}`}>▼</span>
           </button>
           {statsOpen && (
             <div className="mt-2">
@@ -709,7 +709,7 @@ export function MatchCard({
                   disabled={clearMut.isPending}
                   className="text-[10px] font-semibold px-2 py-1 rounded border border-red-800/40 text-red-500/60 hover:bg-red-950/30 hover:text-red-400 transition-colors disabled:opacity-40"
                 >
-                  {clearMut.isPending ? 'â€¦' : 'ðŸ—‘'}
+                  {clearMut.isPending ? '…' : '🗑'}
                 </button>
               )}
             </div>
@@ -753,7 +753,7 @@ export function MatchCard({
                             <button
                               onClick={() => setFaceitUrls(prev => prev.filter((_, j) => j !== i))}
                               className="text-slate-400 hover:text-red-400 text-xs px-1"
-                            >âœ•</button>
+                            >✕</button>
                           )}
                         </div>
                       ))}
@@ -786,7 +786,7 @@ export function MatchCard({
                       disabled={faceitMut.isPending}
                       className="w-full text-xs font-semibold py-1.5 rounded border border-orange-700/50 text-orange-400 hover:bg-orange-950/30 transition-colors disabled:opacity-40"
                     >
-                      {faceitMut.isPending ? 'Importando...' : 'Forzar importaciÃ³n (â‰¥1 jugador por lado)'}
+                      {faceitMut.isPending ? 'Importando...' : 'Forzar importación (≥1 jugador por lado)'}
                     </button>
                   )}
                 </div>
@@ -821,7 +821,7 @@ export function MatchCard({
   )
 }
 
-// â”€â”€â”€ DraftMatchStatsTable â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── DraftMatchStatsTable ─────────────────────────────────────────────────────
 
 import type { PlayerMatchStat } from '@drxft/shared'
 
@@ -840,7 +840,7 @@ export function DraftMatchStatsTable({ stats, team1Id, team2Id, team1Label, team
   const colH = (key: MatchSortKey, label: string) => (
     <th onClick={() => setSort(prev => ({ key, dir: prev.key === key && prev.dir === 'desc' ? 'asc' : 'desc' }))}
       className={`text-center pb-1 cursor-pointer select-none transition-colors hover:text-slate-200 ${sort.key === key ? 'text-brand-400' : 'text-slate-400'}`}>
-      {label}{sort.key === key ? (sort.dir === 'desc' ? ' â†“' : ' â†‘') : ''}
+      {label}{sort.key === key ? (sort.dir === 'desc' ? ' ↓' : ' ↑') : ''}
     </th>
   )
 
@@ -883,7 +883,7 @@ export function DraftMatchStatsTable({ stats, team1Id, team2Id, team1Label, team
   )
 }
 
-// â”€â”€â”€ DraftPlayerStatsTable â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── DraftPlayerStatsTable ───────────────────────────────────────────────────
 
 type DraftSortKey = 'kills' | 'deaths' | 'kd' | 'avgAdr' | 'avgHs' | 'matchesPlayed'
 
@@ -893,7 +893,7 @@ export function DraftPlayerStatsTable({ stats }: { stats: import('@drxft/shared'
   if (!stats.length) {
     return (
       <div className="card text-center py-12 text-slate-500 text-sm">
-        No hay estadÃ­sticas aÃºn. ImportÃ¡ resultados desde FACEIT para verlas aquÃ­.
+        No hay estadísticas aún. Importá resultados desde FACEIT para verlas aquí.
       </div>
     )
   }
@@ -903,7 +903,7 @@ export function DraftPlayerStatsTable({ stats }: { stats: import('@drxft/shared'
   const col = (key: DraftSortKey, label: string) => (
     <th onClick={() => setSort(prev => ({ key, dir: prev.key === key && prev.dir === 'desc' ? 'asc' : 'desc' }))}
       className={`text-center pb-2 cursor-pointer select-none px-1 hover:text-slate-200 transition-colors ${sort.key === key ? 'text-brand-400' : 'text-slate-500'}`}>
-      {label}{sort.key === key ? (sort.dir === 'desc' ? ' â†“' : ' â†‘') : ''}
+      {label}{sort.key === key ? (sort.dir === 'desc' ? ' ↓' : ' ↑') : ''}
     </th>
   )
 
@@ -946,7 +946,7 @@ export function DraftPlayerStatsTable({ stats }: { stats: import('@drxft/shared'
   )
 }
 
-// â”€â”€â”€ Step indicator â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Step indicator ───────────────────────────────────────────────────────────
 
 function StepIndicator({ current, total }: { current: number; total: number }) {
   return (
@@ -958,7 +958,7 @@ function StepIndicator({ current, total }: { current: number; total: number }) {
             : s === current ? 'border-brand-500 bg-brand-950 text-brand-300'
             : 'border-slate-700 bg-slate-900 text-slate-400'
           }`}>
-            {s < current ? 'âœ“' : s}
+            {s < current ? '✓' : s}
           </span>
           {s < total && (
             <span className={`w-5 h-px ${s < current ? 'bg-green-800' : 'bg-slate-700'}`} />
@@ -969,7 +969,7 @@ function StepIndicator({ current, total }: { current: number; total: number }) {
   )
 }
 
-// â”€â”€â”€ PlayoffBracketEditor â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── PlayoffBracketEditor ─────────────────────────────────────────────────────
 
 function computeDefaultSeeds(standings: ZoneStandingsRow[]): string[] {
   // Collect only advancing teams from each zone with their stats
@@ -986,7 +986,7 @@ function computeDefaultSeeds(standings: ZoneStandingsRow[]): string[] {
   }
 
   // Global ranking: best team first, worst last
-  // Tiebreaker: points â†’ round diff â†’ rounds for
+  // Tiebreaker: points → round diff → rounds for
   allAdvancing.sort((a, b) =>
     b.points - a.points || b.roundDiff - a.roundDiff || b.roundsFor - a.roundsFor
   )
@@ -1039,7 +1039,7 @@ export function PlayoffBracketEditor({
   const [seeds, setSeeds] = useState<string[]>(() => computeDefaultSeeds(standings))
   const [selected, setSelected] = useState<number | null>(null)
 
-  // Build team info map â€” include ALL teams for label lookup, rank reflects zone position
+  // Build team info map — include ALL teams for label lookup, rank reflects zone position
   const teamInfo = new Map<string, { name: string; zone: number; rank: number; advancing: boolean }>()
   standings.forEach(({ zone, teamsAdvancing, standings: rows }) => {
     rows.forEach((row, idx) => {
@@ -1084,7 +1084,7 @@ export function PlayoffBracketEditor({
         <div>
           <h3 className="font-semibold text-slate-200">Configurar cruces del playoff</h3>
           <p className="text-xs text-slate-500 mt-0.5">
-            HacÃ© click en dos equipos para intercambiar su posiciÃ³n en el bracket.
+            Hacé click en dos equipos para intercambiar su posición en el bracket.
           </p>
         </div>
         <button
@@ -1121,7 +1121,7 @@ export function PlayoffBracketEditor({
               >
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-semibold text-slate-100 truncate">{aInfo?.name ?? aId}</p>
-                  <p className="text-xs text-slate-500">Zona {aInfo?.zone} Â· {aInfo?.rank}Â°</p>
+                  <p className="text-xs text-slate-500">Zona {aInfo?.zone} · {aInfo?.rank}°</p>
                 </div>
               </button>
 
@@ -1144,7 +1144,7 @@ export function PlayoffBracketEditor({
                   >
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-semibold text-slate-100 truncate">{bInfo?.name ?? seeds[bIdx!]}</p>
-                      <p className="text-xs text-slate-500">Zona {bInfo?.zone} Â· {bInfo?.rank}Â°</p>
+                      <p className="text-xs text-slate-500">Zona {bInfo?.zone} · {bInfo?.rank}°</p>
                     </div>
                   </button>
                 </>
@@ -1163,13 +1163,13 @@ export function PlayoffBracketEditor({
         disabled={generateMut.isPending}
         className="btn-primary w-full"
       >
-        {generateMut.isPending ? 'Generando...' : 'âš¡ Confirmar y generar bracket'}
+        {generateMut.isPending ? 'Generando...' : '⚡ Confirmar y generar bracket'}
       </button>
     </div>
   )
 }
 
-// â”€â”€â”€ PremadeTeamReview â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── PremadeTeamReview ────────────────────────────────────────────────────────
 
 function PremadeTeamReview({
   tournamentId,
@@ -1198,12 +1198,12 @@ function PremadeTeamReview({
     <div className="space-y-4 max-w-lg">
       <div className="flex items-center justify-between flex-wrap gap-2">
         <h2 className="text-base font-semibold text-slate-200">
-          Paso 2 â€” Equipos inscriptos ({allPlayers.length})
+          Paso 2 — Equipos inscriptos ({allPlayers.length})
         </h2>
         <div className="flex items-center gap-2">
-          <button onClick={onBack} className="btn-secondary text-sm">â† Volver</button>
+          <button onClick={onBack} className="btn-secondary text-sm">← Volver</button>
           <button onClick={onNext} disabled={allPlayers.length < 2} className="btn-primary text-sm">
-            Siguiente â†’
+            Siguiente →
           </button>
         </div>
       </div>
@@ -1243,13 +1243,13 @@ function PremadeTeamReview({
 
               {isConfirming ? (
                 <div className="flex items-center gap-1.5 shrink-0">
-                  <span className="text-xs text-red-400">Â¿Eliminar?</span>
+                  <span className="text-xs text-red-400">¿Eliminar?</span>
                   <button
                     onClick={() => deleteMut.mutate(reg.id)}
                     disabled={deleteMut.isPending}
                     className="text-xs px-2 py-1 rounded bg-red-700 hover:bg-red-600 text-white font-medium"
                   >
-                    {deleteMut.isPending ? '...' : 'SÃ­'}
+                    {deleteMut.isPending ? '...' : 'Sí'}
                   </button>
                   <button
                     onClick={() => setConfirmingId(null)}
@@ -1265,7 +1265,7 @@ function PremadeTeamReview({
                     text-slate-400 hover:text-red-400 hover:bg-red-950/40 transition-colors text-sm"
                   title="Eliminar equipo"
                 >
-                  âœ•
+                  ✕
                 </button>
               )}
             </div>
@@ -1280,7 +1280,7 @@ function PremadeTeamReview({
   )
 }
 
-// â”€â”€â”€ GeneratePlayoffsButton â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── GeneratePlayoffsButton ──────────────────────────────────────────────────
 
 function GeneratePlayoffsButton({ tournamentId, onGenerated }: { tournamentId: string; onGenerated: () => void }) {
   const mut = useMutation({
@@ -1293,12 +1293,12 @@ function GeneratePlayoffsButton({ tournamentId, onGenerated }: { tournamentId: s
       disabled={mut.isPending}
       className="btn-primary text-sm mx-auto"
     >
-      {mut.isPending ? 'Generando...' : 'âš¡ Generar bracket de playoffs'}
+      {mut.isPending ? 'Generando...' : '⚡ Generar bracket de playoffs'}
     </button>
   )
 }
 
-// â”€â”€â”€ CloseTournamentButton â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── CloseTournamentButton ───────────────────────────────────────────────────
 
 export function CloseTournamentButton({
   tournamentId,
@@ -1322,10 +1322,10 @@ export function CloseTournamentButton({
       <button
         onClick={() => isReady && setConfirmed(true)}
         disabled={!isReady}
-        title={isReady ? undefined : 'La final aÃºn no tiene ganador'}
+        title={isReady ? undefined : 'La final aún no tiene ganador'}
         className="btn-primary text-sm disabled:opacity-40 disabled:cursor-not-allowed"
       >
-        ðŸ† Finalizar Torneo
+        🏆 Finalizar Torneo
       </button>
     )
   }
@@ -1333,7 +1333,7 @@ export function CloseTournamentButton({
   return (
     <div className="flex items-center gap-2 bg-slate-800 border border-yellow-700 rounded-lg px-3 py-1.5">
       <span className="text-xs text-slate-300">
-        Â¿Confirmar? Ganador: <span className="text-yellow-300 font-semibold">{winnerName}</span>
+        ¿Confirmar? Ganador: <span className="text-yellow-300 font-semibold">{winnerName}</span>
       </span>
       <button
         onClick={() => closeMut.mutate()}
@@ -1349,7 +1349,7 @@ export function CloseTournamentButton({
   )
 }
 
-// â”€â”€â”€ Live Draft Room â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Live Draft Room ──────────────────────────────────────────────────────────
 
 type DraftPoolPlayer = DraftState['pickPool'][number]
 
@@ -1422,14 +1422,14 @@ function CollapsibleTeamCard({
           : 'border-slate-700'
       }`}
     >
-      {/* Header â€” siempre visible */}
+      {/* Header — siempre visible */}
       <button
         type="button"
         onClick={() => setOpen(o => !o)}
         className="w-full flex items-center justify-between gap-2"
       >
         <div className="flex items-center gap-1.5 min-w-0">
-          {isCurrentTeam && <span className="text-yellow-400 text-sm animate-pulse shrink-0">ðŸŽ™</span>}
+          {isCurrentTeam && <span className="text-yellow-400 text-sm animate-pulse shrink-0">🎙</span>}
           <span className={`text-[11px] font-extrabold tracking-wide uppercase truncate ${isCurrentTeam ? 'text-yellow-400' : 'text-slate-300'}`}>
             {team.name ?? `Team ${team.captain.steamUsername}`}
           </span>
@@ -1471,7 +1471,7 @@ function CollapsibleTeamCard({
   )
 }
 
-// â”€â”€â”€ CompletedMyTeamPanel â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── CompletedMyTeamPanel ────────────────────────────────────────────────────
 
 type VerifyResult =
   | { ok: true;  faceitTeamName: string }
@@ -1562,7 +1562,7 @@ function CompletedMyTeamPanel({
       ).then(r => r.data),
     onSuccess:  (data) => setVerifyResult(data),
     onError: (err: any) => {
-      const msg = err?.response?.data?.error ?? 'Error al verificar. IntentÃ¡ de nuevo.'
+      const msg = err?.response?.data?.error ?? 'Error al verificar. Intentá de nuevo.'
       setVerifyResult({ ok: false, error: msg })
     },
   })
@@ -1570,7 +1570,7 @@ function CompletedMyTeamPanel({
   return (
     <div className="space-y-6">
 
-      {/* â”€â”€ 1. TEAM IDENTITY CARD â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      {/* ── 1. TEAM IDENTITY CARD ──────────────────────────────────────── */}
       <div className={`relative rounded-xl border overflow-hidden ${
         isConfirmed ? 'border-green-700/40' : 'border-slate-600/40'
       }`}>
@@ -1628,7 +1628,7 @@ function CompletedMyTeamPanel({
               <div key={label} className="flex flex-col items-center py-2 bg-slate-900/40">
                 <span className="text-[8px] text-slate-500 leading-none font-medium uppercase tracking-wide">{label}</span>
                 <span className={`text-sm font-black leading-none mt-1 tabular-nums ${getStatColor(stat, val)}`}>
-                  {val != null ? fmt(val) : 'â€”'}
+                  {val != null ? fmt(val) : '—'}
                 </span>
               </div>
             ))}
@@ -1636,7 +1636,7 @@ function CompletedMyTeamPanel({
         </div>
       </div>
 
-      {/* â”€â”€ 3. PLAYER MINI CARDS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      {/* ── 3. PLAYER MINI CARDS ───────────────────────────────────────── */}
       <div className="border-t border-slate-700/40" />
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-2">
         {players.map(p => {
@@ -1686,11 +1686,11 @@ function CompletedMyTeamPanel({
                         />
                         <button onClick={() => saveNickEdit(p.id)} disabled={nickMutation.isPending}
                           className="shrink-0 text-[9px] px-1.5 py-0.5 rounded bg-brand-600 text-white hover:bg-brand-500 disabled:opacity-50 font-bold">
-                          {nickMutation.isPending ? 'â€¦' : 'âœ“'}
+                          {nickMutation.isPending ? '…' : '✓'}
                         </button>
                         <button onClick={cancelNickEdit}
                           className="shrink-0 text-[9px] px-1.5 py-0.5 rounded bg-slate-700 text-slate-300 hover:bg-slate-600">
-                          âœ•
+                          ✕
                         </button>
                       </div>
                     ) : (
@@ -1757,7 +1757,7 @@ function CompletedMyTeamPanel({
                   <div key={label} className="flex flex-col items-center py-1.5 bg-slate-900/30">
                     <span className="text-[8px] text-slate-500 leading-none font-medium">{label}</span>
                     <span className={`text-[10px] font-bold leading-none mt-0.5 tabular-nums ${getStatColor(stat, val)}`}>
-                      {val != null ? fmt(val) : 'â€”'}
+                      {val != null ? fmt(val) : '—'}
                     </span>
                   </div>
                 ))}
@@ -1787,7 +1787,7 @@ function CompletedMyTeamPanel({
                 <div className={`mx-2 mb-2 text-[9px] font-bold text-center py-1 rounded ${
                   isMissing ? 'bg-red-900/50 text-red-400' : 'bg-yellow-900/50 text-yellow-400'
                 }`}>
-                  {isMissing ? 'âœ— Falta en el equipo' : 'âš  Sin cuenta FACEIT'}
+                  {isMissing ? '✗ Falta en el equipo' : '⚠ Sin cuenta FACEIT'}
                 </div>
               )}
             </div>
@@ -1795,17 +1795,17 @@ function CompletedMyTeamPanel({
         })}
       </div>
 
-      {/* â”€â”€ 4. INFO BOX + VERIFY â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      {/* ── 4. INFO BOX + VERIFY ───────────────────────────────────────── */}
       {!isConfirmed && (
         <div className="rounded-xl border border-slate-700/40 bg-slate-800/20 px-4 py-3 flex items-start gap-3">
           <svg className="w-4 h-4 text-brand-400 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
           <p className="text-xs text-slate-400 leading-relaxed">
-            AgregÃ¡ a tus teammates a FACEIT como amigo, invitalos al equipo y una vez que estÃ©n todos dentro confirmÃ¡ el team.
+            Agregá a tus teammates a FACEIT como amigo, invitalos al equipo y una vez que estén todos dentro confirmá el team.
           </p>
         </div>
       )}
 
-      {/* â”€â”€ 5. VERIFY PANEL â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      {/* ── 5. VERIFY PANEL ────────────────────────────────────────────── */}
       {isConfirmed ? (
         <div className="rounded-xl border border-green-600/30 bg-green-950/15 px-5 py-4 flex items-center gap-3">
           <div className="w-9 h-9 rounded-full bg-green-500/15 border border-green-500/35 flex items-center justify-center shrink-0">
@@ -1814,7 +1814,7 @@ function CompletedMyTeamPanel({
           <div>
             <p className="text-sm font-bold text-green-300 leading-tight">Equipo verificado</p>
             <p className="text-[11px] text-slate-400 mt-0.5">
-              Roster confirmado â€” esperando al organizador para generar el bracket.
+              Roster confirmado — esperando al organizador para generar el bracket.
             </p>
           </div>
         </div>
@@ -1855,7 +1855,7 @@ function CompletedMyTeamPanel({
               )}
             </div>
             <p className="text-[9px] text-slate-500 mt-1">
-              FACEIT â†’ Teams â†’ tu equipo â†’ copiar URL del navegador
+              FACEIT → Teams → tu equipo → copiar URL del navegador
             </p>
           </div>
 
@@ -1864,29 +1864,29 @@ function CompletedMyTeamPanel({
             <div className="rounded-lg border border-red-700/35 bg-red-950/20 p-3 space-y-2">
               <p className="text-xs font-bold text-red-400 flex items-center gap-1.5">
                 <svg className="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-                VerificaciÃ³n fallida
+                Verificación fallida
               </p>
               <p className="text-[11px] text-red-300/80">{verifyResult.error}</p>
               {verifyResult.missingPlayers && verifyResult.missingPlayers.length > 0 && (
                 <ul className="space-y-1">
                   {verifyResult.missingPlayers.map(nick => (
                     <li key={nick} className="text-[10px] text-red-300 flex items-center gap-1.5">
-                      <span className="text-red-500 shrink-0">âœ—</span>
+                      <span className="text-red-500 shrink-0">✗</span>
                       <span className="font-mono">{nick}</span>
-                      <span className="text-red-400/50">no estÃ¡ en el equipo</span>
+                      <span className="text-red-400/50">no está en el equipo</span>
                     </li>
                   ))}
                 </ul>
               )}
               {verifyResult.debug && (
                 <details className="mt-1">
-                  <summary className="text-[9px] text-slate-400 cursor-pointer hover:text-slate-400 select-none">ðŸ” Debug info</summary>
+                  <summary className="text-[9px] text-slate-400 cursor-pointer hover:text-slate-400 select-none">🔍 Debug info</summary>
                   <div className="mt-2 space-y-2 text-[9px] font-mono">
                     <div>
                       <p className="text-slate-500 mb-1">IDs del equipo FACEIT ({verifyResult.debug.faceitTeamMemberIds.length}):</p>
                       {verifyResult.debug.faceitTeamMemberIds.length > 0
-                        ? verifyResult.debug.faceitTeamMemberIds.map(id => <p key={id} className="text-slate-400 pl-2">â€¢ {id}</p>)
-                        : <p className="text-yellow-400 pl-2">âš  Sin IDs â€” posible problema con el campo del API</p>
+                        ? verifyResult.debug.faceitTeamMemberIds.map(id => <p key={id} className="text-slate-400 pl-2">• {id}</p>)
+                        : <p className="text-yellow-400 pl-2">⚠ Sin IDs — posible problema con el campo del API</p>
                       }
                     </div>
                     <div>
@@ -1897,7 +1897,7 @@ function CompletedMyTeamPanel({
                       <p className="text-slate-500 mb-1">Nuestros jugadores:</p>
                       {verifyResult.debug.ourPlayers.map(op => (
                         <p key={op.display} className={`pl-2 ${op.inTeam ? 'text-green-400' : 'text-red-400'}`}>
-                          {op.inTeam ? 'âœ“' : 'âœ—'} {op.display} â€” {op.faceitId ?? 'sin ID'}
+                          {op.inTeam ? '✓' : '✗'} {op.display} — {op.faceitId ?? 'sin ID'}
                         </p>
                       ))}
                     </div>
@@ -1977,7 +1977,7 @@ function AdminConfirmButtons({ teamId, isConfirmed, onConfirmTeam, onUnconfirmTe
   )
 }
 
-// â”€â”€â”€ AdminTeamsOverview â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── AdminTeamsOverview ───────────────────────────────────────────────────────
 
 function AdminTeamsOverview({
   teams,
@@ -2040,7 +2040,7 @@ function AdminTeamsOverview({
           </p>
           <p className="text-xs text-slate-400 mt-0.5">
             {allConfirmed
-              ? 'Todos los equipos estÃ¡n listos. PodÃ©s generar el bracket.'
+              ? 'Todos los equipos están listos. Podés generar el bracket.'
               : 'Esperando que los capitanes confirmen sus equipos en FACEIT.'}
           </p>
         </div>
@@ -2049,15 +2049,15 @@ function AdminTeamsOverview({
           disabled={isGenerating}
           className="btn-primary disabled:opacity-50"
         >
-          {isGenerating ? 'Generando...' : 'âš¡ Generar Bracket'}
+          {isGenerating ? 'Generando...' : '⚡ Generar Bracket'}
         </button>
       </div>
 
-      {/* â”€â”€ Confirmation modal â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      {/* ── Confirmation modal ──────────────────────────────────────── */}
       {showGenerateConfirm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
           <div className="card max-w-sm w-full space-y-4 border-brand-700/60 shadow-2xl">
-            <h3 className="font-semibold text-slate-100 text-base">âš¡ Generar bracket</h3>
+            <h3 className="font-semibold text-slate-100 text-base">⚡ Generar bracket</h3>
 
             {/* Confirmed / pending summary */}
             <div className="rounded-lg overflow-hidden border border-slate-700">
@@ -2079,7 +2079,7 @@ function AdminTeamsOverview({
                       .filter(t => !confirmedTeams.includes(t.id))
                       .map(t => (
                         <li key={t.id} className="text-xs text-yellow-300/70 flex items-center gap-1.5">
-                          <span className="text-yellow-600">â€¢</span>
+                          <span className="text-yellow-600">•</span>
                           Team {t.captain.steamUsername}
                         </li>
                       ))}
@@ -2090,8 +2090,8 @@ function AdminTeamsOverview({
 
             <p className="text-sm text-slate-400">
               {allConfirmed
-                ? 'Todos los equipos estÃ¡n listos. Â¿ConfirmÃ¡s la generaciÃ³n del bracket?'
-                : 'Algunos equipos aÃºn no confirmaron su lineup en FACEIT. Â¿QuerÃ©s generar el bracket de todas formas?'}
+                ? 'Todos los equipos están listos. ¿Confirmás la generación del bracket?'
+                : 'Algunos equipos aún no confirmaron su lineup en FACEIT. ¿Querés generar el bracket de todas formas?'}
             </p>
 
             <div className="flex gap-2">
@@ -2099,7 +2099,7 @@ function AdminTeamsOverview({
                 onClick={() => { setShowGenerateConfirm(false); onGenerateBracket() }}
                 className="btn-primary flex-1"
               >
-                SÃ­, generar
+                Sí, generar
               </button>
               <button
                 onClick={() => setShowGenerateConfirm(false)}
@@ -2114,9 +2114,9 @@ function AdminTeamsOverview({
 
       {/* Testing helper banner */}
       <div className="flex items-start gap-2 rounded-lg border border-yellow-700/40 bg-yellow-950/20 px-3 py-2.5 text-xs text-yellow-300/80">
-        <span className="shrink-0 text-yellow-400 mt-0.5">ðŸ§ª</span>
+        <span className="shrink-0 text-yellow-400 mt-0.5">🧪</span>
         <span>
-          <strong className="text-yellow-300">Modo testing:</strong> hacÃ© click en el Ã­cono de lÃ¡piz junto al nickname de FACEIT de cualquier jugador para sobreescribirlo con un nombre real. AsÃ­ podÃ©s verificar el equipo contra un equipo tuyo en FACEIT.
+          <strong className="text-yellow-300">Modo testing:</strong> hacé click en el ícono de lápiz junto al nickname de FACEIT de cualquier jugador para sobreescribirlo con un nombre real. Así podés verificar el equipo contra un equipo tuyo en FACEIT.
         </span>
       </div>
 
@@ -2145,7 +2145,7 @@ function AdminTeamsOverview({
                 </div>
                 {isConfirmed ? (
                   <span className="text-xs font-bold text-green-400 bg-green-900/40 px-2 py-0.5 rounded-full border border-green-700/40">
-                    âœ“ Listo
+                    ✓ Listo
                   </span>
                 ) : (
                   <span className="text-xs text-slate-500 bg-slate-800 px-2 py-0.5 rounded-full border border-slate-700">
@@ -2196,13 +2196,13 @@ function AdminTeamsOverview({
                           disabled={nicknameMutation.isPending}
                           className="text-[10px] px-2 py-0.5 rounded bg-brand-600 text-white hover:bg-brand-700 disabled:opacity-50 font-semibold shrink-0"
                         >
-                          {nicknameMutation.isPending ? 'â€¦' : 'âœ“'}
+                          {nicknameMutation.isPending ? '…' : '✓'}
                         </button>
                         <button
                           onClick={cancelEdit}
                           className="text-[10px] px-2 py-0.5 rounded bg-slate-700 text-slate-300 hover:bg-slate-600 shrink-0"
                         >
-                          âœ•
+                          ✕
                         </button>
                       </div>
                     ) : (
@@ -2245,7 +2245,7 @@ function AdminTeamsOverview({
   )
 }
 
-// â”€â”€â”€ UndoPickButton â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── UndoPickButton ──────────────────────────────────────────────────────────
 
 function UndoPickButton({ tournamentId }: { tournamentId: string }) {
   const queryClient = useQueryClient()
@@ -2267,13 +2267,13 @@ function UndoPickButton({ tournamentId }: { tournamentId: string }) {
   if (confirm) {
     return (
       <div className="flex items-center gap-2 rounded-lg border border-red-700/40 bg-red-950/20 px-3 py-1.5">
-        <span className="text-xs text-red-300">Â¿Deshacer Ãºltimo pick?</span>
+        <span className="text-xs text-red-300">¿Deshacer último pick?</span>
         <button
           onClick={() => undoMutation.mutate()}
           disabled={undoMutation.isPending}
           className="text-[10px] font-bold px-2 py-0.5 rounded bg-red-600 hover:bg-red-500 text-white disabled:opacity-50 transition-colors"
         >
-          {undoMutation.isPending ? '...' : 'SÃ­'}
+          {undoMutation.isPending ? '...' : 'Sí'}
         </button>
         <button
           onClick={() => setConfirm(false)}
@@ -2289,7 +2289,7 @@ function UndoPickButton({ tournamentId }: { tournamentId: string }) {
     <button
       onClick={() => setConfirm(true)}
       className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-800/60 text-slate-400 hover:border-red-700/50 hover:text-red-400 hover:bg-red-950/20 transition-all"
-      title="Deshacer Ãºltimo pick (solo admin)"
+      title="Deshacer último pick (solo admin)"
     >
       <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
         <path d="M3 7v6h6"/><path d="M21 17a9 9 0 00-9-9 9 9 0 00-6 2.3L3 13"/>
@@ -2326,7 +2326,7 @@ function LiveDraftRoom({
   const [levelFilters, setLevelFilters] = useState<number[]>([])
   const [nameFilter, setNameFilter]     = useState('')
 
-  // Optimistic confirm/unconfirm â€” update cache immediately without waiting for socket echo
+  // Optimistic confirm/unconfirm — update cache immediately without waiting for socket echo
   function handleConfirmTeam(teamId: string) {
     onConfirmTeam(teamId)
     queryClient.setQueryData(['draft-state', state.tournamentId], (prev: DraftState | undefined) => {
@@ -2351,7 +2351,7 @@ function LiveDraftRoom({
     new Set(state.pickPool.flatMap(p => [p.primaryRole, p.secondaryRole]).filter(Boolean) as PlayerRole[])
   )
 
-  // Apply filters â€” each group is OR-ed internally, groups are AND-ed
+  // Apply filters — each group is OR-ed internally, groups are AND-ed
   const filteredPool = state.pickPool.filter(p => {
     const nameLower = nameFilter.trim().toLowerCase()
     const nameOk  = nameLower === '' || (
@@ -2396,7 +2396,7 @@ function LiveDraftRoom({
 
   return (
     <div className="space-y-4">
-      {/* Progress header â€” hidden once draft is complete */}
+      {/* Progress header — hidden once draft is complete */}
       <div className={`card space-y-2.5 ${isComplete ? 'hidden' : ''}`}>
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div>
@@ -2416,7 +2416,7 @@ function LiveDraftRoom({
                 </p>
               </>
             ) : isComplete ? (
-              <p className="text-sm font-semibold text-green-400">âœ“ Draft completado</p>
+              <p className="text-sm font-semibold text-green-400">✓ Draft completado</p>
             ) : (
               <p className="text-sm text-slate-400">Iniciando draft...</p>
             )}
@@ -2442,7 +2442,7 @@ function LiveDraftRoom({
 
       </div>
 
-      {/* â”€â”€ Draft complete: full-width panels â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      {/* ── Draft complete: full-width panels ────────────────────────────────── */}
       {isComplete && myTeam && (
         <CompletedMyTeamPanel
           team={myTeam}
@@ -2467,7 +2467,7 @@ function LiveDraftRoom({
       {!isComplete && (
       <div className="flex gap-3 items-start">
 
-        {/* Left: teams column â€” collapsed by default, highlights current turn */}
+        {/* Left: teams column — collapsed by default, highlights current turn */}
         <div className="w-52 shrink-0 space-y-2">
           {state.teams
             .map(team => (
@@ -2486,7 +2486,7 @@ function LiveDraftRoom({
           {/* Header */}
           <div className="flex items-center justify-between flex-wrap gap-2">
             <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-              Pool â€”{' '}
+              Pool —{' '}
               {(roleFilters.length > 0 || levelFilters.length > 0 || nameFilter.trim() !== '')
                 ? <><span className="text-slate-100">{filteredPool.length}</span><span className="text-slate-400"> / {state.pickPool.length}</span></>
                 : <span className="text-slate-100">{state.pickPool.length}</span>
@@ -2494,7 +2494,7 @@ function LiveDraftRoom({
             </h3>
             {canPick ? (
               <span className="text-xs text-brand-400 font-semibold animate-pulse">
-                {isMyTurn && !isAdmin ? 'ðŸŽ™ Tu turno â€” elegÃ­ un jugador' : 'ðŸŽ™ ElegÃ­ un jugador'}
+                {isMyTurn && !isAdmin ? '🎙 Tu turno — elegí un jugador' : '🎙 Elegí un jugador'}
               </span>
             ) : (
               <span className="text-xs text-slate-500 animate-pulse">Esperando pick...</span>
@@ -2575,7 +2575,7 @@ function LiveDraftRoom({
                       onClick={clearFilters}
                       className="text-[9px] text-slate-500 hover:text-slate-300 ml-1 transition-colors"
                     >
-                      âœ• limpiar
+                      ✕ limpiar
                     </button>
                   )}
                 </div>
@@ -2590,11 +2590,11 @@ function LiveDraftRoom({
               </p>
             )}
             {filteredPool.map(player => {
-              const kdVal  = player.kd                 != null ? Number(player.kd).toFixed(2)               : 'â€”'
-              const krVal  = (player as any).kr        != null ? Number((player as any).kr).toFixed(2)      : 'â€”'
-              const adrVal = player.adr                != null ? Number(player.adr).toFixed(1)              : 'â€”'
-              const hsVal  = player.hsPercent          != null ? `${Number(player.hsPercent).toFixed(0)}%`  : 'â€”'
-              const killsVal = (player as any).avgKills != null ? Number((player as any).avgKills).toFixed(1) : 'â€”'
+              const kdVal  = player.kd                 != null ? Number(player.kd).toFixed(2)               : '—'
+              const krVal  = (player as any).kr        != null ? Number((player as any).kr).toFixed(2)      : '—'
+              const adrVal = player.adr                != null ? Number(player.adr).toFixed(1)              : '—'
+              const hsVal  = player.hsPercent          != null ? `${Number(player.hsPercent).toFixed(0)}%`  : '—'
+              const killsVal = (player as any).avgKills != null ? Number((player as any).avgKills).toFixed(1) : '—'
 
               return (
                 <button
@@ -2630,7 +2630,7 @@ function LiveDraftRoom({
                           </span>
                         )}
                         {(player.primaryRole || player.secondaryRole) && player.faceitElo && (
-                          <span className="text-slate-700 text-[9px] shrink-0">Â·</span>
+                          <span className="text-slate-700 text-[9px] shrink-0">·</span>
                         )}
                         {player.primaryRole && (
                           <span className={`text-[8px] px-1 py-0 rounded border font-semibold leading-tight shrink-0 ${ROLE_COLORS[player.primaryRole as PlayerRole]}`}>
@@ -2644,20 +2644,20 @@ function LiveDraftRoom({
                         )}
                       </div>
                     </div>
-                    {/* Trophies â€” right side */}
+                    {/* Trophies — right side */}
                     {player.medals && player.medals.length > 0 && (
                       <div className="flex gap-0.5 shrink-0">
                         {player.medals.slice(0, 2).map(medal => (
                           <div
                             key={medal.id}
-                            title={`${medal.placement === 1 ? 'ðŸ¥‡' : 'ðŸ¥ˆ'} ${medal.tournamentName}`}
+                            title={`${medal.placement === 1 ? '🥇' : '🥈'} ${medal.tournamentName}`}
                             className={`w-4 h-4 rounded flex items-center justify-center border ${
                               medal.placement === 1 ? 'border-yellow-600/40 bg-yellow-900/20' : 'border-slate-600/30 bg-slate-800/30'
                             }`}
                           >
                             {medal.trophyImageUrl
                               ? <img src={medal.trophyImageUrl} alt="" className="w-3 h-3 object-contain" />
-                              : <span className="text-[8px]">{medal.placement === 1 ? 'ðŸ†' : 'ðŸ¥ˆ'}</span>
+                              : <span className="text-[8px]">{medal.placement === 1 ? '🏆' : '🥈'}</span>
                             }
                           </div>
                         ))}
@@ -2760,7 +2760,7 @@ function LiveDraftRoom({
                 <div key={label} className="flex flex-col items-center py-2 bg-slate-800/40">
                   <span className="text-[9px] text-slate-400 uppercase tracking-wide leading-none font-medium">{label}</span>
                   <span className={`text-[12px] font-bold leading-none mt-1 tabular-nums ${getStatColor(stat, value)}`}>
-                    {value != null ? fmt(value) : 'â€”'}
+                    {value != null ? fmt(value) : '—'}
                   </span>
                 </div>
               ))}
@@ -2772,7 +2772,7 @@ function LiveDraftRoom({
                 disabled={isPicking}
                 className="btn-primary flex-1 disabled:opacity-50"
               >
-                {isPicking ? 'Pickeando...' : 'âœ“ Confirmar'}
+                {isPicking ? 'Pickeando...' : '✓ Confirmar'}
               </button>
               <button onClick={() => setPendingPick(null)} className="btn-secondary flex-1">
                 Cancelar
@@ -2785,7 +2785,7 @@ function LiveDraftRoom({
   )
 }
 
-// â”€â”€â”€ PlayerRosterStep â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── PlayerRosterStep ────────────────────────────────────────────────────────
 
 /** Sub-row used inside the two-column DnD roster */
 function RosterPlayerRow({
@@ -2829,7 +2829,7 @@ function RosterPlayerRow({
     >
       {/* Drag handle / checkbox / index */}
       {draggable ? (
-        <span className="text-slate-400 shrink-0 text-sm leading-none">â ¿</span>
+        <span className="text-slate-400 shrink-0 text-sm leading-none">⠿</span>
       ) : onToggleSelect ? (
         <input
           type="checkbox"
@@ -2853,7 +2853,7 @@ function RosterPlayerRow({
       {/* Name */}
       <div className="flex-1 min-w-0">
         <span className="text-sm font-medium text-slate-100 truncate block">
-          {reg.user?.steamUsername ?? 'â€”'}
+          {reg.user?.steamUsername ?? '—'}
         </span>
         {reg.user?.faceitNickname && (
           <span className="text-[10px] text-slate-500 truncate block">{reg.user.faceitNickname}</span>
@@ -2868,7 +2868,7 @@ function RosterPlayerRow({
         <span className={`text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded shrink-0 ${
           reg.checkedIn ? 'text-green-400 bg-green-500/10' : 'text-red-400 bg-red-500/10'
         }`}>
-          {reg.checkedIn ? 'âœ“' : 'âœ—'}
+          {reg.checkedIn ? '✓' : '✗'}
         </span>
       )}
 
@@ -2880,7 +2880,7 @@ function RosterPlayerRow({
           disabled={promoteMut.isPending && promoteMut.variables === reg.id}
           className="text-[10px] px-2 py-0.5 rounded border border-brand-700/40 text-brand-400/70 hover:bg-brand-900/20 hover:text-brand-300 hover:border-brand-600/50 transition-colors shrink-0"
         >
-          {promoteMut.isPending && promoteMut.variables === reg.id ? '...' : 'â† Confirmar'}
+          {promoteMut.isPending && promoteMut.variables === reg.id ? '...' : '← Confirmar'}
         </button>
       )}
 
@@ -2893,7 +2893,7 @@ function RosterPlayerRow({
               disabled={isRemoving}
               className="text-[10px] px-2 py-0.5 rounded bg-red-700 text-white font-semibold hover:bg-red-600 disabled:opacity-50"
             >
-              {isRemoving ? '...' : 'SÃ­'}
+              {isRemoving ? '...' : 'Sí'}
             </button>
             <button
               onClick={() => setConfirmId(null)}
@@ -2907,7 +2907,7 @@ function RosterPlayerRow({
             onClick={() => setConfirmId(reg.id)}
             className="text-[10px] px-2 py-0.5 rounded border border-slate-700/50 text-slate-500 hover:bg-slate-800/40 hover:text-slate-300 hover:border-slate-600/60 transition-colors shrink-0"
           >
-            â† Espera
+            ← Espera
           </button>
         )
       )}
@@ -3003,7 +3003,7 @@ function PlayerRosterStep({
     },
   })
 
-  // LEFT column: checked-in confirmed players, sorted by checkedInAt ASC (first to check in â†’ top)
+  // LEFT column: checked-in confirmed players, sorted by checkedInAt ASC (first to check in → top)
   // If tournament has no check-in, show all confirmed sorted by elo (old behaviour)
   const confirmed = [...registrations]
     .filter((r: any) => r.status === 'CONFIRMED' && (!checkInRequired || r.checkedIn))
@@ -3048,12 +3048,12 @@ function PlayerRosterStep({
       <div className="space-y-4">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div>
-            <h2 className="text-base font-semibold text-slate-200">Paso 1 â€” RevisiÃ³n de jugadores</h2>
+            <h2 className="text-base font-semibold text-slate-200">Paso 1 — Revisión de jugadores</h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              MovÃ© jugadores de la lista de espera, o eliminÃ¡ el excedente antes de configurar equipos.
+              Mové jugadores de la lista de espera, o eliminá el excedente antes de configurar equipos.
             </p>
           </div>
-          <Link to={`/tournaments/${tournamentId}`} className="btn-secondary text-sm">â† Volver</Link>
+          <Link to={`/tournaments/${tournamentId}`} className="btn-secondary text-sm">← Volver</Link>
         </div>
 
         {/* Stats bar */}
@@ -3077,13 +3077,13 @@ function PlayerRosterStep({
           {remainder === 0 ? (
             <div className="flex items-center gap-2 text-green-400 text-sm font-semibold ml-auto">
               <span className="w-2 h-2 rounded-full bg-green-400" />
-              NÃºmero exacto âœ“
+              Número exacto ✓
             </div>
           ) : (
             <div className="ml-auto text-right">
               <div className="text-sm font-bold text-yellow-400">Sobran {remainder} jugador{remainder !== 1 ? 'es' : ''}</div>
               <div className="text-[10px] text-yellow-600">
-                NecesitÃ¡s remover {remainder} para {teamsOf5} equipos de 5
+                Necesitás remover {remainder} para {teamsOf5} equipos de 5
               </div>
             </div>
           )}
@@ -3091,7 +3091,7 @@ function PlayerRosterStep({
 
         {/* Two-column DnD layout */}
         <div className="grid grid-cols-2 gap-4">
-          {/* LEFT â€” Confirmed / Habilitados â€” entire panel is the drop zone */}
+          {/* LEFT — Confirmed / Habilitados — entire panel is the drop zone */}
           <DropZone id="confirmed-zone" isEmpty={confirmed.length === 0}>
             <div className="space-y-2 p-2">
               {/* Header row with select-all */}
@@ -3122,13 +3122,13 @@ function PlayerRosterStep({
                   </span>
                   {bulkConfirm ? (
                     <>
-                      <span className="text-[10px] text-slate-400">Â¿Mover a espera?</span>
+                      <span className="text-[10px] text-slate-400">¿Mover a espera?</span>
                       <button
                         onClick={() => bulkRemoveMut.mutate(Array.from(selectedIds))}
                         disabled={bulkRemoveMut.isPending}
                         className="text-[10px] px-2 py-0.5 rounded bg-slate-600 text-white font-semibold hover:bg-slate-500 disabled:opacity-50"
                       >
-                        {bulkRemoveMut.isPending ? '...' : 'SÃ­'}
+                        {bulkRemoveMut.isPending ? '...' : 'Sí'}
                       </button>
                       <button
                         onClick={() => setBulkConfirm(false)}
@@ -3149,7 +3149,7 @@ function PlayerRosterStep({
                         onClick={() => setBulkConfirm(true)}
                         className="text-[10px] px-2.5 py-1 rounded border border-slate-600/50 text-slate-400 font-semibold hover:bg-slate-700/40 hover:border-slate-500/60 transition-colors"
                       >
-                        â† Espera ({selectedIds.size})
+                        ← Espera ({selectedIds.size})
                       </button>
                     </>
                   )}
@@ -3181,7 +3181,7 @@ function PlayerRosterStep({
             </div>
           </DropZone>
 
-          {/* RIGHT â€” Waitlist */}
+          {/* RIGHT — Waitlist */}
           <div className="space-y-2">
             <div className="flex items-center gap-2">
               <span className="text-xs font-semibold uppercase tracking-widest text-slate-500">
@@ -3220,7 +3220,7 @@ function PlayerRosterStep({
             </div>
             {waitlisted.length > 0 && (
               <p className="text-[10px] text-slate-400 text-center">
-                ArrastrÃ¡ hacia la izquierda o usÃ¡ â† Confirmar
+                Arrastrá hacia la izquierda o usá ← Confirmar
               </p>
             )}
           </div>
@@ -3231,12 +3231,12 @@ function PlayerRosterStep({
           onClick={onNext}
           className="btn-primary w-full"
         >
-          Siguiente â†’ Configurar equipos ({teamsOf5} equipo{teamsOf5 !== 1 ? 's' : ''} de 5)
-          {remainder > 0 && <span className="ml-2 text-yellow-300 font-normal text-xs">âš  {remainder} sin equipo</span>}
+          Siguiente → Configurar equipos ({teamsOf5} equipo{teamsOf5 !== 1 ? 's' : ''} de 5)
+          {remainder > 0 && <span className="ml-2 text-yellow-300 font-normal text-xs">⚠ {remainder} sin equipo</span>}
         </button>
       </div>
 
-      {/* DragOverlay â€” ghost card while dragging */}
+      {/* DragOverlay — ghost card while dragging */}
       <DragOverlay>
         {activeDragReg && (
           <div className="flex items-center gap-2 px-3 py-2 rounded-lg border border-brand-500/50 bg-slate-900 shadow-xl opacity-90 pointer-events-none w-56">
@@ -3247,7 +3247,7 @@ function PlayerRosterStep({
                 </div>
             }
             <span className="text-sm font-medium text-slate-100 truncate">
-              {activeDragReg.user?.steamUsername ?? 'â€”'}
+              {activeDragReg.user?.steamUsername ?? '—'}
             </span>
           </div>
         )}
@@ -3256,7 +3256,7 @@ function PlayerRosterStep({
   )
 }
 
-// â”€â”€â”€ DraftRoomPage â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── DraftRoomPage ────────────────────────────────────────────────────────────
 
 export function DraftRoomPage() {
   const { id: tournamentId } = useParams<{ id: string }>()
@@ -3264,7 +3264,7 @@ export function DraftRoomPage() {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
 
-  // â”€â”€ Wizard state â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Wizard state ─────────────────────────────────────────────────────────
   // step 0 = player roster review (new), 1 = zone/team config, 2 = draft mode, 3 = confirm
   const [wizardStep, setWizardStep] = useState<0 | 1 | 2 | 3>(0)
   const [zoneConfigs, setZoneConfigs] = useState<ZoneConfig[]>([{ teams: 4, advancing: 2 }])
@@ -3278,14 +3278,14 @@ export function DraftRoomPage() {
   const [captainPickOrder, setCaptainPickOrder] = useState<'selection' | 'random'>('selection')
   const [captainSort, setCaptainSort] = useState<'checkin' | 'elo'>('checkin')
 
-  // â”€â”€ Live draft state â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Live draft state ──────────────────────────────────────────────────────
   const [currentTurnTeamId, setCurrentTurnTeamId] = useState<string | null>(null)
 
-  // â”€â”€ Play view state â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Play view state ───────────────────────────────────────────────────────
   const [activeTab, setActiveTab] = useState<'grupos' | 'bracket' | 'stats'>('grupos')
   const [activeZone, setActiveZone] = useState(0)
 
-  // â”€â”€ Queries â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Queries ───────────────────────────────────────────────────────────────
   const { data: tournament, isLoading } = useQuery({
     queryKey: ['tournament', tournamentId],
     queryFn: () => api.get(`/tournaments/${tournamentId}`).then(r => r.data),
@@ -3313,7 +3313,7 @@ export function DraftRoomPage() {
     refetchInterval: 30_000,
   })
 
-  // â”€â”€ Setup mutation â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Setup mutation ────────────────────────────────────────────────────────
   const setupMutation = useMutation({
     mutationFn: () => {
       // Use cache so we never mis-detect PREMADE (stale closure would send teams: [] and fail)
@@ -3335,7 +3335,7 @@ export function DraftRoomPage() {
       queryClient.invalidateQueries({ queryKey: ['tournament', tournamentId] })
       queryClient.invalidateQueries({ queryKey: ['matches', tournamentId] })
       queryClient.invalidateQueries({ queryKey: ['standings', tournamentId] })
-      // PREMADE tournaments always go to /bracket after setup â€” /draft is only for live snake draft
+      // PREMADE tournaments always go to /bracket after setup — /draft is only for live snake draft
       const t = queryClient.getQueryData<any>(['tournament', tournamentId])
       if (t?.format === 'PREMADE') {
         navigate(`/tournaments/${tournamentId}/bracket`, { replace: true })
@@ -3344,7 +3344,7 @@ export function DraftRoomPage() {
     },
   })
 
-  // â”€â”€ Live draft queries & mutations â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Live draft queries & mutations ───────────────────────────────────────
   const { data: liveDraftData } = useQuery<DraftState>({
     queryKey: ['draft-state', tournamentId],
     queryFn: () => api.get(`/tournaments/${tournamentId}/draft`).then(r => r.data),
@@ -3389,7 +3389,7 @@ export function DraftRoomPage() {
     },
   })
 
-  // â”€â”€ Socket: join tournament room, receive live draft events â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Socket: join tournament room, receive live draft events ──────────────
   useEffect(() => {
     if (!tournamentId) return
     if (!socket.connected) socket.connect()
@@ -3404,7 +3404,7 @@ export function DraftRoomPage() {
       }
     })
     // draft:pick and draft:turn_change are superseded by draft:state which the server
-    // now broadcasts after every pick â€” no HTTP round-trip needed from any client.
+    // now broadcasts after every pick — no HTTP round-trip needed from any client.
     socket.on('draft:complete', () => {
       setCurrentTurnTeamId(null)
     })
@@ -3443,7 +3443,7 @@ export function DraftRoomPage() {
       tournament?.type === 'GROUP_STAGE' &&
       tournament?.numZones != null &&
       tournament.numZones > 1 &&
-      zoneConfigs.length === 1   // still at default â€” wizard didn't run this session
+      zoneConfigs.length === 1   // still at default — wizard didn't run this session
     ) {
       const totalTeams = (tournament as any).draftTeams?.length
         ?? liveDraftData?.teams?.length
@@ -3459,7 +3459,7 @@ export function DraftRoomPage() {
           })
         )
       } else {
-        // totalTeams not available yet â€” just set the right zone count with placeholder teams
+        // totalTeams not available yet — just set the right zone count with placeholder teams
         setZoneConfigs(Array.from({ length: numZones }, () => ({ teams: 4, advancing: 2 })))
       }
     }
@@ -3479,7 +3479,7 @@ export function DraftRoomPage() {
     return null
   }
 
-  // â”€â”€ Player pool from confirmed registrations â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Player pool from confirmed registrations ──────────────────────────────
   // If the tournament uses check-in, only include players who actually checked in.
   const checkInRequired = !!tournament?.checkInOpenAt
   const allPlayers: PoolPlayer[] = (tournament?.registrations ?? [])
@@ -3494,7 +3494,7 @@ export function DraftRoomPage() {
     (p.faceitNickname ?? '').toLowerCase().includes(playerSearch.toLowerCase())
   )
 
-  // â”€â”€ Zone / team totals â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Zone / team totals ────────────────────────────────────────────────────
   // Premade: each confirmed registration = 1 team (captain already selected their FACEIT team)
   const totalTeams = isPremade
     ? allPlayers.length
@@ -3511,7 +3511,7 @@ export function DraftRoomPage() {
     isPremade ||
     (teamPlayers.length === totalTeams && teamPlayers.every(t => t.length === 5))
 
-  // â”€â”€ Drag & drop â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Drag & drop ───────────────────────────────────────────────────────────
   function handleDragStart(e: DragStartEvent) {
     setActivePlayerId(e.active.id as string)
   }
@@ -3573,16 +3573,16 @@ export function DraftRoomPage() {
 
   const activeDraggingPlayer = allPlayers.find(p => p.id === activePlayerId)
 
-  const pageTitle = isPremade ? 'ConfiguraciÃ³n de zonas' : 'Sala de Draft'
+  const pageTitle = isPremade ? 'Configuración de zonas' : 'Sala de Draft'
 
-  // â”€â”€ DRAFT: Live draft room (admin + spectators) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── DRAFT: Live draft room (admin + spectators) ───────────────────────────
   if (isDraft) {
     return (
       <div className="space-y-4">
         <TournamentBanner name={tournament?.name} trophyImageUrl={tournament?.trophyImageUrl} />
         {liveDraftData?.status !== 'COMPLETE' && (
           <div className="flex items-center justify-between flex-wrap gap-2">
-            <h1 className="text-2xl font-bold">ðŸŽ™ Draft en Vivo</h1>
+            <h1 className="text-2xl font-bold">🎙 Draft en Vivo</h1>
             <span className="text-sm px-3 py-1 rounded-full bg-yellow-900/40 text-yellow-300 border border-yellow-700/40">
               En draft
             </span>
@@ -3609,26 +3609,26 @@ export function DraftRoomPage() {
     )
   }
 
-  // â”€â”€ Non-admin waiting view â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Non-admin waiting view ────────────────────────────────────────────────
   if (!user?.isAdmin) {
     return (
       <div className="space-y-4">
         <TournamentBanner name={tournament?.name} trophyImageUrl={tournament?.trophyImageUrl} />
         <div>
           <Link to={`/tournaments/${tournamentId}`} className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-300 mb-1 transition-colors">
-            â† Volver al torneo
+            ← Volver al torneo
           </Link>
           <h1 className="text-2xl font-bold">{pageTitle}</h1>
         </div>
         <div className="card text-center py-16 text-slate-500">
           <p className="text-lg">Esperando al administrador...</p>
-          <p className="text-sm mt-2">El torneo comenzarÃ¡ pronto.</p>
+          <p className="text-sm mt-2">El torneo comenzará pronto.</p>
         </div>
       </div>
     )
   }
 
-  // â”€â”€ Admin wizard: Steps 0â€“3 â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Admin wizard: Steps 0–3 ───────────────────────────────────────────────
   const totalSteps = 4
 
   return (
@@ -3640,9 +3640,9 @@ export function DraftRoomPage() {
         <StepIndicator current={wizardStep + 1} total={totalSteps} />
       </div>
 
-      {/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
-      {/* Step 0: Player roster review â€” remove excess before setup          */}
-      {/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      {/* ────────────────────────────────────────────────────────────────── */}
+      {/* Step 0: Player roster review — remove excess before setup          */}
+      {/* ────────────────────────────────────────────────────────────────── */}
       {wizardStep === 0 && (
         <PlayerRosterStep
           tournamentId={tournamentId!}
@@ -3653,16 +3653,16 @@ export function DraftRoomPage() {
         />
       )}
 
-      {/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      {/* ────────────────────────────────────────────────────────────────── */}
       {/* Step 1: Zone / team count config                                   */}
-      {/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      {/* ────────────────────────────────────────────────────────────────── */}
       {wizardStep === 1 && (
         <div className="space-y-4 max-w-md">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-semibold text-slate-200">
-              {isGroupStage ? 'Paso 2 â€” Configurar zonas' : 'Paso 2 â€” Configurar equipos'}
+              {isGroupStage ? 'Paso 2 — Configurar zonas' : 'Paso 2 — Configurar equipos'}
             </h2>
-            <button onClick={() => setWizardStep(0)} className="btn-secondary text-sm">â† Volver</button>
+            <button onClick={() => setWizardStep(0)} className="btn-secondary text-sm">← Volver</button>
           </div>
 
           {isGroupStage ? (
@@ -3718,7 +3718,7 @@ export function DraftRoomPage() {
                         className="ml-auto text-slate-500 hover:text-red-400 text-sm"
                         onClick={() => setZoneConfigs(zoneConfigs.filter((_, idx) => idx !== i))}
                       >
-                        âœ•
+                        ✕
                       </button>
                     )}
                   </div>
@@ -3735,10 +3735,10 @@ export function DraftRoomPage() {
           ) : isPremade ? (
             <div className="card space-y-2">
               <p className="text-sm text-slate-300">
-                Se usarÃ¡n los <span className="font-bold text-brand-400">{totalTeams}</span> equipos inscritos.
+                Se usarán los <span className="font-bold text-brand-400">{totalTeams}</span> equipos inscritos.
               </p>
               <p className="text-xs text-slate-500">
-                Los equipos se asignan automÃ¡ticamente desde las inscripciones confirmadas.
+                Los equipos se asignan automáticamente desde las inscripciones confirmadas.
               </p>
             </div>
           ) : (
@@ -3751,7 +3751,7 @@ export function DraftRoomPage() {
                 <div className="flex items-center gap-2">
                   <span className="text-sm font-bold text-slate-100">{allPlayers.length}</span>
                   <span className="text-xs text-slate-500">
-                    â†’ hasta{' '}
+                    → hasta{' '}
                     <span className="font-semibold text-brand-400">
                       {Math.floor(allPlayers.length / 5)} equipos
                     </span>
@@ -3767,8 +3767,8 @@ export function DraftRoomPage() {
               />
               <p className={`text-xs ${numTeamsDirect * 5 > allPlayers.length ? 'text-red-400' : 'text-slate-500'}`}>
                 {numTeamsDirect * 5 > allPlayers.length
-                  ? `âš  Faltan ${numTeamsDirect * 5 - allPlayers.length} jugadores (tenÃ©s ${allPlayers.length}, necesitÃ¡s ${numTeamsDirect * 5}).`
-                  : `Se necesitan ${numTeamsDirect * 5} jugadores â€” quedan ${allPlayers.length - numTeamsDirect * 5} sin asignar.`
+                  ? `⚠ Faltan ${numTeamsDirect * 5 - allPlayers.length} jugadores (tenés ${allPlayers.length}, necesitás ${numTeamsDirect * 5}).`
+                  : `Se necesitan ${numTeamsDirect * 5} jugadores — quedan ${allPlayers.length - numTeamsDirect * 5} sin asignar.`
                 }
               </p>
             </div>
@@ -3786,15 +3786,15 @@ export function DraftRoomPage() {
             className="btn-primary w-full"
           >
             {isPremade
-              ? `Siguiente â†’ Revisar equipos (${totalTeams} equipos)`
-              : `Siguiente â†’ Armar equipos (${totalTeams} equipos)`}
+              ? `Siguiente → Revisar equipos (${totalTeams} equipos)`
+              : `Siguiente → Armar equipos (${totalTeams} equipos)`}
           </button>
         </div>
       )}
 
-      {/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
-      {/* Step 2: Premade â€” revisiÃ³n de equipos inscriptos                  */}
-      {/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      {/* ────────────────────────────────────────────────────────────────── */}
+      {/* Step 2: Premade — revisión de equipos inscriptos                  */}
+      {/* ────────────────────────────────────────────────────────────────── */}
       {wizardStep === 2 && isPremade && (
         <PremadeTeamReview
           tournamentId={tournamentId!}
@@ -3806,23 +3806,23 @@ export function DraftRoomPage() {
         />
       )}
 
-      {/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
-      {/* Step 2: Draft â€” Mode selector â†’ Live or Manual                    */}
-      {/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      {/* ────────────────────────────────────────────────────────────────── */}
+      {/* Step 2: Draft — Mode selector → Live or Manual                    */}
+      {/* ────────────────────────────────────────────────────────────────── */}
 
       {/* 2A: Choose draft mode */}
       {wizardStep === 2 && !isPremade && draftMode === null && (
         <div className="space-y-4 max-w-md">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold text-slate-200">Paso 3 â€” Modo de armado</h2>
-            <button onClick={() => setWizardStep(1)} className="btn-secondary text-sm">â† Volver</button>
+            <h2 className="text-base font-semibold text-slate-200">Paso 3 — Modo de armado</h2>
+            <button onClick={() => setWizardStep(1)} className="btn-secondary text-sm">← Volver</button>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <button
               onClick={() => { setDraftMode('live'); setSelectedCaptains([]); setCaptainPickOrder('selection') }}
               className="card text-left hover:border-brand-500 hover:bg-brand-900/10 transition-colors cursor-pointer"
             >
-              <div className="text-2xl mb-2">ðŸŽ™</div>
+              <div className="text-2xl mb-2">🎙</div>
               <div className="font-semibold text-slate-100">Draft en Vivo</div>
               <div className="text-xs text-slate-400 mt-1">
                 Pick a pick frente a la audiencia. Todos los espectadores lo ven en tiempo real.
@@ -3832,25 +3832,25 @@ export function DraftRoomPage() {
               onClick={() => { setDraftMode('manual'); setTeamPlayers(Array.from({ length: totalTeams }, () => [])) }}
               className="card text-left hover:border-slate-500 transition-colors cursor-pointer"
             >
-              <div className="text-2xl mb-2">ðŸ–±ï¸</div>
+              <div className="text-2xl mb-2">🖱️</div>
               <div className="font-semibold text-slate-100">Manual (Drag & Drop)</div>
               <div className="text-xs text-slate-400 mt-1">
-                ArmÃ¡s los equipos vos mismo y generÃ¡s el bracket de una sola vez.
+                Armás los equipos vos mismo y generás el bracket de una sola vez.
               </div>
             </button>
           </div>
         </div>
       )}
 
-      {/* 2B: Live draft â€” captain selector */}
+      {/* 2B: Live draft — captain selector */}
       {wizardStep === 2 && !isPremade && draftMode === 'live' && (
         <div className="space-y-4 w-full">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <h2 className="text-base font-semibold text-slate-200">
-              Paso 2 â€” Elegir Capitanes ({selectedCaptains.length}/{totalTeams})
+              Paso 2 — Elegir Capitanes ({selectedCaptains.length}/{totalTeams})
             </h2>
             <div className="flex gap-2">
-              <button onClick={() => setDraftMode(null)} className="btn-secondary text-sm">â† Volver</button>
+              <button onClick={() => setDraftMode(null)} className="btn-secondary text-sm">← Volver</button>
               <button
                 disabled={selectedCaptains.length !== totalTeams || startLiveDraftMutation.isPending}
                 onClick={() => {
@@ -3862,14 +3862,14 @@ export function DraftRoomPage() {
                 }}
                 className="btn-primary text-sm disabled:opacity-50"
               >
-                {startLiveDraftMutation.isPending ? 'Iniciando...' : 'ðŸŽ™ Iniciar Draft en Vivo'}
+                {startLiveDraftMutation.isPending ? 'Iniciando...' : '🎙 Iniciar Draft en Vivo'}
               </button>
             </div>
           </div>
           <div className="flex items-center justify-between flex-wrap gap-2">
             <p className="text-xs text-slate-400">
-              SeleccionÃ¡ {totalTeams} jugadores como capitanes de cada equipo.
-              El resto irÃ¡ al pool de picks.
+              Seleccioná {totalTeams} jugadores como capitanes de cada equipo.
+              El resto irá al pool de picks.
             </p>
             {/* Sort buttons */}
             <div className="flex gap-1.5">
@@ -3881,7 +3881,7 @@ export function DraftRoomPage() {
                     : 'border-slate-700 text-slate-400 hover:border-slate-600 hover:text-slate-300'
                 }`}
               >
-                â± Check-in
+                ⏱ Check-in
               </button>
               <button
                 onClick={() => setCaptainSort('elo')}
@@ -3891,7 +3891,7 @@ export function DraftRoomPage() {
                     : 'border-slate-700 text-slate-400 hover:border-slate-600 hover:text-slate-300'
                 }`}
               >
-                ðŸ“Š ELO
+                📊 ELO
               </button>
             </div>
           </div>
@@ -3955,7 +3955,7 @@ export function DraftRoomPage() {
             })}
           </div>
 
-          {/* Pick order toggle â€” only visible once all captains are selected */}
+          {/* Pick order toggle — only visible once all captains are selected */}
           {selectedCaptains.length === totalTeams && (
             <div className="rounded-xl border border-slate-700 bg-slate-800/40 p-3 space-y-3">
               <div className="flex items-center justify-between flex-wrap gap-2">
@@ -3971,7 +3971,7 @@ export function DraftRoomPage() {
                         : 'border-slate-600 text-slate-400 hover:border-slate-500'
                     }`}
                   >
-                    ðŸ“‹ Por selecciÃ³n
+                    📋 Por selección
                   </button>
                   <button
                     onClick={() => setCaptainPickOrder('random')}
@@ -3981,7 +3981,7 @@ export function DraftRoomPage() {
                         : 'border-slate-600 text-slate-400 hover:border-slate-500'
                     }`}
                   >
-                    ðŸ”€ Aleatorio
+                    🔀 Aleatorio
                   </button>
                 </div>
               </div>
@@ -4009,7 +4009,7 @@ export function DraftRoomPage() {
 
               {captainPickOrder === 'random' && (
                 <p className="text-xs text-slate-400">
-                  El orden serÃ¡ sorteado al azar al iniciar el draft.
+                  El orden será sorteado al azar al iniciar el draft.
                 </p>
               )}
             </div>
@@ -4017,12 +4017,12 @@ export function DraftRoomPage() {
         </div>
       )}
 
-      {/* 2C: Manual â€” existing DnD team builder */}
+      {/* 2C: Manual — existing DnD team builder */}
       {wizardStep === 2 && !isPremade && draftMode === 'manual' && (
         <DndContext onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
           <div className="space-y-4">
             <div className="flex items-center justify-between flex-wrap gap-2">
-              <h2 className="text-base font-semibold text-slate-200">Paso 2 â€” Armar equipos</h2>
+              <h2 className="text-base font-semibold text-slate-200">Paso 2 — Armar equipos</h2>
               <div className="flex items-center gap-2">
                 <button
                   onClick={shuffleTeams}
@@ -4030,7 +4030,7 @@ export function DraftRoomPage() {
                   title={allPlayers.length < totalTeams * 5 ? `Se necesitan ${totalTeams * 5} jugadores (hay ${allPlayers.length})` : 'Asignar jugadores aleatoriamente a los equipos'}
                   className="btn-secondary text-sm"
                 >
-                  ðŸ”€ Shuffle
+                  🔀 Shuffle
                 </button>
                 {!teamsReady && (
                   <span className="text-xs text-yellow-400">
@@ -4038,14 +4038,14 @@ export function DraftRoomPage() {
                   </span>
                 )}
                 <button onClick={() => setDraftMode(null)} className="btn-secondary text-sm">
-                  â† Volver
+                  ← Volver
                 </button>
                 <button
                   disabled={!teamsReady}
                   onClick={() => setWizardStep(3)}
                   className="btn-primary text-sm"
                 >
-                  Siguiente â†’
+                  Siguiente →
                 </button>
               </div>
             </div>
@@ -4100,15 +4100,15 @@ export function DraftRoomPage() {
         </DndContext>
       )}
 
-      {/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      {/* ────────────────────────────────────────────────────────────────── */}
       {/* Step 3: Confirm + generate                                         */}
-      {/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      {/* ────────────────────────────────────────────────────────────────── */}
       {wizardStep === 3 && (
         <div className="space-y-4 max-w-lg">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold text-slate-200">Paso 3 â€” Confirmar y generar</h2>
+            <h2 className="text-base font-semibold text-slate-200">Paso 3 — Confirmar y generar</h2>
             <button onClick={() => setWizardStep(2)} className="btn-secondary text-sm">
-              â† Volver
+              ← Volver
             </button>
           </div>
 
@@ -4123,7 +4123,7 @@ export function DraftRoomPage() {
                   <div key={i} className="flex justify-between text-sm pb-1 border-b border-slate-800 last:border-0">
                     <span className="text-slate-300">Zona {i + 1}</span>
                     <span className="text-slate-500">
-                      {z.teams} equipos Â· {z.advancing} clasifican
+                      {z.teams} equipos · {z.advancing} clasifican
                     </span>
                   </div>
                 ))}
@@ -4162,8 +4162,8 @@ export function DraftRoomPage() {
 
             <p className="text-xs text-slate-500 border-t border-slate-800 pt-3">
               {isPremade
-                ? 'Los equipos serÃ¡n distribuidos aleatoriamente en las zonas.'
-                : 'Los equipos serÃ¡n distribuidos aleatoriamente en las zonas al generar el bracket.'}
+                ? 'Los equipos serán distribuidos aleatoriamente en las zonas.'
+                : 'Los equipos serán distribuidos aleatoriamente en las zonas al generar el bracket.'}
             </p>
           </div>
 
@@ -4181,8 +4181,8 @@ export function DraftRoomPage() {
             {setupMutation.isPending
               ? 'Generando...'
               : isPremade
-                ? 'ðŸŽ¯ Generar bracket'
-                : 'ðŸ”€ Mezclar y generar bracket'}
+                ? '🎯 Generar bracket'
+                : '🔀 Mezclar y generar bracket'}
           </button>
         </div>
       )}

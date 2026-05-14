@@ -1,4 +1,4 @@
-﻿import { useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../lib/api'
@@ -7,7 +7,7 @@ import { SteamLoginButton } from '../components/SteamLoginButton'
 import { FaCoins } from 'react-icons/fa6'
 import { MODE_LABELS, type QueueMode } from '@drxft/shared'
 
-// â”€â”€ Types â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Types ─────────────────────────────────────────────────────────────────────
 
 type TxType =
   | 'MATCH_ENTRY'
@@ -39,26 +39,26 @@ interface CoinTx {
   match?: { faceitMatchId: string | null; mode: string | null } | null
 }
 
-// â”€â”€ Config â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Config ────────────────────────────────────────────────────────────────────
 
 const TX_CONFIG: Record<TxType, { label: string; icon: string; color: string; bg: string; border: string }> = {
-  MATCH_WIN:             { label: 'Victoria',      icon: 'ðŸ†', color: 'text-green-600 dark:text-green-400',   bg: 'bg-green-50 dark:bg-green-900/20',   border: 'border-green-200 dark:border-green-800/40' },
-  MATCH_ENTRY:           { label: 'Entrada',        icon: 'ðŸŽ®', color: 'text-blue-600 dark:text-blue-400',     bg: 'bg-blue-50 dark:bg-blue-900/20',     border: 'border-blue-200 dark:border-blue-800/40' },
-  MATCH_REFUND:          { label: 'Reembolso',      icon: 'â†©ï¸', color: 'text-sky-600 dark:text-sky-400',       bg: 'bg-sky-50 dark:bg-sky-900/20',       border: 'border-sky-200 dark:border-sky-800/40' },
-  MATCH_ABANDON_PENALTY: { label: 'Abandono',       icon: 'ðŸšª', color: 'text-orange-600 dark:text-orange-400', bg: 'bg-orange-50 dark:bg-orange-900/20', border: 'border-orange-200 dark:border-orange-800/40' },
-  ADMIN_ADJUSTMENT:         { label: 'Ajuste',            icon: 'âš™ï¸', color: 'text-gray-500 dark:text-slate-400',    bg: 'bg-gray-50 dark:bg-slate-800/40',    border: 'border-gray-200 dark:border-slate-700' },
-  PAYMENT:                  { label: 'Compra',            icon: 'ðŸ’³', color: 'text-brand-600 dark:text-brand-400',   bg: 'bg-brand-50 dark:bg-brand-900/20',   border: 'border-brand-200 dark:border-brand-800/40' },
-  MARKETPLACE_PURCHASE:     { label: 'Marketplace',       icon: 'ðŸ›’', color: 'text-purple-600 dark:text-purple-400', bg: 'bg-purple-50 dark:bg-purple-900/20', border: 'border-purple-200 dark:border-purple-800/40' },
-  MARKETPLACE_REFUND:       { label: 'Dev. Marketplace',  icon: 'â†©ï¸', color: 'text-purple-500 dark:text-purple-400', bg: 'bg-purple-50 dark:bg-purple-900/20', border: 'border-purple-200 dark:border-purple-800/40' },
-  // â”€â”€ Tournament â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-  TOURNAMENT_ESCROW_HOLD:   { label: 'Escrow torneo',     icon: 'ðŸ”’', color: 'text-orange-600 dark:text-orange-400', bg: 'bg-orange-50 dark:bg-orange-900/20', border: 'border-orange-200 dark:border-orange-800/40' },
-  TOURNAMENT_ESCROW_RELEASE:{ label: 'Escrow devuelto',   icon: 'ðŸ”“', color: 'text-sky-600 dark:text-sky-400',      bg: 'bg-sky-50 dark:bg-sky-900/20',       border: 'border-sky-200 dark:border-sky-800/40' },
-  TOURNAMENT_ENTRY_FEE:     { label: 'Entrada torneo',    icon: 'ðŸŸï¸', color: 'text-red-600 dark:text-red-400',      bg: 'bg-red-50 dark:bg-red-900/20',       border: 'border-red-200 dark:border-red-800/40' },
-  TOURNAMENT_ENTRY_REFUND:  { label: 'Dev. torneo',       icon: 'â†©ï¸', color: 'text-sky-600 dark:text-sky-400',      bg: 'bg-sky-50 dark:bg-sky-900/20',       border: 'border-sky-200 dark:border-sky-800/40' },
-  TOURNAMENT_PRIZE_CHAMPION:{ label: 'Premio campeÃ³n',    icon: 'ðŸ†', color: 'text-yellow-600 dark:text-yellow-400',bg: 'bg-yellow-50 dark:bg-yellow-900/20', border: 'border-yellow-200 dark:border-yellow-800/40' },
-  TOURNAMENT_PRIZE_RUNNER_UP:{ label: 'Premio subcampeÃ³n',icon: 'ðŸ¥ˆ', color: 'text-slate-400 dark:text-slate-300',  bg: 'bg-slate-50 dark:bg-slate-800/40',   border: 'border-slate-200 dark:border-slate-700' },
-  TOURNAMENT_PRIZE_CREATOR: { label: 'ComisiÃ³n torneo',   icon: 'ðŸŽ¯', color: 'text-brand-600 dark:text-brand-400',  bg: 'bg-brand-50 dark:bg-brand-900/20',   border: 'border-brand-200 dark:border-brand-800/40' },
-  SKIN_DEPOSIT:             { label: 'DepÃ³sito skins',    icon: 'ðŸ’Ž', color: 'text-violet-600 dark:text-violet-400',bg: 'bg-violet-50 dark:bg-violet-900/20', border: 'border-violet-200 dark:border-violet-800/40' },
+  MATCH_WIN:             { label: 'Victoria',      icon: '🏆', color: 'text-green-600 dark:text-green-400',   bg: 'bg-green-50 dark:bg-green-900/20',   border: 'border-green-200 dark:border-green-800/40' },
+  MATCH_ENTRY:           { label: 'Entrada',        icon: '🎮', color: 'text-blue-600 dark:text-blue-400',     bg: 'bg-blue-50 dark:bg-blue-900/20',     border: 'border-blue-200 dark:border-blue-800/40' },
+  MATCH_REFUND:          { label: 'Reembolso',      icon: '↩️', color: 'text-sky-600 dark:text-sky-400',       bg: 'bg-sky-50 dark:bg-sky-900/20',       border: 'border-sky-200 dark:border-sky-800/40' },
+  MATCH_ABANDON_PENALTY: { label: 'Abandono',       icon: '🚪', color: 'text-orange-600 dark:text-orange-400', bg: 'bg-orange-50 dark:bg-orange-900/20', border: 'border-orange-200 dark:border-orange-800/40' },
+  ADMIN_ADJUSTMENT:         { label: 'Ajuste',            icon: '⚙️', color: 'text-gray-500 dark:text-slate-400',    bg: 'bg-gray-50 dark:bg-slate-800/40',    border: 'border-gray-200 dark:border-slate-700' },
+  PAYMENT:                  { label: 'Compra',            icon: '💳', color: 'text-brand-600 dark:text-brand-400',   bg: 'bg-brand-50 dark:bg-brand-900/20',   border: 'border-brand-200 dark:border-brand-800/40' },
+  MARKETPLACE_PURCHASE:     { label: 'Marketplace',       icon: '🛒', color: 'text-purple-600 dark:text-purple-400', bg: 'bg-purple-50 dark:bg-purple-900/20', border: 'border-purple-200 dark:border-purple-800/40' },
+  MARKETPLACE_REFUND:       { label: 'Dev. Marketplace',  icon: '↩️', color: 'text-purple-500 dark:text-purple-400', bg: 'bg-purple-50 dark:bg-purple-900/20', border: 'border-purple-200 dark:border-purple-800/40' },
+  // ── Tournament ──────────────────────────────────────────────────────────────
+  TOURNAMENT_ESCROW_HOLD:   { label: 'Escrow torneo',     icon: '🔒', color: 'text-orange-600 dark:text-orange-400', bg: 'bg-orange-50 dark:bg-orange-900/20', border: 'border-orange-200 dark:border-orange-800/40' },
+  TOURNAMENT_ESCROW_RELEASE:{ label: 'Escrow devuelto',   icon: '🔓', color: 'text-sky-600 dark:text-sky-400',      bg: 'bg-sky-50 dark:bg-sky-900/20',       border: 'border-sky-200 dark:border-sky-800/40' },
+  TOURNAMENT_ENTRY_FEE:     { label: 'Entrada torneo',    icon: '🏟️', color: 'text-red-600 dark:text-red-400',      bg: 'bg-red-50 dark:bg-red-900/20',       border: 'border-red-200 dark:border-red-800/40' },
+  TOURNAMENT_ENTRY_REFUND:  { label: 'Dev. torneo',       icon: '↩️', color: 'text-sky-600 dark:text-sky-400',      bg: 'bg-sky-50 dark:bg-sky-900/20',       border: 'border-sky-200 dark:border-sky-800/40' },
+  TOURNAMENT_PRIZE_CHAMPION:{ label: 'Premio campeón',    icon: '🏆', color: 'text-yellow-600 dark:text-yellow-400',bg: 'bg-yellow-50 dark:bg-yellow-900/20', border: 'border-yellow-200 dark:border-yellow-800/40' },
+  TOURNAMENT_PRIZE_RUNNER_UP:{ label: 'Premio subcampeón',icon: '🥈', color: 'text-slate-400 dark:text-slate-300',  bg: 'bg-slate-50 dark:bg-slate-800/40',   border: 'border-slate-200 dark:border-slate-700' },
+  TOURNAMENT_PRIZE_CREATOR: { label: 'Comisión torneo',   icon: '🎯', color: 'text-brand-600 dark:text-brand-400',  bg: 'bg-brand-50 dark:bg-brand-900/20',   border: 'border-brand-200 dark:border-brand-800/40' },
+  SKIN_DEPOSIT:             { label: 'Depósito skins',    icon: '💎', color: 'text-violet-600 dark:text-violet-400',bg: 'bg-violet-50 dark:bg-violet-900/20', border: 'border-violet-200 dark:border-violet-800/40' },
 }
 
 const MATCH_TYPES: TxType[] = ['MATCH_WIN', 'MATCH_ENTRY', 'MATCH_REFUND', 'MATCH_ABANDON_PENALTY']
@@ -68,7 +68,7 @@ const TOURNAMENT_TYPES: TxType[] = [
   'TOURNAMENT_PRIZE_CHAMPION', 'TOURNAMENT_PRIZE_RUNNER_UP', 'TOURNAMENT_PRIZE_CREATOR',
 ]
 
-// â”€â”€ Helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Helpers ───────────────────────────────────────────────────────────────────
 
 function formatDate(iso: string) {
   const d = new Date(iso)
@@ -79,7 +79,7 @@ function formatTime(iso: string) {
   return new Date(iso).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })
 }
 
-// â”€â”€ Single row â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Single row ────────────────────────────────────────────────────────────────
 
 function TxRow({ tx }: { tx: CoinTx }) {
   const cfg = TX_CONFIG[tx.type] ?? TX_CONFIG.ADMIN_ADJUSTMENT
@@ -152,7 +152,7 @@ function TxRow({ tx }: { tx: CoinTx }) {
   )
 }
 
-// â”€â”€ Mobile card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Mobile card ───────────────────────────────────────────────────────────────
 
 function TxCard({ tx }: { tx: CoinTx }) {
   const cfg = TX_CONFIG[tx.type] ?? TX_CONFIG.ADMIN_ADJUSTMENT
@@ -191,7 +191,7 @@ function TxCard({ tx }: { tx: CoinTx }) {
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1 text-[10px] font-semibold text-orange-500 dark:text-orange-400 hover:underline"
             >
-              Ver en FACEIT â†—
+              Ver en FACEIT ↗
             </a>
           )}
         </div>
@@ -210,7 +210,7 @@ function TxCard({ tx }: { tx: CoinTx }) {
   )
 }
 
-// â”€â”€ Filters â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Filters ───────────────────────────────────────────────────────────────────
 
 type Filter = 'all' | 'matches' | 'tournaments' | 'payments' | 'marketplace'
 
@@ -231,7 +231,7 @@ function applyFilter(txs: CoinTx[], f: Filter): CoinTx[] {
   return txs
 }
 
-// â”€â”€ Page â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Page ──────────────────────────────────────────────────────────────────────
 
 export function WalletPage() {
   const { user } = useAuth()
@@ -254,7 +254,7 @@ export function WalletPage() {
   if (!user) {
     return (
       <div className="text-center py-20 space-y-4">
-        <p className="text-gray-500 dark:text-slate-400">IniciÃ¡ sesiÃ³n para ver tu historial.</p>
+        <p className="text-gray-500 dark:text-slate-400">Iniciá sesión para ver tu historial.</p>
         <SteamLoginButton className="btn-primary" />
       </div>
     )
@@ -274,7 +274,7 @@ export function WalletPage() {
       <div>
         <h1 className="text-2xl font-bold text-gray-900 dark:text-slate-100">Mi billetera</h1>
         <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">
-          Balance, depÃ³sitos y movimientos de coins.
+          Balance, depósitos y movimientos de coins.
         </p>
       </div>
 
@@ -317,9 +317,9 @@ export function WalletPage() {
 
               <div className="flex items-center justify-between">
                 <div className="w-12 h-12 rounded-2xl bg-brand-500/15 border border-brand-500/25 flex items-center justify-center text-2xl shadow-inner">
-                  ðŸ’³
+                  💳
                 </div>
-                <span className="text-brand-400/60 group-hover:text-brand-400 transition-colors text-lg font-light">â†’</span>
+                <span className="text-brand-400/60 group-hover:text-brand-400 transition-colors text-lg font-light">→</span>
               </div>
 
               <div>
@@ -327,7 +327,7 @@ export function WalletPage() {
                   MercadoPago
                 </p>
                 <p className="text-xs text-slate-400 leading-relaxed">
-                  PagÃ¡ con tarjeta o billetera virtual.
+                  Pagá con tarjeta o billetera virtual.
                 </p>
               </div>
 
@@ -335,7 +335,7 @@ export function WalletPage() {
                 <span className="text-[11px] font-semibold text-brand-400 bg-brand-500/10 border border-brand-500/20 rounded-full px-2.5 py-0.5">
                   1 ARS = 1 coin
                 </span>
-                <span className="text-[11px] text-slate-500">AcreditaciÃ³n inmediata</span>
+                <span className="text-[11px] text-slate-500">Acreditación inmediata</span>
               </div>
             </Link>
 
@@ -349,9 +349,9 @@ export function WalletPage() {
 
               <div className="flex items-center justify-between">
                 <div className="w-12 h-12 rounded-2xl bg-violet-500/15 border border-violet-500/25 flex items-center justify-center text-2xl shadow-inner">
-                  ðŸ’Ž
+                  💎
                 </div>
-                <span className="text-violet-400/60 group-hover:text-violet-400 transition-colors text-lg font-light">â†’</span>
+                <span className="text-violet-400/60 group-hover:text-violet-400 transition-colors text-lg font-light">→</span>
               </div>
 
               <div>
@@ -359,12 +359,12 @@ export function WalletPage() {
                   Skins de CS2
                 </p>
                 <p className="text-xs text-slate-400 leading-relaxed">
-                  ConvertÃ­ tus skins en coins al instante.
+                  Convertí tus skins en coins al instante.
                 </p>
               </div>
 
               <div className="flex items-center gap-2 pt-1 border-t border-slate-700/50">
-                <span className="text-[11px] text-slate-500">Hold 8 dÃ­as</span>
+                <span className="text-[11px] text-slate-500">Hold 8 días</span>
               </div>
             </Link>
 
@@ -377,7 +377,7 @@ export function WalletPage() {
         <div className="card border-violet-500/20 bg-violet-500/5 space-y-2">
           <div className="flex items-center justify-between gap-2">
             <p className="font-semibold text-sm text-violet-300 flex items-center gap-1.5">
-              ðŸ”’ Coins en proceso
+              🔒 Coins en proceso
             </p>
             <p className="text-lg font-bold text-violet-300 flex items-center gap-1">
               <FaCoins className="w-4 h-4" /> {pending.totalHeldCoins.toLocaleString()}
@@ -406,13 +406,13 @@ export function WalletPage() {
               )
             })}
             {pending.deposits.length > 3 && (
-              <p className="text-[10px] text-slate-500">+{pending.deposits.length - 3} mÃ¡s</p>
+              <p className="text-[10px] text-slate-500">+{pending.deposits.length - 3} más</p>
             )}
           </div>
         </div>
       )}
 
-      {/* History â€” collapsible */}
+      {/* History — collapsible */}
       <div className="space-y-3">
         <button
           onClick={() => setHistoryOpen(o => !o)}
@@ -427,7 +427,7 @@ export function WalletPage() {
             )}
           </div>
           <span className={`text-slate-500 group-hover:text-slate-300 transition-all duration-200 text-sm ${historyOpen ? 'rotate-180' : ''}`}>
-            â–¼
+            ▼
           </span>
         </button>
 
@@ -456,7 +456,7 @@ export function WalletPage() {
                 <div className="py-16 text-center text-gray-400 dark:text-slate-500 text-sm">Cargando historial...</div>
               ) : filtered.length === 0 ? (
                 <div className="py-16 text-center text-gray-400 dark:text-slate-500 text-sm">
-                  {filter === 'all' ? 'No hay movimientos registrados aÃºn.' : 'No hay movimientos de este tipo.'}
+                  {filter === 'all' ? 'No hay movimientos registrados aún.' : 'No hay movimientos de este tipo.'}
                 </div>
               ) : (
                 <>
@@ -467,7 +467,7 @@ export function WalletPage() {
                         <tr className="border-b border-gray-100 dark:border-slate-800">
                           <th className="px-4 py-2.5 text-[11px] font-semibold text-gray-400 dark:text-slate-500 uppercase tracking-wide">Fecha</th>
                           <th className="px-3 py-2.5 text-[11px] font-semibold text-gray-400 dark:text-slate-500 uppercase tracking-wide">Tipo</th>
-                          <th className="px-3 py-2.5 text-[11px] font-semibold text-gray-400 dark:text-slate-500 uppercase tracking-wide">DescripciÃ³n</th>
+                          <th className="px-3 py-2.5 text-[11px] font-semibold text-gray-400 dark:text-slate-500 uppercase tracking-wide">Descripción</th>
                           <th className="px-3 py-2.5 text-[11px] font-semibold text-gray-400 dark:text-slate-500 uppercase tracking-wide text-right">Coins</th>
                           <th className="px-4 py-2.5 text-[11px] font-semibold text-gray-400 dark:text-slate-500 uppercase tracking-wide text-right">Balance</th>
                         </tr>
@@ -488,7 +488,7 @@ export function WalletPage() {
 
             {txs.length >= 50 && (
               <p className="text-center text-xs text-gray-500 dark:text-slate-500">
-                Mostrando los Ãºltimos 50 movimientos.
+                Mostrando los últimos 50 movimientos.
               </p>
             )}
           </>

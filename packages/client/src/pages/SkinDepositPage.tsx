@@ -1,11 +1,11 @@
-﻿import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
 import { useAuth } from '../hooks/useAuth'
 import { FaCoins } from 'react-icons/fa6'
 
-// â”€â”€â”€ Types (mirror server response) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Types (mirror server response) ───────────────────────────────────────────
 
 interface InventoryItem {
   assetId: string
@@ -61,7 +61,7 @@ interface AdminTarget {
   adminSteamUsername: string | null
 }
 
-// â”€â”€â”€ Helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Helpers ──────────────────────────────────────────────────────────────────
 
 
 const STATUS_BADGE: Record<SkinDeposit['status'], { label: string; className: string }> = {
@@ -93,7 +93,7 @@ function fmtDate(iso: string) {
   })
 }
 
-// â”€â”€â”€ Page â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Page ─────────────────────────────────────────────────────────────────────
 
 export function SkinDepositPage() {
   const { user } = useAuth()
@@ -193,7 +193,7 @@ export function SkinDepositPage() {
   if (!user) {
     return (
       <div className="text-center py-16 text-slate-400">
-        IniciÃ¡ sesiÃ³n para depositar skins.
+        Iniciá sesión para depositar skins.
       </div>
     )
   }
@@ -202,11 +202,11 @@ export function SkinDepositPage() {
     return (
       <div className="max-w-2xl mx-auto px-4 py-12">
         <div className="card text-center space-y-3">
-          <h1 className="text-xl font-bold text-slate-100">ConfigurÃ¡ tu Trade URL primero</h1>
+          <h1 className="text-xl font-bold text-slate-100">Configurá tu Trade URL primero</h1>
           <p className="text-sm text-slate-400">
-            Para depositar skins necesitamos tu Steam Trade URL. La usamos para verificar la trade que envÃ­es.
+            Para depositar skins necesitamos tu Steam Trade URL. La usamos para verificar la trade que envíes.
           </p>
-          <Link to="/profile" className="btn-primary inline-block">Ir a mi perfil â†’</Link>
+          <Link to="/profile" className="btn-primary inline-block">Ir a mi perfil →</Link>
         </div>
       </div>
     )
@@ -218,18 +218,18 @@ export function SkinDepositPage() {
       <div>
         <h1 className="text-2xl font-bold text-slate-100">Depositar skins de CS2</h1>
         <p className="text-sm text-slate-500 mt-1">
-          CargÃ¡ coins enviando skins desde tu inventario de Steam. Aceptamos knives, gloves y skins populares â‰¥ ${inventory?.minValueUSD ?? 5} USD.
+          Cargá coins enviando skins desde tu inventario de Steam. Aceptamos knives, gloves y skins populares ≥ ${inventory?.minValueUSD ?? 5} USD.
         </p>
       </div>
 
       {/* Hold info card */}
       <div className="card border-violet-500/20 bg-violet-500/5 space-y-1.5">
         <h2 className="font-semibold text-sm text-violet-300 flex items-center gap-1.5">
-          ðŸ”’ Hold de seguridad de 8 dÃ­as
+          🔒 Hold de seguridad de 8 días
         </h2>
         <p className="text-xs text-slate-400 leading-relaxed">
-          Steam permite revocar trades hasta 7 dÃ­as despuÃ©s del envÃ­o. Para protegernos, las coins quedan reservadas durante 8 dÃ­as desde que el admin acepta tu trade.
-          Vencido el perÃ­odo, se acreditan automÃ¡ticamente a tu balance. Vas a ver el countdown abajo en cada depÃ³sito.
+          Steam permite revocar trades hasta 7 días después del envío. Para protegernos, las coins quedan reservadas durante 8 días desde que el admin acepta tu trade.
+          Vencido el período, se acreditan automáticamente a tu balance. Vas a ver el countdown abajo en cada depósito.
         </p>
       </div>
 
@@ -239,13 +239,13 @@ export function SkinDepositPage() {
           {loadingInventory ? (
             <div className="flex flex-col items-center gap-3">
               <div className="w-10 h-10 border-4 border-slate-700 border-t-brand-500 rounded-full animate-spin" />
-              <p className="text-sm text-slate-400">Cargando inventario de Steamâ€¦</p>
+              <p className="text-sm text-slate-400">Cargando inventario de Steam…</p>
               <p className="text-xs text-slate-400">Esto puede tardar unos segundos</p>
             </div>
           ) : (
             <>
               <p className="text-slate-400 text-sm">
-                CargÃ¡ tu inventario para ver quÃ© items son elegibles y cuÃ¡ntos coins recibirÃ­as.
+                Cargá tu inventario para ver qué items son elegibles y cuántos coins recibirías.
               </p>
               <button onClick={() => loadInventory()} className="btn-primary">
                 Cargar mi inventario
@@ -272,9 +272,9 @@ export function SkinDepositPage() {
               {/* Sort controls */}
               <div className="flex items-center gap-1 bg-slate-800 rounded-lg p-1">
                 {([
-                  { key: 'price-desc', label: '$ â†“' },
-                  { key: 'price-asc',  label: '$ â†‘' },
-                  { key: 'name',       label: 'Aâ€“Z' },
+                  { key: 'price-desc', label: '$ ↓' },
+                  { key: 'price-asc',  label: '$ ↑' },
+                  { key: 'name',       label: 'A–Z' },
                 ] as const).map(opt => (
                   <button
                     key={opt.key}
@@ -290,22 +290,22 @@ export function SkinDepositPage() {
                 ))}
               </div>
               <button onClick={() => loadInventory({ cancelRefetch: false })} disabled={loadingInventory} className="btn-ghost text-xs">
-                {loadingInventory ? 'Actualizando...' : 'â†» Actualizar'}
+                {loadingInventory ? 'Actualizando...' : '↻ Actualizar'}
               </button>
             </div>
           </div>
 
           {sortedItems.length === 0 && !inventoryError && (
             <div className="text-center text-slate-500 py-8 text-sm space-y-1">
-              <p>No tenÃ©s skins elegibles para depositar.</p>
+              <p>No tenés skins elegibles para depositar.</p>
               <p className="text-xs text-slate-400">
-                Solo aceptamos knives, gloves y skins de armas con valor mÃ­nimo ${inventory?.minValueUSD ?? 5} USD y que estÃ©n disponibles para tradear.
-                Si tus items tienen trade hold activo no aparecerÃ¡n hasta que expire.
+                Solo aceptamos knives, gloves y skins de armas con valor mínimo ${inventory?.minValueUSD ?? 5} USD y que estén disponibles para tradear.
+                Si tus items tienen trade hold activo no aparecerán hasta que expire.
               </p>
             </div>
           )}
 
-          {/* â”€â”€ Accepted items â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+          {/* ── Accepted items ─────────────────────────────────────────────── */}
           {sortedItems.filter(i => i.accept).length > 0 && (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
               {sortedItems.filter(i => i.accept).map(item => {
@@ -331,7 +331,7 @@ export function SkinDepositPage() {
                     <div className={`absolute top-2 right-2 w-5 h-5 rounded-md border flex items-center justify-center text-xs ${
                       isSelected ? 'bg-brand-500 border-brand-500 text-white' : 'border-slate-600 bg-slate-800'
                     }`}>
-                      {isSelected ? 'âœ“' : ''}
+                      {isSelected ? '✓' : ''}
                     </div>
                     <div className="aspect-[4/3] flex items-center justify-center bg-slate-900/60 rounded-lg overflow-hidden">
                       {item.iconUrl && <img src={item.iconUrl} alt="" className="max-h-full max-w-full object-contain" />}
@@ -351,11 +351,11 @@ export function SkinDepositPage() {
             </div>
           )}
 
-          {/* â”€â”€ Eligibility note â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+          {/* ── Eligibility note ───────────────────────────────────────────── */}
           {rejectedCount > 0 && (
             <p className="text-xs text-slate-400 text-center pt-1">
-              {rejectedCount} {rejectedCount === 1 ? 'item de tu inventario no aparece' : 'items de tu inventario no aparecen'} porque no {rejectedCount === 1 ? 'cumple' : 'cumplen'} los requisitos de depÃ³sito.
-              Solo aceptamos knives, gloves y skins de armas con un valor mÃ­nimo de ${inventory?.minValueUSD ?? 5} USD.
+              {rejectedCount} {rejectedCount === 1 ? 'item de tu inventario no aparece' : 'items de tu inventario no aparecen'} porque no {rejectedCount === 1 ? 'cumple' : 'cumplen'} los requisitos de depósito.
+              Solo aceptamos knives, gloves y skins de armas con un valor mínimo de ${inventory?.minValueUSD ?? 5} USD.
               Items como cases, stickers, graffitis, agentes y music kits no son elegibles.
             </p>
           )}
@@ -369,14 +369,14 @@ export function SkinDepositPage() {
           <div className="text-sm">
             <p className="font-semibold text-slate-100">{totals.items} items seleccionados</p>
             <p className="text-xs text-slate-400">
-              Steam Market ${totals.usd.toFixed(2)} USD Â· RecibirÃ¡s <span className="text-brand-400 font-semibold">{totals.coins.toLocaleString()} coins</span> (en 8 dÃ­as)
+              Steam Market ${totals.usd.toFixed(2)} USD · Recibirás <span className="text-brand-400 font-semibold">{totals.coins.toLocaleString()} coins</span> (en 8 días)
             </p>
           </div>
           <button
             onClick={() => setConfirmModalOpen(true)}
             className="btn-primary text-sm"
           >
-            Confirmar depÃ³sito
+            Confirmar depósito
           </button>
         </div>
       )}
@@ -384,7 +384,7 @@ export function SkinDepositPage() {
       {/* My deposits */}
       {myDeposits.length > 0 && (
         <div className="space-y-3">
-          <h2 className="font-semibold text-slate-200">Mis depÃ³sitos</h2>
+          <h2 className="font-semibold text-slate-200">Mis depósitos</h2>
           <div className="space-y-3">
             {myDeposits.map(d => (
               <DepositCard
@@ -424,7 +424,7 @@ export function SkinDepositPage() {
   )
 }
 
-// â”€â”€â”€ Subcomponents â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Subcomponents ────────────────────────────────────────────────────────────
 
 function DepositCard({ deposit, adminTarget, onMarkSent, onCancel, sending, cancelling }: {
   deposit: SkinDeposit
@@ -470,14 +470,14 @@ function DepositCard({ deposit, adminTarget, onMarkSent, onCancel, sending, canc
         ))}
       </div>
 
-      {/* QUOTED â€” show send instructions */}
+      {/* QUOTED — show send instructions */}
       {deposit.status === 'QUOTED' && (
         <div className="bg-orange-500/5 border border-orange-500/20 rounded-lg p-3 space-y-2">
           <p className="text-xs font-semibold text-orange-400">
-            â± Quote expira en {fmtCountdown(deposit.expiresAt)}
+            ⏱ Quote expira en {fmtCountdown(deposit.expiresAt)}
           </p>
           <p className="text-xs text-slate-300">
-            EnviÃ¡ la trade desde tu Steam a:
+            Enviá la trade desde tu Steam a:
           </p>
           {adminTarget?.adminTradeUrl ? (
             <a
@@ -489,7 +489,7 @@ function DepositCard({ deposit, adminTarget, onMarkSent, onCancel, sending, canc
               {adminTarget.adminTradeUrl}
             </a>
           ) : (
-            <p className="text-xs text-red-400">âš  Trade URL del admin no configurada â€” contactÃ¡ soporte.</p>
+            <p className="text-xs text-red-400">⚠ Trade URL del admin no configurada — contactá soporte.</p>
           )}
           {adminTarget?.adminSteamUsername && (
             <p className="text-[11px] text-slate-500">
@@ -497,7 +497,7 @@ function DepositCard({ deposit, adminTarget, onMarkSent, onCancel, sending, canc
             </p>
           )}
           <p className="text-[11px] text-slate-500">
-            IncluÃ­ estos {deposit.items.length} items exactos. Al apretar "Ya enviÃ©", esperÃ¡ que el admin acepte.
+            Incluí estos {deposit.items.length} items exactos. Al apretar "Ya envié", esperá que el admin acepte.
           </p>
           <div className="flex gap-2 pt-1">
             <button
@@ -505,14 +505,14 @@ function DepositCard({ deposit, adminTarget, onMarkSent, onCancel, sending, canc
               disabled={sending}
               className="btn-primary text-xs"
             >
-              {sending ? 'Marcando...' : 'Ya enviÃ© la trade'}
+              {sending ? 'Marcando...' : 'Ya envié la trade'}
             </button>
             <button
               onClick={onCancel}
               disabled={cancelling}
               className="btn-ghost text-xs text-red-400"
             >
-              Cancelar depÃ³sito
+              Cancelar depósito
             </button>
           </div>
         </div>
@@ -521,11 +521,11 @@ function DepositCard({ deposit, adminTarget, onMarkSent, onCancel, sending, canc
       {/* AWAITING_ACCEPT */}
       {deposit.status === 'AWAITING_ACCEPT' && (
         <div className="bg-blue-500/5 border border-blue-500/20 rounded-lg p-3 space-y-1.5">
-          <p className="text-xs text-blue-400 font-semibold">â³ Esperando que el admin acepte tu trade en Steam</p>
-          <p className="text-[11px] text-slate-500">Vas a recibir una notificaciÃ³n cuando se confirme.</p>
+          <p className="text-xs text-blue-400 font-semibold">⏳ Esperando que el admin acepte tu trade en Steam</p>
+          <p className="text-[11px] text-slate-500">Vas a recibir una notificación cuando se confirme.</p>
           {canCancel && (
             <button onClick={onCancel} disabled={cancelling} className="btn-ghost text-[11px] text-red-400 mt-1">
-              Cancelar (si todavÃ­a no la aceptÃ©)
+              Cancelar (si todavía no la acepté)
             </button>
           )}
         </div>
@@ -535,7 +535,7 @@ function DepositCard({ deposit, adminTarget, onMarkSent, onCancel, sending, canc
       {deposit.status === 'HELD' && deposit.releaseAt && (
         <div className="bg-violet-500/5 border border-violet-500/20 rounded-lg p-3 space-y-2">
           <p className="text-xs text-violet-400 font-semibold flex items-center gap-1.5">
-            ðŸ”’ En hold â€” se acreditan en {fmtCountdown(deposit.releaseAt)}
+            🔒 En hold — se acreditan en {fmtCountdown(deposit.releaseAt)}
           </p>
           <div className="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
             <div
@@ -549,7 +549,7 @@ function DepositCard({ deposit, adminTarget, onMarkSent, onCancel, sending, canc
             />
           </div>
           <p className="text-[11px] text-slate-500">
-            AcreditaciÃ³n: {fmtDate(deposit.releaseAt)}
+            Acreditación: {fmtDate(deposit.releaseAt)}
           </p>
         </div>
       )}
@@ -557,27 +557,27 @@ function DepositCard({ deposit, adminTarget, onMarkSent, onCancel, sending, canc
       {/* RELEASED */}
       {deposit.status === 'RELEASED' && deposit.releasedAt && (
         <p className="text-xs text-green-400">
-          âœ… {deposit.totalCoinsOffer.toLocaleString()} coins acreditadas el {fmtDate(deposit.releasedAt)}
+          ✅ {deposit.totalCoinsOffer.toLocaleString()} coins acreditadas el {fmtDate(deposit.releasedAt)}
         </p>
       )}
 
       {/* REJECTED */}
       {deposit.status === 'REJECTED' && (
         <p className="text-xs text-red-400">
-          Rechazado{deposit.rejectionReason ? `: ${deposit.rejectionReason}` : '. ContactÃ¡ soporte si tenÃ©s dudas.'}
+          Rechazado{deposit.rejectionReason ? `: ${deposit.rejectionReason}` : '. Contactá soporte si tenés dudas.'}
         </p>
       )}
 
       {/* REVOKED */}
       {deposit.status === 'REVOKED' && (
         <p className="text-xs text-red-400">
-          â›” La trade fue revocada por Steam dentro del perÃ­odo de 7 dÃ­as. Las coins no fueron acreditadas.
+          ⛔ La trade fue revocada por Steam dentro del período de 7 días. Las coins no fueron acreditadas.
         </p>
       )}
 
       {/* EXPIRED */}
       {deposit.status === 'EXPIRED' && (
-        <p className="text-xs text-slate-500">El quote expirÃ³ sin que enviaras la trade. VolvÃ© a iniciar el depÃ³sito.</p>
+        <p className="text-xs text-slate-500">El quote expiró sin que enviaras la trade. Volvé a iniciar el depósito.</p>
       )}
     </div>
   )
@@ -593,16 +593,16 @@ function ConfirmDepositModal({ totals, onClose, onConfirm, submitting, error }: 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)' }} onClick={onClose}>
       <div className="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl max-w-md w-full p-5 space-y-4" onClick={e => e.stopPropagation()}>
-        <h3 className="font-bold text-slate-100">Confirmar depÃ³sito</h3>
+        <h3 className="font-bold text-slate-100">Confirmar depósito</h3>
         <div className="space-y-2 text-sm">
           <div className="flex justify-between"><span className="text-slate-400">Items</span><span className="font-semibold">{totals.items}</span></div>
           <div className="flex justify-between"><span className="text-slate-400">Steam Market</span><span className="font-semibold">${totals.usd.toFixed(2)} USD</span></div>
           <div className="flex justify-between border-t border-slate-800 pt-2">
-            <span className="text-slate-300">RecibirÃ¡s</span>
+            <span className="text-slate-300">Recibirás</span>
             <span className="font-bold text-brand-400 flex items-center gap-1"><FaCoins className="w-3.5 h-3.5" /> {totals.coins.toLocaleString()}</span>
           </div>
           <p className="text-[11px] text-slate-500 pt-2">
-            Las coins se acreditan tras un hold de seguridad de 8 dÃ­as desde la aceptaciÃ³n de la trade. Esto te protege contra revocaciones de Steam.
+            Las coins se acreditan tras un hold de seguridad de 8 días desde la aceptación de la trade. Esto te protege contra revocaciones de Steam.
           </p>
         </div>
         {error && <p className="text-xs text-red-400">{error}</p>}
@@ -625,10 +625,10 @@ function PostSubmitModal({ deposit, adminTarget, onClose }: {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)' }} onClick={onClose}>
       <div className="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl max-w-md w-full p-5 space-y-4" onClick={e => e.stopPropagation()}>
-        <h3 className="font-bold text-slate-100">DepÃ³sito creado âœ“</h3>
+        <h3 className="font-bold text-slate-100">Depósito creado ✓</h3>
         <div className="space-y-2 text-sm">
           <p className="text-slate-300">
-            Tu quote estÃ¡ vÃ¡lido por <strong>1 hora</strong>. Ahora tenÃ©s que enviar la trade en Steam con los items seleccionados.
+            Tu quote está válido por <strong>1 hora</strong>. Ahora tenés que enviar la trade en Steam con los items seleccionados.
           </p>
           {adminTarget.adminTradeUrl && (
             <a
@@ -637,17 +637,17 @@ function PostSubmitModal({ deposit, adminTarget, onClose }: {
               rel="noopener noreferrer"
               className="btn-primary text-xs w-full text-center inline-block"
             >
-              Abrir Trade URL del admin â†’
+              Abrir Trade URL del admin →
             </a>
           )}
         </div>
         <div className="space-y-1.5 text-xs text-slate-400">
-          <p className="font-semibold text-slate-300">PrÃ³ximos pasos:</p>
+          <p className="font-semibold text-slate-300">Próximos pasos:</p>
           <ol className="list-decimal list-inside space-y-1">
-            <li>EnviÃ¡ la trade desde tu Steam con los {deposit.items.length} items.</li>
-            <li>VolvÃ© acÃ¡ y apretÃ¡ "Ya enviÃ© la trade" en tu depÃ³sito.</li>
-            <li>El admin la acepta en Steam â†’ arranca hold de 8 dÃ­as.</li>
-            <li>Tras 8 dÃ­as, las coins se acreditan automÃ¡ticamente.</li>
+            <li>Enviá la trade desde tu Steam con los {deposit.items.length} items.</li>
+            <li>Volvé acá y apretá "Ya envié la trade" en tu depósito.</li>
+            <li>El admin la acepta en Steam → arranca hold de 8 días.</li>
+            <li>Tras 8 días, las coins se acreditan automáticamente.</li>
           </ol>
         </div>
         <button onClick={onClose} className="btn-secondary text-sm w-full">Entendido</button>

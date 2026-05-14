@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
@@ -23,7 +23,7 @@ import { MdOutlineSportsEsports } from 'react-icons/md'
 import { TIER_COLORS, TIER_LABELS } from '@drxft/shared'
 import { sounds, isSoundMuted, setSoundMuted } from '../lib/sounds'
 
-// â”€â”€ Helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Helpers ───────────────────────────────────────────────────────────────────
 
 /** Returns a profile-link action when the error is a "FACEIT ID not found" message */
 function faceitIdAction(error: string | null) {
@@ -38,7 +38,7 @@ function getTierFromLevel(level: number): MatchmakingTier {
   return 'HIGH'
 }
 
-// â”€â”€ Role badge â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Role badge ────────────────────────────────────────────────────────────────
 
 function RoleBadge({ role }: { role: string | null }) {
   if (!role) return null
@@ -49,7 +49,7 @@ function RoleBadge({ role }: { role: string | null }) {
   )
 }
 
-// â”€â”€ Participant row â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Participant row ───────────────────────────────────────────────────────────
 
 function ParticipantRow({ p, isCaptain }: { p: MatchmakingParticipant; isCaptain: boolean }) {
   return (
@@ -69,14 +69,14 @@ function ParticipantRow({ p, isCaptain }: { p: MatchmakingParticipant; isCaptain
       {p.user.faceitLevel && <FaceitLevelBadge level={p.user.faceitLevel} elo={p.user.faceitElo} size="sm" />}
       {p.accepted !== undefined && (
         <span className={`text-xs font-bold ${p.accepted ? 'text-green-400' : 'text-slate-400'}`}>
-          {p.accepted ? 'âœ“' : 'â€¦'}
+          {p.accepted ? '✓' : '…'}
         </span>
       )}
     </div>
   )
 }
 
-// â”€â”€ Match Found Modal â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Match Found Modal ─────────────────────────────────────────────────────────
 
 function MatchFoundModal({
   matchId, team1, team2, prizePool, entryFee, acceptedCount, totalCount,
@@ -110,7 +110,7 @@ function MatchFoundModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
       <div className="bg-slate-900 border border-brand-700 rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto space-y-4 p-4 sm:p-6">
         <div className="flex items-center justify-between">
-          <h2 className="text-xl font-bold text-brand-400">Â¡Partida encontrada!</h2>
+          <h2 className="text-xl font-bold text-brand-400">¡Partida encontrada!</h2>
           <div className="text-center">
             <div className={`text-2xl font-bold tabular-nums ${timeLeft <= 10 ? 'text-red-400' : 'text-slate-200'}`}>
               {timeLeft}s
@@ -153,9 +153,9 @@ function MatchFoundModal({
 
         {alreadyAccepted ? (
           <div className="flex items-center justify-center gap-3 pt-2 py-3 rounded-xl bg-green-900/20 border border-green-700/40">
-            <span className="text-green-400 text-lg">âœ“</span>
+            <span className="text-green-400 text-lg">✓</span>
             <div>
-              <p className="text-sm font-semibold text-green-300">Aceptaste â€” esperando a los demÃ¡s</p>
+              <p className="text-sm font-semibold text-green-300">Aceptaste — esperando a los demás</p>
               <p className="text-xs text-slate-500">{totalCount - acceptedCount} jugador{totalCount - acceptedCount !== 1 ? 'es' : ''} sin confirmar</p>
             </div>
           </div>
@@ -182,7 +182,7 @@ function MatchFoundModal({
   )
 }
 
-// â”€â”€ Active match view â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Active match view ─────────────────────────────────────────────────────────
 
 const FACEIT_QUEUE_URLS: Record<string, string> = {
   SOLO_1V1: 'https://www.faceit.com/en/club/b13db4cd-aeae-44d4-a2ec-5a873066a3cd/queue/301e2793-a607-41c4-8d5f-1f7a94497e88/chat',
@@ -200,25 +200,25 @@ function AbandonConfirmModal({ match, onConfirm, onCancel, isAbandoning, abandon
       <div className="bg-white dark:bg-slate-900 border border-red-800/60 rounded-2xl shadow-2xl w-full max-w-sm p-6 space-y-4">
         <div className="flex items-start gap-3">
           <div className="w-10 h-10 rounded-full bg-red-500/15 flex items-center justify-center shrink-0">
-            <span className="text-xl">âš ï¸</span>
+            <span className="text-xl">⚠️</span>
           </div>
           <div>
-            <h2 className="font-bold text-gray-900 dark:text-slate-100">Â¿Seguro que querÃ©s abandonar?</h2>
-            <p className="text-xs text-gray-500 dark:text-slate-400 mt-0.5">Esta acciÃ³n no se puede deshacer.</p>
+            <h2 className="font-bold text-gray-900 dark:text-slate-100">¿Seguro que querés abandonar?</h2>
+            <p className="text-xs text-gray-500 dark:text-slate-400 mt-0.5">Esta acción no se puede deshacer.</p>
           </div>
         </div>
 
         <div className="space-y-2 text-sm">
           <p className="text-gray-600 dark:text-slate-300">
             {otherPlayers === 1
-              ? <>Tu rival recibirÃ¡ su entrada de <span className="text-yellow-600 dark:text-yellow-400 font-bold">{match.entryFee?.toLocaleString()} coins</span> de vuelta.</>
-              : <>Los otros <span className="font-semibold text-gray-800 dark:text-slate-200">{otherPlayers} jugadores</span> recibirÃ¡n su entrada de <span className="text-yellow-600 dark:text-yellow-400 font-bold">{match.entryFee?.toLocaleString()} coins</span> de vuelta.</>
+              ? <>Tu rival recibirá su entrada de <span className="text-yellow-600 dark:text-yellow-400 font-bold">{match.entryFee?.toLocaleString()} coins</span> de vuelta.</>
+              : <>Los otros <span className="font-semibold text-gray-800 dark:text-slate-200">{otherPlayers} jugadores</span> recibirán su entrada de <span className="text-yellow-600 dark:text-yellow-400 font-bold">{match.entryFee?.toLocaleString()} coins</span> de vuelta.</>
             }
           </p>
           <p className="text-gray-500 dark:text-slate-400">
             Tus <span className="text-red-500 dark:text-red-400 font-semibold">{match.entryFee?.toLocaleString()} coins</span> quedan en la plataforma como penalidad.
           </p>
-          <p className="text-yellow-600 dark:text-yellow-500 text-xs font-medium">â± QuedÃ¡s bloqueado del matchmaking por 10 minutos.</p>
+          <p className="text-yellow-600 dark:text-yellow-500 text-xs font-medium">⏱ Quedás bloqueado del matchmaking por 10 minutos.</p>
         </div>
 
         {abandonError && (
@@ -240,7 +240,7 @@ function AbandonConfirmModal({ match, onConfirm, onCancel, isAbandoning, abandon
             disabled={isAbandoning}
             className="flex-1 py-2 px-4 rounded-lg text-sm font-semibold bg-red-600 hover:bg-red-500 text-white transition-colors disabled:opacity-50"
           >
-            {isAbandoning ? 'Abandonando...' : 'SÃ­, abandonar'}
+            {isAbandoning ? 'Abandonando...' : 'Sí, abandonar'}
           </button>
         </div>
       </div>
@@ -315,7 +315,7 @@ function ActiveMatchView({ match, userId, isAdmin, onAbandon, isAbandoning, aban
             ? 'text-yellow-600 dark:text-yellow-400 border-yellow-500/30 bg-yellow-500/10'
             : 'text-green-600 dark:text-green-400 border-green-500/30 bg-green-500/10'
         }`}>
-          {match.status === 'WAITING_ACCEPT' ? 'Esperando aceptaciÃ³n' : 'En juego'}
+          {match.status === 'WAITING_ACCEPT' ? 'Esperando aceptación' : 'En juego'}
         </span>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -330,31 +330,31 @@ function ActiveMatchView({ match, userId, isAdmin, onAbandon, isAbandoning, aban
       </div>
 
       <div className="border-t border-gray-200 dark:border-slate-700 pt-3 space-y-3">
-        {/* Critical pick warning â€” SOLO_5V5 / DRAFT_5V5 only (captains pick from pool; not applicable in 1v1 or premade) */}
+        {/* Critical pick warning — SOLO_5V5 / DRAFT_5V5 only (captains pick from pool; not applicable in 1v1 or premade) */}
         {(match.mode === 'SOLO_5V5' || match.mode === 'DRAFT_5V5') && <div className="rounded-xl border-2 border-amber-500/60 bg-amber-500/10 px-4 py-3 space-y-1.5">
           <p className="text-sm font-bold text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
-            âš ï¸ Importante â€” leÃ© antes de entrar al HUB
+            ⚠️ Importante — leé antes de entrar al HUB
           </p>
           <p className="text-xs font-semibold text-gray-800 dark:text-slate-200 leading-snug">
-            Los capitanes <span className="text-amber-600 dark:text-amber-400">deben pickear exactamente a los jugadores de esta partida</span>. Si se pickea un jugador incorrecto, las coins <strong>no serÃ¡n acreditadas</strong>.
+            Los capitanes <span className="text-amber-600 dark:text-amber-400">deben pickear exactamente a los jugadores de esta partida</span>. Si se pickea un jugador incorrecto, las coins <strong>no serán acreditadas</strong>.
           </p>
           <p className="text-xs text-gray-600 dark:text-slate-400 leading-snug">
-            Si te equivocaste al pickear: <span className="font-medium text-gray-700 dark:text-slate-300">no entres a la partida</span>, cancela desde el HUB (no hay ban en FACEIT) y esperÃ¡ a que el sistema reinicie el proceso automÃ¡ticamente.
+            Si te equivocaste al pickear: <span className="font-medium text-gray-700 dark:text-slate-300">no entres a la partida</span>, cancela desde el HUB (no hay ban en FACEIT) y esperá a que el sistema reinicie el proceso automáticamente.
           </p>
         </div>}
 
         <div className="text-center">
-          <p className="text-sm text-gray-600 dark:text-slate-400">JugÃ¡ en el HUB de FACEIT. El resultado se importarÃ¡ automÃ¡ticamente.</p>
+          <p className="text-sm text-gray-600 dark:text-slate-400">Jugá en el HUB de FACEIT. El resultado se importará automáticamente.</p>
           <p className="text-xs text-gray-500 dark:text-slate-500 mt-1">Premio: <span className="text-green-600 dark:text-green-400 font-bold">{match.prizePool?.toLocaleString()} coins</span></p>
         </div>
 
-        {/* â”€â”€ Action bar â€” 3 columns â”€â”€ */}
+        {/* ── Action bar — 3 columns ── */}
         {match.status === 'IN_PROGRESS' && faceitStarted ? (
           <div className="flex items-center gap-2 px-3 py-2.5 rounded-lg bg-green-500/10 border border-green-500/30">
             <span className="w-2 h-2 rounded-full bg-green-400 animate-pulse shrink-0" />
             <div className="flex-1 min-w-0">
               <p className="text-xs font-semibold text-green-600 dark:text-green-400">Partida en curso en FACEIT</p>
-              <p className="text-[11px] text-gray-500 dark:text-slate-500">El resultado se importarÃ¡ automÃ¡ticamente al finalizar.</p>
+              <p className="text-[11px] text-gray-500 dark:text-slate-500">El resultado se importará automáticamente al finalizar.</p>
             </div>
           </div>
         ) : (
@@ -377,11 +377,11 @@ function ActiveMatchView({ match, userId, isAdmin, onAbandon, isAbandoning, aban
                 onClick={onReportQueue}
                 className="w-full text-xs font-semibold py-2.5 px-2 rounded-lg border border-orange-700/60 bg-orange-900/20 text-orange-400 hover:bg-orange-900/40 transition-colors"
               >
-                ðŸš¨ Reportar
+                🚨 Reportar
               </button>
               <div className="absolute bottom-full mb-2 right-0 w-56 z-20 hidden group-hover:block pointer-events-none">
                 <div className="bg-slate-800 border border-slate-600 rounded-xl shadow-xl px-3 py-2.5 text-[11px] text-slate-300 leading-relaxed">
-                  <p className="font-semibold text-white mb-1">Â¿CuÃ¡ndo reportar?</p>
+                  <p className="font-semibold text-white mb-1">¿Cuándo reportar?</p>
                   <p>Si hay un jugador inactivo en la queue que impide que la partida empiece, avisale al admin para que la resetee.</p>
                 </div>
               </div>
@@ -401,7 +401,7 @@ function ActiveMatchView({ match, userId, isAdmin, onAbandon, isAbandoning, aban
             disabled={cancelMatchMutation.isPending}
             className="w-full flex items-center justify-center gap-2 py-2 px-4 rounded-lg text-xs font-semibold border border-red-700/50 bg-red-900/10 text-red-400 hover:bg-red-900/30 transition-colors disabled:opacity-50"
           >
-            {cancelMatchMutation.isPending ? 'Cancelando...' : 'ðŸ›  Admin â€” cancelar partida y devolver coins'}
+            {cancelMatchMutation.isPending ? 'Cancelando...' : '🛠 Admin — cancelar partida y devolver coins'}
           </button>
         </div>
       )}
@@ -420,7 +420,7 @@ function ActiveMatchView({ match, userId, isAdmin, onAbandon, isAbandoning, aban
   )
 }
 
-// â”€â”€ Matchmaking Draft Room â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Matchmaking Draft Room ────────────────────────────────────────────────────
 
 type DraftPlayer = MatchmakingDraftState['pool'][0]
 
@@ -492,10 +492,10 @@ function DraftPoolCard({
       {/* Stats row: 4 cells identical to the pick confirmation modal */}
       <div className="grid grid-cols-4 gap-1 pt-1.5 border-t border-slate-700/50">
         {([
-          { label: 'K/D',  value: player.kd        != null ? Number(player.kd).toFixed(2)              : 'â€”', green: (player.kd ?? 0) >= 1 },
-          { label: 'WR%',  value: player.winRate    != null ? `${Number(player.winRate).toFixed(0)}%`   : 'â€”' },
-          { label: 'HS%',  value: player.hsPercent  != null ? `${Number(player.hsPercent).toFixed(0)}%` : 'â€”' },
-          { label: 'ADR',  value: player.adr        != null ? Number(player.adr).toFixed(0)             : 'â€”' },
+          { label: 'K/D',  value: player.kd        != null ? Number(player.kd).toFixed(2)              : '—', green: (player.kd ?? 0) >= 1 },
+          { label: 'WR%',  value: player.winRate    != null ? `${Number(player.winRate).toFixed(0)}%`   : '—' },
+          { label: 'HS%',  value: player.hsPercent  != null ? `${Number(player.hsPercent).toFixed(0)}%` : '—' },
+          { label: 'ADR',  value: player.adr        != null ? Number(player.adr).toFixed(0)             : '—' },
         ] as const).map(s => (
           <div key={s.label} className="flex flex-col items-center text-center">
             <p className={`text-sm font-bold tabular-nums leading-tight ${'green' in s && s.green ? 'text-green-400' : 'text-slate-100'}`}>{s.value}</p>
@@ -532,10 +532,10 @@ function DraftTeamCard({ player, isCaptain, isMe }: { player: DraftPlayer; isCap
       {/* Right: compact stat row */}
       <div className="flex-1 flex items-center justify-around px-2 py-2 gap-1">
         {[
-          { label: 'Nivel', node: player.faceitLevel ? <FaceitLevelBadge level={player.faceitLevel} size="xs" /> : <span className="text-[11px] font-bold text-slate-400">â€”</span> },
-          { label: 'ELO',  value: player.faceitElo != null ? String(player.faceitElo) : 'â€”' },
-          { label: 'K/D',  value: player.kd != null ? Number(player.kd).toFixed(2) : 'â€”', kd: player.kd },
-          { label: 'WR',   value: player.winRate != null ? `${Number(player.winRate).toFixed(0)}%` : 'â€”' },
+          { label: 'Nivel', node: player.faceitLevel ? <FaceitLevelBadge level={player.faceitLevel} size="xs" /> : <span className="text-[11px] font-bold text-slate-400">—</span> },
+          { label: 'ELO',  value: player.faceitElo != null ? String(player.faceitElo) : '—' },
+          { label: 'K/D',  value: player.kd != null ? Number(player.kd).toFixed(2) : '—', kd: player.kd },
+          { label: 'WR',   value: player.winRate != null ? `${Number(player.winRate).toFixed(0)}%` : '—' },
         ].map(({ label, value, node, kd }) => (
           <div key={label} className="flex flex-col items-center text-center">
             <p className="text-[7px] text-slate-500 leading-none uppercase tracking-wide">{label}</p>
@@ -574,7 +574,7 @@ function MatchmakingDraftRoom({
   // Admin can always pick (for testing): show buttons for all pool players
   const canPick = isAdmin || isMyTurn
 
-  // 30-second countdown â€” synced to server's pickTurnStartedAt so refreshing the page
+  // 30-second countdown — synced to server's pickTurnStartedAt so refreshing the page
   // resumes from the correct remaining time instead of resetting to 30s.
   const [timeLeft, setTimeLeft] = useState(() => {
     const elapsed = Math.floor((Date.now() - state.pickTurnStartedAt) / 1000)
@@ -619,14 +619,14 @@ function MatchmakingDraftRoom({
         <div className="px-5 py-3.5 bg-gradient-to-r from-brand-950/70 to-slate-900 border-b border-slate-800">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <h2 className="font-bold text-base text-slate-100">ðŸŽ¯ Draft 5v5</h2>
+              <h2 className="font-bold text-base text-slate-100">🎯 Draft 5v5</h2>
               <p className="text-xs text-slate-400 mt-0.5">
                 {state.complete
-                  ? 'âœ… Draft completado â€” el partido arranca'
+                  ? '✅ Draft completado — el partido arranca'
                   : isMyTurn
-                  ? <span className="text-brand-300 font-semibold">âœ¨ Tu turno â€” elegÃ­ un jugador</span>
+                  ? <span className="text-brand-300 font-semibold">✨ Tu turno — elegí un jugador</span>
                   : isAdmin
-                  ? <span className="text-yellow-400 font-semibold">ðŸ›  Admin â€” podÃ©s pickear por cualquier equipo</span>
+                  ? <span className="text-yellow-400 font-semibold">🛠 Admin — podés pickear por cualquier equipo</span>
                   : `Turno de ${currentCaptainName}`
                 }
               </p>
@@ -654,7 +654,7 @@ function MatchmakingDraftRoom({
               {([1, 2, 2, 1, 1, 2, 2, 1] as (1 | 2)[]).map((team, i) => (
                 <div
                   key={i}
-                  title={`Pick ${i + 1} â€” Equipo ${team}`}
+                  title={`Pick ${i + 1} — Equipo ${team}`}
                   className={`h-2 rounded-full transition-all ${
                     i < state.pickIndex
                       ? team === 1 ? 'bg-brand-600/40 w-5' : 'bg-red-600/40 w-5'
@@ -672,13 +672,13 @@ function MatchmakingDraftRoom({
         {/* Body */}
         <div className="p-4 space-y-4">
 
-          {/* Teams â€” top row */}
+          {/* Teams — top row */}
           <div className="grid grid-cols-2 gap-3">
             {/* Team 1 */}
             <div className="space-y-1.5">
               <div className={`flex items-center justify-between px-2 py-1 rounded-lg ${!state.complete && state.currentTurn === 1 ? 'bg-brand-500/10 border border-brand-500/20' : ''}`}>
                 <p className={`text-xs font-bold uppercase tracking-wider ${!state.complete && state.currentTurn === 1 ? 'text-brand-400' : 'text-slate-500'}`}>
-                  {!state.complete && state.currentTurn === 1 ? 'â† Equipo 1' : 'Equipo 1'}
+                  {!state.complete && state.currentTurn === 1 ? '← Equipo 1' : 'Equipo 1'}
                 </p>
                 <span className="text-[10px] text-slate-400">{state.team1.length}/5</span>
               </div>
@@ -698,7 +698,7 @@ function MatchmakingDraftRoom({
             <div className="space-y-1.5">
               <div className={`flex items-center justify-between px-2 py-1 rounded-lg ${!state.complete && state.currentTurn === 2 ? 'bg-red-500/10 border border-red-500/20' : ''}`}>
                 <p className={`text-xs font-bold uppercase tracking-wider ${!state.complete && state.currentTurn === 2 ? 'text-red-400' : 'text-slate-500'}`}>
-                  {!state.complete && state.currentTurn === 2 ? 'Equipo 2 â†’' : 'Equipo 2'}
+                  {!state.complete && state.currentTurn === 2 ? 'Equipo 2 →' : 'Equipo 2'}
                 </p>
                 <span className="text-[10px] text-slate-400">{state.team2.length}/5</span>
               </div>
@@ -721,7 +721,7 @@ function MatchmakingDraftRoom({
               <div className="flex items-center gap-2">
                 <div className="flex-1 h-px bg-slate-800" />
                 <p className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider px-1">
-                  {canPick ? 'ðŸ‘‡ ElegÃ­ un jugador' : 'Disponibles'}
+                  {canPick ? '👇 Elegí un jugador' : 'Disponibles'}
                 </p>
                 <div className="flex-1 h-px bg-slate-800" />
               </div>
@@ -742,15 +742,15 @@ function MatchmakingDraftRoom({
           {/* Draft complete */}
           {state.complete && (
             <div className="text-center py-3 space-y-2">
-              <p className="text-3xl">ðŸŽ®</p>
-              <p className="font-bold text-slate-100">Â¡Equipos definidos! El partido arranca en instantes.</p>
+              <p className="text-3xl">🎮</p>
+              <p className="font-bold text-slate-100">¡Equipos definidos! El partido arranca en instantes.</p>
               <button onClick={onDraftComplete} className="btn-primary px-8 mt-1">Ver partida</button>
             </div>
           )}
 
           {/* Spectator */}
           {!isCaptain1 && !isCaptain2 && !isAdmin && !state.complete && (
-            <p className="text-center text-xs text-slate-400">ðŸ‘ Observando el draft</p>
+            <p className="text-center text-xs text-slate-400">👁 Observando el draft</p>
           )}
         </div>
       </div>
@@ -789,10 +789,10 @@ function MatchmakingDraftRoom({
               {/* Stats row */}
               <div className="grid grid-cols-4 gap-1.5 pt-1 border-t border-slate-700/60">
                 {([
-                  { label: 'K/D',  value: pendingPick.kd        != null ? Number(pendingPick.kd).toFixed(2)              : 'â€”', green: (pendingPick.kd ?? 0) >= 1 },
-                  { label: 'WR%',  value: pendingPick.winRate    != null ? `${Number(pendingPick.winRate).toFixed(0)}%`   : 'â€”' },
-                  { label: 'HS%',  value: pendingPick.hsPercent  != null ? `${Number(pendingPick.hsPercent).toFixed(0)}%` : 'â€”' },
-                  { label: 'ADR',  value: pendingPick.adr        != null ? Number(pendingPick.adr).toFixed(0)             : 'â€”' },
+                  { label: 'K/D',  value: pendingPick.kd        != null ? Number(pendingPick.kd).toFixed(2)              : '—', green: (pendingPick.kd ?? 0) >= 1 },
+                  { label: 'WR%',  value: pendingPick.winRate    != null ? `${Number(pendingPick.winRate).toFixed(0)}%`   : '—' },
+                  { label: 'HS%',  value: pendingPick.hsPercent  != null ? `${Number(pendingPick.hsPercent).toFixed(0)}%` : '—' },
+                  { label: 'ADR',  value: pendingPick.adr        != null ? Number(pendingPick.adr).toFixed(0)             : '—' },
                 ] as const).map(s => (
                   <div key={s.label} className="text-center bg-slate-900/60 rounded-lg py-1.5">
                     <p className={`text-sm font-bold tabular-nums ${'green' in s && s.green ? 'text-green-400' : 'text-slate-100'}`}>{s.value}</p>
@@ -803,7 +803,7 @@ function MatchmakingDraftRoom({
             </div>
 
             <p className="text-xs text-slate-500 text-center">
-              Â¿QuerÃ©s agregar este jugador a tu equipo?
+              ¿Querés agregar este jugador a tu equipo?
             </p>
 
             <div className="flex gap-2">
@@ -811,7 +811,7 @@ function MatchmakingDraftRoom({
                 onClick={confirmPick}
                 className="flex-1 btn-primary text-sm"
               >
-                âœ“ Confirmar
+                ✓ Confirmar
               </button>
               <button
                 onClick={() => setPendingPick(null)}
@@ -827,7 +827,7 @@ function MatchmakingDraftRoom({
   )
 }
 
-// â”€â”€ In-Lobby View â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── In-Lobby View ─────────────────────────────────────────────────────────────
 
 function InLobbyView({ lobby, userId, onLeave, isLeaving }: {
   lobby: LobbyPublic
@@ -852,11 +852,11 @@ function InLobbyView({ lobby, userId, onLeave, isLeaving }: {
       <div className="flex items-center gap-2 px-4 pt-2.5 pb-1">
         <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${isFull ? 'bg-yellow-400 animate-pulse' : 'bg-green-400 animate-pulse'}`} />
         <span className="text-[10px] font-black uppercase tracking-widest text-brand-600 dark:text-brand-400">
-          {isCreator ? 'ðŸŽ® Tu lobby' : 'ðŸŽ® En lobby'}
+          {isCreator ? '🎮 Tu lobby' : '🎮 En lobby'}
         </span>
         {isFull && (
           <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-yellow-400/20 text-yellow-600 dark:text-yellow-300 border border-yellow-400/30 leading-none animate-pulse">
-            Â¡LLENO!
+            ¡LLENO!
           </span>
         )}
         {avgLevel !== null && (
@@ -883,7 +883,7 @@ function InLobbyView({ lobby, userId, onLeave, isLeaving }: {
           </div>
           <p className="text-xs text-brand-600/70 dark:text-brand-300/70 truncate font-medium">
             {isFull
-              ? 'Â¡Lobby completo! Iniciando partida...'
+              ? '¡Lobby completo! Iniciando partida...'
               : lobby.mode === 'PREMADE_5V5'
               ? 'Esperando equipo rival...'
               : `${totalSlots - filledSlots} lugar${totalSlots - filledSlots !== 1 ? 'es' : ''} disponible${totalSlots - filledSlots !== 1 ? 's' : ''}`
@@ -993,7 +993,7 @@ function InLobbyView({ lobby, userId, onLeave, isLeaving }: {
                   }
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium text-gray-900 dark:text-slate-100 truncate">
-                      {m.userId === lobby.creatorId && !lobby.isQuickPlay && <span className="text-brand-500 text-xs mr-1">ðŸ‘‘</span>}
+                      {m.userId === lobby.creatorId && !lobby.isQuickPlay && <span className="text-brand-500 text-xs mr-1">👑</span>}
                       {m.user.steamUsername}
                       {m.userId === userId && <span className="text-gray-400 dark:text-slate-500 text-xs ml-1">(vos)</span>}
                     </p>
@@ -1012,7 +1012,7 @@ function InLobbyView({ lobby, userId, onLeave, isLeaving }: {
           )}
           <p className="text-xs text-gray-400 dark:text-slate-500 flex items-center gap-1.5">
             <FaCoins className="w-3 h-3 text-yellow-500" />
-            {lobby.entryFee.toLocaleString()} entrada Â· {MODE_LABELS[lobby.mode]}
+            {lobby.entryFee.toLocaleString()} entrada · {MODE_LABELS[lobby.mode]}
           </p>
         </div>
       )}
@@ -1020,7 +1020,7 @@ function InLobbyView({ lobby, userId, onLeave, isLeaving }: {
   )
 }
 
-// â”€â”€ Lobby Card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Lobby Card ────────────────────────────────────────────────────────────────
 
 function LobbyCard({ lobby, onJoin, isJoining, disabled, onLeave, isLeaving, isMine }: {
   lobby: LobbyPublic
@@ -1077,7 +1077,7 @@ function LobbyCard({ lobby, onJoin, isJoining, disabled, onLeave, isLeaving, isM
         />
       </div>
 
-      {/* Player avatars â€” for PREMADE show FACEIT team avatar vs rival slot */}
+      {/* Player avatars — for PREMADE show FACEIT team avatar vs rival slot */}
       {lobby.mode === 'PREMADE_5V5' ? (
         <div className="flex items-center gap-2">
           {/* Creator's team */}
@@ -1150,10 +1150,10 @@ function LobbyCard({ lobby, onJoin, isJoining, disabled, onLeave, isLeaving, isM
           <span className="flex items-center gap-1">
             <FaLock className="w-3 h-3" />
             {lobby.minLevel && lobby.maxLevel
-              ? `Nv. ${lobby.minLevel}â€“${lobby.maxLevel}`
+              ? `Nv. ${lobby.minLevel}–${lobby.maxLevel}`
               : lobby.minLevel
               ? `Nv. ${lobby.minLevel}+`
-              : `Nv. â‰¤${lobby.maxLevel}`}
+              : `Nv. ≤${lobby.maxLevel}`}
           </span>
         )}
       </div>
@@ -1164,7 +1164,7 @@ function LobbyCard({ lobby, onJoin, isJoining, disabled, onLeave, isLeaving, isM
           disabled={isLeaving}
           className="text-xs font-semibold py-1.5 px-3 rounded-lg border border-red-300 dark:border-red-700/60 text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors duration-100 disabled:opacity-40 mt-auto"
         >
-          {isLeaving ? 'Saliendoâ€¦' : 'Salir del lobby'}
+          {isLeaving ? 'Saliendo…' : 'Salir del lobby'}
         </button>
       ) : (
         <button
@@ -1176,14 +1176,14 @@ function LobbyCard({ lobby, onJoin, isJoining, disabled, onLeave, isLeaving, isM
               : 'border-brand-500/50 text-brand-400 hover:text-brand-300 hover:border-brand-400/70 hover:bg-brand-500/10 hover:shadow-[0_0_8px_rgba(6,182,212,0.15)] active:scale-[0.97]'
             }`}
         >
-          {isJoining ? 'â€¦' : isFull ? 'Lleno' : 'Unirse'}
+          {isJoining ? '…' : isFull ? 'Lleno' : 'Unirse'}
         </button>
       )}
     </div>
   )
 }
 
-// â”€â”€ Join Premade Modal â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Join Premade Modal ────────────────────────────────────────────────────────
 
 function JoinPremadeModal({ lobby, onClose, onJoin, isJoining }: {
   lobby: LobbyPublic
@@ -1227,13 +1227,13 @@ function JoinPremadeModal({ lobby, onClose, onJoin, isJoining }: {
             <div className="min-w-0">
               <p className="text-sm font-bold text-gray-800 dark:text-slate-100 truncate">{lobby.title}</p>
               <p className="text-xs text-gray-400 dark:text-slate-500">
-                {lobby.faceitTeamName} Â· {lobby.entryFee.toLocaleString()} coins entrada
+                {lobby.faceitTeamName} · {lobby.entryFee.toLocaleString()} coins entrada
               </p>
             </div>
           </div>
 
           <div className="space-y-2">
-            <p className="label">SeleccionÃ¡ tu equipo de FACEIT</p>
+            <p className="label">Seleccioná tu equipo de FACEIT</p>
             <FaceitTeamPicker
               teams={faceitTeams}
               loading={isLoading}
@@ -1247,7 +1247,7 @@ function JoinPremadeModal({ lobby, onClose, onJoin, isJoining }: {
             disabled={!selectedTeamId || isJoining}
             className="btn-primary w-full py-3 text-base disabled:opacity-50"
           >
-            {isJoining ? 'UniÃ©ndote...' : selectedTeamName ? `Entrar con ${selectedTeamName}` : 'SeleccionÃ¡ un equipo'}
+            {isJoining ? 'Uniéndote...' : selectedTeamName ? `Entrar con ${selectedTeamName}` : 'Seleccioná un equipo'}
           </button>
         </div>
       </div>
@@ -1255,7 +1255,7 @@ function JoinPremadeModal({ lobby, onClose, onJoin, isJoining }: {
   )
 }
 
-// â”€â”€ Create Lobby Modal â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Create Lobby Modal ────────────────────────────────────────────────────────
 
 const PRESET_FEES = [500, 1000, 2000, 5000]
 
@@ -1274,7 +1274,7 @@ const LOBBY_MODES: {
     label: '1v1 Solo',
     tag: '1 VS 1',
     headline: 'El duelo definitivo',
-    desc: 'Enfrentate cara a cara contra un rival. Sin aliados, sin excusas â€” solo vos y tu mecÃ¡nica.',
+    desc: 'Enfrentate cara a cara contra un rival. Sin aliados, sin excusas — solo vos y tu mecánica.',
     features: ['Resultado en 1 mapa', 'Ranking individual'],
     image: '/images/roles/entry.jpg',
     accentColor: 'from-red-900/80',
@@ -1283,8 +1283,8 @@ const LOBBY_MODES: {
     mode: 'SOLO_5V5',
     label: '5v5 Mix',
     tag: '5 VS 5',
-    headline: 'ArmÃ¡ tu squad al instante',
-    desc: 'Unite o creÃ¡ un lobby abierto. Los equipos se balancean automÃ¡ticamente por ELO de FACEIT.',
+    headline: 'Armá tu squad al instante',
+    desc: 'Unite o creá un lobby abierto. Los equipos se balancean automáticamente por ELO de FACEIT.',
     features: ['10 jugadores', 'Balance por ELO'],
     image: '/team-photo-1.jpg',
     accentColor: 'from-brand-900/80',
@@ -1294,8 +1294,8 @@ const LOBBY_MODES: {
     label: 'TEAM PCW',
     tag: 'EQUIPO VS EQUIPO',
     headline: 'Tu equipo contra el mundo',
-    desc: 'RetÃ¡ a otra organizaciÃ³n de FACEIT. ElegÃ­ el formato y demostrÃ¡ de quÃ© estÃ¡ hecha tu alineaciÃ³n.',
-    features: ['BO1 Â· BO3 Â· BO5', 'Stats de equipo', 'Equipo vs Equipo'],
+    desc: 'Retá a otra organización de FACEIT. Elegí el formato y demostrá de qué está hecha tu alineación.',
+    features: ['BO1 · BO3 · BO5', 'Stats de equipo', 'Equipo vs Equipo'],
     image: '/team-photo-4.jpg',
     accentColor: 'from-purple-900/80',
   },
@@ -1351,9 +1351,9 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
 
   const handleSubmit = () => {
     if (isCustomFee && (!customFee || effectiveFee < 500))
-      { setError('La entrada mÃ­nima es 500 coins'); return }
+      { setError('La entrada mínima es 500 coins'); return }
     if (isCustomFee && effectiveFee > maxFee)
-      { setError(`La entrada mÃ¡xima es ${maxFee.toLocaleString()} coins`); return }
+      { setError(`La entrada máxima es ${maxFee.toLocaleString()} coins`); return }
     setError(null)
     createMutation.mutate()
   }
@@ -1365,7 +1365,7 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
       <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700/80 rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto bracket-scroll">
 
-        {/* â”€â”€ Header â”€â”€ */}
+        {/* ── Header ── */}
         <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b border-gray-100 dark:border-slate-800">
           <h2
             className="text-xl font-bold text-gray-900 dark:text-slate-100"
@@ -1383,7 +1383,7 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
 
         <div className="p-5 space-y-4">
 
-          {/* â”€â”€ Mode cards â€” 3 column grid â”€â”€ */}
+          {/* ── Mode cards — 3 column grid ── */}
           <div className="grid grid-cols-3 gap-3">
             {LOBBY_MODES.map(m => {
               const isSelected = mode === m.mode
@@ -1406,14 +1406,14 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
                   <div className={`absolute inset-0 bg-gradient-to-t ${m.accentColor} via-slate-900/50 to-transparent`} />
                   <div className="absolute inset-0 bg-gradient-to-t from-slate-900/80 via-slate-900/30 to-transparent" />
 
-                  {/* Selection dot â€” top right */}
+                  {/* Selection dot — top right */}
                   <div className={`absolute top-2 right-2 w-4 h-4 rounded-full border-2 flex items-center justify-center transition-all z-10 ${
                     isSelected ? 'border-brand-400 bg-brand-500' : 'border-white/40 bg-black/20'
                   }`}>
                     {isSelected && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
                   </div>
 
-                  {/* Content â€” pinned to bottom */}
+                  {/* Content — pinned to bottom */}
                   <div className="absolute bottom-0 inset-x-0 z-10 px-3 py-3">
                     <div className="flex items-end justify-between gap-1">
                       <div className="min-w-0">
@@ -1450,7 +1450,7 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
             })}
           </div>
 
-          {/* â”€â”€ Premade: FACEIT team picker + BO format â”€â”€ */}
+          {/* ── Premade: FACEIT team picker + BO format ── */}
           {mode === 'PREMADE_5V5' && (
             <>
               <div className="space-y-2">
@@ -1483,7 +1483,7 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
             </>
           )}
 
-          {/* â”€â”€ Fee de entrada â”€â”€ */}
+          {/* ── Fee de entrada ── */}
           <div className="space-y-2">
             <div className="flex items-baseline justify-between">
               <label className="label">Fee de entrada</label>
@@ -1546,18 +1546,18 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
                     Pozo: {prizePool.toLocaleString()} coins
                   </div>
                 </div>
-                <p className="text-[11px] text-slate-500 text-right">10% de comisiÃ³n de plataforma ya descontado</p>
+                <p className="text-[11px] text-slate-500 text-right">10% de comisión de plataforma ya descontado</p>
               </div>
             )}
 
             {isCustomFee && (
               <p className="text-[11px] text-slate-400 leading-snug">
-                MÃ­nimo 500 Â· mÃ¡ximo {maxFee.toLocaleString()} coins por lado
+                Mínimo 500 · máximo {maxFee.toLocaleString()} coins por lado
               </p>
             )}
           </div>
 
-          {/* â”€â”€ Level filter (Mix only) â”€â”€ */}
+          {/* ── Level filter (Mix only) ── */}
           {mode === 'SOLO_5V5' && (
             <div className="space-y-3">
               <div className="flex items-center justify-between">
@@ -1585,7 +1585,7 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
               />
               <p className="text-xs text-slate-500">
                 {(minLevel ?? 1) === 1 && (maxLevel ?? 10) === 10
-                  ? 'Sin restricciÃ³n â€” cualquier nivel puede entrar.'
+                  ? 'Sin restricción — cualquier nivel puede entrar.'
                   : `Solo niveles ${minLevel ?? 1} al ${maxLevel ?? 10}.`}
               </p>
             </div>
@@ -1599,7 +1599,7 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
                   to="/profile"
                   className="inline-flex items-center gap-1 font-semibold underline underline-offset-2 hover:opacity-80"
                 >
-                  Ir a mi perfil â†’
+                  Ir a mi perfil →
                 </Link>
               )}
             </div>
@@ -1613,7 +1613,7 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
           >
             {createMutation.isPending
               ? 'Creando...'
-              : `Crear lobby Â· ${selectedMode.label}`}
+              : `Crear lobby · ${selectedMode.label}`}
           </button>
         </div>
       </div>
@@ -1621,7 +1621,7 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
   )
 }
 
-// â”€â”€ Lobby inactivity warning modal â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Lobby inactivity warning modal ───────────────────────────────────────────
 
 function LobbyInactivityWarning({
   secondsLeft: initialSeconds,
@@ -1651,11 +1651,11 @@ function LobbyInactivityWarning({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm px-4">
       <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-2xl shadow-2xl max-w-sm w-full p-6 space-y-4 text-center">
-        <div className="text-4xl">â³</div>
+        <div className="text-4xl">⏳</div>
         <div>
-          <h2 className="text-lg font-bold text-gray-900 dark:text-slate-100">Â¿SeguÃ­s en el lobby?</h2>
+          <h2 className="text-lg font-bold text-gray-900 dark:text-slate-100">¿Seguís en el lobby?</h2>
           <p className="text-sm text-gray-500 dark:text-slate-400 mt-1">
-            LlevÃ¡s un rato inactivo. ConfirmÃ¡ que seguÃ­s presente o te removemos automÃ¡ticamente en{' '}
+            Llevás un rato inactivo. Confirmá que seguís presente o te removemos automáticamente en{' '}
             <span className="font-bold tabular-nums text-[#FF5500]">
               {mins > 0 ? `${mins}m ` : ''}{String(displaySecs).padStart(2, '0')}s
             </span>
@@ -1671,7 +1671,7 @@ function LobbyInactivityWarning({
             }}
             className="btn-primary w-full disabled:opacity-60"
           >
-            {busy ? 'Confirmando...' : 'SÃ­, seguir esperando'}
+            {busy ? 'Confirmando...' : 'Sí, seguir esperando'}
           </button>
           <button
             disabled={busy}
@@ -1686,7 +1686,7 @@ function LobbyInactivityWarning({
   )
 }
 
-// â”€â”€ Matchmaking ban banner â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Matchmaking ban banner ────────────────────────────────────────────────────
 
 function BanCountdownBanner({ bannedUntil }: { bannedUntil: string }) {
   const calcLeft = () => Math.max(0, Math.floor((new Date(bannedUntil).getTime() - Date.now()) / 1000))
@@ -1705,11 +1705,11 @@ function BanCountdownBanner({ bannedUntil }: { bannedUntil: string }) {
 
   return (
     <div className="flex items-center gap-3 px-4 py-3 rounded-xl border border-red-500/40 bg-red-500/10 text-sm">
-      <span className="text-xl shrink-0">ðŸš«</span>
+      <span className="text-xl shrink-0">🚫</span>
       <div className="flex-1">
         <p className="font-semibold text-red-400">Bloqueado por abandono</p>
         <p className="text-xs text-slate-400 mt-0.5">
-          PodÃ©s volver a jugar en{' '}
+          Podés volver a jugar en{' '}
           <span className="font-bold tabular-nums text-red-300">
             {mins > 0 ? `${mins}m ` : ''}{String(secs).padStart(2, '0')}s
           </span>
@@ -1719,7 +1719,7 @@ function BanCountdownBanner({ bannedUntil }: { bannedUntil: string }) {
   )
 }
 
-// â”€â”€ Auto-dismiss info/warn banner â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Auto-dismiss info/warn banner ────────────────────────────────────────────
 
 const BANNER_DURATION = 20 // seconds
 
@@ -1771,19 +1771,19 @@ function AutoDismissBanner({
             to={action.to}
             className="inline-flex items-center gap-1 text-xs font-semibold underline underline-offset-2 hover:opacity-80"
           >
-            {action.label} â†’
+            {action.label} →
           </Link>
         )}
       </div>
       <div className="flex items-center gap-2 shrink-0 opacity-60">
         <span className="text-xs tabular-nums font-mono">{countdown}s</span>
-        <button onClick={onDismiss} className="hover:opacity-100 text-lg leading-none">Ã—</button>
+        <button onClick={onDismiss} className="hover:opacity-100 text-lg leading-none">×</button>
       </div>
     </div>
   )
 }
 
-// â”€â”€ Post-match completed banner â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Post-match completed banner ───────────────────────────────────────────────
 
 type MatchCompletedInfo = {
   matchId: string
@@ -1828,10 +1828,10 @@ function MatchCompletedBanner({
       {/* Header stripe */}
       <div className={`px-5 py-3 flex items-center justify-between ${isWinner ? 'bg-green-900/40' : 'bg-red-900/30'}`}>
         <div className="flex items-center gap-3">
-          <span className="text-2xl">{isWinner ? 'ðŸ†' : 'ðŸ’€'}</span>
+          <span className="text-2xl">{isWinner ? '🏆' : '💀'}</span>
           <div>
             <p className={`font-bold text-lg leading-tight ${isWinner ? 'text-green-300' : 'text-red-300'}`}>
-              {isWinner ? 'Â¡Victoria!' : 'Derrota'}
+              {isWinner ? '¡Victoria!' : 'Derrota'}
             </p>
             {summary && (
               <p className="text-xs text-slate-400">{MODE_LABELS[summary.mode as QueueMode]}</p>
@@ -1843,7 +1843,7 @@ function MatchCompletedBanner({
           className="w-7 h-7 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-200 hover:bg-slate-700/60 transition-colors text-lg leading-none"
           aria-label="Cerrar"
         >
-          Ã—
+          ×
         </button>
       </div>
 
@@ -1911,7 +1911,7 @@ function MatchCompletedBanner({
   )
 }
 
-// â”€â”€ Rival abandoned banner â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Rival abandoned banner ────────────────────────────────────────────────────
 
 function RivalAbandonedBanner({ coinsAwarded, abandonerName, onDismiss }: {
   coinsAwarded: number
@@ -1922,11 +1922,11 @@ function RivalAbandonedBanner({ coinsAwarded, abandonerName, onDismiss }: {
     <div className="rounded-2xl border border-yellow-500/30 bg-gradient-to-br from-yellow-950/30 to-slate-900 overflow-hidden shadow-xl">
       <div className="px-5 py-3 flex items-center justify-between bg-yellow-900/20">
         <div className="flex items-center gap-3">
-          <span className="text-2xl shrink-0">âš ï¸</span>
+          <span className="text-2xl shrink-0">⚠️</span>
           <div>
             <p className="font-bold text-base leading-tight text-yellow-300">Partida cancelada</p>
             <p className="text-xs text-slate-400 mt-0.5">
-              <span className="font-semibold text-slate-200">{abandonerName}</span> abandonÃ³ la partida
+              <span className="font-semibold text-slate-200">{abandonerName}</span> abandonó la partida
             </p>
           </div>
         </div>
@@ -1935,7 +1935,7 @@ function RivalAbandonedBanner({ coinsAwarded, abandonerName, onDismiss }: {
           className="w-7 h-7 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-200 hover:bg-slate-700/60 transition-colors text-lg leading-none shrink-0"
           aria-label="Cerrar"
         >
-          Ã—
+          ×
         </button>
       </div>
       <div className="px-5 py-4 flex items-center gap-4">
@@ -1953,7 +1953,7 @@ function RivalAbandonedBanner({ coinsAwarded, abandonerName, onDismiss }: {
   )
 }
 
-// â”€â”€ History shortcut (replaced by /wallet page) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── History shortcut (replaced by /wallet page) ───────────────────────────────
 
 function HistoryShortcut() {
   return (
@@ -1977,9 +1977,9 @@ function HistoryShortcut() {
   )
 }
 
-// â”€â”€ Admin Test Panel â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Admin Test Panel ──────────────────────────────────────────────────────────
 
-// â”€â”€ Report Blocked Queue â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Report Blocked Queue ─────────────────────────────────────────────────────
 
 const QUEUES_BY_MODE: Record<string, string[]> = {
   SOLO_1V1:    ['1v1 Solo'],
@@ -2003,10 +2003,10 @@ function ReportQueueModal({ onClose, matchMode }: { onClose: () => void; matchMo
     return (
       <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
         <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-2xl shadow-2xl w-full max-w-sm p-6 text-center space-y-3">
-          <p className="text-3xl">âœ…</p>
+          <p className="text-3xl">✅</p>
           <p className="font-semibold text-gray-900 dark:text-slate-100">Reporte enviado</p>
           <p className="text-sm text-gray-500 dark:text-slate-400">
-            El admin fue notificado. IntentÃ¡ de nuevo en unos minutos.
+            El admin fue notificado. Intentá de nuevo en unos minutos.
           </p>
           <button onClick={onClose} className="btn-primary w-full">Cerrar</button>
         </div>
@@ -2018,8 +2018,8 @@ function ReportQueueModal({ onClose, matchMode }: { onClose: () => void; matchMo
     <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4" onClick={onClose}>
       <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-2xl shadow-2xl w-full max-w-sm p-6 space-y-4" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between">
-          <h2 className="font-bold text-gray-900 dark:text-slate-100">ðŸš¨ Reportar queue bloqueada</h2>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 dark:hover:text-slate-200 text-xl leading-none">Ã—</button>
+          <h2 className="font-bold text-gray-900 dark:text-slate-100">🚨 Reportar queue bloqueada</h2>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 dark:hover:text-slate-200 text-xl leading-none">×</button>
         </div>
 
         <p className="text-sm text-gray-500 dark:text-slate-400">
@@ -2077,9 +2077,9 @@ function ReportQueueModal({ onClose, matchMode }: { onClose: () => void; matchMo
   )
 }
 
-// â”€â”€ FACEIT Queue Control â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── FACEIT Queue Control ──────────────────────────────────────────────────────
 
-// Default queue list â€” real API queue IDs (not IHL IDs).
+// Default queue list — real API queue IDs (not IHL IDs).
 // Editable in the panel; changes persist to localStorage.
 const DEFAULT_FACEIT_QUEUES = [
   { name: '1v1 Solo',          id: '69de92452c2a5ada5f6efa54' },
@@ -2124,7 +2124,7 @@ function FaceitQueuePanel() {
       } catch (e: any) {
         const msg = e.response?.data?.error ?? '?'
         setStatuses(prev => ({ ...prev, [q.id]: null }))
-        setResults(prev => ({ ...prev, [q.id]: `âŒ ${msg}` }))
+        setResults(prev => ({ ...prev, [q.id]: `❌ ${msg}` }))
       }
     }
   }
@@ -2137,13 +2137,13 @@ function FaceitQueuePanel() {
       const res = await api.put(`/matchmaking/admin/faceit-queue/${queueId.trim()}`, { open, cookieString: cookie.trim() })
       const newState = res.data?.open ?? open
       setStatuses(prev => ({ ...prev, [queueId]: newState }))
-      setResults(prev => ({ ...prev, [queueId]: open ? 'âœ… Abierta' : 'ðŸ”’ Cerrada' }))
+      setResults(prev => ({ ...prev, [queueId]: open ? '✅ Abierta' : '🔒 Cerrada' }))
     } catch (e: any) {
       const msg = e.response?.data?.error ?? e.message ?? 'Error'
       const faceitStatus = e.response?.data?.faceitStatus
       setResults(prev => ({
         ...prev,
-        [queueId]: `âŒ ${faceitStatus ? `${faceitStatus} â€” ` : ''}${msg}`,
+        [queueId]: `❌ ${faceitStatus ? `${faceitStatus} — ` : ''}${msg}`,
       }))
     } finally {
       setLoading(prev => ({ ...prev, [queueId]: false }))
@@ -2156,13 +2156,13 @@ function FaceitQueuePanel() {
     <div className="space-y-3 border-t border-gray-100 dark:border-slate-800 pt-4">
       <div className="flex items-center justify-between">
         <h3 className="text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wider">
-          ðŸŽ¯ Control de Queues FACEIT
+          🎯 Control de Queues FACEIT
         </h3>
         <button
           onClick={() => setEditing(e => !e)}
           className="text-[10px] text-slate-400 hover:text-brand-400 transition-colors"
         >
-          {editing ? 'Listo' : 'âœ Editar IDs'}
+          {editing ? 'Listo' : '✏ Editar IDs'}
         </button>
       </div>
 
@@ -2170,8 +2170,8 @@ function FaceitQueuePanel() {
       {editing && (
         <div className="space-y-1.5 p-3 rounded-lg bg-slate-800/60 border border-slate-700/40">
           <p className="text-[10px] text-amber-400 mb-2">
-            âš  Los IDs del IHL y los IDs de la queue API son distintos. Para obtener el ID correcto:
-            andÃ¡ a FACEIT â†’ tu club â†’ configuraciÃ³n â†’ IHL â†’ abrÃ­/cerrÃ¡ una queue â†’ F12 â†’ Network â†’
+            ⚠ Los IDs del IHL y los IDs de la queue API son distintos. Para obtener el ID correcto:
+            andá a FACEIT → tu club → configuración → IHL → abrí/cerrá una queue → F12 → Network →
             el PUT a <code className="bg-slate-900 px-1 rounded">/api/queue/v1/queue/<strong>ESTE-ID</strong></code>
           </p>
           {queues.map((q, i) => (
@@ -2186,7 +2186,7 @@ function FaceitQueuePanel() {
                 value={q.id}
                 onChange={e => saveQueues(queues.map((x, j) => j === i ? { ...x, id: e.target.value } : x))}
                 className="flex-1 px-2 py-1 text-[11px] font-mono rounded border border-slate-600 bg-slate-900 text-slate-200 focus:outline-none focus:border-brand-500"
-                placeholder="Queue ID (del PUT /api/queue/v1/queue/â€¦)"
+                placeholder="Queue ID (del PUT /api/queue/v1/queue/…)"
               />
             </div>
           ))}
@@ -2200,7 +2200,7 @@ function FaceitQueuePanel() {
             type="password"
             value={cookie}
             onChange={e => setCookie(e.target.value)}
-            placeholder="Cookie string de FACEIT (F12 â†’ Network â†’ Request Headers â†’ cookie)"
+            placeholder="Cookie string de FACEIT (F12 → Network → Request Headers → cookie)"
             className="flex-1 px-3 py-1.5 text-xs font-mono rounded border border-slate-600 bg-slate-800 text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-brand-500"
           />
           <button
@@ -2212,7 +2212,7 @@ function FaceitQueuePanel() {
           </button>
         </div>
         <p className="text-[10px] text-amber-500/70">
-          âš  No compartÃ¡s este valor â€” contiene tu sesiÃ³n de FACEIT. Solo vive en memoria, no se guarda.
+          ⚠ No compartás este valor — contiene tu sesión de FACEIT. Solo vive en memoria, no se guarda.
         </p>
       </div>
 
@@ -2237,7 +2237,7 @@ function FaceitQueuePanel() {
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-slate-200 leading-tight">{q.name}</p>
                   <p className="text-[10px] text-slate-500 font-mono truncate">
-                    {qid || <span className="text-amber-600/70 italic">Sin ID â€” editÃ¡ con âœ</span>}
+                    {qid || <span className="text-amber-600/70 italic">Sin ID — editá con ✏</span>}
                   </p>
                 </div>
               </div>
@@ -2246,7 +2246,7 @@ function FaceitQueuePanel() {
               <div className="flex items-center gap-1.5 shrink-0">
                 {result && (
                   <span className={`text-[10px] font-mono ${
-                    result.startsWith('âœ…') || result.startsWith('ðŸ”’') ? 'text-green-400' : 'text-red-400'
+                    result.startsWith('✅') || result.startsWith('🔒') ? 'text-green-400' : 'text-red-400'
                   }`}>
                     {result}
                   </span>
@@ -2258,7 +2258,7 @@ function FaceitQueuePanel() {
                   className="px-2.5 py-1 text-[11px] font-bold rounded border transition-colors disabled:opacity-40
                     bg-green-900/40 border-green-700/60 text-green-300 hover:bg-green-800/60"
                 >
-                  {isLoading ? 'â€¦' : 'Abrir'}
+                  {isLoading ? '…' : 'Abrir'}
                 </button>
                 <button
                   disabled={isLoading || !hasCookie || !qid}
@@ -2267,7 +2267,7 @@ function FaceitQueuePanel() {
                   className="px-2.5 py-1 text-[11px] font-bold rounded border transition-colors disabled:opacity-40
                     bg-red-900/40 border-red-700/60 text-red-300 hover:bg-red-800/60"
                 >
-                  {isLoading ? 'â€¦' : 'Cerrar'}
+                  {isLoading ? '…' : 'Cerrar'}
                 </button>
               </div>
             </div>
@@ -2278,7 +2278,7 @@ function FaceitQueuePanel() {
   )
 }
 
-// â”€â”€ Queue Reports Panel (admin) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Queue Reports Panel (admin) ───────────────────────────────────────────────
 
 type QueueReport = {
   id: string
@@ -2304,7 +2304,7 @@ function QueueReportsPanel() {
   if (reports.length === 0) return (
     <div className="border-t border-gray-100 dark:border-slate-800 pt-4">
       <h3 className="text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-1">
-        ðŸš¨ Reportes de Queue
+        🚨 Reportes de Queue
       </h3>
       <p className="text-[11px] text-slate-500">Sin reportes recientes.</p>
     </div>
@@ -2314,7 +2314,7 @@ function QueueReportsPanel() {
     <div className="border-t border-gray-100 dark:border-slate-800 pt-4 space-y-2">
       <div className="flex items-center gap-2">
         <h3 className="text-xs font-semibold text-red-400 uppercase tracking-wider">
-          ðŸš¨ Reportes de Queue
+          🚨 Reportes de Queue
         </h3>
         <span className="text-[10px] font-bold bg-red-500 text-white rounded-full px-1.5 py-0.5 leading-none">
           {reports.length}
@@ -2328,7 +2328,7 @@ function QueueReportsPanel() {
               {r.comment && <p className="text-xs text-slate-400 italic">"{r.comment}"</p>}
               <p className="text-[10px] text-slate-500">
                 por <span className="text-slate-300">{r.reporter}</span>
-                {' Â· '}{new Date(r.createdAt).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}
+                {' · '}{new Date(r.createdAt).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}
               </p>
             </div>
             <button
@@ -2336,7 +2336,7 @@ function QueueReportsPanel() {
               disabled={dismissMutation.isPending}
               className="shrink-0 text-[10px] text-slate-500 hover:text-slate-300 transition-colors px-2 py-1 rounded border border-slate-700 hover:border-slate-500"
             >
-              âœ“ Visto
+              ✓ Visto
             </button>
           </div>
         ))}
@@ -2375,31 +2375,31 @@ function AdminTestPanel() {
     mutationFn: () => api.post('/matchmaking/admin/force-match', { mode, userIds: selected, autoAccept, vsBot }),
     onSuccess: (res) => {
       const d = res.data
-      setResult(`âœ… Partida creada: ${d.matchId.slice(-6)} | ${d.team1.join(', ')} vs ${d.team2.join(', ')}`)
+      setResult(`✅ Partida creada: ${d.matchId.slice(-6)} | ${d.team1.join(', ')} vs ${d.team2.join(', ')}`)
       setSelected([])
       queryClient.invalidateQueries({ queryKey: ['admin-debug'] })
     },
-    onError: (e: any) => setResult(`âŒ ${e.response?.data?.error ?? 'Error'}`),
+    onError: (e: any) => setResult(`❌ ${e.response?.data?.error ?? 'Error'}`),
   })
 
   const resolveMutation = useMutation({
     mutationFn: ({ matchId, winnerTeam }: { matchId: string; winnerTeam: 1 | 2 }) =>
       api.post('/matchmaking/admin/resolve', { matchId, winnerTeam }),
     onSuccess: (res) => {
-      setResult(`âœ… Partida resuelta â€” ganÃ³ equipo ${res.data.winnerTeam ?? ''}`)
+      setResult(`✅ Partida resuelta — ganó equipo ${res.data.winnerTeam ?? ''}`)
       queryClient.invalidateQueries({ queryKey: ['admin-debug'] })
       queryClient.invalidateQueries({ queryKey: ['matchmaking-status'] })
     },
-    onError: (e: any) => setResult(`âŒ ${e.response?.data?.error ?? 'Error'}`),
+    onError: (e: any) => setResult(`❌ ${e.response?.data?.error ?? 'Error'}`),
   })
 
   const seedBotStatsMutation = useMutation({
     mutationFn: () => api.post('/matchmaking/admin/seed-bot-stats'),
     onSuccess: (res) => {
-      setResult(`âœ… Stats fake asignadas a ${res.data.updated} bots`)
+      setResult(`✅ Stats fake asignadas a ${res.data.updated} bots`)
       queryClient.invalidateQueries({ queryKey: ['admin-debug'] })
     },
-    onError: (e: any) => setResult(`âŒ ${e.response?.data?.error ?? 'Error'}`),
+    onError: (e: any) => setResult(`❌ ${e.response?.data?.error ?? 'Error'}`),
   })
 
   const toggleUser = (id: string) => {
@@ -2411,8 +2411,8 @@ function AdminTestPanel() {
   return (
     <div className="card border-yellow-700/40 bg-yellow-50 dark:bg-yellow-900/5">
       <button onClick={() => setOpen(o => !o)} className="w-full flex items-center justify-between text-left">
-        <span className="text-sm font-semibold text-yellow-600 dark:text-yellow-400">ðŸ›  Panel de Testing (Admin)</span>
-        <span className="text-gray-400 dark:text-slate-500 text-xs">{open ? 'â–²' : 'â–¼'}</span>
+        <span className="text-sm font-semibold text-yellow-600 dark:text-yellow-400">🛠 Panel de Testing (Admin)</span>
+        <span className="text-gray-400 dark:text-slate-500 text-xs">{open ? '▲' : '▼'}</span>
       </button>
       {open && (
         <div className="mt-4 space-y-5">
@@ -2423,7 +2423,7 @@ function AdminTestPanel() {
               disabled={seedBotStatsMutation.isPending}
               className="px-3 py-1.5 rounded text-xs font-semibold border border-slate-600 bg-slate-800/60 text-slate-300 hover:border-slate-500 hover:text-slate-100 transition-colors disabled:opacity-50"
             >
-              {seedBotStatsMutation.isPending ? 'Asignando...' : 'ðŸŽ² Asignar stats fake a bots'}
+              {seedBotStatsMutation.isPending ? 'Asignando...' : '🎲 Asignar stats fake a bots'}
             </button>
             <p className="text-[11px] text-slate-500">Asigna ELO y nivel FACEIT aleatorio a todos los usuarios sin cuenta real vinculada.</p>
           </div>
@@ -2451,15 +2451,15 @@ function AdminTestPanel() {
               <label className="flex items-center gap-1.5 cursor-pointer">
                 <input type="checkbox" checked={vsBot} onChange={e => { setVsBot(e.target.checked); setSelected([]) }} className="accent-yellow-400" />
                 <span className="text-xs text-gray-500 dark:text-slate-400">
-                  ðŸ¤– vs Bot {mode === 'SOLO_1V1' ? '(selecciono 1, el rival es bot)' : `(selecciono hasta ${expectedCount - 1} reales, bots llenan el resto)`}
+                  🤖 vs Bot {mode === 'SOLO_1V1' ? '(selecciono 1, el rival es bot)' : `(selecciono hasta ${expectedCount - 1} reales, bots llenan el resto)`}
                 </span>
               </label>
             </div>
             <div className="space-y-1 text-xs">
               <p className="text-gray-500 dark:text-slate-500">
                 {vsBot
-                  ? `SeleccionÃ¡ los usuarios reales (${selected.length}/${needed} mÃ¡x, mÃ­n 1 â€” bots llenan el resto):`
-                  : `SeleccionÃ¡ ${needed} jugadores (${selected.length}/${needed}):`}
+                  ? `Seleccioná los usuarios reales (${selected.length}/${needed} máx, mín 1 — bots llenan el resto):`
+                  : `Seleccioná ${needed} jugadores (${selected.length}/${needed}):`}
               </p>
               {isLoading && <p className="text-gray-400 dark:text-slate-400 py-2 text-center">Cargando usuarios...</p>}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 max-h-48 overflow-y-auto pr-1">
@@ -2472,7 +2472,7 @@ function AdminTestPanel() {
                     }`}>
                       <input type="checkbox" checked={isSel} disabled={isDisabled} onChange={() => toggleUser(u.id)} className="accent-yellow-400 shrink-0" />
                       <span className="truncate text-gray-800 dark:text-slate-200">{u.steamUsername}</span>
-                      <span className="text-gray-400 dark:text-slate-500 truncate ml-auto shrink-0">{u.faceitNickname ?? 'â€”'}</span>
+                      <span className="text-gray-400 dark:text-slate-500 truncate ml-auto shrink-0">{u.faceitNickname ?? '—'}</span>
                     </label>
                   )
                 })}
@@ -2489,8 +2489,8 @@ function AdminTestPanel() {
               {forceMatchMutation.isPending
                 ? 'Creando...'
                 : vsBot
-                  ? `âš¡ Forzar Partida (${selected.length} real${selected.length !== 1 ? 'es' : ''} + ${expectedCount - selected.length} bot${expectedCount - selected.length !== 1 ? 's' : ''})`
-                  : `âš¡ Forzar Partida (${selected.length}/${needed})`}
+                  ? `⚡ Forzar Partida (${selected.length} real${selected.length !== 1 ? 'es' : ''} + ${expectedCount - selected.length} bot${expectedCount - selected.length !== 1 ? 's' : ''})`
+                  : `⚡ Forzar Partida (${selected.length}/${needed})`}
             </button>
           </div>
 
@@ -2506,7 +2506,7 @@ function AdminTestPanel() {
                           {MODE_LABELS[m.mode as QueueMode] ?? m.mode}
                           <span className="text-gray-400 dark:text-slate-500 font-normal ml-2">#{m.id.slice(-6)}</span>
                         </p>
-                        <p className="text-[10px] text-gray-400 dark:text-slate-500">{m.status} Â· {new Date(m.createdAt).toLocaleTimeString('es-AR')}</p>
+                        <p className="text-[10px] text-gray-400 dark:text-slate-500">{m.status} · {new Date(m.createdAt).toLocaleTimeString('es-AR')}</p>
                       </div>
                       <div className="flex gap-1.5 flex-wrap">
                         <button onClick={() => resolveMutation.mutate({ matchId: m.id, winnerTeam: 1 })} disabled={resolveMutation.isPending} className="text-[10px] px-2 py-1 rounded bg-blue-50 dark:bg-blue-900/40 border border-blue-300 dark:border-blue-700/40 text-blue-600 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/60 disabled:opacity-50">
@@ -2517,11 +2517,11 @@ function AdminTestPanel() {
                         </button>
                         <button
                           onClick={() => api.post('/matchmaking/admin/cancel-match', { matchId: m.id })
-                            .then(() => { setResult('âœ… Partida cancelada â€” coins devueltas'); queryClient.invalidateQueries({ queryKey: ['admin-debug'] }) })
-                            .catch((e: any) => setResult(`âŒ ${e.response?.data?.error ?? 'Error'}`))}
+                            .then(() => { setResult('✅ Partida cancelada — coins devueltas'); queryClient.invalidateQueries({ queryKey: ['admin-debug'] }) })
+                            .catch((e: any) => setResult(`❌ ${e.response?.data?.error ?? 'Error'}`))}
                           className="text-[10px] px-2 py-1 rounded bg-red-50 dark:bg-red-900/20 border border-red-300 dark:border-red-700/40 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/40"
                         >
-                          ðŸ—‘ Cancelar
+                          🗑 Cancelar
                         </button>
                       </div>
                     </div>
@@ -2552,7 +2552,7 @@ function AdminTestPanel() {
 
           {result && (
             <p className={`text-xs px-3 py-2 rounded ${
-              result.startsWith('âœ…') ? 'bg-green-50 dark:bg-green-900/20 border border-green-300 dark:border-green-800/40 text-green-700 dark:text-green-400' : 'bg-red-50 dark:bg-red-900/20 border border-red-300 dark:border-red-800/40 text-red-600 dark:text-red-400'
+              result.startsWith('✅') ? 'bg-green-50 dark:bg-green-900/20 border border-green-300 dark:border-green-800/40 text-green-700 dark:text-green-400' : 'bg-red-50 dark:bg-red-900/20 border border-red-300 dark:border-red-800/40 text-red-600 dark:text-red-400'
             }`}>
               {result}
             </p>
@@ -2563,7 +2563,7 @@ function AdminTestPanel() {
   )
 }
 
-// â”€â”€ Main Page â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Main Page ─────────────────────────────────────────────────────────────────
 
 export function MatchmakingPage() {
   const { user } = useAuth()
@@ -2620,7 +2620,7 @@ export function MatchmakingPage() {
     if (!activeMatch || activeMatch.status !== 'IN_DRAFT' || draftState) return
     api.get(`/matchmaking/matches/${activeMatch.id}/draft-state`)
       .then(r => setDraftState(r.data))
-      .catch(() => {}) // server may have restarted â€” draft lost, nothing to show
+      .catch(() => {}) // server may have restarted — draft lost, nothing to show
   }, [activeMatch?.id, activeMatch?.status])
 
   const leaveMutation = useMutation({
@@ -2700,11 +2700,11 @@ export function MatchmakingPage() {
       queryClient.invalidateQueries({ queryKey: ['me'] })
       if (reason === 'timeout') {
         setCancelledMsg(requeued
-          ? { text: 'Tiempo agotado â€” tu lugar en el lobby se mantuvo.', type: 'info' }
-          : { text: 'No aceptaste a tiempo. VolvÃ© a buscar partida cuando quieras.', type: 'warn' })
+          ? { text: 'Tiempo agotado — tu lugar en el lobby se mantuvo.', type: 'info' }
+          : { text: 'No aceptaste a tiempo. Volvé a buscar partida cuando quieras.', type: 'warn' })
       } else if (reason === 'player_declined') {
         setCancelledMsg(requeued
-          ? { text: 'Un jugador rechazÃ³ la partida â€” seguÃ­s en el lobby.', type: 'info' }
+          ? { text: 'Un jugador rechazó la partida — seguís en el lobby.', type: 'info' }
           : { text: 'La partida fue rechazada por otro jugador.', type: 'warn' })
       } else if (reason === 'player_abandoned') {
         setCancelledMsg({ text: 'Abandonaste la partida. Coins de entrada no reembolsadas. Bloqueado 10 minutos.', type: 'warn' })
@@ -2742,7 +2742,7 @@ export function MatchmakingPage() {
       queryClient.setQueryData(['my-lobby'], null)
       refetchLobbies()
       if (reason === 'inactivity') {
-        setCancelledMsg({ text: 'Fuiste removido del lobby por inactividad. VolvÃ© a unirte cuando quieras.', type: 'warn' })
+        setCancelledMsg({ text: 'Fuiste removido del lobby por inactividad. Volvé a unirte cuando quieras.', type: 'warn' })
       } else {
         setCancelledMsg({ text: 'El lobby fue cancelado.', type: 'warn' })
       }
@@ -2751,7 +2751,7 @@ export function MatchmakingPage() {
       sounds.warning()
       setLobbyWarning({ secondsLeft })
     })
-    // Global list refresh â€” fires when any lobby is created, joined, cancelled or expired
+    // Global list refresh — fires when any lobby is created, joined, cancelled or expired
     socket.on('lobby:list_changed', () => {
       refetchLobbies()
     })
@@ -2764,7 +2764,7 @@ export function MatchmakingPage() {
     socket.on('matchmaking:draft:state', (payload: { matchId: string; state: MatchmakingDraftState }) => {
       setDraftState(payload)
       if (payload.state.complete) {
-        // Draft done â†’ match transitions to IN_PROGRESS shortly after
+        // Draft done → match transitions to IN_PROGRESS shortly after
         queryClient.invalidateQueries({ queryKey: ['matchmaking-status'] })
         queryClient.invalidateQueries({ queryKey: ['me'] })
       }
@@ -2787,19 +2787,19 @@ export function MatchmakingPage() {
     }
   }, [queryClient, refetchLobbies])
 
-  // Lobby keepalive â€” ping every 2 min while in an open lobby to avoid inactivity kick
+  // Lobby keepalive — ping every 2 min while in an open lobby to avoid inactivity kick
   useEffect(() => {
     if (!myLobby) return
     const ping = () => api.post('/matchmaking/lobbies/me/keepalive').catch(() => {})
     ping() // immediate on join
-    const t = setInterval(ping, 2 * 60 * 1000) // every 2 min â€” resets lastSeenAt while user is active
+    const t = setInterval(ping, 2 * 60 * 1000) // every 2 min — resets lastSeenAt while user is active
     return () => clearInterval(t)
   }, [myLobby?.id])
 
   if (!user) {
     return (
       <div className="text-center py-16">
-        <p className="text-gray-500 dark:text-slate-400 mb-4">IniciÃ¡ sesiÃ³n para acceder al matchmaking.</p>
+        <p className="text-gray-500 dark:text-slate-400 mb-4">Iniciá sesión para acceder al matchmaking.</p>
         <SteamLoginButton className="btn-primary" />
       </div>
     )
@@ -2855,7 +2855,7 @@ export function MatchmakingPage() {
         />
       )}
 
-      {/* Draft room â€” DRAFT_5V5 captain pick phase */}
+      {/* Draft room — DRAFT_5V5 captain pick phase */}
       {draftState && (
         <MatchmakingDraftRoom
           state={draftState.state}
@@ -2890,7 +2890,7 @@ export function MatchmakingPage() {
         />
       )}
 
-      {/* Ban banner â€” permanent, no close button, auto-disappears when timer hits 0 */}
+      {/* Ban banner — permanent, no close button, auto-disappears when timer hits 0 */}
       {user.matchmakingBannedUntil && new Date(user.matchmakingBannedUntil) > new Date() && (
         <BanCountdownBanner bannedUntil={user.matchmakingBannedUntil} />
       )}
@@ -2899,7 +2899,7 @@ export function MatchmakingPage() {
       <div className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-slate-100">Matchmaking</h1>
-          <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">Unite a un lobby existente o creÃ¡ el tuyo propio.</p>
+          <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">Unite a un lobby existente o creá el tuyo propio.</p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
           {/* Sound toggle */}
@@ -2968,7 +2968,7 @@ export function MatchmakingPage() {
         />
       )}
 
-      {/* In-lobby banner â€” always visible while in lobby */}
+      {/* In-lobby banner — always visible while in lobby */}
       {!hasActiveMatch && inLobby && myLobby && (
         <InLobbyView
           lobby={myLobby}
@@ -3010,14 +3010,14 @@ export function MatchmakingPage() {
             />
           )}
 
-          {/* â”€â”€ Quick Play â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+          {/* ── Quick Play ─────────────────────────────────────────────────── */}
           {quickPlayLobbies.length > 0 && (
             <div className="space-y-2">
               {/* Header */}
               <div className="flex items-center gap-2 px-0.5">
                 <span className="w-[3px] h-3.5 rounded-full bg-brand-500 inline-block shrink-0" />
                 <h2 className="font-black text-gray-900 dark:text-slate-200 text-[11px] uppercase tracking-[0.18em]">Quick Play</h2>
-                <span className="text-[10px] text-slate-500">Â· EntrÃ¡ en segundos</span>
+                <span className="text-[10px] text-slate-500">· Entrá en segundos</span>
               </div>
 
               {/* Queue list */}
@@ -3026,9 +3026,9 @@ export function MatchmakingPage() {
                   const isInThis   = myLobby?.id === qp.id
                   const isFull     = qp.members.length >= qp.maxPlayers
                   const prize      = (qp.entryFee * qp.maxPlayers).toLocaleString()
-                  const modeDesc   = qp.mode === 'SOLO_1V1'  ? '1v1 Â· Duelo directo' :
-                                     qp.mode === 'DRAFT_5V5' ? '5v5 Â· Draft de capitanes' :
-                                                               '5v5 Â· Equipos por ELO'
+                  const modeDesc   = qp.mode === 'SOLO_1V1'  ? '1v1 · Duelo directo' :
+                                     qp.mode === 'DRAFT_5V5' ? '5v5 · Draft de capitanes' :
+                                                               '5v5 · Equipos por ELO'
                   const modeBadge  = qp.mode === 'SOLO_1V1'  ? { label: '1v1',   cls: 'bg-violet-500/10 text-violet-400 border-violet-500/20' } :
                                      qp.mode === 'DRAFT_5V5' ? { label: 'DRAFT',  cls: 'bg-amber-500/10  text-amber-400  border-amber-500/20'  } :
                                                                { label: 'MIX',    cls: 'bg-cyan-500/10   text-cyan-400   border-cyan-500/20'   }
@@ -3055,7 +3055,7 @@ export function MatchmakingPage() {
                           : 'bg-slate-100 dark:bg-slate-800/80 border-slate-200 dark:border-white/[0.06] group-hover:border-brand-500/30 group-hover:bg-brand-500/8 group-hover:shadow-[0_0_8px_rgba(6,182,212,0.08)]'
                         }`}
                       >
-                        <span className="text-sm leading-none">âš¡</span>
+                        <span className="text-sm leading-none">⚡</span>
                       </div>
 
                       {/* Name + badge + desc */}
@@ -3126,7 +3126,7 @@ export function MatchmakingPage() {
                               disabled={leaveMutation.isPending}
                               className="text-[10px] font-semibold text-red-400/80 hover:text-red-300 border border-red-500/20 hover:border-red-400/40 px-2 py-1 rounded transition-colors duration-100 disabled:opacity-40"
                             >
-                              {leaveMutation.isPending ? 'â€¦' : 'Salir'}
+                              {leaveMutation.isPending ? '…' : 'Salir'}
                             </button>
                           </div>
                         ) : (
@@ -3139,7 +3139,7 @@ export function MatchmakingPage() {
                                 : 'border-brand-500/50 text-brand-400 hover:text-brand-300 hover:border-brand-400/70 hover:bg-brand-500/10 hover:shadow-[0_0_10px_rgba(6,182,212,0.18)] active:scale-[0.96]'
                               }`}
                           >
-                            {joiningLobbyId === qp.id ? 'â€¦' : 'PLAY'}
+                            {joiningLobbyId === qp.id ? '…' : 'PLAY'}
                           </button>
                         )}
                       </div>
@@ -3166,7 +3166,7 @@ export function MatchmakingPage() {
               <div className="card text-center py-10 space-y-3">
                 <p className="text-gray-800 dark:text-slate-200 text-sm font-semibold">No hay lobbies activos ahora mismo.</p>
                 <p className="text-gray-400 dark:text-slate-500 text-xs max-w-xs mx-auto leading-relaxed">
-                  PodÃ©s crear uno en segundos: elegÃ­ el modo (1v1, 5v5 Mix o TEAM PCW), el fee de entrada â€” o jugÃ¡ gratis en Quick Play â€” y el formato de mapa.
+                  Podés crear uno en segundos: elegí el modo (1v1, 5v5 Mix o TEAM PCW), el fee de entrada — o jugá gratis en Quick Play — y el formato de mapa.
                 </p>
                 <button onClick={() => setShowCreateModal(true)} className="btn-primary text-sm inline-flex items-center gap-2 mt-1">
                   <IoAddCircle className="w-4 h-4" />
@@ -3226,10 +3226,10 @@ function SeedLobbiesPanel({ queryClient, setResult }: { queryClient: any; setRes
               setLoadingN(n)
               try {
                 await api.post('/matchmaking/admin/seed-lobbies', { count: n })
-                setResult(`âœ… ${n} lobbies fake creados`)
+                setResult(`✅ ${n} lobbies fake creados`)
                 queryClient.invalidateQueries({ queryKey: ['lobbies'] })
               } catch (e: any) {
-                setResult(`âŒ ${e.response?.data?.error ?? 'Error'}`)
+                setResult(`❌ ${e.response?.data?.error ?? 'Error'}`)
               } finally {
                 setLoadingN(null)
               }
@@ -3246,10 +3246,10 @@ function SeedLobbiesPanel({ queryClient, setResult }: { queryClient: any; setRes
             setClearing(true)
             try {
               await api.delete('/matchmaking/admin/clear-lobbies')
-              setResult('ðŸ—‘ï¸ Lobbies fake eliminados')
+              setResult('🗑️ Lobbies fake eliminados')
               queryClient.invalidateQueries({ queryKey: ['lobbies'] })
             } catch {
-              setResult('âŒ Error al limpiar lobbies')
+              setResult('❌ Error al limpiar lobbies')
             } finally {
               setClearing(false)
             }

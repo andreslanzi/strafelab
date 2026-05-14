@@ -1,4 +1,4 @@
-﻿import { useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
@@ -10,7 +10,7 @@ import { ConfirmModal } from '../components/ConfirmModal'
 import { NumberInput } from '../components/NumberInput'
 import { FaCoins } from 'react-icons/fa6'
 
-// â”€â”€ Icons â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Icons ─────────────────────────────────────────────────────────────────────
 
 function GiftCardIcon() {
   return (
@@ -53,7 +53,7 @@ function CoinIcon({ className = 'w-4 h-4' }: { className?: string }) {
   return <FaCoins className={className} />
 }
 
-// â”€â”€ Helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Helpers ───────────────────────────────────────────────────────────────────
 
 function statusBadge(status: OrderStatus) {
   const base = 'text-xs px-2 py-0.5 rounded-full font-medium border'
@@ -81,13 +81,13 @@ function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })
 }
 
-// â”€â”€ CS2 skin name helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── CS2 skin name helpers ─────────────────────────────────────────────────────
 
 const SKIN_EXTERIOR_RE = /\s*\((Factory New|Minimal Wear|Field-Tested|Well-Worn|Battle-Scarred)\)$/
 
 function parseSkinName(name: string) {
-  const isStatTrak = name.startsWith('StatTrakâ„¢')
-  const base       = name.replace(/^StatTrakâ„¢\s*/, '')
+  const isStatTrak = name.startsWith('StatTrak™')
+  const base       = name.replace(/^StatTrak™\s*/, '')
   const extMatch   = SKIN_EXTERIOR_RE.exec(base)
   const exterior   = extMatch?.[1] ?? null
   const noExt      = extMatch ? base.slice(0, extMatch.index) : base
@@ -115,7 +115,7 @@ function exteriorBadge(exterior: string): string {
   }
 }
 
-// â”€â”€ Item Card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Item Card ─────────────────────────────────────────────────────────────────
 
 function ItemCard({
   item,
@@ -138,7 +138,7 @@ function ItemCard({
   return (
     <div className="rounded-xl border border-slate-700/60 bg-slate-900 overflow-hidden flex flex-col h-full hover:border-brand-500/40 transition-colors">
 
-      {/* â”€â”€ Image â€” fixed 160px so all cards align â”€â”€ */}
+      {/* ── Image — fixed 160px so all cards align ── */}
       <div className={`relative h-40 shrink-0 flex items-center justify-center ${isSkin ? 'bg-gradient-to-b from-slate-800 to-slate-900' : 'bg-slate-800/70'}`}>
         {item.imageUrl ? (
           <img
@@ -153,16 +153,16 @@ function ItemCard({
         )}
         {isSkin && isStatTrak && (
           <span className="absolute top-2.5 left-2.5 text-[10px] font-bold tracking-wide px-1.5 py-0.5 rounded bg-orange-500/20 text-orange-400 border border-orange-500/30">
-            StatTrakâ„¢
+            StatTrak™
           </span>
         )}
       </div>
 
-      {/* â”€â”€ Content â”€â”€ */}
+      {/* ── Content ── */}
       <div className="flex-1 flex flex-col p-4 gap-3">
 
         {isSkin ? (
-          /* CS2 skin: weapon Â· skin name Â· badges â€” min-h so rows align */
+          /* CS2 skin: weapon · skin name · badges — min-h so rows align */
           <div className="flex-1 flex flex-col justify-between gap-2 min-h-[72px]">
             <div className="min-w-0">
               {weapon && (
@@ -183,7 +183,7 @@ function ItemCard({
               )}
               {floatVal && (
                 <span className="inline-flex items-center gap-1 text-[11px] font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700/80">
-                  <span className="text-slate-400 text-[9px]">â—†</span>{floatVal}
+                  <span className="text-slate-400 text-[9px]">◆</span>{floatVal}
                 </span>
               )}
             </div>
@@ -196,7 +196,7 @@ function ItemCard({
           </div>
         )}
 
-        {/* â”€â”€ Footer â”€â”€ */}
+        {/* ── Footer ── */}
         <div className="space-y-2.5 pt-3 border-t border-slate-800">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5">
@@ -213,7 +213,7 @@ function ItemCard({
             onClick={() => onBuy(item)}
             disabled={!canAfford || item.stock === 0}
             className="w-full btn-primary text-sm py-1.5 disabled:opacity-40"
-            title={!canAfford ? `NecesitÃ¡s ${item.priceCoins.toLocaleString()} coins` : undefined}
+            title={!canAfford ? `Necesitás ${item.priceCoins.toLocaleString()} coins` : undefined}
           >
             {item.stock === 0 ? 'Sin stock' : !canAfford ? 'Coins insuficientes' : 'Canjear'}
           </button>
@@ -224,7 +224,7 @@ function ItemCard({
   )
 }
 
-// â”€â”€ Purchase Modal â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Purchase Modal ────────────────────────────────────────────────────────────
 
 function PurchaseModal({
   item,
@@ -267,11 +267,11 @@ function PurchaseModal({
               <div className="flex-1 min-w-0">
                 {isSkin ? (
                   <>
-                    {weapon && <p className="text-[10px] font-medium text-slate-500 uppercase tracking-wider leading-none mb-0.5 truncate">{weapon}{isStatTrak && <span className="ml-1.5 text-orange-400">Â· StatTrakâ„¢</span>}</p>}
+                    {weapon && <p className="text-[10px] font-medium text-slate-500 uppercase tracking-wider leading-none mb-0.5 truncate">{weapon}{isStatTrak && <span className="ml-1.5 text-orange-400">· StatTrak™</span>}</p>}
                     <p className="font-semibold text-slate-200 text-sm truncate">{skinName || item.name}</p>
                     <div className="flex gap-1.5 mt-1 flex-wrap">
                       {exterior && <span className={`text-[10px] font-medium px-1.5 py-px rounded-full border ${exteriorBadge(exterior)}`}>{exterior}</span>}
-                      {floatVal && <span className="text-[10px] font-mono px-1.5 py-px rounded-full bg-slate-900 text-slate-400 border border-slate-700">â—† {floatVal}</span>}
+                      {floatVal && <span className="text-[10px] font-mono px-1.5 py-px rounded-full bg-slate-900 text-slate-400 border border-slate-700">◆ {floatVal}</span>}
                     </div>
                   </>
                 ) : (
@@ -297,11 +297,11 @@ function PurchaseModal({
           </div>
           <div className="flex justify-between text-slate-400">
             <span>Costo</span>
-            <span className="font-medium text-red-400 tabular-nums flex items-center gap-1">âˆ’{item.priceCoins.toLocaleString()} <CoinIcon className="w-3.5 h-3.5 text-red-400" /></span>
+            <span className="font-medium text-red-400 tabular-nums flex items-center gap-1">−{item.priceCoins.toLocaleString()} <CoinIcon className="w-3.5 h-3.5 text-red-400" /></span>
           </div>
           <div className="border-t border-slate-700 my-1.5" />
           <div className="flex justify-between">
-            <span className="text-slate-400">Balance despuÃ©s</span>
+            <span className="text-slate-400">Balance después</span>
             <span className={`font-bold tabular-nums flex items-center gap-1 ${balanceAfter < 0 ? 'text-red-400' : 'text-yellow-400'}`}>
               {balanceAfter.toLocaleString()} <CoinIcon className={`w-3.5 h-3.5 ${balanceAfter < 0 ? 'text-red-400' : 'text-yellow-400'}`} />
             </span>
@@ -312,10 +312,10 @@ function PurchaseModal({
         {needsTradeUrl && (
           <div className={`rounded-lg p-3 text-xs ${tradeUrl ? 'bg-green-500/10 border border-green-500/20 text-green-300' : 'bg-yellow-500/10 border border-yellow-500/20 text-yellow-300'}`}>
             {tradeUrl ? (
-              <span>âœ“ Se usarÃ¡ tu Steam Trade URL configurada en el perfil.</span>
+              <span>✓ Se usará tu Steam Trade URL configurada en el perfil.</span>
             ) : (
               <span>
-                âš ï¸ NecesitÃ¡s configurar tu{' '}
+                ⚠️ Necesitás configurar tu{' '}
                 <Link to="/profile" onClick={onClose} className="underline">
                   Steam Trade URL en el perfil
                 </Link>{' '}
@@ -348,7 +348,7 @@ function PurchaseModal({
   )
 }
 
-// â”€â”€ Admin Panel â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Admin Panel ───────────────────────────────────────────────────────────────
 
 function AdminPanel() {
   const queryClient = useQueryClient()
@@ -383,7 +383,7 @@ function AdminPanel() {
     },
   })
 
-  // â”€â”€ CS2 skin helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── CS2 skin helpers ────────────────────────────────────────────────────────
   const EXTERIORS = ['Factory New', 'Minimal Wear', 'Field-Tested', 'Well-Worn', 'Battle-Scarred'] as const
   const EXTERIOR_RE = /\s*\((Factory New|Minimal Wear|Field-Tested|Well-Worn|Battle-Scarred)\)$/
 
@@ -464,7 +464,7 @@ function AdminPanel() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h2 className="text-lg font-bold text-slate-200">Panel Admin â€” Marketplace</h2>
+        <h2 className="text-lg font-bold text-slate-200">Panel Admin — Marketplace</h2>
         <button onClick={() => setShowItemForm(v => !v)} className="btn-primary text-sm">
           {showItemForm ? 'Cerrar' : '+ Agregar item'}
         </button>
@@ -476,7 +476,7 @@ function AdminPanel() {
           <h3 className="font-semibold text-slate-200 text-sm">Nuevo item</h3>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label className="label text-xs">CategorÃ­a *</label>
+              <label className="label text-xs">Categoría *</label>
               <select className="input text-sm" value={itemForm.category} onChange={e => setItemForm(f => ({ ...f, category: e.target.value as ItemCategory, exterior: '', floatValue: '' }))}>
                 <option value="GIFT_CARD">Steam Gift Card</option>
                 <option value="CS2_SKIN">CS2 Skin</option>
@@ -506,7 +506,7 @@ function AdminPanel() {
                     value={itemForm.exterior}
                     onChange={e => setItemForm(f => ({ ...f, exterior: e.target.value }))}
                   >
-                    <option value="">â€” Sin exterior â€”</option>
+                    <option value="">— Sin exterior —</option>
                     {EXTERIORS.map(ex => <option key={ex} value={ex}>{ex}</option>)}
                   </select>
                 </div>
@@ -522,8 +522,8 @@ function AdminPanel() {
                 {(itemForm.exterior || itemForm.floatValue) && (
                   <div className="col-span-2 rounded-lg bg-slate-800/60 border border-slate-700 px-3 py-2 text-xs text-slate-400 space-y-0.5">
                     <span className="text-slate-500">Preview: </span>
-                    <span className="text-slate-200 font-medium">{composeName(itemForm.name || 'â€¦', itemForm.exterior)}</span>
-                    {itemForm.floatValue && <span className="ml-2 text-orange-400/80">Â· Float {itemForm.floatValue}</span>}
+                    <span className="text-slate-200 font-medium">{composeName(itemForm.name || '…', itemForm.exterior)}</span>
+                    {itemForm.floatValue && <span className="ml-2 text-orange-400/80">· Float {itemForm.floatValue}</span>}
                   </div>
                 )}
               </>
@@ -537,8 +537,8 @@ function AdminPanel() {
               <input className="input text-sm" value={itemForm.imageUrl} onChange={e => setItemForm(f => ({ ...f, imageUrl: e.target.value }))} placeholder="https://..." />
             </div>
             <div className="col-span-2 space-y-1">
-              <label className="label text-xs">DescripciÃ³n</label>
-              <input className="input text-sm" value={itemForm.description} onChange={e => setItemForm(f => ({ ...f, description: e.target.value }))} placeholder="DescripciÃ³n corta del item" />
+              <label className="label text-xs">Descripción</label>
+              <input className="input text-sm" value={itemForm.description} onChange={e => setItemForm(f => ({ ...f, description: e.target.value }))} placeholder="Descripción corta del item" />
             </div>
           </div>
           {createItemMutation.isError && (
@@ -568,7 +568,7 @@ function AdminPanel() {
             <h3 className="font-semibold text-slate-200">Editar item</h3>
             <div className="space-y-3">
               <div className="space-y-1">
-                <label className="label text-xs">CategorÃ­a</label>
+                <label className="label text-xs">Categoría</label>
                 <select className="input text-sm" value={editForm.category ?? ''} onChange={e => setEditForm(f => ({ ...f, category: e.target.value as ItemCategory, exterior: '', floatValue: '' }))}>
                   <option value="GIFT_CARD">Steam Gift Card</option>
                   <option value="CS2_SKIN">CS2 Skin</option>
@@ -589,7 +589,7 @@ function AdminPanel() {
                       value={editForm.exterior ?? ''}
                       onChange={e => setEditForm(f => ({ ...f, exterior: e.target.value }))}
                     >
-                      <option value="">â€” Sin exterior â€”</option>
+                      <option value="">— Sin exterior —</option>
                       {EXTERIORS.map(ex => <option key={ex} value={ex}>{ex}</option>)}
                     </select>
                   </div>
@@ -619,7 +619,7 @@ function AdminPanel() {
                 <input className="input text-sm" value={editForm.imageUrl ?? ''} onChange={e => setEditForm(f => ({ ...f, imageUrl: e.target.value }))} />
               </div>
               <div className="space-y-1">
-                <label className="label text-xs">DescripciÃ³n</label>
+                <label className="label text-xs">Descripción</label>
                 <input className="input text-sm" value={editForm.description ?? ''} onChange={e => setEditForm(f => ({ ...f, description: e.target.value }))} />
               </div>
               <label className="flex items-center gap-2 text-sm text-slate-300 cursor-pointer">
@@ -660,7 +660,7 @@ function AdminPanel() {
       {/* Orders table */}
       <div className="card space-y-3">
         <div className="flex items-center gap-3 flex-wrap">
-          <h3 className="font-semibold text-slate-200">Ã“rdenes</h3>
+          <h3 className="font-semibold text-slate-200">Órdenes</h3>
           <select
             className="input text-xs py-1 w-auto"
             value={orderStatusFilter}
@@ -674,7 +674,7 @@ function AdminPanel() {
         </div>
 
         {!ordersData?.orders?.length ? (
-          <p className="text-slate-500 text-sm">No hay Ã³rdenes.</p>
+          <p className="text-slate-500 text-sm">No hay órdenes.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -726,7 +726,7 @@ function AdminPanel() {
                           Ver Trade URL
                         </a>
                       ) : (
-                        <span className="text-xs text-slate-400">â€”</span>
+                        <span className="text-xs text-slate-400">—</span>
                       )}
                     </td>
                     <td className="py-2.5">
@@ -759,11 +759,11 @@ function AdminPanel() {
         {/* Pagination */}
         {ordersData && ordersData.pages > 1 && (
           <div className="flex items-center justify-between text-sm">
-            <span className="text-slate-500 text-xs">{ordersData.total} Ã³rdenes totales</span>
+            <span className="text-slate-500 text-xs">{ordersData.total} órdenes totales</span>
             <div className="flex gap-2">
-              <button onClick={() => setOrderPage(p => Math.max(1, p - 1))} disabled={orderPage === 1} className="btn-secondary text-xs py-1 px-3 disabled:opacity-40">â† Ant</button>
+              <button onClick={() => setOrderPage(p => Math.max(1, p - 1))} disabled={orderPage === 1} className="btn-secondary text-xs py-1 px-3 disabled:opacity-40">← Ant</button>
               <span className="text-slate-400 text-xs self-center">{orderPage} / {ordersData.pages}</span>
-              <button onClick={() => setOrderPage(p => Math.min(ordersData.pages, p + 1))} disabled={orderPage === ordersData.pages} className="btn-secondary text-xs py-1 px-3 disabled:opacity-40">Sig â†’</button>
+              <button onClick={() => setOrderPage(p => Math.min(ordersData.pages, p + 1))} disabled={orderPage === ordersData.pages} className="btn-secondary text-xs py-1 px-3 disabled:opacity-40">Sig →</button>
             </div>
           </div>
         )}
@@ -779,11 +779,11 @@ function AdminPanel() {
       <ConfirmModal
         open={cancelModal.open}
         title="Cancelar orden"
-        message="PodÃ©s dejar una nota opcional para el usuario explicando el motivo."
+        message="Podés dejar una nota opcional para el usuario explicando el motivo."
         variant="danger"
         confirmLabel="Cancelar orden"
         cancelLabel="Volver"
-        inputLabel="Motivo de cancelaciÃ³n (opcional)"
+        inputLabel="Motivo de cancelación (opcional)"
         inputPlaceholder="Ej: stock agotado, datos incorrectos..."
         inputValue={cancelModal.notes}
         onInputChange={(v) => setCancelModal(m => ({ ...m, notes: v }))}
@@ -816,7 +816,7 @@ function AdminItemsTable({ onEdit }: { onEdit: (item: MarketplaceItem) => void }
         <thead>
           <tr className="text-xs text-slate-500 border-b border-slate-800">
             <th className="text-left py-2 pr-4">Nombre</th>
-            <th className="text-left py-2 pr-4">CategorÃ­a</th>
+            <th className="text-left py-2 pr-4">Categoría</th>
             <th className="text-right py-2 pr-4">Precio</th>
             <th className="text-right py-2 pr-4">Stock</th>
             <th className="text-left py-2 pr-4">Estado</th>
@@ -850,7 +850,7 @@ function AdminItemsTable({ onEdit }: { onEdit: (item: MarketplaceItem) => void }
   )
 }
 
-// â”€â”€ My Orders Tab â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── My Orders Tab ─────────────────────────────────────────────────────────────
 
 function MyOrders() {
   const { data: orders } = useQuery<MarketplaceOrder[]>({
@@ -861,8 +861,8 @@ function MyOrders() {
   if (!orders?.length) {
     return (
       <div className="text-center py-12 text-slate-500">
-        <p>No tenÃ©s Ã³rdenes todavÃ­a.</p>
-        <p className="text-sm mt-1">CanjeÃ¡ algo del marketplace y aparecerÃ¡ acÃ¡.</p>
+        <p>No tenés órdenes todavía.</p>
+        <p className="text-sm mt-1">Canjeá algo del marketplace y aparecerá acá.</p>
       </div>
     )
   }
@@ -895,7 +895,7 @@ function MyOrders() {
               <td className="py-2.5 pr-4">
                 <span className={statusBadge(order.status)}>{ORDER_STATUS_LABELS[order.status]}</span>
               </td>
-              <td className="py-2.5 text-xs text-slate-500">{order.adminNotes ?? 'â€”'}</td>
+              <td className="py-2.5 text-xs text-slate-500">{order.adminNotes ?? '—'}</td>
             </tr>
           ))}
         </tbody>
@@ -904,7 +904,7 @@ function MyOrders() {
   )
 }
 
-// â”€â”€ Main Page â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Main Page ─────────────────────────────────────────────────────────────────
 
 export function MarketplacePage() {
   const { user } = useAuth()
@@ -952,7 +952,7 @@ export function MarketplacePage() {
     { key: 'CS2_SKIN',  label: 'CS2 Skins' },
     { key: 'FACEIT',    label: 'FACEIT' },
     { key: 'OTHER',     label: 'Otros' },
-    { key: 'orders',    label: 'Mis Ã³rdenes' },
+    { key: 'orders',    label: 'Mis órdenes' },
   ]
 
   return (
@@ -961,7 +961,7 @@ export function MarketplacePage() {
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h1 className="text-2xl font-bold">Marketplace</h1>
-          <p className="text-slate-400 text-sm mt-0.5">CanjeÃ¡ tus coins por premios reales</p>
+          <p className="text-slate-400 text-sm mt-0.5">Canjeá tus coins por premios reales</p>
         </div>
         {user && (
           <div className="flex items-center gap-2 bg-slate-800 px-4 py-2 rounded-xl">
@@ -975,7 +975,7 @@ export function MarketplacePage() {
 
       {!user && (
         <div className="card text-center py-8 space-y-3">
-          <p className="text-slate-400">IniciÃ¡ sesiÃ³n para acceder al marketplace</p>
+          <p className="text-slate-400">Iniciá sesión para acceder al marketplace</p>
           <SteamLoginButton className="btn-primary" />
         </div>
       )}
@@ -1021,7 +1021,7 @@ export function MarketplacePage() {
                         : 'text-slate-400 border-slate-700 hover:border-slate-500'
                     }`}
                   >
-                    Menor primero â†‘
+                    Menor primero ↑
                   </button>
                   <button
                     onClick={() => setSortPrice(s => s === 'desc' ? null : 'desc')}
@@ -1031,14 +1031,14 @@ export function MarketplacePage() {
                         : 'text-slate-400 border-slate-700 hover:border-slate-500'
                     }`}
                   >
-                    Mayor primero â†“
+                    Mayor primero ↓
                   </button>
                 </div>
               )}
 
               {items.length === 0 ? (
                 <div className="text-center py-16 text-slate-500">
-                  <p>No hay items disponibles en esta categorÃ­a.</p>
+                  <p>No hay items disponibles en esta categoría.</p>
                 </div>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 items-stretch">

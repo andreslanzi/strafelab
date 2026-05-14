@@ -1,4 +1,4 @@
-﻿import { useState } from 'react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation } from '@tanstack/react-query'
 import { api } from '../lib/api'
@@ -11,7 +11,7 @@ const FORMAT_OPTIONS: MatchFormat[] = ['BO1', 'BO3', 'BO5']
 
 type FormErrors = Partial<Record<string, string>>
 
-// Safe string â†’ int conversion (empty string â†’ 0)
+// Safe string → int conversion (empty string → 0)
 const num = (v: string | number): number =>
   typeof v === 'number' ? v : (parseInt(String(v), 10) || 0)
 
@@ -24,7 +24,7 @@ const STEP_META = [
   { label: 'Calendario' },
 ]
 
-// â”€â”€ Format picker data â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Format picker data ────────────────────────────────────────────────────────
 const FORMAT_CARDS: {
   value: TournamentFormat
   tag: string
@@ -38,7 +38,7 @@ const FORMAT_CARDS: {
     value: 'DRAFT',
     tag: '5 VS 5',
     label: 'Draft',
-    headline: 'Snake draft â€” armÃ¡ tu equipo',
+    headline: 'Snake draft — armá tu equipo',
     features: ['Capitanes eligen jugadores', 'Equipos balanceados', 'Cualquier bracket'],
     image: '/team-photo-1.jpg',
     accentColor: 'from-brand-900/80',
@@ -90,7 +90,7 @@ export function TournamentNewPage() {
     runnerUpPct:            '20',
     registrationDeadline:   '',
     scheduledStartAt:       '',
-    checkInMinutesBefore:   0,       // select â†’ stays number
+    checkInMinutesBefore:   0,       // select → stays number
     formatGroupStage:       'BO1' as MatchFormat,
     formatElimination:      'BO1' as MatchFormat,
     formatSemiFinal:        'BO3' as MatchFormat,
@@ -107,7 +107,7 @@ export function TournamentNewPage() {
 
   const toISO = (s: string) => s ? new Date(s).toISOString() : s
 
-  // â”€â”€ Derived â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Derived ───────────────────────────────────────────────────────────────
   const isSwiss     = form.type   === 'SWISS'
   const isPremade   = form.format === 'PREMADE'
   const isSolo      = form.format === 'SOLO'
@@ -115,7 +115,7 @@ export function TournamentNewPage() {
   const isPaid      = num(form.entryFee) > 0
   const pctSum      = num(form.creatorPct) + num(form.championPct) + num(form.runnerUpPct)
 
-  // â”€â”€ Mutation â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Mutation ──────────────────────────────────────────────────────────────
   const createMutation = useMutation({
     mutationFn: () => api.post('/tournaments', {
       ...form,
@@ -139,7 +139,7 @@ export function TournamentNewPage() {
     onSuccess: (res) => navigate(`/tournaments/${res.data.id}`),
   })
 
-  // â”€â”€ Helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Helpers ───────────────────────────────────────────────────────────────
   function set(key: string, value: any) {
     setForm(f => ({ ...f, [key]: value }))
     setErrors(prev => ({ ...prev, [key]: undefined }))
@@ -171,22 +171,22 @@ export function TournamentNewPage() {
     setErrors(prev => ({ ...prev, pcts: undefined }))
   }
 
-  // â”€â”€ Per-step validation â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Per-step validation ───────────────────────────────────────────────────
   function validateStep(s: number): FormErrors {
     const e: FormErrors = {}
     if (s === 1) {
       if (!form.name.trim()) e.name = 'El nombre es obligatorio.'
-      if (form.maxPlayers !== '' && num(form.maxPlayers) < num(form.minPlayers)) e.maxPlayers = `Debe ser â‰¥ al mÃ­nimo (${num(form.minPlayers)}).`
+      if (form.maxPlayers !== '' && num(form.maxPlayers) < num(form.minPlayers)) e.maxPlayers = `Debe ser ≥ al mínimo (${num(form.minPlayers)}).`
     }
     if (s === 2) {
       if (isPaid && num(form.entryFee) < 1000)
-        e.entryFee = 'El fee mÃ­nimo es 1,000 coins.'
+        e.entryFee = 'El fee mínimo es 1,000 coins.'
       if (isPaid && pctSum !== 90)
-        e.pcts = `Los % suman ${pctSum} â€” deben sumar 90.`
+        e.pcts = `Los % suman ${pctSum} — deben sumar 90.`
     }
     if (s === 4) {
       if (form.checkInMinutesBefore > 0 && !form.scheduledStartAt)
-        e.scheduledStartAt = 'DefinÃ­ una fecha de inicio para activar el check-in.'
+        e.scheduledStartAt = 'Definí una fecha de inicio para activar el check-in.'
     }
     return e
   }
@@ -238,7 +238,7 @@ export function TournamentNewPage() {
 
       <div className="space-y-5">
 
-        {/* â”€â”€ STEP 1: Estructura â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+        {/* ── STEP 1: Estructura ─────────────────────────────────────────── */}
         {step === 1 && (
           <div className="space-y-5">
 
@@ -272,7 +272,7 @@ export function TournamentNewPage() {
                         className="absolute inset-0 bg-cover bg-center transition-transform duration-500"
                         style={{ backgroundImage: `url(${opt.image})` }}
                       />
-                      {/* Gradient overlays â€” left accent + overall dark */}
+                      {/* Gradient overlays — left accent + overall dark */}
                       <div className={`absolute inset-0 bg-gradient-to-r ${opt.accentColor} via-slate-900/60 to-slate-900/30`} />
                       <div className="absolute inset-0 bg-gradient-to-r from-slate-900/70 via-slate-900/40 to-transparent" />
 
@@ -283,7 +283,7 @@ export function TournamentNewPage() {
                         {isSelected && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
                       </div>
 
-                      {/* Content â€” horizontal layout */}
+                      {/* Content — horizontal layout */}
                       <div className="absolute inset-0 z-10 flex items-center px-4 gap-4">
                         {/* Left: tag + title + headline */}
                         <div className="flex-1 min-w-0">
@@ -322,10 +322,10 @@ export function TournamentNewPage() {
 
             <Field label="Tipo de bracket">
               {isSolo
-                ? <p className="input bg-slate-800/50 text-slate-500 cursor-default">EliminaciÃ³n directa (fijo para 1v1)</p>
+                ? <p className="input bg-slate-800/50 text-slate-500 cursor-default">Eliminación directa (fijo para 1v1)</p>
                 : <select className="input" value={form.type} onChange={e => handleTypeChange(e.target.value as TournamentType)}>
                     <option value="GROUP_STAGE">Fase de grupos + Playoff</option>
-                    <option value="DIRECT_ELIMINATION">EliminaciÃ³n directa</option>
+                    <option value="DIRECT_ELIMINATION">Eliminación directa</option>
                     <option value="SWISS">Swiss System</option>
                   </select>
               }
@@ -337,38 +337,38 @@ export function TournamentNewPage() {
                 {form.type === 'GROUP_STAGE' && (
                   <div className="px-3.5 py-3 text-xs text-slate-400 space-y-0.5">
                     <p className="font-semibold text-slate-200">Fase de grupos + Playoff</p>
-                    <p>Los equipos se dividen en grupos y juegan todos contra todos. Los clasificados avanzan a una llave de eliminaciÃ³n directa. Ideal para torneos grandes (â‰¥ 8 equipos).</p>
+                    <p>Los equipos se dividen en grupos y juegan todos contra todos. Los clasificados avanzan a una llave de eliminación directa. Ideal para torneos grandes (≥ 8 equipos).</p>
                   </div>
                 )}
                 {form.type === 'DIRECT_ELIMINATION' && (
                   <div className="px-3.5 py-3 text-xs text-slate-400 space-y-0.5">
-                    <p className="font-semibold text-slate-200">EliminaciÃ³n directa</p>
-                    <p>Bracket clÃ¡sico. PerdÃ©s un partido y quedÃ¡s afuera. RÃ¡pido e intenso â€” recomendado para 8 a 16 participantes.</p>
+                    <p className="font-semibold text-slate-200">Eliminación directa</p>
+                    <p>Bracket clásico. Perdés un partido y quedás afuera. Rápido e intenso — recomendado para 8 a 16 participantes.</p>
                   </div>
                 )}
                 {form.type === 'SWISS' && (
                   <div className="px-3.5 py-3 text-xs text-slate-400 space-y-0.5">
                     <p className="font-semibold text-slate-200">Swiss System</p>
-                    <p>Todos juegan el mismo nÃºmero de rondas. Los que tienen igual rÃ©cord W:L se enfrentan entre sÃ­. N victorias = avanzÃ¡s al playoff, N derrotas = eliminado. Ideal para comunidades donde todos quieren jugar mÃ¡s de una vez.</p>
+                    <p>Todos juegan el mismo número de rondas. Los que tienen igual récord W:L se enfrentan entre sí. N victorias = avanzás al playoff, N derrotas = eliminado. Ideal para comunidades donde todos quieren jugar más de una vez.</p>
                   </div>
                 )}
               </div>
             )}
 
             <div className="grid grid-cols-2 gap-3">
-              <Field label={`MÃ­n. ${playerLabel}`}>
+              <Field label={`Mín. ${playerLabel}`}>
                 <NumberInput value={form.minPlayers} min={2} onChange={v => set('minPlayers', v)} />
               </Field>
-              <Field id="field-maxPlayers" label={`MÃ¡x. ${playerLabel}`} error={errors.maxPlayers} optional>
+              <Field id="field-maxPlayers" label={`Máx. ${playerLabel}`} error={errors.maxPlayers} optional>
                 <NumberInput
                   value={form.maxPlayers} min={num(form.minPlayers)} allowEmpty
-                  placeholder="Sin lÃ­mite"
+                  placeholder="Sin límite"
                   className={errors.maxPlayers ? 'border-red-500 focus:ring-red-500' : ''}
                   onChange={v => set('maxPlayers', v)} />
               </Field>
             </div>
 
-            {/* Official tournament toggle â€” admin only */}
+            {/* Official tournament toggle — admin only */}
             {user?.isAdmin && (
               <button
                 type="button"
@@ -380,13 +380,13 @@ export function TournamentNewPage() {
                 }`}
               >
                 <div className="flex items-center gap-3 text-left">
-                  <span className="text-xl shrink-0">ðŸ…</span>
+                  <span className="text-xl shrink-0">🏅</span>
                   <div>
                     <p className={`text-sm font-semibold ${form.isOfficial ? 'text-yellow-300' : 'text-slate-300'}`}>
                       Torneo Oficial de la Plataforma
                     </p>
                     <p className="text-[11px] text-slate-500 mt-0.5">
-                      Las estadÃ­sticas se acumularÃ¡n en el Leaderboard global. Solo visible para el admin.
+                      Las estadísticas se acumularán en el Leaderboard global. Solo visible para el admin.
                     </p>
                   </div>
                 </div>
@@ -404,7 +404,7 @@ export function TournamentNewPage() {
               </button>
             )}
 
-            {/* Test mode toggle â€” admin only */}
+            {/* Test mode toggle — admin only */}
             {user?.isAdmin && (
               <button
                 type="button"
@@ -416,7 +416,7 @@ export function TournamentNewPage() {
                 }`}
               >
                 <div className="flex items-center gap-3 text-left">
-                  <span className="text-xl shrink-0">ðŸ§ª</span>
+                  <span className="text-xl shrink-0">🧪</span>
                   <div>
                     <p className={`text-sm font-semibold ${form.testMode ? 'text-orange-300' : 'text-slate-300'}`}>
                       Modo Test
@@ -443,7 +443,7 @@ export function TournamentNewPage() {
           </div>
         )}
 
-        {/* â”€â”€ STEP 2: Prize Pool â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+        {/* ── STEP 2: Prize Pool ─────────────────────────────────────────── */}
         {step === 2 && (
           <div className="space-y-5">
 
@@ -456,28 +456,28 @@ export function TournamentNewPage() {
               />
               <p className="text-xs text-slate-500 mt-1">
                 {isPaid
-                  ? 'Torneo de pago â€” el prize pool crece con cada inscripciÃ³n.'
-                  : 'Torneo gratis. PodÃ©s definir un prize pool fijo abajo.'}
+                  ? 'Torneo de pago — el prize pool crece con cada inscripción.'
+                  : 'Torneo gratis. Podés definir un prize pool fijo abajo.'}
               </p>
             </Field>
 
             {!isPaid && (
               <>
                 <div className="grid grid-cols-2 gap-3">
-                  <Field label="ðŸ† Premio CampeÃ³n">
+                  <Field label="🏆 Premio Campeón">
                     <NumberInput value={form.coinsWinner} min={0} step={100} onChange={v => set('coinsWinner', v)} />
                   </Field>
-                  <Field label="ðŸ¥ˆ Premio SubcampeÃ³n">
+                  <Field label="🥈 Premio Subcampeón">
                     <NumberInput value={form.coinsRunnerUp} min={0} step={100} onChange={v => set('coinsRunnerUp', v)} />
                   </Field>
                 </div>
                 {!user?.isAdmin && (num(form.coinsWinner) > 0 || num(form.coinsRunnerUp) > 0) && (
                   <div className="flex gap-2.5 px-3 py-2.5 rounded-lg bg-yellow-500/10 border border-yellow-500/30 text-xs text-yellow-300">
-                    <span className="shrink-0 mt-0.5">âš ï¸</span>
+                    <span className="shrink-0 mt-0.5">⚠️</span>
                     <span>
                       Como organizador, el monto total del prize pool
                       (<strong>{(num(form.coinsWinner) + num(form.coinsRunnerUp)).toLocaleString()} coins</strong>) se
-                      deducirÃ¡ de tu balance al crear el torneo y quedarÃ¡ en escrow.
+                      deducirá de tu balance al crear el torneo y quedará en escrow.
                     </span>
                   </div>
                 )}
@@ -521,7 +521,7 @@ export function TournamentNewPage() {
               />
               <p className="text-xs text-slate-500">
                 {num(form.minFaceitLevel) === 1 && num(form.maxFaceitLevel || '10') === 10
-                  ? 'Sin restricciÃ³n de nivel â€” todos los jugadores pueden inscribirse.'
+                  ? 'Sin restricción de nivel — todos los jugadores pueden inscribirse.'
                   : `Solo jugadores de nivel ${num(form.minFaceitLevel)} al ${num(form.maxFaceitLevel || '10')}.`}
               </p>
             </div>}
@@ -529,7 +529,7 @@ export function TournamentNewPage() {
           </div>
         )}
 
-        {/* â”€â”€ STEP 3: Apariencia â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+        {/* ── STEP 3: Apariencia ─────────────────────────────────────────── */}
         {step === 3 && (
           <div className="space-y-5">
 
@@ -554,7 +554,7 @@ export function TournamentNewPage() {
               </Field>
             </div>
 
-            <Field label="DescripciÃ³n" optional>
+            <Field label="Descripción" optional>
               <textarea className="input resize-none text-sm" rows={3}
                 placeholder="Contexto, nivel esperado, objetivo del torneo..."
                 value={form.description} onChange={e => set('description', e.target.value)} />
@@ -562,7 +562,7 @@ export function TournamentNewPage() {
 
             <Field label="Reglas" optional>
               <textarea className="input resize-none text-sm" rows={5}
-                placeholder={"1. Los mapas se jugarÃ¡n en el hub oficial.\n2. Respetar los horarios asignados.\n3. ..."}
+                placeholder={"1. Los mapas se jugarán en el hub oficial.\n2. Respetar los horarios asignados.\n3. ..."}
                 value={form.rules} onChange={e => set('rules', e.target.value)} />
             </Field>
 
@@ -574,14 +574,14 @@ export function TournamentNewPage() {
                 onChange={e => set('discordWebhookUrl', e.target.value)}
               />
               <p className="text-xs text-slate-500 mt-1">
-                Los eventos del torneo (inscripciones, resultados, campeones) se publicarÃ¡n automÃ¡ticamente en ese canal.{' '}
+                Los eventos del torneo (inscripciones, resultados, campeones) se publicarán automáticamente en ese canal.{' '}
                 <a
                   href="https://support.discord.com/hc/en-us/articles/228383668"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-brand-400 hover:underline"
                 >
-                  Â¿CÃ³mo crear un webhook?
+                  ¿Cómo crear un webhook?
                 </a>
               </p>
             </Field>
@@ -589,14 +589,14 @@ export function TournamentNewPage() {
           </div>
         )}
 
-        {/* â”€â”€ STEP 4: Calendario & Partidos â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+        {/* ── STEP 4: Calendario & Partidos ──────────────────────────────── */}
         {step === 4 && (
           <div className="space-y-5">
 
             <SectionLabel>Fechas</SectionLabel>
 
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Cierre inscripciÃ³n" optional>
+              <Field label="Cierre inscripción" optional>
                 <input type="datetime-local" className="input text-sm" value={form.registrationDeadline}
                   onChange={e => set('registrationDeadline', e.target.value)} />
               </Field>
@@ -625,7 +625,7 @@ export function TournamentNewPage() {
                 const closesAt = new Date(start.getTime() - 1 * 60000)
                 return (
                   <p className="text-xs text-yellow-400 mt-1">
-                    â° Abre el {fmt(opensAt)} Â· Cierra el {fmt(closesAt)}
+                    ⏰ Abre el {fmt(opensAt)} · Cierra el {fmt(closesAt)}
                   </p>
                 )
               })()}
@@ -650,10 +650,10 @@ export function TournamentNewPage() {
                   </Field>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
-                  <Field label="Playoffs â€” Semis" optional>
+                  <Field label="Playoffs — Semis" optional>
                     <FormatSelect value={form.formatSemiFinal} onChange={v => set('formatSemiFinal', v)} />
                   </Field>
-                  <Field label="Playoffs â€” Final" optional>
+                  <Field label="Playoffs — Final" optional>
                     <FormatSelect value={form.formatFinal} onChange={v => set('formatFinal', v)} />
                   </Field>
                 </div>
@@ -679,22 +679,22 @@ export function TournamentNewPage() {
               </div>
             )}
 
-            <p className="text-xs text-slate-400">Las fechas y formatos se pueden configurar despuÃ©s de crear el torneo.</p>
+            <p className="text-xs text-slate-400">Las fechas y formatos se pueden configurar después de crear el torneo.</p>
 
           </div>
         )}
 
-        {/* â”€â”€ Server error â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+        {/* ── Server error ──────────────────────────────────────────────── */}
         {createMutation.isError && (
           <div className="flex items-start gap-2.5 px-4 py-3 rounded-lg border border-red-500/40 bg-red-500/10 text-red-400 text-sm">
             <ErrIcon className="w-4 h-4 mt-0.5 shrink-0" />
             <span>
-              {(createMutation.error as any)?.response?.data?.error ?? 'Error al crear el torneo. RevisÃ¡ los datos e intentÃ¡ de nuevo.'}
+              {(createMutation.error as any)?.response?.data?.error ?? 'Error al crear el torneo. Revisá los datos e intentá de nuevo.'}
             </span>
           </div>
         )}
 
-        {/* â”€â”€ Navigation â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+        {/* ── Navigation ────────────────────────────────────────────────── */}
         <div className="flex items-center gap-3 pt-1">
           <button
             type="button"
@@ -702,15 +702,15 @@ export function TournamentNewPage() {
             disabled={step === 1}
             className="btn-secondary flex-1 disabled:opacity-0 disabled:pointer-events-none"
           >
-            â† Anterior
+            ← Anterior
           </button>
           {step < TOTAL_STEPS ? (
             <button type="button" onClick={handleNext} className="btn-primary flex-1">
-              Siguiente â†’
+              Siguiente →
             </button>
           ) : (
             <button type="button" onClick={handleFinalSubmit} disabled={createMutation.isPending} className="btn-primary flex-1">
-              {createMutation.isPending ? 'Creando...' : 'ðŸš€ Crear Torneo'}
+              {createMutation.isPending ? 'Creando...' : '🚀 Crear Torneo'}
             </button>
           )}
         </div>
@@ -720,7 +720,7 @@ export function TournamentNewPage() {
   )
 }
 
-// â”€â”€ Stepper â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Stepper ───────────────────────────────────────────────────────────────────
 
 function Stepper({ current }: { current: number }) {
   return (
@@ -779,7 +779,7 @@ function Stepper({ current }: { current: number }) {
   )
 }
 
-// â”€â”€ Sub-components â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Sub-components ────────────────────────────────────────────────────────────
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
@@ -833,12 +833,12 @@ function FormatSelect({ value, onChange }: { value: MatchFormat; onChange: (v: M
   )
 }
 
-// â”€â”€ Prize pool percentage section â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Prize pool percentage section ─────────────────────────────────────────────
 
 const PCT_SLOTS = [
-  { key: 'creatorPct'   as const, label: 'Organizador', emoji: 'ðŸŽ¯', bar: 'bg-blue-500',   card: 'border-blue-500/30 bg-blue-500/5',   text: 'text-blue-400',   glow: 'focus-within:border-blue-500/60' },
-  { key: 'championPct'  as const, label: 'CampeÃ³n',     emoji: 'ðŸ†', bar: 'bg-yellow-400', card: 'border-yellow-500/40 bg-yellow-500/5',text: 'text-yellow-400', glow: 'focus-within:border-yellow-500/60' },
-  { key: 'runnerUpPct'  as const, label: 'SubcampeÃ³n',  emoji: 'ðŸ¥ˆ', bar: 'bg-slate-400',  card: 'border-slate-600/50 bg-slate-700/20', text: 'text-slate-300',  glow: 'focus-within:border-slate-400/60' },
+  { key: 'creatorPct'   as const, label: 'Organizador', emoji: '🎯', bar: 'bg-blue-500',   card: 'border-blue-500/30 bg-blue-500/5',   text: 'text-blue-400',   glow: 'focus-within:border-blue-500/60' },
+  { key: 'championPct'  as const, label: 'Campeón',     emoji: '🏆', bar: 'bg-yellow-400', card: 'border-yellow-500/40 bg-yellow-500/5',text: 'text-yellow-400', glow: 'focus-within:border-yellow-500/60' },
+  { key: 'runnerUpPct'  as const, label: 'Subcampeón',  emoji: '🥈', bar: 'bg-slate-400',  card: 'border-slate-600/50 bg-slate-700/20', text: 'text-slate-300',  glow: 'focus-within:border-slate-400/60' },
 ]
 
 function PctSection({ creatorPct, championPct, runnerUpPct, pctSum, error, onChange }: {
@@ -856,7 +856,7 @@ function PctSection({ creatorPct, championPct, runnerUpPct, pctSum, error, onCha
   return (
     <div id="field-pcts" className={`space-y-3 rounded-xl border p-3 transition-colors ${error ? 'border-red-500/50 bg-red-500/5' : 'border-brand-500/30 bg-brand-500/5'}`}>
       <div className="flex items-center justify-between">
-        <p className="text-xs font-semibold text-slate-300">DistribuciÃ³n del prize pool</p>
+        <p className="text-xs font-semibold text-slate-300">Distribución del prize pool</p>
         <span className={`text-xs font-bold px-2 py-0.5 rounded-full transition-colors ${complete ? 'bg-green-500/20 text-green-400' : 'bg-amber-500/20 text-amber-400'}`}>
           {pctSum} / 90%
         </span>
@@ -898,13 +898,13 @@ function PctSection({ creatorPct, championPct, runnerUpPct, pctSum, error, onCha
           ? <p className="text-xs text-amber-400">Faltan <strong>{remaining}%</strong> por asignar.</p>
           : <p className="text-xs text-green-400 flex items-center gap-1">
               <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-              DistribuciÃ³n completa.
+              Distribución completa.
             </p>
       }
 
       {/* Platform fee notice */}
       <p className="text-[11px] text-slate-500 border-t border-slate-700/50 pt-2 mt-1">
-        ðŸ’¡ Estos porcentajes se aplican sobre el <strong className="text-slate-400">90%</strong> del prize pool.
+        💡 Estos porcentajes se aplican sobre el <strong className="text-slate-400">90%</strong> del prize pool.
         La plataforma retiene siempre el <strong className="text-slate-400">10%</strong> restante.
       </p>
     </div>
