@@ -742,7 +742,7 @@ function MapStatsCard({ steamId }: { steamId: string }) {
                     {/* Map background photo */}
                     <div
                       className="absolute inset-0 bg-cover bg-center"
-                      style={{ backgroundImage: `url(/maps/${m.map}.jpg)`, opacity: 0.18 }}
+                      style={{ backgroundImage: `url(/maps/${m.map}.jpeg)`, opacity: 0.18 }}
                     />
                     {/* Dark + accent tint overlay */}
                     <div
