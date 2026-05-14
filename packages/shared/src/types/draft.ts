@@ -45,7 +45,7 @@ export interface ServerToClientEvents {
   'draft:pick': (data: { teamId: string; user: DraftTeamMember['user']; pickOrder: number }) => void
   'draft:turn_change': (data: { teamId: string; captainId: string; pickIndex: number }) => void
   'draft:complete': (teams: DraftTeam[]) => void
-  'draft:team_confirmed': (data: { teamId: string; confirmedTeams: string[] }) => void
+  'draft:team_confirmed': (data: { teamId: string; confirmedTeams: string[]; teamName?: string }) => void
   'match:result_updated': (data: { matchId: string; winnerId: string }) => void
   'tournament:status_change': (data: { tournamentId: string; status: string }) => void
   'tournament:started': (data: { tournamentId: string }) => void
