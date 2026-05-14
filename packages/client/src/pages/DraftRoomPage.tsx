@@ -2249,10 +2249,17 @@ function LiveDraftRoom({
                 >
                   {/* Top: identity */}
                   <div className="flex items-center gap-2 px-3 pt-2.5 pb-1.5">
-                    {player.steamAvatar
-                      ? <img src={player.steamAvatar} className="w-7 h-7 rounded-full shrink-0 ring-1 ring-slate-700" alt="" />
-                      : <div className="w-7 h-7 rounded-full bg-slate-700 shrink-0" />
-                    }
+                    <div className="relative shrink-0">
+                      {player.steamAvatar
+                        ? <img src={player.steamAvatar} className="w-7 h-7 rounded-full ring-1 ring-slate-700" alt="" />
+                        : <div className="w-7 h-7 rounded-full bg-slate-700" />
+                      }
+                      {player.faceitLevel && (
+                        <div className="absolute -bottom-1.5 -right-1.5">
+                          <FaceitLevelBadge level={player.faceitLevel} size="xs" />
+                        </div>
+                      )}
+                    </div>
                     <div className="min-w-0 flex-1">
                       <p className="text-[11px] font-bold text-slate-100 truncate leading-tight">
                         {player.faceitNickname || player.steamUsername}
