@@ -1758,9 +1758,9 @@ function CompletedMyTeamPanel({
 
           {/* Header */}
           <div className="flex items-center gap-2 mb-1">
-            {/* FACEIT wordmark icon */}
-            <svg className="w-4 h-4 text-orange-400 shrink-0" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M3 3h8v2H5v14h6v2H3V3zm10 0h8v18h-8v-2h6V5h-6V3z"/>
+            {/* FACEIT arrow logo */}
+            <svg className="w-5 h-[13px] text-orange-400 shrink-0" viewBox="0 0 25 16" fill="currentColor">
+              <path d="M 1.9 8 L 25 0 L 16.5 5.7 L 25 16 Z"/>
             </svg>
             <p className="text-[9px] uppercase tracking-widest font-bold text-orange-400/80">
               Verificar equipo en FACEIT
@@ -1854,11 +1854,11 @@ function CompletedMyTeamPanel({
               <><Spinner size="xs" /> Verificando con FACEIT...</>
             ) : (
               <>
-                {/* FACEIT icon */}
-                <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M3 3h8v2H5v14h6v2H3V3zm10 0h8v18h-8v-2h6V5h-6V3z"/>
+                {/* FACEIT arrow logo */}
+                <svg className="w-5 h-[13px] shrink-0" viewBox="0 0 25 16" fill="currentColor">
+                  <path d="M 1.9 8 L 25 0 L 16.5 5.7 L 25 16 Z"/>
                 </svg>
-                Confirmar equipo en FACEIT
+                Validar equipo en FACEIT
               </>
             )}
           </button>
