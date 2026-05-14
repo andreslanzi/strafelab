@@ -765,17 +765,15 @@ function MapStatsCard({ steamId }: { steamId: string }) {
                             ))}
                           </div>
                         </div>
-                        <span className="text-[10px] text-slate-500 font-medium shrink-0 tabular-nums mt-0.5">{m.matches}G</span>
-                      </div>
-
-                      {/* Winrate — hero element */}
-                      <div className="space-y-1.5">
-                        <div className="flex items-end justify-between">
-                          <span className="text-[9px] text-slate-500 uppercase tracking-widest font-semibold">Winrate</span>
-                          <span className="text-2xl font-black tabular-nums leading-none" style={{ color: wrTextColor(m.winRate) }}>
-                            {m.winRate}%
+                        <div className="shrink-0 mt-0.5 text-right">
+                          <span className="text-[11px] font-black uppercase tracking-[0.08em] text-slate-100">
+                            Winrate {m.winRate}%
                           </span>
                         </div>
+                      </div>
+
+                      {/* Progress bar + W/L */}
+                      <div className="space-y-1.5">
                         {/* Thin progress bar */}
                         <div className="h-[3px] rounded-full bg-slate-700/60 overflow-hidden">
                           <div
@@ -788,15 +786,15 @@ function MapStatsCard({ steamId }: { steamId: string }) {
                           />
                         </div>
                         {/* W/L centered */}
-                        <div className="text-center text-[10px] font-semibold text-slate-500 tabular-nums">
-                          <span className="text-green-400/80">{m.wins}W</span>
-                          <span className="mx-1.5 text-slate-600">•</span>
-                          <span className="text-red-400/70">{m.losses}L</span>
+                        <div className="text-center text-[10px] font-semibold tabular-nums">
+                          <span className="text-green-400">{m.wins}W</span>
+                          <span className="mx-1.5 text-slate-500">•</span>
+                          <span className="text-red-400">{m.losses}L</span>
                         </div>
                       </div>
 
                       {/* Stats row */}
-                      <div className="grid grid-cols-4 gap-0 border-t pt-2.5" style={{ borderColor: `rgba(${r},${g},${b},0.12)` }}>
+                      <div className="grid grid-cols-4 gap-0 border-t pt-2.5" style={{ borderColor: `rgba(${r},${g},${b},0.15)` }}>
                         {[
                           { label: 'KILLS', value: m.avgKills.toFixed(1) },
                           { label: 'K/D',   value: m.avgKd.toFixed(2) },
@@ -807,8 +805,8 @@ function MapStatsCard({ steamId }: { steamId: string }) {
                             key={label}
                             className={`flex flex-col items-center gap-0.5 ${i < arr.length - 1 ? 'border-r border-slate-700/40' : ''}`}
                           >
-                            <span className="text-[8px] text-slate-600 uppercase tracking-widest font-semibold">{label}</span>
-                            <span className="text-[12px] font-bold text-slate-200 tabular-nums leading-tight">{value}</span>
+                            <span className="text-[9px] text-slate-400 uppercase tracking-wider font-semibold">{label}</span>
+                            <span className="text-[13px] font-bold text-slate-100 tabular-nums leading-tight">{value}</span>
                           </div>
                         ))}
                       </div>
