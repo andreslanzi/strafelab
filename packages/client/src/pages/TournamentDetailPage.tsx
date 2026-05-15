@@ -324,6 +324,15 @@ export function TournamentDetailPage() {
                 className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-black/65 border border-white/[0.1] text-white/75 hover:bg-black/85 hover:text-white hover:border-white/20 transition-all backdrop-blur-sm">
                 Estadísticas
               </button>
+              {isCompleted && (
+                <button
+                  onClick={() => setShowCeremony(true)}
+                  className="text-xs font-semibold px-3 py-1.5 rounded-lg border transition-all backdrop-blur-sm"
+                  style={{ background: 'rgba(212,175,55,0.12)', borderColor: 'rgba(212,175,55,0.35)', color: '#d4af37' }}
+                >
+                  Ver Ceremonia
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -1061,99 +1070,88 @@ export function TournamentDetailPage() {
                 <div className="relative overflow-hidden rounded-2xl border border-yellow-500/40 bg-gradient-to-br from-yellow-950/60 via-yellow-900/15 to-transparent">
                   <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(234,179,8,0.1),transparent_60%)] pointer-events-none" />
                   <div className="relative p-5">
-                    {/* Header row */}
-                    <div className="flex items-center gap-2 mb-4">
-                      <span className="text-xl leading-none">🏆</span>
+                    {/* Title */}
+                    <div className="flex items-center gap-2 mb-5">
                       <span className="text-[11px] font-black uppercase tracking-[0.2em] text-yellow-500">Campeón</span>
-                      <div className="ml-auto flex items-center gap-3">
-                        {/* Trophy image */}
-                        {tournament.trophyImageUrl && (
-                          <a href={tournament.trophyImageUrl} target="_blank" rel="noopener noreferrer"
-                            className="block shrink-0">
-                            <img
-                              src={tournament.trophyImageUrl} alt=""
-                              className="w-36 h-36 lg:w-56 lg:h-56 object-contain [filter:drop-shadow(0_0_40px_rgba(234,179,8,0.8))]"
-                            />
-                          </a>
-                        )}
-                        {/* Ver Ceremonia */}
-                        <button
-                          onClick={() => setShowCeremony(true)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition-all hover:scale-[1.03] active:scale-[0.98]"
-                          style={{
-                            background: 'rgba(212,175,55,0.10)',
-                            borderColor: 'rgba(212,175,55,0.35)',
-                            color: '#d4af37',
-                          }}
-                        >
-                          Ver Ceremonia
-                        </button>
-                      </div>
                     </div>
 
-                    {isPremade && winnerReg ? (
-                      /* PREMADE — team card */
-                      <div className="flex items-start gap-4 flex-wrap sm:flex-nowrap">
-                        {/* Team logo */}
-                        {winnerReg.faceitTeamAvatar
-                          ? <img src={winnerReg.faceitTeamAvatar} alt={winnerReg.faceitTeamName}
-                              className="w-16 h-16 rounded-xl ring-2 ring-yellow-500/50 object-cover shrink-0" />
-                          : <div className="w-16 h-16 rounded-xl bg-yellow-900/40 ring-2 ring-yellow-500/30 flex items-center justify-center text-2xl font-black text-yellow-400 shrink-0">
-                              {(winnerReg.faceitTeamName ?? '?').slice(0, 2).toUpperCase()}
+                    {/* Body: info left, trophy right */}
+                    <div className="flex items-center gap-6">
+                      {/* Left: team/players + prize */}
+                      <div className="flex-1 min-w-0">
+                        {isPremade && winnerReg ? (
+                          /* PREMADE — team card */
+                          <div className="flex items-start gap-4 flex-wrap sm:flex-nowrap">
+                            {winnerReg.faceitTeamAvatar
+                              ? <img src={winnerReg.faceitTeamAvatar} alt={winnerReg.faceitTeamName}
+                                  className="w-16 h-16 rounded-xl ring-2 ring-yellow-500/50 object-cover shrink-0" />
+                              : <div className="w-16 h-16 rounded-xl bg-yellow-900/40 ring-2 ring-yellow-500/30 flex items-center justify-center text-2xl font-black text-yellow-400 shrink-0">
+                                  {(winnerReg.faceitTeamName ?? '?').slice(0, 2).toUpperCase()}
+                                </div>
+                            }
+                            <div className="flex-1 min-w-0">
+                              <p className="text-xl font-black text-yellow-100 leading-tight truncate mb-2">
+                                {winnerReg.faceitTeamName ?? `Team ${tournament.winners[0]?.steamUsername}`}
+                              </p>
+                              <div className="flex flex-wrap gap-1.5 mb-3">
+                                {tournament.winners.map((w: any) => (
+                                  <UserPopover key={w.steamUsername} steamId={w.steamId} steamUsername={w.steamUsername} steamAvatar={w.steamAvatar}>
+                                    <div className="flex items-center gap-1.5 bg-yellow-500/10 border border-yellow-500/20 rounded-lg px-2 py-1 hover:bg-yellow-500/20 transition-colors cursor-pointer">
+                                      {w.steamAvatar
+                                        ? <img src={w.steamAvatar} className="w-5 h-5 rounded-full shrink-0" alt="" />
+                                        : <div className="w-5 h-5 rounded-full bg-yellow-900/50 flex items-center justify-center text-[9px] font-bold text-yellow-400">{(w.steamUsername ?? '?').slice(0,1)}</div>
+                                      }
+                                      <span className="text-xs font-medium text-yellow-200">{w.steamUsername}</span>
+                                    </div>
+                                  </UserPopover>
+                                ))}
+                              </div>
+                              {coinsWinner > 0 && (
+                                <div className="flex items-baseline gap-1.5">
+                                  <span className="text-2xl font-black text-yellow-300 tabular-nums leading-none drop-shadow-[0_0_10px_rgba(234,179,8,0.5)]">
+                                    {coinsWinner.toLocaleString()}
+                                  </span>
+                                  <span className="text-sm text-yellow-500/70 flex items-center gap-1">coins <FaCoins className="w-3 h-3" /></span>
+                                </div>
+                              )}
                             </div>
-                        }
-                        <div className="flex-1 min-w-0">
-                          <p className="text-xl font-black text-yellow-100 leading-tight truncate mb-2">
-                            {winnerReg.faceitTeamName ?? `Team ${tournament.winners[0]?.steamUsername}`}
-                          </p>
-                          {/* 5 players */}
-                          <div className="flex flex-wrap gap-1.5 mb-3">
+                          </div>
+                        ) : (
+                          /* SOLO / DRAFT — individual players */
+                          <div className="flex flex-wrap gap-3">
                             {tournament.winners.map((w: any) => (
                               <UserPopover key={w.steamUsername} steamId={w.steamId} steamUsername={w.steamUsername} steamAvatar={w.steamAvatar}>
-                                <div className="flex items-center gap-1.5 bg-yellow-500/10 border border-yellow-500/20 rounded-lg px-2 py-1 hover:bg-yellow-500/20 transition-colors cursor-pointer">
+                                <div className="flex items-center gap-3 bg-yellow-500/10 border border-yellow-500/25 rounded-xl px-3 py-2.5 hover:bg-yellow-500/20 transition-colors cursor-pointer">
                                   {w.steamAvatar
-                                    ? <img src={w.steamAvatar} className="w-5 h-5 rounded-full shrink-0" alt="" />
-                                    : <div className="w-5 h-5 rounded-full bg-yellow-900/50 flex items-center justify-center text-[9px] font-bold text-yellow-400">{(w.steamUsername ?? '?').slice(0,1)}</div>
+                                    ? <img src={w.steamAvatar} className="w-10 h-10 rounded-full ring-2 ring-yellow-500/60 shrink-0" alt="" />
+                                    : <div className="w-10 h-10 rounded-full bg-yellow-900/50 border border-yellow-500/30 flex items-center justify-center text-sm font-bold text-yellow-400">{(w.steamUsername ?? '?').slice(0,1)}</div>
                                   }
-                                  <span className="text-xs font-medium text-yellow-200">{w.steamUsername}</span>
+                                  <div>
+                                    <p className="text-sm font-bold text-yellow-100">{w.steamUsername}</p>
+                                    {coinsWinner > 0 && (
+                                      <p className="text-xs text-yellow-400 flex items-center gap-1 mt-0.5">
+                                        {coinsWinner.toLocaleString()} <FaCoins className="w-2.5 h-2.5" />
+                                      </p>
+                                    )}
+                                  </div>
                                 </div>
                               </UserPopover>
                             ))}
                           </div>
-                          {/* Prize */}
-                          {coinsWinner > 0 && (
-                            <div className="flex items-baseline gap-1.5">
-                              <span className="text-2xl font-black text-yellow-300 tabular-nums leading-none drop-shadow-[0_0_10px_rgba(234,179,8,0.5)]">
-                                {coinsWinner.toLocaleString()}
-                              </span>
-                              <span className="text-sm text-yellow-500/70 flex items-center gap-1">coins <FaCoins className="w-3 h-3" /></span>
-                            </div>
-                          )}
-                        </div>
+                        )}
                       </div>
-                    ) : (
-                      /* SOLO / DRAFT — individual players */
-                      <div className="flex flex-wrap gap-3">
-                        {tournament.winners.map((w: any) => (
-                          <UserPopover key={w.steamUsername} steamId={w.steamId} steamUsername={w.steamUsername} steamAvatar={w.steamAvatar}>
-                            <div className="flex items-center gap-3 bg-yellow-500/10 border border-yellow-500/25 rounded-xl px-3 py-2.5 hover:bg-yellow-500/20 transition-colors cursor-pointer">
-                              {w.steamAvatar
-                                ? <img src={w.steamAvatar} className="w-10 h-10 rounded-full ring-2 ring-yellow-500/60 shrink-0" alt="" />
-                                : <div className="w-10 h-10 rounded-full bg-yellow-900/50 border border-yellow-500/30 flex items-center justify-center text-sm font-bold text-yellow-400">{(w.steamUsername ?? '?').slice(0,1)}</div>
-                              }
-                              <div>
-                                <p className="text-sm font-bold text-yellow-100">{w.steamUsername}</p>
-                                {coinsWinner > 0 && (
-                                  <p className="text-xs text-yellow-400 flex items-center gap-1 mt-0.5">
-                                    {coinsWinner.toLocaleString()} <FaCoins className="w-2.5 h-2.5" />
-                                  </p>
-                                )}
-                              </div>
-                            </div>
-                          </UserPopover>
-                        ))}
-                      </div>
-                    )}
+
+                      {/* Right: trophy */}
+                      {tournament.trophyImageUrl && (
+                        <a href={tournament.trophyImageUrl} target="_blank" rel="noopener noreferrer"
+                          className="hidden sm:block shrink-0">
+                          <img
+                            src={tournament.trophyImageUrl} alt=""
+                            className="w-36 h-36 lg:w-56 lg:h-56 object-contain [filter:drop-shadow(0_0_40px_rgba(234,179,8,0.8))]"
+                          />
+                        </a>
+                      )}
+                    </div>
                   </div>
                 </div>
 
