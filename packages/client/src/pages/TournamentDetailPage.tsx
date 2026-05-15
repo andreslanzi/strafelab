@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
-import { useParams, Link, useSearchParams } from 'react-router-dom'
-import { TournamentCeremonyModal } from '../components/TournamentCeremonyModal'
+import { useParams, Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { FaCoins } from 'react-icons/fa6'
 import { api } from '../lib/api'
@@ -100,11 +99,7 @@ export function TournamentDetailPage() {
   const { id } = useParams<{ id: string }>()
   const { user } = useAuth()
   const queryClient = useQueryClient()
-  const [searchParams, setSearchParams] = useSearchParams()
-
-  // ── Ceremony modal ──────────────────────────────────────────────────────────
-  const [showCeremony, setShowCeremony] = useState(false)
-  const ceremonySeenKey = user && id ? `ceremony-seen:${user.id}:${id}` : null
+  const [showChampionPath, setShowChampionPath] = useState(false)
 
   const [selectedTeamId, setSelectedTeamId] = useState('')
   const [selectedTeamName, setSelectedTeamName] = useState('')
@@ -256,24 +251,10 @@ export function TournamentDetailPage() {
       if (user && (data.winnerPlayerIds.includes(user.id) || data.runnerUpPlayerIds.includes(user.id))) {
         queryClient.invalidateQueries({ queryKey: ['me'] })
       }
-      // Show ceremony to everyone on the page — once per user per tournament
-      const key = user && id ? `ceremony-seen:${user.id}:${id}` : null
-      if (key && !localStorage.getItem(key)) {
-        setShowCeremony(true)
-      }
     }
     socket.on('tournament:closed', handleClosed)
     return () => { socket.off('tournament:closed', handleClosed) }
   }, [id, user, queryClient])
-
-  // Auto-open ceremony when arriving via ?ceremony=1 link (shared URLs)
-  useEffect(() => {
-    if (searchParams.get('ceremony') === '1') {
-      setShowCeremony(true)
-      // Clean the query param from the URL without triggering a navigation
-      setSearchParams(prev => { prev.delete('ceremony'); return prev }, { replace: true })
-    }
-  }, [searchParams, setSearchParams])
 
   // Tick every second so the countdown animates live and check-in window updates
   useEffect(() => {
@@ -400,15 +381,6 @@ export function TournamentDetailPage() {
                 className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-black/65 border border-white/[0.1] text-white/75 hover:bg-black/85 hover:text-white hover:border-white/20 transition-all backdrop-blur-sm">
                 Estadísticas
               </button>
-              {isCompleted && (
-                <button
-                  onClick={() => setShowCeremony(true)}
-                  className="text-xs font-semibold px-3 py-1.5 rounded-lg border transition-all backdrop-blur-sm"
-                  style={{ background: 'rgba(212,175,55,0.12)', borderColor: 'rgba(212,175,55,0.35)', color: '#d4af37' }}
-                >
-                  Ver Ceremonia
-                </button>
-              )}
             </div>
           )}
         </div>
@@ -1217,6 +1189,18 @@ export function TournamentDetailPage() {
                         <span className="text-sm font-bold truncate" style={{ color:'rgba(253,230,138,0.88)' }}>{teamName}</span>
                       </>
                     )}
+                    {/* Champion path button — only when data is available */}
+                    {ceremonyData?.championPath?.length > 0 && (
+                      <button
+                        onClick={() => setShowChampionPath(true)}
+                        className="ml-auto shrink-0 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.18em] px-2.5 py-1 rounded-md transition-all"
+                        style={{ color:'rgba(212,175,55,0.60)', background:'rgba(212,175,55,0.07)', border:'1px solid rgba(212,175,55,0.18)' }}
+                        onMouseEnter={e => { (e.currentTarget as HTMLElement).style.color='rgba(212,175,55,0.90)'; (e.currentTarget as HTMLElement).style.background='rgba(212,175,55,0.13)' }}
+                        onMouseLeave={e => { (e.currentTarget as HTMLElement).style.color='rgba(212,175,55,0.60)'; (e.currentTarget as HTMLElement).style.background='rgba(212,175,55,0.07)' }}
+                      >
+                        Camino al Título
+                      </button>
+                    )}
                   </div>
 
                   {/* ── Body: 3 columns ── */}
@@ -1776,15 +1760,81 @@ export function TournamentDetailPage() {
         document.body
       )}
 
-      {/* ── Ceremony modal ── */}
-      {showCeremony && id && (
-        <TournamentCeremonyModal
-          tournamentId={id}
-          onClose={() => {
-            setShowCeremony(false)
-            if (ceremonySeenKey) localStorage.setItem(ceremonySeenKey, '1')
-          }}
-        />
+      {/* ── Champion path modal ── */}
+      {showChampionPath && ceremonyData?.championPath?.length > 0 && createPortal(
+        <div
+          className="fixed inset-0 z-[200] flex items-center justify-center p-4"
+          style={{ background: 'rgba(0,0,0,0.80)', backdropFilter: 'blur(12px)' }}
+          onClick={() => setShowChampionPath(false)}
+        >
+          <div
+            className="relative w-full max-w-sm rounded-2xl overflow-hidden"
+            style={{ background: 'linear-gradient(160deg, #14100a 0%, #0a0800 100%)', border: '1px solid rgba(212,175,55,0.22)', boxShadow: '0 24px 64px rgba(0,0,0,0.70)' }}
+            onClick={e => e.stopPropagation()}
+          >
+            {/* Top accent line */}
+            <div className="absolute top-0 left-0 right-0 h-px" style={{ background: 'linear-gradient(90deg, transparent, rgba(212,175,55,0.6) 50%, transparent)' }} />
+
+            {/* Header */}
+            <div className="px-6 pt-5 pb-4 flex items-center justify-between" style={{ borderBottom: '1px solid rgba(212,175,55,0.10)' }}>
+              <div>
+                <p className="text-[9px] font-black uppercase tracking-[0.28em]" style={{ color: 'rgba(212,175,55,0.50)' }}>
+                  {ceremonyData.winner?.name ?? tournament.name}
+                </p>
+                <h2 className="text-base font-black text-white leading-tight mt-0.5">Camino al Título</h2>
+              </div>
+              <button
+                onClick={() => setShowChampionPath(false)}
+                className="w-7 h-7 rounded-full flex items-center justify-center text-slate-500 hover:text-white transition-colors"
+                style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.09)' }}
+              >
+                <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              </button>
+            </div>
+
+            {/* Timeline */}
+            <div className="px-5 py-4 space-y-0">
+              {ceremonyData.championPath.map((step: { phase: string; opponent: string; score: string | null }, i: number) => {
+                const isFinal = i === ceremonyData.championPath.length - 1
+                return (
+                  <div key={i} className="relative flex items-start gap-3 py-2.5">
+                    {/* Vertical connector */}
+                    {!isFinal && (
+                      <div className="absolute left-[13px] top-8 bottom-0 w-px" style={{ background: 'rgba(212,175,55,0.12)' }} />
+                    )}
+                    {/* Node */}
+                    <div className="shrink-0 w-[26px] h-[26px] rounded-full flex items-center justify-center mt-0.5"
+                      style={{
+                        background: isFinal ? 'rgba(212,175,55,0.18)' : 'rgba(255,255,255,0.04)',
+                        border: `1px solid ${isFinal ? 'rgba(212,175,55,0.45)' : 'rgba(255,255,255,0.09)'}`,
+                      }}>
+                      {isFinal
+                        ? <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="#d4af37" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                        : <svg className="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="rgba(100,116,139,0.7)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                      }
+                    </div>
+                    {/* Content */}
+                    <div className="flex-1 flex items-center justify-between min-w-0 gap-3">
+                      <div className="min-w-0">
+                        <p className="text-[9px] font-bold uppercase tracking-[0.20em] text-slate-600 leading-none">{step.phase}</p>
+                        <p className={`text-[13px] font-semibold leading-snug mt-0.5 truncate ${isFinal ? 'text-yellow-300' : 'text-slate-400'}`}>
+                          vs {step.opponent}
+                        </p>
+                      </div>
+                      {step.score && (
+                        <span className="shrink-0 text-[13px] font-black tabular-nums"
+                          style={{ color: isFinal ? '#d4af37' : 'rgba(100,116,139,0.55)' }}>
+                          {step.score}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        </div>,
+        document.body
       )}
     </div>
   )
