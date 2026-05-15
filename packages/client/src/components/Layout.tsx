@@ -5,8 +5,6 @@ import { RoleOnboardingModal, PersonalDataModal } from './RoleOnboardingModal'
 import { useAuth } from '../hooks/useAuth'
 import { useT } from '../hooks/useT'
 import { useThemeStore } from '../stores/theme.store'
-import { useLocaleStore } from '../stores/locale.store'
-import { LOCALES } from '../lib/i18n'
 import { SteamLoginButton } from './SteamLoginButton'
 import axios from 'axios'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -392,7 +390,6 @@ export function Layout() {
   const queryClient = useQueryClient()
   const t = useT()
   const { theme, toggle } = useThemeStore()
-  const { locale, setLocale } = useLocaleStore()
 
   const [menuOpen, setMenuOpen] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -498,8 +495,7 @@ export function Layout() {
     }
   }
 
-  const currentLocale = LOCALES.find(l => l.code === locale) ?? LOCALES[0]
-  const navLinks = [
+const navLinks = [
     { to: '/tournaments', label: t.nav.tournaments },
     { to: '/matchmaking', label: t.nav.matchmaking },
     { to: '/marketplace', label: 'Marketplace' },
@@ -618,29 +614,6 @@ export function Layout() {
 
                     <div className="h-px bg-gray-100 dark:bg-slate-800 my-1" />
 
-                    <div className="px-4 py-2.5">
-                      <p className="text-xs text-gray-400 dark:text-slate-500 mb-2 uppercase tracking-wide font-medium">Idioma</p>
-                      <div className="flex items-center gap-2">
-                        {LOCALES.map(loc => (
-                          <button
-                            key={loc.code}
-                            onClick={() => setLocale(loc.code)}
-                            title={loc.label}
-                            className={`flex items-center gap-1 px-2 py-1 rounded-md text-xs font-semibold transition-colors ${
-                              locale === loc.code
-                                ? 'bg-brand-500/10 text-brand-700 dark:text-brand-300 ring-1 ring-brand-500/40'
-                                : 'text-gray-500 dark:text-slate-400 hover:bg-gray-100 dark:hover:bg-slate-800'
-                            }`}
-                          >
-                            <img src={`https://flagcdn.com/20x15/${loc.flagCode}.png`} width="16" height="12" alt={loc.label} className="rounded-[2px] block" />
-                            {loc.code.toUpperCase()}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="h-px bg-gray-100 dark:bg-slate-800 my-1" />
-
                     <button
                       onClick={handleLogout}
                       disabled={loggingOut}
@@ -747,23 +720,6 @@ export function Layout() {
                     <span>{theme === 'dark' ? 'Modo claro' : 'Modo oscuro'}</span>
                   </button>
 
-                  {/* Language */}
-                  <div className="flex items-center gap-1.5">
-                    {LOCALES.map(loc => (
-                      <button
-                        key={loc.code}
-                        onClick={() => setLocale(loc.code)}
-                        className={`flex items-center gap-1 px-2 py-1 rounded-md text-xs font-semibold transition-colors ${
-                          locale === loc.code
-                            ? 'bg-brand-500/10 text-brand-700 dark:text-brand-300 ring-1 ring-brand-500/40'
-                            : 'text-gray-500 dark:text-slate-400 hover:bg-gray-100 dark:hover:bg-slate-800'
-                        }`}
-                      >
-                        <img src={`https://flagcdn.com/20x15/${loc.flagCode}.png`} width="16" height="12" alt={loc.label} className="rounded-[2px] block" />
-                        {loc.code.toUpperCase()}
-                      </button>
-                    ))}
-                  </div>
                 </div>
 
                 <div className="h-px bg-gray-100 dark:bg-slate-800 mx-4" />
