@@ -99,8 +99,6 @@ export function TournamentDetailPage() {
   const { id } = useParams<{ id: string }>()
   const { user } = useAuth()
   const queryClient = useQueryClient()
-  const [showChampionPath, setShowChampionPath] = useState(false)
-
   const [selectedTeamId, setSelectedTeamId] = useState('')
   const [selectedTeamName, setSelectedTeamName] = useState('')
   const [selectedTeamAvatar, setSelectedTeamAvatar] = useState<string | null>(null)
@@ -1189,18 +1187,6 @@ export function TournamentDetailPage() {
                         <span className="text-sm font-bold truncate" style={{ color:'rgba(253,230,138,0.88)' }}>{teamName}</span>
                       </>
                     )}
-                    {/* Champion path button — only when data is available */}
-                    {ceremonyData?.championPath?.length > 0 && (
-                      <button
-                        onClick={() => setShowChampionPath(true)}
-                        className="ml-auto shrink-0 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.18em] px-2.5 py-1 rounded-md transition-all"
-                        style={{ color:'rgba(212,175,55,0.60)', background:'rgba(212,175,55,0.07)', border:'1px solid rgba(212,175,55,0.18)' }}
-                        onMouseEnter={e => { (e.currentTarget as HTMLElement).style.color='rgba(212,175,55,0.90)'; (e.currentTarget as HTMLElement).style.background='rgba(212,175,55,0.13)' }}
-                        onMouseLeave={e => { (e.currentTarget as HTMLElement).style.color='rgba(212,175,55,0.60)'; (e.currentTarget as HTMLElement).style.background='rgba(212,175,55,0.07)' }}
-                      >
-                        Camino al Título
-                      </button>
-                    )}
                   </div>
 
                   {/* ── Body: 3 columns ── */}
@@ -1287,6 +1273,25 @@ export function TournamentDetailPage() {
                           )}
                         </>
                       )}
+
+                      {/* ── Compact winnings badge — lives in the spotlight, feels like part of the victory ── */}
+                      {coinsWinner > 0 && (
+                        <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl"
+                          style={{ background:'rgba(212,175,55,0.07)', border:'1px solid rgba(212,175,55,0.16)', boxShadow:'0 0 14px rgba(212,175,55,0.08) inset' }}>
+                          <FaCoins className="w-3 h-3 shrink-0" style={{ color:'rgba(212,175,55,0.58)', filter:'drop-shadow(0 0 4px rgba(212,175,55,0.5))' }} />
+                          <span className="text-[13px] font-black tabular-nums leading-none"
+                            style={{ color:'#f0c040', textShadow:'0 0 14px rgba(212,175,55,0.55)' }}>
+                            {coinsWinner.toLocaleString()}
+                          </span>
+                          <span className="text-[9px] font-bold uppercase tracking-[0.14em] text-slate-600">coins</span>
+                          {winnersCount > 1 && coinsPerWinner > 0 && (
+                            <>
+                              <div className="w-px h-3 shrink-0" style={{ background:'rgba(212,175,55,0.18)' }} />
+                              <span className="text-[9px] font-semibold text-slate-600">+{coinsPerWinner.toLocaleString()} c/u</span>
+                            </>
+                          )}
+                        </div>
+                      )}
                     </div>
 
                     {/* RIGHT — trophy (cinematic centerpiece) */}
@@ -1329,52 +1334,61 @@ export function TournamentDetailPage() {
                     )}
                   </div>
 
-                  {/* ── Bottom — championship reward display ── */}
-                  {coinsWinner > 0 && (
-                    <div className="relative overflow-hidden"
-                      style={{ borderTop:'1px solid rgba(212,175,55,0.20)' }}>
-                      {/* Rich layered background */}
+                  {/* ── Bottom — Road to Glory timeline ── */}
+                  {ceremonyData?.championPath?.length > 0 && (
+                    <div className="relative overflow-hidden" style={{ borderTop:'1px solid rgba(212,175,55,0.08)' }}>
+                      {/* Atmospheric backdrop — brightens toward the trophy (right) */}
                       <div className="absolute inset-0 pointer-events-none">
-                        <div style={{ position:'absolute', inset:0, background:'linear-gradient(180deg, rgba(212,175,55,0.09) 0%, rgba(180,100,0,0.07) 55%, transparent 100%)' }} />
-                        <div style={{ position:'absolute', inset:0, background:'radial-gradient(ellipse 70% 130% at 50% -5%, rgba(212,175,55,0.14) 0%, transparent 58%)' }} />
-                        {/* Edge vignettes — depth */}
-                        <div style={{ position:'absolute', top:0, left:0, bottom:0, width:'18%', background:'linear-gradient(90deg, rgba(0,0,0,0.32) 0%, transparent 100%)' }} />
-                        <div style={{ position:'absolute', top:0, right:0, bottom:0, width:'18%', background:'linear-gradient(270deg, rgba(0,0,0,0.32) 0%, transparent 100%)' }} />
-                        {/* Top shimmer line */}
-                        <div style={{ position:'absolute', top:0, left:'12%', right:'12%', height:'1px', background:'linear-gradient(90deg, transparent, rgba(212,175,55,0.55) 50%, transparent)' }} />
+                        <div style={{ position:'absolute', inset:0, background:'linear-gradient(90deg, rgba(0,0,0,0.18) 0%, transparent 35%, rgba(212,175,55,0.04) 70%, rgba(212,175,55,0.09) 100%)' }} />
+                        <div style={{ position:'absolute', inset:0, background:'radial-gradient(ellipse 35% 100% at 100% 50%, rgba(212,175,55,0.12) 0%, transparent 65%)' }} />
                       </div>
 
-                      <div className="relative px-6 py-5 flex flex-col items-center gap-2">
-                        {/* Eyebrow flanked by decorative lines */}
-                        <div className="flex items-center gap-4 w-full max-w-xs">
-                          <div className="flex-1 h-px" style={{ background:'linear-gradient(90deg, transparent, rgba(212,175,55,0.28))' }} />
-                          <span className="text-[8px] font-black uppercase tracking-[0.36em] shrink-0" style={{ color:'rgba(212,175,55,0.48)' }}>
-                            Premio del Campeón
-                          </span>
-                          <div className="flex-1 h-px" style={{ background:'linear-gradient(270deg, transparent, rgba(212,175,55,0.28))' }} />
-                        </div>
+                      <div className="relative px-5 py-3.5">
+                        {/* Section label */}
+                        <p className="text-[7px] font-black uppercase tracking-[0.38em] mb-3 pl-0.5" style={{ color:'rgba(212,175,55,0.35)' }}>
+                          Road to Glory
+                        </p>
 
-                        {/* Main coin amount */}
-                        <div className="flex items-center gap-3 mt-1">
-                          <FaCoins className="w-5 h-5 shrink-0" style={{ color:'rgba(212,175,55,0.68)', filter:'drop-shadow(0 0 8px rgba(212,175,55,0.65))' }} />
-                          <span className="font-black tabular-nums leading-none"
-                            style={{
-                              fontSize:'clamp(2rem, 4vw, 2.75rem)',
-                              color:'#f5d060',
-                              textShadow:'0 0 55px rgba(212,175,55,0.85), 0 0 28px rgba(234,179,8,0.65), 0 2px 0 rgba(0,0,0,0.85)',
-                              letterSpacing:'-0.03em',
-                            }}>
-                            {coinsWinner.toLocaleString()}
-                          </span>
-                          <span className="text-sm font-bold self-end mb-1.5" style={{ color:'rgba(212,175,55,0.38)' }}>coins</span>
-                        </div>
+                        {/* Horizontal steps */}
+                        <div className="flex items-center overflow-x-auto" style={{ scrollbarWidth:'none', gap:0 }}>
+                          {ceremonyData.championPath.map((step: { phase: string; opponent: string; score: string | null }, i: number) => {
+                            const isFinal = i === ceremonyData.championPath.length - 1
+                            return (
+                              <div key={i} className="flex items-center shrink-0">
+                                {/* Step */}
+                                <div className="flex flex-col items-center text-center px-3 py-1.5 rounded-lg"
+                                  style={{
+                                    minWidth: 82,
+                                    background: isFinal ? 'rgba(212,175,55,0.08)' : 'transparent',
+                                    border: `1px solid ${isFinal ? 'rgba(212,175,55,0.20)' : 'transparent'}`,
+                                  }}>
+                                  <p className="text-[7px] font-black uppercase tracking-[0.18em] leading-none"
+                                    style={{ color: isFinal ? 'rgba(212,175,55,0.65)' : 'rgba(100,116,139,0.45)' }}>
+                                    {step.phase}
+                                  </p>
+                                  <p className={`text-[11px] font-bold leading-tight mt-0.5 ${isFinal ? 'text-yellow-200' : 'text-slate-500'}`}>
+                                    {step.opponent}
+                                  </p>
+                                  {step.score && (
+                                    <p className="text-[11px] font-black tabular-nums mt-0.5 leading-none"
+                                      style={{ color: isFinal ? '#d4af37' : 'rgba(71,85,105,0.65)', textShadow: isFinal ? '0 0 10px rgba(212,175,55,0.50)' : 'none' }}>
+                                      {step.score}
+                                    </p>
+                                  )}
+                                </div>
 
-                        {/* Per-player breakdown — teams only */}
-                        {winnersCount > 1 && coinsPerWinner > 0 && (
-                          <span className="text-[10px] font-semibold tracking-wide" style={{ color:'rgba(212,175,55,0.32)' }}>
-                            {coinsPerWinner.toLocaleString()} por jugador · {winnersCount} jugadores
-                          </span>
-                        )}
+                                {/* Connector arrow */}
+                                {!isFinal && (
+                                  <div className="shrink-0 px-0.5 flex items-center">
+                                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                                      <path d="M3 8h10M10 5l3 3-3 3" stroke="rgba(100,116,139,0.20)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+                                    </svg>
+                                  </div>
+                                )}
+                              </div>
+                            )
+                          })}
+                        </div>
                       </div>
                     </div>
                   )}
@@ -1760,82 +1774,6 @@ export function TournamentDetailPage() {
         document.body
       )}
 
-      {/* ── Champion path modal ── */}
-      {showChampionPath && ceremonyData?.championPath?.length > 0 && createPortal(
-        <div
-          className="fixed inset-0 z-[200] flex items-center justify-center p-4"
-          style={{ background: 'rgba(0,0,0,0.80)', backdropFilter: 'blur(12px)' }}
-          onClick={() => setShowChampionPath(false)}
-        >
-          <div
-            className="relative w-full max-w-sm rounded-2xl overflow-hidden"
-            style={{ background: 'linear-gradient(160deg, #14100a 0%, #0a0800 100%)', border: '1px solid rgba(212,175,55,0.22)', boxShadow: '0 24px 64px rgba(0,0,0,0.70)' }}
-            onClick={e => e.stopPropagation()}
-          >
-            {/* Top accent line */}
-            <div className="absolute top-0 left-0 right-0 h-px" style={{ background: 'linear-gradient(90deg, transparent, rgba(212,175,55,0.6) 50%, transparent)' }} />
-
-            {/* Header */}
-            <div className="px-6 pt-5 pb-4 flex items-center justify-between" style={{ borderBottom: '1px solid rgba(212,175,55,0.10)' }}>
-              <div>
-                <p className="text-[9px] font-black uppercase tracking-[0.28em]" style={{ color: 'rgba(212,175,55,0.50)' }}>
-                  {ceremonyData.winner?.name ?? tournament.name}
-                </p>
-                <h2 className="text-base font-black text-white leading-tight mt-0.5">Camino al Título</h2>
-              </div>
-              <button
-                onClick={() => setShowChampionPath(false)}
-                className="w-7 h-7 rounded-full flex items-center justify-center text-slate-500 hover:text-white transition-colors"
-                style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.09)' }}
-              >
-                <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-              </button>
-            </div>
-
-            {/* Timeline */}
-            <div className="px-5 py-4 space-y-0">
-              {ceremonyData.championPath.map((step: { phase: string; opponent: string; score: string | null }, i: number) => {
-                const isFinal = i === ceremonyData.championPath.length - 1
-                return (
-                  <div key={i} className="relative flex items-start gap-3 py-2.5">
-                    {/* Vertical connector */}
-                    {!isFinal && (
-                      <div className="absolute left-[13px] top-8 bottom-0 w-px" style={{ background: 'rgba(212,175,55,0.12)' }} />
-                    )}
-                    {/* Node */}
-                    <div className="shrink-0 w-[26px] h-[26px] rounded-full flex items-center justify-center mt-0.5"
-                      style={{
-                        background: isFinal ? 'rgba(212,175,55,0.18)' : 'rgba(255,255,255,0.04)',
-                        border: `1px solid ${isFinal ? 'rgba(212,175,55,0.45)' : 'rgba(255,255,255,0.09)'}`,
-                      }}>
-                      {isFinal
-                        ? <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="#d4af37" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                        : <svg className="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="rgba(100,116,139,0.7)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                      }
-                    </div>
-                    {/* Content */}
-                    <div className="flex-1 flex items-center justify-between min-w-0 gap-3">
-                      <div className="min-w-0">
-                        <p className="text-[9px] font-bold uppercase tracking-[0.20em] text-slate-600 leading-none">{step.phase}</p>
-                        <p className={`text-[13px] font-semibold leading-snug mt-0.5 truncate ${isFinal ? 'text-yellow-300' : 'text-slate-400'}`}>
-                          vs {step.opponent}
-                        </p>
-                      </div>
-                      {step.score && (
-                        <span className="shrink-0 text-[13px] font-black tabular-nums"
-                          style={{ color: isFinal ? '#d4af37' : 'rgba(100,116,139,0.55)' }}>
-                          {step.score}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-        </div>,
-        document.body
-      )}
     </div>
   )
 }
