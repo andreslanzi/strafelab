@@ -1148,7 +1148,7 @@ export function TournamentDetailPage() {
 
             // ── CHAMPION BANNER ──────────────────────────────────────────
             const ChampionBanner = () => {
-              const teamName   = winnerReg?.faceitTeamName ?? (isPremade ? `Team ${tournament.winners[0]?.steamUsername}` : null)
+              const teamName   = winnerReg?.faceitTeamName ?? ceremonyData?.winner?.name ?? null
               const teamAvatar = winnerReg?.faceitTeamAvatar ?? null
               const selIdx     = selectedWinnerId
                 ? Math.max(0, tournament.winners.findIndex((w: any) => w.steamId === selectedWinnerId))
@@ -1370,7 +1370,7 @@ export function TournamentDetailPage() {
             // ── RUNNER-UP BANNER — compact, secondary, silver/slate ──────
             const RunnerUpBanner = () => {
               if (!tournament.runnerUp?.length) return null
-              const teamName   = runnerUpReg?.faceitTeamName ?? null
+              const teamName   = runnerUpReg?.faceitTeamName ?? ceremonyData?.runnerUp?.name ?? null
               const teamAvatar = runnerUpReg?.faceitTeamAvatar ?? null
 
               return (
