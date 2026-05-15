@@ -146,10 +146,12 @@ export function TournamentDetailPage() {
   })
 
   // Ceremony data (player stats for completed tournament spotlight)
+  // staleTime: Infinity — prevents background refetches that would reset the modal's phase animation
   const { data: ceremonyData } = useQuery({
     queryKey: ['ceremony', id],
     queryFn: () => api.get(`/tournaments/${id}/ceremony`).then(r => r.data),
     enabled: !!id && tournament?.status === 'COMPLETED',
+    staleTime: Infinity,
   })
   const [selectedWinnerId,   setSelectedWinnerId]   = useState<string | null>(null)
   const [selectedRunnerUpId, setSelectedRunnerUpId] = useState<string | null>(null)
@@ -1177,13 +1179,12 @@ export function TournamentDetailPage() {
                   {/* ── Header ── */}
                   <div className="relative px-5 pt-4 pb-3 flex items-center gap-3" style={{ borderBottom:'1px solid rgba(212,175,55,0.10)' }}>
                     <span className="text-xs font-black uppercase tracking-[0.3em]" style={{ color:'#c9a227', letterSpacing:'0.28em' }}>Campeón</span>
-                    <div className="w-px h-3.5 shrink-0" style={{ background:'rgba(212,175,55,0.25)' }} />
-                    <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-600">Tournament Champion</span>
                     {teamName && (
-                      <div className="ml-auto flex items-center gap-2">
+                      <>
+                        <div className="w-px h-3.5 shrink-0" style={{ background:'rgba(212,175,55,0.25)' }} />
                         {teamAvatar && <img src={teamAvatar} className="w-5 h-5 rounded object-cover" style={{ opacity:0.75 }} alt="" />}
-                        <span className="text-xs font-bold truncate max-w-[150px]" style={{ color:'rgba(253,230,138,0.65)' }}>{teamName}</span>
-                      </div>
+                        <span className="text-sm font-bold truncate" style={{ color:'rgba(253,230,138,0.88)' }}>{teamName}</span>
+                      </>
                     )}
                   </div>
 
@@ -1273,41 +1274,92 @@ export function TournamentDetailPage() {
                       )}
                     </div>
 
-                    {/* RIGHT — trophy */}
+                    {/* RIGHT — trophy (cinematic centerpiece) */}
                     {tournament.trophyImageUrl && (
-                      <div className="shrink-0 w-36 lg:w-48 flex items-center justify-center relative overflow-visible">
-                        {/* Wide bloom */}
-                        <div className="absolute inset-0 pointer-events-none"
-                          style={{ background:'radial-gradient(ellipse 100% 85% at 50% 55%, rgba(212,175,55,0.22) 0%, rgba(212,175,55,0.07) 45%, transparent 68%)' }} />
-                        {/* Inner warm core */}
+                      <div className="shrink-0 w-40 lg:w-56 flex items-center justify-center relative overflow-visible">
+                        {/* Outer halo — very wide radial, fills edge-to-edge */}
                         <div className="absolute pointer-events-none"
-                          style={{ top:'15%', left:'15%', right:'15%', bottom:'10%', background:'radial-gradient(ellipse, rgba(234,179,8,0.14) 0%, transparent 60%)' }} />
+                          style={{ inset:'-28px', background:'radial-gradient(ellipse 80% 75% at 50% 46%, rgba(212,175,55,0.34) 0%, rgba(212,175,55,0.15) 36%, rgba(180,100,0,0.06) 58%, transparent 72%)' }} />
+                        {/* Cinematic vertical light column */}
+                        <div className="absolute inset-0 pointer-events-none"
+                          style={{ background:'radial-gradient(ellipse 55% 100% at 50% 50%, rgba(234,179,8,0.22) 0%, rgba(212,175,55,0.10) 42%, transparent 65%)' }} />
+                        {/* Subtle light rays — conic burst */}
+                        <div className="absolute inset-0 pointer-events-none"
+                          style={{
+                            background:'conic-gradient(from 250deg at 50% 44%, transparent 0deg, rgba(255,210,80,0.07) 4deg, transparent 8deg, transparent 12deg, rgba(255,210,80,0.05) 16deg, transparent 20deg, transparent 26deg, rgba(255,210,80,0.08) 30deg, transparent 34deg, transparent 165deg, rgba(255,210,80,0.05) 170deg, transparent 174deg)',
+                            maskImage:'radial-gradient(ellipse 85% 82% at 50% 44%, black 0%, transparent 70%)',
+                            WebkitMaskImage:'radial-gradient(ellipse 85% 82% at 50% 44%, black 0%, transparent 70%)',
+                          }} />
+                        {/* Warm atmospheric fog at base */}
+                        <div className="absolute bottom-0 left-0 right-0 pointer-events-none"
+                          style={{ height:'48%', background:'radial-gradient(ellipse 95% 65% at 50% 100%, rgba(180,100,0,0.32) 0%, rgba(120,60,0,0.13) 45%, transparent 70%)', filter:'blur(16px)' }} />
+                        {/* Ground contact glow — tight pool of light */}
+                        <div className="absolute bottom-0 left-1/2 -translate-x-1/2 pointer-events-none"
+                          style={{ width:'75%', height:'24px', background:'radial-gradient(ellipse at center, rgba(212,175,55,0.40) 0%, transparent 70%)', filter:'blur(10px)' }} />
+                        {/* Trophy image */}
                         <a href={tournament.trophyImageUrl} target="_blank" rel="noopener noreferrer" className="relative z-10">
                           <img src={tournament.trophyImageUrl} alt=""
-                            className="w-32 lg:w-44 h-auto object-contain"
-                            style={{ filter:'drop-shadow(0 0 50px rgba(212,175,55,0.9)) drop-shadow(0 0 18px rgba(234,179,8,0.75)) drop-shadow(0 2px 4px rgba(0,0,0,0.8))' }} />
+                            className="w-36 lg:w-52 h-auto object-contain"
+                            style={{
+                              filter:[
+                                'drop-shadow(0 0 90px rgba(212,175,55,1.0))',
+                                'drop-shadow(0 0 45px rgba(234,179,8,0.95))',
+                                'drop-shadow(0 0 140px rgba(212,175,55,0.80))',
+                                'drop-shadow(0 0 6px rgba(255,240,160,0.55))',
+                                'drop-shadow(0 8px 16px rgba(0,0,0,0.95))',
+                              ].join(' '),
+                            }} />
                         </a>
                       </div>
                     )}
                   </div>
 
-                  {/* ── Bottom — premium prize display ── */}
+                  {/* ── Bottom — championship reward display ── */}
                   {coinsWinner > 0 && (
-                    <div className="relative px-5 py-3.5 flex items-center gap-4"
-                      style={{ borderTop:'1px solid rgba(212,175,55,0.12)', background:'linear-gradient(90deg, rgba(212,175,55,0.07) 0%, rgba(212,175,55,0.02) 60%, transparent 100%)' }}>
-                      {/* Badge */}
-                      <div className="shrink-0 px-2.5 py-1 rounded-md"
-                        style={{ background:'rgba(212,175,55,0.10)', border:'1px solid rgba(212,175,55,0.22)' }}>
-                        <span className="text-[9px] font-black uppercase tracking-[0.22em]" style={{ color:'rgba(212,175,55,0.75)' }}>Premio Total</span>
+                    <div className="relative overflow-hidden"
+                      style={{ borderTop:'1px solid rgba(212,175,55,0.20)' }}>
+                      {/* Rich layered background */}
+                      <div className="absolute inset-0 pointer-events-none">
+                        <div style={{ position:'absolute', inset:0, background:'linear-gradient(180deg, rgba(212,175,55,0.09) 0%, rgba(180,100,0,0.07) 55%, transparent 100%)' }} />
+                        <div style={{ position:'absolute', inset:0, background:'radial-gradient(ellipse 70% 130% at 50% -5%, rgba(212,175,55,0.14) 0%, transparent 58%)' }} />
+                        {/* Edge vignettes — depth */}
+                        <div style={{ position:'absolute', top:0, left:0, bottom:0, width:'18%', background:'linear-gradient(90deg, rgba(0,0,0,0.32) 0%, transparent 100%)' }} />
+                        <div style={{ position:'absolute', top:0, right:0, bottom:0, width:'18%', background:'linear-gradient(270deg, rgba(0,0,0,0.32) 0%, transparent 100%)' }} />
+                        {/* Top shimmer line */}
+                        <div style={{ position:'absolute', top:0, left:'12%', right:'12%', height:'1px', background:'linear-gradient(90deg, transparent, rgba(212,175,55,0.55) 50%, transparent)' }} />
                       </div>
-                      <div className="w-px h-5 shrink-0" style={{ background:'rgba(212,175,55,0.18)' }} />
-                      {/* Coin amount */}
-                      <div className="flex items-baseline gap-2">
-                        <span className="text-2xl font-black tabular-nums leading-none"
-                          style={{ color:'#f5d060', textShadow:'0 0 22px rgba(212,175,55,0.55)' }}>
-                          {coinsWinner.toLocaleString()}
-                        </span>
-                        <FaCoins className="w-4 h-4 mb-0.5" style={{ color:'rgba(212,175,55,0.65)' }} />
+
+                      <div className="relative px-6 py-5 flex flex-col items-center gap-2">
+                        {/* Eyebrow flanked by decorative lines */}
+                        <div className="flex items-center gap-4 w-full max-w-xs">
+                          <div className="flex-1 h-px" style={{ background:'linear-gradient(90deg, transparent, rgba(212,175,55,0.28))' }} />
+                          <span className="text-[8px] font-black uppercase tracking-[0.36em] shrink-0" style={{ color:'rgba(212,175,55,0.48)' }}>
+                            Premio del Campeón
+                          </span>
+                          <div className="flex-1 h-px" style={{ background:'linear-gradient(270deg, transparent, rgba(212,175,55,0.28))' }} />
+                        </div>
+
+                        {/* Main coin amount */}
+                        <div className="flex items-center gap-3 mt-1">
+                          <FaCoins className="w-5 h-5 shrink-0" style={{ color:'rgba(212,175,55,0.68)', filter:'drop-shadow(0 0 8px rgba(212,175,55,0.65))' }} />
+                          <span className="font-black tabular-nums leading-none"
+                            style={{
+                              fontSize:'clamp(2rem, 4vw, 2.75rem)',
+                              color:'#f5d060',
+                              textShadow:'0 0 55px rgba(212,175,55,0.85), 0 0 28px rgba(234,179,8,0.65), 0 2px 0 rgba(0,0,0,0.85)',
+                              letterSpacing:'-0.03em',
+                            }}>
+                            {coinsWinner.toLocaleString()}
+                          </span>
+                          <span className="text-sm font-bold self-end mb-1.5" style={{ color:'rgba(212,175,55,0.38)' }}>coins</span>
+                        </div>
+
+                        {/* Per-player breakdown — teams only */}
+                        {winnersCount > 1 && coinsPerWinner > 0 && (
+                          <span className="text-[10px] font-semibold tracking-wide" style={{ color:'rgba(212,175,55,0.32)' }}>
+                            {coinsPerWinner.toLocaleString()} por jugador · {winnersCount} jugadores
+                          </span>
+                        )}
                       </div>
                     </div>
                   )}
@@ -1328,55 +1380,59 @@ export function TournamentDetailPage() {
                   <div className="absolute top-0 left-0 right-0 h-px pointer-events-none"
                     style={{ background:'linear-gradient(90deg, transparent 0%, rgba(100,116,139,0.3) 35%, rgba(148,163,184,0.45) 60%, transparent 100%)' }} />
 
-                  <div className="relative px-4 py-3 flex items-center gap-3 flex-wrap">
-                    {/* Title block */}
-                    <div className="shrink-0 flex items-center gap-2">
-                      <span className="text-[10px] font-black uppercase tracking-[0.26em] text-slate-500">Subcampeón</span>
-                      <span className="text-[9px] font-medium uppercase tracking-[0.16em] text-slate-700">· Grand Finalist</span>
-                    </div>
-
+                  {/* Header */}
+                  <div className="relative px-4 pt-3 pb-2.5 flex items-center gap-3" style={{ borderBottom:'1px solid rgba(71,85,105,0.12)' }}>
+                    <span className="text-[10px] font-black uppercase tracking-[0.26em] text-slate-500">Subcampeón</span>
                     {teamName && (
-                      <div className="shrink-0 flex items-center gap-1.5">
-                        <div className="w-px h-3 bg-slate-700/60" />
+                      <>
+                        <div className="w-px h-3 shrink-0 bg-slate-700/60" />
                         {teamAvatar && <img src={teamAvatar} className="w-4 h-4 rounded object-cover opacity-50" alt="" />}
-                        <span className="text-[11px] font-bold text-slate-600 truncate max-w-[120px]">{teamName}</span>
-                      </div>
-                    )}
-
-                    <div className="w-px h-4 bg-slate-700/40 shrink-0" />
-
-                    {/* Player avatars — compact, stable data */}
-                    <div className="flex items-center gap-2 flex-wrap">
-                      {tournament.runnerUp.map((u: any) => (
-                        <div key={u.steamId} className="group flex items-center gap-1.5 px-2 py-1 rounded-lg transition-colors"
-                          style={{ background:'rgba(71,85,105,0.08)', border:'1px solid rgba(71,85,105,0.14)' }}>
-                          <div className="relative shrink-0">
-                            {u.steamAvatar
-                              ? <img src={u.steamAvatar} className="w-6 h-6 rounded-full object-cover opacity-70 group-hover:opacity-90 transition-opacity" alt="" />
-                              : <div className="w-6 h-6 rounded-full flex items-center justify-center text-[9px] font-bold opacity-60"
-                                  style={{ background:'rgba(71,85,105,0.25)', color:'#94a3b8' }}>
-                                  {(u.steamUsername ?? '?').slice(0,1).toUpperCase()}
-                                </div>
-                            }
-                            {u.faceitLevel && (
-                              <span className="absolute -bottom-0.5 -right-0.5 scale-[0.6] origin-bottom-right">
-                                <FaceitLevelBadge level={u.faceitLevel} size="xs" />
-                              </span>
-                            )}
-                          </div>
-                          <span className="text-[11px] font-semibold text-slate-500 group-hover:text-slate-400 transition-colors">{u.steamUsername}</span>
-                        </div>
-                      ))}
-                    </div>
-
-                    {/* Prize — right-aligned, muted */}
-                    {coinsRunnerUp > 0 && (
-                      <div className="ml-auto shrink-0 flex items-center gap-1.5">
-                        <span className="text-sm font-black tabular-nums text-slate-500">{coinsRunnerUp.toLocaleString()}</span>
-                        <FaCoins className="w-3 h-3" style={{ color:'rgba(234,179,8,0.25)' }} />
-                      </div>
+                        <span className="text-xs font-bold text-slate-400 truncate">{teamName}</span>
+                      </>
                     )}
                   </div>
+
+                  {/* Player avatars — compact, stable data */}
+                  <div className="relative px-4 py-3 flex items-center gap-2 flex-wrap">
+                    {tournament.runnerUp.map((u: any) => (
+                      <div key={u.steamId} className="group flex items-center gap-1.5 px-2 py-1 rounded-lg transition-colors"
+                        style={{ background:'rgba(71,85,105,0.08)', border:'1px solid rgba(71,85,105,0.14)' }}>
+                        <div className="relative shrink-0">
+                          {u.steamAvatar
+                            ? <img src={u.steamAvatar} className="w-6 h-6 rounded-full object-cover opacity-70 group-hover:opacity-90 transition-opacity" alt="" />
+                            : <div className="w-6 h-6 rounded-full flex items-center justify-center text-[9px] font-bold opacity-60"
+                                style={{ background:'rgba(71,85,105,0.25)', color:'#94a3b8' }}>
+                                {(u.steamUsername ?? '?').slice(0,1).toUpperCase()}
+                              </div>
+                          }
+                          {u.faceitLevel && (
+                            <span className="absolute -bottom-0.5 -right-0.5 scale-[0.6] origin-bottom-right">
+                              <FaceitLevelBadge level={u.faceitLevel} size="xs" />
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-[11px] font-semibold text-slate-500 group-hover:text-slate-400 transition-colors">{u.steamUsername}</span>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Bottom — prize display (mirrors champion style, silver theme) */}
+                  {coinsRunnerUp > 0 && (
+                    <div className="relative px-4 py-3 flex items-center gap-3"
+                      style={{ borderTop:'1px solid rgba(71,85,105,0.12)', background:'linear-gradient(90deg, rgba(71,85,105,0.07) 0%, transparent 70%)' }}>
+                      <div className="shrink-0 px-2.5 py-1 rounded-md"
+                        style={{ background:'rgba(71,85,105,0.14)', border:'1px solid rgba(71,85,105,0.28)' }}>
+                        <span className="text-[9px] font-black uppercase tracking-[0.22em]" style={{ color:'rgba(148,163,184,0.65)' }}>Premio Total</span>
+                      </div>
+                      <div className="w-px h-5 shrink-0" style={{ background:'rgba(71,85,105,0.30)' }} />
+                      <div className="flex items-baseline gap-2">
+                        <span className="text-2xl font-black tabular-nums leading-none text-slate-300">
+                          {coinsRunnerUp.toLocaleString()}
+                        </span>
+                        <FaCoins className="w-4 h-4 mb-0.5" style={{ color:'rgba(148,163,184,0.45)' }} />
+                      </div>
+                    </div>
+                  )}
                 </div>
               )
             }

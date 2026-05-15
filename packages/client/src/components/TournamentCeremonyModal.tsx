@@ -1,7 +1,7 @@
 /**
  * TournamentCeremonyModal — cinematic closing ceremony
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../lib/api'
@@ -164,6 +164,10 @@ function RunnerUpRoster({ players }: { players: PlayerStat[] }) {
 
 export function TournamentCeremonyModal({ tournamentId, onClose }: Props) {
   const [phase, setPhase] = useState(0) // 0=intro 1=champion 2=runnerup 3=path 4=cta
+  // Guard: start the phase animation exactly once — prevents resets if React Query
+  // creates a new `data` reference via a background refetch on the parent page.
+  const phaseStarted = useRef(false)
+  const phaseTimers  = useRef<ReturnType<typeof setTimeout>[]>([])
 
   const { data, isLoading, isError } = useQuery<CeremonyData>({
     queryKey: ['ceremony', tournamentId],
@@ -173,15 +177,18 @@ export function TournamentCeremonyModal({ tournamentId, onClose }: Props) {
   })
 
   useEffect(() => {
-    if (!data) return
-    const t = [
+    if (!data || phaseStarted.current) return
+    phaseStarted.current = true
+    phaseTimers.current = [
       setTimeout(() => setPhase(1), 600),
       setTimeout(() => setPhase(2), 2000),
       setTimeout(() => setPhase(3), 3200),
       setTimeout(() => setPhase(4), 4400),
     ]
-    return () => t.forEach(clearTimeout)
   }, [data])
+
+  // Clear timers only on unmount — not on data reference changes
+  useEffect(() => () => phaseTimers.current.forEach(clearTimeout), [])
 
   return createPortal(
     <>

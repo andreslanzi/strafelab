@@ -1461,7 +1461,7 @@ tournamentsRouter.get('/:id/ceremony', optionalAuth, async (req: AuthRequest, re
   const mapPlayer = (p: PlayerAcc) => ({
     faceitId:     p.faceitId,
     nickname:     p.nickname,
-    avatar:       p.faceitAvatar ?? p.steamAvatar ?? null,
+    avatar:       p.steamAvatar ?? p.faceitAvatar ?? null,
     faceitLevel:  p.faceitLevel,
     kills:        p.kills,
     deaths:       p.deaths,
