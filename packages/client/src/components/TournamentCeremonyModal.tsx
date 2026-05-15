@@ -259,9 +259,8 @@ export function TournamentCeremonyModal({ tournamentId, onClose }: Props) {
                       filter: 'drop-shadow(0 2px 12px rgba(212,175,55,0.30))',
                     }}
                   >
-                    Torneo Finalizado
+                    {data.tournamentName}
                   </h1>
-                  <p className="text-slate-500 text-[12px] mt-1 tracking-wide">{data.tournamentName}</p>
                 </div>
               </div>
 
