@@ -1072,7 +1072,7 @@ export function TournamentDetailPage() {
                             className="block shrink-0">
                             <img
                               src={tournament.trophyImageUrl} alt=""
-                              className="w-12 h-12 object-contain [filter:drop-shadow(0_0_14px_rgba(234,179,8,0.7))]"
+                              className="w-36 h-36 lg:w-56 lg:h-56 object-contain [filter:drop-shadow(0_0_40px_rgba(234,179,8,0.8))]"
                             />
                           </a>
                         )}
@@ -1086,7 +1086,7 @@ export function TournamentDetailPage() {
                             color: '#d4af37',
                           }}
                         >
-                          🎬 Ver Ceremonia
+                          Ver Ceremonia
                         </button>
                       </div>
                     </div>
