@@ -315,6 +315,46 @@ export function TournamentDetailPage() {
 
   return (
     <div className="space-y-5 max-w-5xl">
+
+      {/* ── Discord requirement banner ── */}
+      <a
+        href="https://discord.gg/njeh9p6ne"
+        target="_blank"
+        rel="noopener noreferrer"
+        className="relative flex items-center gap-3 px-4 py-3.5 rounded-xl border border-[#5865F2]/40 bg-[#5865F2]/10 hover:bg-[#5865F2]/18 hover:border-[#5865F2]/65 hover:shadow-[0_4px_24px_rgba(88,101,242,0.18)] hover:scale-[1.005] active:scale-[0.998] transition-all duration-300 group/disc overflow-hidden"
+      >
+        {/* shimmer sweep */}
+        <span className="pointer-events-none absolute inset-0 -translate-x-full group-hover/disc:translate-x-full transition-transform duration-700 ease-in-out bg-gradient-to-r from-transparent via-[#5865F2]/10 to-transparent" />
+
+        {/* live dot */}
+        <span className="relative flex h-2 w-2 shrink-0">
+          <span className="absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-60 animate-ping" />
+          <span className="relative inline-flex h-2 w-2 rounded-full bg-green-400" />
+        </span>
+
+        {/* Discord icon */}
+        <svg className="w-5 h-5 text-[#5865F2] shrink-0 group-hover/disc:rotate-[-10deg] group-hover/disc:scale-110 transition-transform duration-300" viewBox="0 0 127.14 96.36" fill="currentColor">
+          <path d="M107.7 8.07A105.15 105.15 0 0 0 81.47 0a72.06 72.06 0 0 0-3.36 6.83 97.68 97.68 0 0 0-29.11 0A72.37 72.37 0 0 0 45.64 0a105.89 105.89 0 0 0-26.25 8.09C2.79 32.65-1.71 56.6.54 80.21a105.73 105.73 0 0 0 32.17 16.15 77.7 77.7 0 0 0 6.89-11.11 68.42 68.42 0 0 1-10.85-5.18c.91-.66 1.8-1.34 2.66-2a75.57 75.57 0 0 0 64.32 0c.87.71 1.76 1.39 2.66 2a68.68 68.68 0 0 1-10.87 5.19 77 77 0 0 0 6.89 11.1 105.25 105.25 0 0 0 32.19-16.14c2.64-27.38-4.51-51.11-18.9-72.14ZM42.45 65.69C36.18 65.69 31 60 31 53s5-12.74 11.43-12.74S54 46 53.89 53s-5.05 12.69-11.44 12.69Zm42.24 0C78.41 65.69 73.25 60 73.25 53s5-12.74 11.44-12.74S96.23 46 96.12 53s-5.04 12.69-11.43 12.69Z" />
+        </svg>
+
+        {/* Text */}
+        <div className="flex-1 min-w-0">
+          <span className="text-sm font-bold text-[#8b9cf4]">
+            Debés estar en nuestro Discord para jugar este torneo
+          </span>
+          <span className="hidden sm:inline text-sm text-[#5865F2]/70 ml-2">·</span>
+          <span className="hidden sm:inline text-sm text-[#5865F2]/70 ml-2">coordinación, resultados y soporte en tiempo real</span>
+        </div>
+
+        {/* Warning badge + arrow */}
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-red-500/15 text-red-400 border border-red-500/25">
+            Obligatorio
+          </span>
+          <span className="text-sm font-bold text-[#5865F2] group-hover/disc:translate-x-1.5 transition-transform duration-300">→</span>
+        </div>
+      </a>
+
       {/* ── Hero ─────────────────────────────────────────────────────── */}
       <div className={`group relative rounded-2xl overflow-hidden border border-white/[0.06] ${tournament.bannerImageUrl ? 'min-h-[220px]' : 'min-h-[160px]'}`}>
 
