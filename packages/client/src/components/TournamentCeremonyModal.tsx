@@ -60,43 +60,50 @@ function CountUp({ target, duration = 1600 }: { target: number; duration?: numbe
 // ── Player row ────────────────────────────────────────────────────────────────
 
 function PlayerRow({ player, index, gold }: { player: PlayerStat; index: number; gold: boolean }) {
+  const accent = gold ? 'rgba(212,175,55,0.55)' : 'rgba(160,160,160,0.45)'
+  const accentFaint = gold ? 'rgba(212,175,55,0.07)' : 'rgba(160,160,160,0.06)'
+
+  const stats = [
+    { label: 'Kills',   value: String(player.kills) },
+    { label: 'Deaths',  value: String(player.deaths) },
+    { label: 'Assists', value: String(player.assists ?? 0) },
+    { label: 'K/D',     value: player.kd.toFixed(2) },
+    { label: 'HS%',     value: `${player.avgHs.toFixed(0)}%` },
+    { label: 'ADR',     value: player.avgAdr.toFixed(0) },
+  ]
+
   return (
     <div
-      className="flex items-center gap-3 px-3 py-2 rounded-lg transition-colors"
-      style={{
-        background: index === 0
-          ? gold ? 'rgba(212,175,55,0.07)' : 'rgba(160,160,160,0.06)'
-          : 'rgba(255,255,255,0.025)',
-      }}
+      className="rounded-lg px-3 pt-2 pb-2.5"
+      style={{ background: index === 0 ? accentFaint : 'rgba(255,255,255,0.02)' }}
     >
-      {/* Rank */}
-      <span className="text-[10px] font-black tabular-nums w-3 shrink-0 text-center"
-        style={{ color: gold ? 'rgba(212,175,55,0.5)' : 'rgba(160,160,160,0.4)' }}>
-        {index + 1}
-      </span>
+      {/* Top row: rank + avatar + nickname */}
+      <div className="flex items-center gap-2 mb-1.5">
+        <span className="text-[10px] font-black tabular-nums w-3 shrink-0 text-center"
+          style={{ color: accent }}>
+          {index + 1}
+        </span>
+        {player.avatar
+          ? <img src={player.avatar} alt={player.nickname} className="w-6 h-6 rounded-full object-cover shrink-0" />
+          : <div className="w-6 h-6 rounded-full shrink-0 flex items-center justify-center text-[9px] font-bold"
+              style={{ background: gold ? 'rgba(212,175,55,0.12)' : 'rgba(160,160,160,0.10)', color: gold ? '#d4af37' : '#a0a0a0' }}>
+              {player.nickname[0]?.toUpperCase()}
+            </div>
+        }
+        <span className="text-[12px] font-semibold text-slate-200 truncate">{player.nickname}</span>
+      </div>
 
-      {/* Avatar */}
-      {player.avatar
-        ? <img src={player.avatar} alt={player.nickname} className="w-7 h-7 rounded-full object-cover shrink-0" />
-        : <div className="w-7 h-7 rounded-full shrink-0 flex items-center justify-center text-[10px] font-bold"
-            style={{ background: gold ? 'rgba(212,175,55,0.12)' : 'rgba(160,160,160,0.10)', color: gold ? '#d4af37' : '#a0a0a0' }}>
-            {player.nickname[0]?.toUpperCase()}
-          </div>
-      }
-
-      {/* Nickname */}
-      <span className="flex-1 min-w-0 text-[12px] font-semibold text-slate-200 truncate">{player.nickname}</span>
-
-      {/* Stats */}
-      <div className="flex items-center gap-4 shrink-0">
-        {[
-          { label: 'K/D',  value: player.kd.toFixed(2) },
-          { label: 'ADR',  value: player.avgAdr.toFixed(0) },
-          { label: 'HS%',  value: `${player.avgHs.toFixed(0)}%` },
-        ].map(({ label, value }) => (
-          <div key={label} className="text-right">
-            <div className="text-[8px] uppercase tracking-widest" style={{ color: 'rgba(100,116,139,0.8)' }}>{label}</div>
-            <div className="text-[11px] font-bold text-slate-300 tabular-nums leading-none mt-px">{value}</div>
+      {/* Stats strip */}
+      <div className="flex items-center ml-5 gap-0 rounded-md overflow-hidden"
+        style={{ border: '1px solid rgba(255,255,255,0.05)', background: 'rgba(0,0,0,0.20)' }}>
+        {stats.map(({ label, value }, i) => (
+          <div
+            key={label}
+            className="flex-1 text-center py-1"
+            style={{ borderRight: i < stats.length - 1 ? '1px solid rgba(255,255,255,0.05)' : 'none' }}
+          >
+            <div className="text-[7px] uppercase tracking-widest text-slate-500">{label}</div>
+            <div className="text-[11px] font-bold tabular-nums leading-none mt-px text-slate-200">{value}</div>
           </div>
         ))}
       </div>
@@ -250,8 +257,8 @@ export function TournamentCeremonyModal({ tournamentId, onClose }: Props) {
 
                   {/* Players */}
                   {data.winner.players.length > 0 && (
-                    <div className="px-2 py-2 space-y-0.5">
-                      {data.winner.players.slice(0, 5).map((p, i) => (
+                    <div className="px-2 py-2 space-y-1">
+                      {[...data.winner.players].sort((a, b) => b.kills - a.kills).slice(0, 5).map((p, i) => (
                         <PlayerRow key={p.faceitId} player={p} index={i} gold />
                       ))}
                     </div>
@@ -290,8 +297,8 @@ export function TournamentCeremonyModal({ tournamentId, onClose }: Props) {
                   </div>
 
                   {data.runnerUp.players.length > 0 && (
-                    <div className="px-2 py-2 space-y-0.5">
-                      {data.runnerUp.players.slice(0, 5).map((p, i) => (
+                    <div className="px-2 py-2 space-y-1">
+                      {[...data.runnerUp.players].sort((a, b) => b.kills - a.kills).slice(0, 5).map((p, i) => (
                         <PlayerRow key={p.faceitId} player={p} index={i} gold={false} />
                       ))}
                     </div>
@@ -302,7 +309,7 @@ export function TournamentCeremonyModal({ tournamentId, onClose }: Props) {
               {/* ── Champion path ── */}
               {phase >= 3 && data.championPath.length > 0 && (
                 <div className="cer-fade-up space-y-2">
-                  <p className="text-[9px] font-black uppercase tracking-[0.18em] text-slate-600 px-1">
+                  <p className="text-[9px] font-black uppercase tracking-[0.18em] text-slate-400 px-1">
                     Camino del Campeón
                   </p>
                   <div className="space-y-0">
@@ -325,7 +332,7 @@ export function TournamentCeremonyModal({ tournamentId, onClose }: Props) {
                           </div>
                           <div className="flex-1 flex items-center justify-between min-w-0">
                             <div>
-                              <p className="text-[9px] text-slate-600 uppercase tracking-wider leading-none">{step.phase}</p>
+                              <p className="text-[9px] text-slate-400 uppercase tracking-wider leading-none">{step.phase}</p>
                               <p className={`text-[12px] font-semibold leading-tight mt-px ${isFinal ? 'text-yellow-400' : 'text-slate-400'}`}>
                                 vs {step.opponent}
                               </p>
