@@ -309,6 +309,32 @@ matchesRouter.post('/:id/faceit-result', requireAuth, async (req: AuthRequest, r
 
   const faceitMatchId = (roomData as any[])[0].faceitMatchId
 
+  // ── Format validation ────────────────────────────────────────────────────────
+  // Guard against importing a BO3/BO5 FACEIT room into a BO1 match (and vice versa).
+  // Two complementary checks:
+  //   1. FACEIT's own `best_of` field on the match object ("1", "3", "5").
+  //   2. Number of maps actually played, which must not exceed the match format's maximum.
+  const faceitBestOf: string | number | undefined = firstFaceitMatch.best_of
+  const expectedMaxMaps = ({ BO1: 1, BO3: 3, BO5: 5 } as Record<string, number>)[match.format] ?? 1
+
+  if (faceitBestOf !== undefined) {
+    const faceitBo = Number(faceitBestOf)
+    if (!isNaN(faceitBo) && faceitBo !== expectedMaxMaps) {
+      const faceitLabel = `BO${faceitBo}`
+      return res.status(400).json({
+        error: `El link de FACEIT corresponde a un ${faceitLabel}, pero este enfrentamiento es ${match.format}. Verificá que pegaste el link correcto.`,
+      })
+    }
+  }
+
+  // Fallback: even if best_of is missing, reject if more maps were played than the format allows
+  if (urls.length === 1 && mapResults.length > expectedMaxMaps) {
+    return res.status(400).json({
+      error: `Este match de FACEIT tiene ${mapResults.length} mapa(s) jugados, pero este enfrentamiento es ${match.format} (máximo ${expectedMaxMaps}). Verificá que pegaste el link correcto.`,
+    })
+  }
+  // ────────────────────────────────────────────────────────────────────────────
+
   // Calculate winner
   const required = { BO1: 1, BO3: 2, BO5: 3 }[match.format]
   const mapsT1 = mapResults.filter(r => r.rounds1 > r.rounds2).length
