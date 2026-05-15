@@ -199,8 +199,8 @@ tournamentsRouter.get('/:id', optionalAuth, async (req: AuthRequest, res: Respon
   })
 
   // Include winner/runner-up data for completed tournaments
-  let winners: { steamId: string; steamUsername: string; steamAvatar: string | null }[] = []
-  let runnerUp: { steamId: string; steamUsername: string; steamAvatar: string | null }[] = []
+  let winners: { steamId: string; steamUsername: string; steamAvatar: string | null; faceitLevel: number | null }[] = []
+  let runnerUp: { steamId: string; steamUsername: string; steamAvatar: string | null; faceitLevel: number | null }[] = []
   // Actual prizes paid — read from CoinTransactions because prizePool is zeroed after distribution
   let actualPrizeWinner = 0
   let actualPrizeRunnerUp = 0
@@ -209,7 +209,7 @@ tournamentsRouter.get('/:id', optionalAuth, async (req: AuthRequest, res: Respon
   if (tournament.status === 'COMPLETED') {
     const medals = await prisma.medal.findMany({
       where: { tournamentId: tournament.id },
-      include: { user: { select: { steamId: true, steamUsername: true, steamAvatar: true } } },
+      include: { user: { select: { steamId: true, steamUsername: true, steamAvatar: true, faceitLevel: true } } },
     })
     winners = medals.filter(m => m.placement === 1).map(m => m.user)
     runnerUp = medals.filter(m => m.placement === 2).map(m => m.user)
