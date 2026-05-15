@@ -1847,7 +1847,7 @@ function CompletedMyTeamPanel({
                 value={faceitTeamUrl}
                 onChange={e => { setFaceitTeamUrl(e.target.value); setVerifyResult(null) }}
                 placeholder="https://www.faceit.com/en/teams/..."
-                className="flex-1 bg-transparent py-2.5 text-sm text-slate-200 placeholder:text-slate-600 outline-none font-mono"
+                className="flex-1 bg-transparent py-2.5 text-sm text-slate-200 placeholder:text-slate-500 outline-none font-mono"
                 disabled={verifyMutation.isPending}
               />
               {faceitTeamUrl.includes('faceit.com') && (
