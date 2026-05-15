@@ -503,38 +503,44 @@ function TournamentCard({ tournament: t, highlight = false }: { tournament: Tour
 
               {/* Social proof: real player avatars + count */}
               <div className="flex items-center justify-between mt-0.5">
-                <div className="flex items-center">
+                <div className="flex items-center flex-1 min-w-0 mr-2">
                   {t.participants.length === 0 ? (
                     // Empty — ghost dashed rings
                     [0, 1, 2].map(i => (
-                      <div key={i} className={`w-[22px] h-[22px] rounded-full border border-dashed border-slate-600/50 bg-slate-800/40 ${i > 0 ? '-ml-2' : ''}`} />
+                      <div key={i} className={`w-[20px] h-[20px] rounded-full border border-dashed border-slate-600/50 bg-slate-800/40 shrink-0 ${i > 0 ? '-ml-1.5' : ''}`} />
                     ))
                   ) : (
-                    t.participants.map((p, i) =>
-                      p.steamAvatar ? (
-                        <img
-                          key={i}
-                          src={p.steamAvatar}
-                          alt={p.steamUsername}
-                          title={p.steamUsername}
-                          className={`w-[22px] h-[22px] rounded-full border-2 border-slate-900 object-cover shrink-0 ${i > 0 ? '-ml-2' : ''}`}
-                        />
-                      ) : (
-                        // Fallback: initials circle
-                        <div
-                          key={i}
-                          title={p.steamUsername}
-                          className={`w-[22px] h-[22px] rounded-full border-2 border-slate-900 bg-slate-700 flex items-center justify-center shrink-0 ${i > 0 ? '-ml-2' : ''}`}
-                        >
-                          <span className="text-[8px] font-bold text-slate-300 leading-none">
-                            {p.steamUsername.slice(0, 2).toUpperCase()}
-                          </span>
+                    <>
+                      {t.participants.slice(0, 10).map((p, i) =>
+                        p.steamAvatar ? (
+                          <img
+                            key={i}
+                            src={p.steamAvatar}
+                            alt={p.steamUsername}
+                            title={p.steamUsername}
+                            className={`w-[20px] h-[20px] rounded-full border-[1.5px] border-slate-900 object-cover shrink-0 ${i > 0 ? '-ml-1.5' : ''}`}
+                          />
+                        ) : (
+                          <div
+                            key={i}
+                            title={p.steamUsername}
+                            className={`w-[20px] h-[20px] rounded-full border-[1.5px] border-slate-900 bg-slate-700 flex items-center justify-center shrink-0 ${i > 0 ? '-ml-1.5' : ''}`}
+                          >
+                            <span className="text-[7px] font-bold text-slate-300 leading-none">
+                              {p.steamUsername.slice(0, 2).toUpperCase()}
+                            </span>
+                          </div>
+                        )
+                      )}
+                      {t.confirmedCount > 10 && (
+                        <div className="-ml-1.5 w-[20px] h-[20px] rounded-full border-[1.5px] border-slate-900 bg-slate-700 flex items-center justify-center shrink-0">
+                          <span className="text-[7px] font-bold text-slate-400 leading-none">+{t.confirmedCount - 10}</span>
                         </div>
-                      )
-                    )
+                      )}
+                    </>
                   )}
                 </div>
-                <span className="text-[11px] text-slate-400 font-medium tabular-nums">
+                <span className="text-[11px] text-slate-400 font-medium tabular-nums shrink-0">
                   {t.confirmedCount === 0
                     ? 'Sin inscritos'
                     : t.maxPlayers !== null

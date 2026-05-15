@@ -125,11 +125,11 @@ tournamentsRouter.get('/', optionalAuth, async (req: AuthRequest, res: Response)
   const confirmedCountMap = new Map(allConfirmedCounts.map(r => [r.tournamentId, r._count]))
   const waitlistedCountMap = new Map(allWaitlistedCounts.map(r => [r.tournamentId, r._count]))
 
-  // Keep only first 4 participants per tournament for avatar display
+  // Keep only first 10 participants per tournament for avatar display
   const participantsMap = new Map<string, { steamAvatar: string | null; steamUsername: string }[]>()
   for (const reg of allParticipantRegs) {
     const arr = participantsMap.get(reg.tournamentId) ?? []
-    if (arr.length < 4) {
+    if (arr.length < 10) {
       arr.push(reg.user)
       participantsMap.set(reg.tournamentId, arr)
     }
