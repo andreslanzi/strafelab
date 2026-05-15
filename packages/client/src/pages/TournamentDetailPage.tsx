@@ -52,21 +52,26 @@ function ResultStatBlock({ label, value, accent = false }: { label: string; valu
 function ResultPlayerCard({ p, isGold, selected, onClick }: { p: any; isGold: boolean; selected: boolean; onClick: () => void }) {
   return (
     <button onClick={onClick}
-      className="w-full flex items-center gap-2 px-3 py-2 rounded-xl border text-left transition-all duration-200"
+      className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl border text-left transition-all duration-200"
       style={{
         background: selected
-          ? isGold ? 'rgba(212,175,55,0.14)' : 'rgba(148,163,184,0.12)'
-          : 'rgba(255,255,255,0.02)',
+          ? isGold ? 'rgba(212,175,55,0.16)' : 'rgba(148,163,184,0.10)'
+          : 'rgba(255,255,255,0.015)',
         borderColor: selected
-          ? isGold ? 'rgba(212,175,55,0.55)' : 'rgba(148,163,184,0.45)'
-          : 'rgba(255,255,255,0.05)',
+          ? isGold ? 'rgba(212,175,55,0.65)' : 'rgba(148,163,184,0.40)'
+          : 'rgba(255,255,255,0.04)',
         boxShadow: selected
-          ? isGold ? '0 0 14px rgba(212,175,55,0.18)' : '0 0 10px rgba(148,163,184,0.12)'
+          ? isGold
+            ? '0 0 18px rgba(212,175,55,0.22), inset 0 0 10px rgba(212,175,55,0.06)'
+            : '0 0 12px rgba(148,163,184,0.12)'
           : 'none',
+        opacity: selected ? 1 : 0.45,
+        transform: selected ? 'scale(1.02)' : 'scale(1)',
       }}>
       <div className="relative shrink-0">
         {p.avatar
-          ? <img src={p.avatar} className="w-8 h-8 rounded-full object-cover" alt="" />
+          ? <img src={p.avatar} className="w-8 h-8 rounded-full object-cover" alt=""
+              style={{ border: selected ? (isGold ? '1.5px solid rgba(212,175,55,0.6)' : '1.5px solid rgba(148,163,184,0.4)') : '1.5px solid transparent' }} />
           : <div className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold"
               style={{ background: isGold ? 'rgba(212,175,55,0.15)' : 'rgba(100,116,139,0.2)', color: isGold ? '#d4af37' : '#94a3b8' }}>
               {(p.nickname ?? '?').slice(0,1).toUpperCase()}
@@ -1140,55 +1145,53 @@ export function TournamentDetailPage() {
             const cerRunnerUpPlayers: any[] = ceremonyData?.runnerUp?.players ?? []
 
             // ── CHAMPION BANNER ──────────────────────────────────────────
-            // IMPORTANT: player cards always use tournament.winners (stable Steam data).
-            // Keys are always steamId — never change regardless of ceremony load state.
-            // Spotlight gets avatar from tournament.winners[idx] and stats from ceremony by index.
             const ChampionBanner = () => {
               const teamName   = winnerReg?.faceitTeamName ?? (isPremade ? `Team ${tournament.winners[0]?.steamUsername}` : null)
               const teamAvatar = winnerReg?.faceitTeamAvatar ?? null
-
-              // Resolve selected index (default 0)
-              const selIdx = selectedWinnerId
+              const selIdx     = selectedWinnerId
                 ? Math.max(0, tournament.winners.findIndex((w: any) => w.steamId === selectedWinnerId))
                 : 0
-              const selWinner = tournament.winners[selIdx] ?? tournament.winners[0]
-              // Stats always from ceremony by same index — null if ceremony not loaded yet
-              const selStats  = cerWinnerPlayers[selIdx] ?? null
+              const selWinner  = tournament.winners[selIdx] ?? tournament.winners[0]
+              const selStats   = cerWinnerPlayers[selIdx] ?? null
+              const hasStats   = selStats?.kills != null
 
               return (
-                <div className="relative overflow-hidden rounded-2xl border"
-                  style={{ borderColor: 'rgba(212,175,55,0.30)', background: 'linear-gradient(135deg, #130e00 0%, #0d0900 50%, #050400 100%)' }}>
+                <div className="relative overflow-hidden rounded-2xl"
+                  style={{ border:'1px solid rgba(212,175,55,0.28)', background:'linear-gradient(160deg, #1c1200 0%, #100c00 30%, #080600 65%, #030200 100%)' }}>
 
-                  {/* Atmospheric layers */}
-                  <div className="absolute inset-0 pointer-events-none">
-                    <div style={{ position:'absolute', inset:0, background:'radial-gradient(ellipse 55% 70% at 85% 40%, rgba(212,175,55,0.14) 0%, transparent 65%)' }} />
-                    <div style={{ position:'absolute', inset:0, background:'radial-gradient(ellipse 45% 55% at 10% 80%, rgba(212,175,55,0.07) 0%, transparent 60%)' }} />
-                    <div style={{ position:'absolute', top:0, left:0, right:0, height:'2px', background:'linear-gradient(90deg, transparent 0%, rgba(212,175,55,0.5) 40%, rgba(234,179,8,0.7) 60%, transparent 100%)' }} />
-                    <div className="absolute inset-0 opacity-[0.025]"
-                      style={{ backgroundImage:'url("data:image/svg+xml,%3Csvg viewBox=\'0 0 256 256\' xmlns=\'http://www.w3.org/2000/svg\'%3E%3Cfilter id=\'noise\'%3E%3CfeTurbulence type=\'fractalNoise\' baseFrequency=\'0.9\' numOctaves=\'4\' stitchTiles=\'stitch\'/%3E%3C/filter%3E%3Crect width=\'100%25\' height=\'100%25\' filter=\'url(%23noise)\'/%3E%3C/svg%3E")', backgroundSize:'160px' }} />
+                  {/* ── Atmosphere ── */}
+                  <div className="absolute inset-0 pointer-events-none select-none">
+                    {/* Wide warm bloom — top-right corner */}
+                    <div style={{ position:'absolute', inset:0, background:'radial-gradient(ellipse 70% 80% at 90% 30%, rgba(212,175,55,0.16) 0%, transparent 60%)' }} />
+                    {/* Subtle left warmth */}
+                    <div style={{ position:'absolute', inset:0, background:'radial-gradient(ellipse 40% 60% at 5% 70%, rgba(180,120,0,0.09) 0%, transparent 55%)' }} />
+                    {/* Cinematic center vignette */}
+                    <div style={{ position:'absolute', inset:0, background:'radial-gradient(ellipse 60% 55% at 50% 48%, transparent 40%, rgba(0,0,0,0.45) 100%)' }} />
+                    {/* Top gold line */}
+                    <div style={{ position:'absolute', top:0, left:0, right:0, height:'2px', background:'linear-gradient(90deg, transparent 0%, rgba(212,175,55,0.4) 30%, rgba(234,179,8,0.8) 55%, rgba(212,175,55,0.4) 75%, transparent 100%)' }} />
+                    {/* Noise */}
+                    <div className="absolute inset-0 opacity-[0.03]"
+                      style={{ backgroundImage:'url("data:image/svg+xml,%3Csvg viewBox=\'0 0 200 200\' xmlns=\'http://www.w3.org/2000/svg\'%3E%3Cfilter id=\'n\'%3E%3CfeTurbulence type=\'fractalNoise\' baseFrequency=\'0.85\' numOctaves=\'4\' stitchTiles=\'stitch\'/%3E%3C/filter%3E%3Crect width=\'100%25\' height=\'100%25\' filter=\'url(%23n)\'/%3E%3C/svg%3E")', backgroundSize:'140px' }} />
                   </div>
 
-                  {/* Top bar */}
-                  <div className="relative px-5 pt-4 pb-3 flex items-center gap-3 border-b" style={{ borderColor:'rgba(212,175,55,0.12)' }}>
-                    <span className="text-[10px] font-black uppercase tracking-[0.28em]" style={{ color:'#d4af37' }}>Campeón</span>
-                    <div className="w-px h-3 bg-yellow-600/30" />
-                    <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">Tournament Champion</span>
+                  {/* ── Header ── */}
+                  <div className="relative px-5 pt-4 pb-3 flex items-center gap-3" style={{ borderBottom:'1px solid rgba(212,175,55,0.10)' }}>
+                    <span className="text-xs font-black uppercase tracking-[0.3em]" style={{ color:'#c9a227', letterSpacing:'0.28em' }}>Campeón</span>
+                    <div className="w-px h-3.5 shrink-0" style={{ background:'rgba(212,175,55,0.25)' }} />
+                    <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-600">Tournament Champion</span>
                     {teamName && (
-                      <>
-                        <div className="flex-1" />
-                        <div className="flex items-center gap-2">
-                          {teamAvatar && <img src={teamAvatar} className="w-5 h-5 rounded object-cover opacity-80" alt="" />}
-                          <span className="text-xs font-bold text-yellow-200/70 truncate max-w-[160px]">{teamName}</span>
-                        </div>
-                      </>
+                      <div className="ml-auto flex items-center gap-2">
+                        {teamAvatar && <img src={teamAvatar} className="w-5 h-5 rounded object-cover" style={{ opacity:0.75 }} alt="" />}
+                        <span className="text-xs font-bold truncate max-w-[150px]" style={{ color:'rgba(253,230,138,0.65)' }}>{teamName}</span>
+                      </div>
                     )}
                   </div>
 
-                  {/* Main body */}
-                  <div className="relative flex items-stretch gap-0">
+                  {/* ── Body: 3 columns ── */}
+                  <div className="relative flex items-stretch min-h-[220px]">
 
-                    {/* LEFT — stable player list from tournament.winners */}
-                    <div className="shrink-0 w-44 flex flex-col gap-1.5 p-3 border-r" style={{ borderColor:'rgba(212,175,55,0.10)' }}>
+                    {/* LEFT — player lineup */}
+                    <div className="shrink-0 w-44 flex flex-col gap-1.5 p-3" style={{ borderRight:'1px solid rgba(212,175,55,0.08)' }}>
                       {tournament.winners.map((w: any, idx: number) => (
                         <ResultPlayerCard
                           key={w.steamId}
@@ -1200,34 +1203,71 @@ export function TournamentDetailPage() {
                       ))}
                     </div>
 
-                    {/* CENTER — spotlight: avatar from tournament.winners, stats from ceremony */}
-                    <div className="flex-1 min-w-0 flex flex-col items-center justify-center p-5 gap-4">
+                    {/* CENTER — player spotlight */}
+                    <div className="flex-1 min-w-0 flex flex-col items-center justify-center gap-3 px-4 py-5 relative">
+                      {/* Subtle center floor glow */}
+                      <div className="absolute bottom-0 left-1/4 right-1/4 h-24 pointer-events-none"
+                        style={{ background:'radial-gradient(ellipse at bottom, rgba(212,175,55,0.07) 0%, transparent 70%)' }} />
+
                       {selWinner && (
                         <>
-                          <div className="relative">
-                            <div className="absolute inset-0 rounded-full blur-xl opacity-50" style={{ background:'rgba(212,175,55,0.4)', transform:'scale(1.3)' }} />
+                          {/* Avatar with cinematic frame */}
+                          <div className="relative flex items-center justify-center" style={{ width:96, height:96 }}>
+                            {/* Outer bloom */}
+                            <div className="absolute rounded-full pointer-events-none"
+                              style={{ inset:'-18px', background:'radial-gradient(circle, rgba(212,175,55,0.18) 0%, transparent 68%)', filter:'blur(8px)' }} />
+                            {/* Decorative ring */}
+                            <div className="absolute rounded-full pointer-events-none"
+                              style={{ inset:'-5px', border:'1px solid rgba(212,175,55,0.22)' }} />
                             {selWinner.steamAvatar
-                              ? <img src={selWinner.steamAvatar} alt="" className="relative w-20 h-20 rounded-full object-cover" style={{ border:'2px solid rgba(212,175,55,0.6)' }} />
-                              : <div className="relative w-20 h-20 rounded-full flex items-center justify-center text-2xl font-black" style={{ background:'rgba(212,175,55,0.12)', color:'#d4af37', border:'2px solid rgba(212,175,55,0.4)' }}>
+                              ? <img src={selWinner.steamAvatar} alt=""
+                                  className="w-24 h-24 rounded-full object-cover relative z-10"
+                                  style={{ border:'2px solid rgba(212,175,55,0.55)' }} />
+                              : <div className="w-24 h-24 rounded-full flex items-center justify-center text-3xl font-black relative z-10"
+                                  style={{ background:'rgba(212,175,55,0.10)', color:'#d4af37', border:'2px solid rgba(212,175,55,0.4)' }}>
                                   {(selWinner.steamUsername ?? '?').slice(0,1).toUpperCase()}
                                 </div>
                             }
                             {selWinner.faceitLevel && (
-                              <span className="absolute -bottom-1 -right-1">
+                              <span className="absolute -bottom-1 -right-1 z-20">
                                 <FaceitLevelBadge level={selWinner.faceitLevel} size="sm" />
                               </span>
                             )}
                           </div>
-                          <p className="text-base font-black tracking-tight" style={{ color:'#fde68a' }}>{selWinner.steamUsername}</p>
-                          {selStats?.kills != null ? (
-                            <div className="w-full flex gap-2">
-                              <ResultStatBlock label="Kills" value={selStats.kills}  accent />
-                              <ResultStatBlock label="K/D"   value={selStats.kd}     accent />
-                              <ResultStatBlock label="HS%"   value={`${selStats.avgHs ?? 0}%`} />
-                              <ResultStatBlock label="ADR"   value={selStats.avgAdr ?? 0} />
+
+                          {/* Nickname */}
+                          <p className="text-base font-black tracking-tight leading-none"
+                            style={{ color:'#fde68a', textShadow:'0 0 18px rgba(212,175,55,0.35)' }}>
+                            {selWinner.steamUsername}
+                          </p>
+
+                          {/* Broadcast-style stats */}
+                          {hasStats ? (
+                            <div className="w-full grid grid-cols-4 rounded-xl overflow-hidden"
+                              style={{ border:'1px solid rgba(212,175,55,0.10)' }}>
+                              {([
+                                { label:'KILLS', value: selStats.kills,              accent:true  },
+                                { label:'K/D',   value: selStats.kd,                 accent:true  },
+                                { label:'HS%',   value:`${selStats.avgHs ?? 0}%`,    accent:false },
+                                { label:'ADR',   value: selStats.avgAdr ?? 0,        accent:false },
+                              ] as { label:string; value:string|number; accent:boolean }[]).map((s, i) => (
+                                <div key={s.label}
+                                  className="flex flex-col items-center py-3 px-1"
+                                  style={{
+                                    background: s.accent ? 'rgba(212,175,55,0.07)' : 'rgba(0,0,0,0.25)',
+                                    borderLeft: i > 0 ? '1px solid rgba(212,175,55,0.07)' : 'none',
+                                  }}>
+                                  <span className="text-[1.6rem] font-black tabular-nums leading-none"
+                                    style={{ color: s.accent ? '#f5d060' : '#c0cdd9', textShadow: s.accent ? '0 0 18px rgba(212,175,55,0.45)' : 'none' }}>
+                                    {s.value}
+                                  </span>
+                                  <div className="w-5 h-px my-1.5" style={{ background: s.accent ? 'rgba(212,175,55,0.45)' : 'rgba(255,255,255,0.08)' }} />
+                                  <span className="text-[8px] font-bold uppercase tracking-[0.22em] text-slate-600">{s.label}</span>
+                                </div>
+                              ))}
                             </div>
                           ) : (
-                            <p className="text-xs text-slate-600">Sin estadísticas importadas</p>
+                            <p className="text-[11px] text-slate-700">Sin estadísticas importadas</p>
                           )}
                         </>
                       )}
@@ -1235,27 +1275,44 @@ export function TournamentDetailPage() {
 
                     {/* RIGHT — trophy */}
                     {tournament.trophyImageUrl && (
-                      <div className="shrink-0 w-36 lg:w-48 flex items-center justify-center p-4 relative">
-                        <div className="absolute inset-0 pointer-events-none" style={{ background:'radial-gradient(ellipse 80% 60% at 50% 60%, rgba(212,175,55,0.20) 0%, transparent 70%)' }} />
-                        <a href={tournament.trophyImageUrl} target="_blank" rel="noopener noreferrer">
-                          <img src={tournament.trophyImageUrl} alt="" className="relative w-28 lg:w-40 h-auto object-contain"
-                            style={{ filter:'drop-shadow(0 0 32px rgba(212,175,55,0.8)) drop-shadow(0 0 8px rgba(234,179,8,0.6))' }} />
+                      <div className="shrink-0 w-36 lg:w-48 flex items-center justify-center relative overflow-visible">
+                        {/* Wide bloom */}
+                        <div className="absolute inset-0 pointer-events-none"
+                          style={{ background:'radial-gradient(ellipse 100% 85% at 50% 55%, rgba(212,175,55,0.22) 0%, rgba(212,175,55,0.07) 45%, transparent 68%)' }} />
+                        {/* Inner warm core */}
+                        <div className="absolute pointer-events-none"
+                          style={{ top:'15%', left:'15%', right:'15%', bottom:'10%', background:'radial-gradient(ellipse, rgba(234,179,8,0.14) 0%, transparent 60%)' }} />
+                        <a href={tournament.trophyImageUrl} target="_blank" rel="noopener noreferrer" className="relative z-10">
+                          <img src={tournament.trophyImageUrl} alt=""
+                            className="w-32 lg:w-44 h-auto object-contain"
+                            style={{ filter:'drop-shadow(0 0 50px rgba(212,175,55,0.9)) drop-shadow(0 0 18px rgba(234,179,8,0.75)) drop-shadow(0 2px 4px rgba(0,0,0,0.8))' }} />
                         </a>
                       </div>
                     )}
                   </div>
 
-                  {/* Bottom — total prize */}
+                  {/* ── Bottom — premium prize display ── */}
                   {coinsWinner > 0 && (
-                    <div className="relative px-5 py-3 border-t flex items-center gap-3" style={{ borderColor:'rgba(212,175,55,0.12)', background:'rgba(212,175,55,0.04)' }}>
-                      <span className="text-[9px] font-bold uppercase tracking-[0.22em] text-slate-600">Premio total</span>
-                      <div className="w-px h-3 bg-yellow-600/20" />
-                      <span className="text-lg font-black tabular-nums" style={{ color:'#f5d060', textShadow:'0 0 16px rgba(212,175,55,0.4)' }}>
-                        {coinsWinner.toLocaleString()}
-                      </span>
-                      <FaCoins className="w-3.5 h-3.5 text-yellow-500/60" />
+                    <div className="relative px-5 py-3.5 flex items-center gap-4"
+                      style={{ borderTop:'1px solid rgba(212,175,55,0.12)', background:'linear-gradient(90deg, rgba(212,175,55,0.07) 0%, rgba(212,175,55,0.02) 60%, transparent 100%)' }}>
+                      {/* Badge */}
+                      <div className="shrink-0 px-2.5 py-1 rounded-md"
+                        style={{ background:'rgba(212,175,55,0.08)', border:'1px solid rgba(212,175,55,0.18)' }}>
+                        <span className="text-[9px] font-black uppercase tracking-[0.22em]" style={{ color:'#9a7520' }}>Champion Reward</span>
+                      </div>
+                      <div className="w-px h-5 shrink-0" style={{ background:'rgba(212,175,55,0.18)' }} />
+                      {/* Coin amount */}
+                      <div className="flex items-baseline gap-2">
+                        <span className="text-2xl font-black tabular-nums leading-none"
+                          style={{ color:'#f5d060', textShadow:'0 0 22px rgba(212,175,55,0.55)' }}>
+                          {coinsWinner.toLocaleString()}
+                        </span>
+                        <FaCoins className="w-4 h-4 mb-0.5" style={{ color:'rgba(212,175,55,0.65)' }} />
+                      </div>
                       {coinsPerWinner > 0 && winnersCount > 1 && (
-                        <span className="text-[10px] text-yellow-700/60 tabular-nums">({coinsPerWinner.toLocaleString()} c/u)</span>
+                        <span className="text-[11px] tabular-nums" style={{ color:'rgba(180,140,30,0.55)' }}>
+                          {coinsPerWinner.toLocaleString()} c/u
+                        </span>
                       )}
                     </div>
                   )}
@@ -1263,40 +1320,46 @@ export function TournamentDetailPage() {
               )
             }
 
-            // ── RUNNER-UP BANNER ─────────────────────────────────────────
-            // Compact — no spotlight, no dynamic stats, only stable tournament.runnerUp data.
+            // ── RUNNER-UP BANNER — compact, secondary, silver/slate ──────
             const RunnerUpBanner = () => {
               if (!tournament.runnerUp?.length) return null
               const teamName   = runnerUpReg?.faceitTeamName ?? null
               const teamAvatar = runnerUpReg?.faceitTeamAvatar ?? null
 
               return (
-                <div className="relative overflow-hidden rounded-2xl border"
-                  style={{ borderColor:'rgba(100,116,139,0.22)', background:'linear-gradient(135deg, #0c0f14 0%, #080b0f 60%, #050608 100%)' }}>
-                  <div className="absolute inset-0 pointer-events-none">
-                    <div style={{ position:'absolute', top:0, left:0, right:0, height:'1px', background:'linear-gradient(90deg, transparent 0%, rgba(100,116,139,0.35) 40%, rgba(148,163,184,0.5) 60%, transparent 100%)' }} />
-                  </div>
+                <div className="relative overflow-hidden rounded-xl"
+                  style={{ border:'1px solid rgba(71,85,105,0.25)', background:'linear-gradient(135deg, #0c0f14 0%, #080b0f 70%, #050608 100%)' }}>
+                  {/* Top edge line */}
+                  <div className="absolute top-0 left-0 right-0 h-px pointer-events-none"
+                    style={{ background:'linear-gradient(90deg, transparent 0%, rgba(100,116,139,0.3) 35%, rgba(148,163,184,0.45) 60%, transparent 100%)' }} />
 
-                  <div className="relative px-5 py-3 flex items-center gap-3 flex-wrap">
-                    {/* Label */}
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className="text-[10px] font-black uppercase tracking-[0.28em] text-slate-400">Subcampeón</span>
-                      {teamAvatar && <img src={teamAvatar} className="w-4 h-4 rounded object-cover opacity-60" alt="" />}
-                      {teamName && <span className="text-xs font-bold text-slate-500 truncate max-w-[140px]">{teamName}</span>}
+                  <div className="relative px-4 py-3 flex items-center gap-3 flex-wrap">
+                    {/* Title block */}
+                    <div className="shrink-0 flex items-center gap-2">
+                      <span className="text-[10px] font-black uppercase tracking-[0.26em] text-slate-500">Subcampeón</span>
+                      <span className="text-[9px] font-medium uppercase tracking-[0.16em] text-slate-700">· Grand Finalist</span>
                     </div>
 
-                    <div className="w-px h-4 bg-slate-700/50 shrink-0" />
+                    {teamName && (
+                      <div className="shrink-0 flex items-center gap-1.5">
+                        <div className="w-px h-3 bg-slate-700/60" />
+                        {teamAvatar && <img src={teamAvatar} className="w-4 h-4 rounded object-cover opacity-50" alt="" />}
+                        <span className="text-[11px] font-bold text-slate-600 truncate max-w-[120px]">{teamName}</span>
+                      </div>
+                    )}
 
-                    {/* Player row — always from tournament.runnerUp, stable */}
+                    <div className="w-px h-4 bg-slate-700/40 shrink-0" />
+
+                    {/* Player avatars — compact, stable data */}
                     <div className="flex items-center gap-2 flex-wrap">
                       {tournament.runnerUp.map((u: any) => (
-                        <div key={u.steamId} className="flex items-center gap-1.5 px-2 py-1 rounded-lg"
-                          style={{ background:'rgba(100,116,139,0.08)', border:'1px solid rgba(100,116,139,0.15)' }}>
+                        <div key={u.steamId} className="group flex items-center gap-1.5 px-2 py-1 rounded-lg transition-colors"
+                          style={{ background:'rgba(71,85,105,0.08)', border:'1px solid rgba(71,85,105,0.14)' }}>
                           <div className="relative shrink-0">
                             {u.steamAvatar
-                              ? <img src={u.steamAvatar} className="w-6 h-6 rounded-full object-cover" alt="" />
-                              : <div className="w-6 h-6 rounded-full flex items-center justify-center text-[9px] font-bold"
-                                  style={{ background:'rgba(100,116,139,0.2)', color:'#94a3b8' }}>
+                              ? <img src={u.steamAvatar} className="w-6 h-6 rounded-full object-cover opacity-70 group-hover:opacity-90 transition-opacity" alt="" />
+                              : <div className="w-6 h-6 rounded-full flex items-center justify-center text-[9px] font-bold opacity-60"
+                                  style={{ background:'rgba(71,85,105,0.25)', color:'#94a3b8' }}>
                                   {(u.steamUsername ?? '?').slice(0,1).toUpperCase()}
                                 </div>
                             }
@@ -1306,23 +1369,20 @@ export function TournamentDetailPage() {
                               </span>
                             )}
                           </div>
-                          <span className="text-xs font-semibold text-slate-400">{u.steamUsername}</span>
+                          <span className="text-[11px] font-semibold text-slate-500 group-hover:text-slate-400 transition-colors">{u.steamUsername}</span>
                         </div>
                       ))}
                     </div>
 
-                    {/* Prize */}
+                    {/* Prize — right-aligned, muted */}
                     {coinsRunnerUp > 0 && (
-                      <>
-                        <div className="flex-1" />
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <span className="text-sm font-black tabular-nums text-slate-400">{coinsRunnerUp.toLocaleString()}</span>
-                          <FaCoins className="w-3 h-3 text-yellow-500/30" />
-                          {coinsPerRunnerUp > 0 && runnerUpCount > 1 && (
-                            <span className="text-[10px] text-slate-600 tabular-nums">({coinsPerRunnerUp.toLocaleString()} c/u)</span>
-                          )}
-                        </div>
-                      </>
+                      <div className="ml-auto shrink-0 flex items-center gap-1.5">
+                        <span className="text-sm font-black tabular-nums text-slate-500">{coinsRunnerUp.toLocaleString()}</span>
+                        <FaCoins className="w-3 h-3" style={{ color:'rgba(234,179,8,0.25)' }} />
+                        {coinsPerRunnerUp > 0 && runnerUpCount > 1 && (
+                          <span className="text-[10px] text-slate-700 tabular-nums">({coinsPerRunnerUp.toLocaleString()} c/u)</span>
+                        )}
+                      </div>
                     )}
                   </div>
                 </div>
