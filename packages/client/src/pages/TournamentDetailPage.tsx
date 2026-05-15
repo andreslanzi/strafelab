@@ -1297,8 +1297,8 @@ export function TournamentDetailPage() {
                       style={{ borderTop:'1px solid rgba(212,175,55,0.12)', background:'linear-gradient(90deg, rgba(212,175,55,0.07) 0%, rgba(212,175,55,0.02) 60%, transparent 100%)' }}>
                       {/* Badge */}
                       <div className="shrink-0 px-2.5 py-1 rounded-md"
-                        style={{ background:'rgba(212,175,55,0.08)', border:'1px solid rgba(212,175,55,0.18)' }}>
-                        <span className="text-[9px] font-black uppercase tracking-[0.22em]" style={{ color:'#9a7520' }}>Champion Reward</span>
+                        style={{ background:'rgba(212,175,55,0.10)', border:'1px solid rgba(212,175,55,0.22)' }}>
+                        <span className="text-[9px] font-black uppercase tracking-[0.22em]" style={{ color:'rgba(212,175,55,0.75)' }}>Premio Total</span>
                       </div>
                       <div className="w-px h-5 shrink-0" style={{ background:'rgba(212,175,55,0.18)' }} />
                       {/* Coin amount */}
@@ -1309,11 +1309,6 @@ export function TournamentDetailPage() {
                         </span>
                         <FaCoins className="w-4 h-4 mb-0.5" style={{ color:'rgba(212,175,55,0.65)' }} />
                       </div>
-                      {coinsPerWinner > 0 && winnersCount > 1 && (
-                        <span className="text-[11px] tabular-nums" style={{ color:'rgba(180,140,30,0.55)' }}>
-                          {coinsPerWinner.toLocaleString()} c/u
-                        </span>
-                      )}
                     </div>
                   )}
                 </div>
@@ -1379,9 +1374,6 @@ export function TournamentDetailPage() {
                       <div className="ml-auto shrink-0 flex items-center gap-1.5">
                         <span className="text-sm font-black tabular-nums text-slate-500">{coinsRunnerUp.toLocaleString()}</span>
                         <FaCoins className="w-3 h-3" style={{ color:'rgba(234,179,8,0.25)' }} />
-                        {coinsPerRunnerUp > 0 && runnerUpCount > 1 && (
-                          <span className="text-[10px] text-slate-700 tabular-nums">({coinsPerRunnerUp.toLocaleString()} c/u)</span>
-                        )}
                       </div>
                     )}
                   </div>
