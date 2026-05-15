@@ -31,6 +31,66 @@ const TOURNAMENT_FORMAT_LABELS: Record<string, string> = {
   SOLO: '1v1 Solo',
 }
 
+// ── Stable module-level sub-components (avoid remount flicker on re-render) ──
+
+function ResultStatBlock({ label, value, accent = false }: { label: string; value: string | number; accent?: boolean }) {
+  return (
+    <div className="flex-1 min-w-0 text-center py-3 px-2 rounded-xl border"
+      style={{
+        background: accent ? 'rgba(212,175,55,0.08)' : 'rgba(255,255,255,0.03)',
+        borderColor: accent ? 'rgba(212,175,55,0.25)' : 'rgba(255,255,255,0.06)',
+      }}>
+      <div className="text-xl font-black tabular-nums leading-none mb-1"
+        style={{ color: accent ? '#f5d060' : '#e2e8f0' }}>
+        {value}
+      </div>
+      <div className="text-[9px] font-bold uppercase tracking-[0.18em] text-slate-500">{label}</div>
+    </div>
+  )
+}
+
+function ResultPlayerCard({ p, isGold, selected, onClick }: { p: any; isGold: boolean; selected: boolean; onClick: () => void }) {
+  return (
+    <button onClick={onClick}
+      className="w-full flex items-center gap-2 px-3 py-2 rounded-xl border text-left transition-all duration-200"
+      style={{
+        background: selected
+          ? isGold ? 'rgba(212,175,55,0.14)' : 'rgba(148,163,184,0.12)'
+          : 'rgba(255,255,255,0.02)',
+        borderColor: selected
+          ? isGold ? 'rgba(212,175,55,0.55)' : 'rgba(148,163,184,0.45)'
+          : 'rgba(255,255,255,0.05)',
+        boxShadow: selected
+          ? isGold ? '0 0 14px rgba(212,175,55,0.18)' : '0 0 10px rgba(148,163,184,0.12)'
+          : 'none',
+      }}>
+      <div className="relative shrink-0">
+        {p.avatar
+          ? <img src={p.avatar} className="w-8 h-8 rounded-full object-cover" alt="" />
+          : <div className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold"
+              style={{ background: isGold ? 'rgba(212,175,55,0.15)' : 'rgba(100,116,139,0.2)', color: isGold ? '#d4af37' : '#94a3b8' }}>
+              {(p.nickname ?? '?').slice(0,1).toUpperCase()}
+            </div>
+        }
+        {p.faceitLevel && (
+          <span className="absolute -bottom-0.5 -right-0.5 scale-[0.65] origin-bottom-right">
+            <FaceitLevelBadge level={p.faceitLevel} size="xs" />
+          </span>
+        )}
+      </div>
+      <div className="flex-1 min-w-0">
+        <p className="text-xs font-bold truncate leading-none" style={{ color: isGold ? '#fde68a' : '#cbd5e1' }}>{p.nickname}</p>
+        {p.coinsPerPlayer > 0 && (
+          <p className="text-[10px] flex items-center gap-0.5 mt-0.5 tabular-nums"
+            style={{ color: isGold ? 'rgba(212,175,55,0.65)' : 'rgba(148,163,184,0.5)' }}>
+            {p.coinsPerPlayer.toLocaleString()} <FaCoins className="w-2 h-2" />
+          </p>
+        )}
+      </div>
+    </button>
+  )
+}
+
 export function TournamentDetailPage() {
   const { id } = useParams<{ id: string }>()
   const { user } = useAuth()
@@ -1091,63 +1151,6 @@ export function TournamentDetailPage() {
               return { ...cerP, coinsPerPlayer: coinsPerRunnerUp, steamId: tu?.steamId }
             }
 
-            // StatBlock: single stat display cell
-            const StatBlock = ({ label, value, accent = false }: { label: string; value: string | number; accent?: boolean }) => (
-              <div className="flex-1 min-w-0 text-center py-3 px-2 rounded-xl border"
-                style={{
-                  background: accent ? 'rgba(212,175,55,0.08)' : 'rgba(255,255,255,0.03)',
-                  borderColor: accent ? 'rgba(212,175,55,0.25)' : 'rgba(255,255,255,0.06)',
-                }}>
-                <div className="text-xl font-black tabular-nums leading-none mb-1"
-                  style={{ color: accent ? '#f5d060' : '#e2e8f0' }}>
-                  {value}
-                </div>
-                <div className="text-[9px] font-bold uppercase tracking-[0.18em] text-slate-500">{label}</div>
-              </div>
-            )
-
-            // Left player card
-            const PlayerCard = ({ p, isGold, selected, onClick }: { p: any; isGold: boolean; selected: boolean; onClick: () => void }) => (
-              <button onClick={onClick}
-                className="w-full flex items-center gap-2 px-3 py-2 rounded-xl border text-left transition-all duration-200"
-                style={{
-                  background: selected
-                    ? isGold ? 'rgba(212,175,55,0.14)' : 'rgba(148,163,184,0.12)'
-                    : 'rgba(255,255,255,0.02)',
-                  borderColor: selected
-                    ? isGold ? 'rgba(212,175,55,0.55)' : 'rgba(148,163,184,0.45)'
-                    : 'rgba(255,255,255,0.05)',
-                  boxShadow: selected
-                    ? isGold ? '0 0 14px rgba(212,175,55,0.18)' : '0 0 10px rgba(148,163,184,0.12)'
-                    : 'none',
-                }}>
-                <div className="relative shrink-0">
-                  {p.avatar
-                    ? <img src={p.avatar} className="w-8 h-8 rounded-full object-cover ring-1"
-                        style={{ ringColor: isGold ? 'rgba(212,175,55,0.5)' : 'rgba(148,163,184,0.3)' }} alt="" />
-                    : <div className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold"
-                        style={{ background: isGold ? 'rgba(212,175,55,0.15)' : 'rgba(100,116,139,0.2)', color: isGold ? '#d4af37' : '#94a3b8' }}>
-                        {(p.nickname ?? '?').slice(0,1).toUpperCase()}
-                      </div>
-                  }
-                  {p.faceitLevel && (
-                    <span className="absolute -bottom-0.5 -right-0.5 scale-[0.65] origin-bottom-right">
-                      <FaceitLevelBadge level={p.faceitLevel} size="xs" />
-                    </span>
-                  )}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs font-bold truncate leading-none" style={{ color: isGold ? '#fde68a' : '#cbd5e1' }}>{p.nickname}</p>
-                  {p.coinsPerPlayer > 0 && (
-                    <p className="text-[10px] flex items-center gap-0.5 mt-0.5 tabular-nums"
-                      style={{ color: isGold ? 'rgba(212,175,55,0.65)' : 'rgba(148,163,184,0.5)' }}>
-                      {p.coinsPerPlayer.toLocaleString()} <FaCoins className="w-2 h-2" />
-                    </p>
-                  )}
-                </div>
-              </button>
-            )
-
             // ── CHAMPION BANNER ──────────────────────────────────────────
             const ChampionBanner = () => {
               const players = cerWinnerPlayers.length > 0
@@ -1196,7 +1199,7 @@ export function TournamentDetailPage() {
                     {/* LEFT — player list */}
                     <div className="shrink-0 w-44 flex flex-col gap-1.5 p-3 border-r" style={{ borderColor:'rgba(212,175,55,0.10)' }}>
                       {players.map((p: any) => (
-                        <PlayerCard key={p.faceitId} p={p} isGold={true}
+                        <ResultPlayerCard key={p.faceitId ?? p.steamId} p={p} isGold={true}
                           selected={(spotlight?.faceitId ?? spotlight?.steamId) === (p.faceitId ?? p.steamId)}
                           onClick={() => setSelectedWinnerId(p.faceitId ?? p.steamId)} />
                       ))}
@@ -1226,10 +1229,10 @@ export function TournamentDetailPage() {
                           {/* Stats */}
                           {spotlight.kills != null ? (
                             <div className="w-full flex gap-2">
-                              <StatBlock label="Kills"  value={spotlight.kills}  accent />
-                              <StatBlock label="K/D"    value={spotlight.kd}     accent />
-                              <StatBlock label="HS%"    value={`${spotlight.avgHs ?? 0}%`} />
-                              <StatBlock label="ADR"    value={spotlight.avgAdr ?? 0} />
+                              <ResultStatBlock label="Kills"  value={spotlight.kills}  accent />
+                              <ResultStatBlock label="K/D"    value={spotlight.kd}     accent />
+                              <ResultStatBlock label="HS%"    value={`${spotlight.avgHs ?? 0}%`} />
+                              <ResultStatBlock label="ADR"    value={spotlight.avgAdr ?? 0} />
                             </div>
                           ) : (
                             <p className="text-xs text-slate-600">Sin estadísticas importadas</p>
@@ -1312,7 +1315,7 @@ export function TournamentDetailPage() {
                     {/* LEFT — player list */}
                     <div className="shrink-0 w-40 flex flex-col gap-1 p-3 border-r" style={{ borderColor:'rgba(100,116,139,0.08)' }}>
                       {players.map((p: any) => (
-                        <PlayerCard key={p.faceitId} p={p} isGold={false}
+                        <ResultPlayerCard key={p.faceitId ?? p.steamId} p={p} isGold={false}
                           selected={(spotlight?.faceitId ?? spotlight?.steamId) === (p.faceitId ?? p.steamId)}
                           onClick={() => setSelectedRunnerUpId(p.faceitId ?? p.steamId)} />
                       ))}
@@ -1341,10 +1344,10 @@ export function TournamentDetailPage() {
                             <p className="text-sm font-black text-slate-300 mb-3 truncate">{spotlight.nickname}</p>
                             {spotlight.kills != null ? (
                               <div className="flex gap-2">
-                                <StatBlock label="Kills" value={spotlight.kills} />
-                                <StatBlock label="K/D"   value={spotlight.kd} />
-                                <StatBlock label="HS%"   value={`${spotlight.avgHs ?? 0}%`} />
-                                <StatBlock label="ADR"   value={spotlight.avgAdr ?? 0} />
+                                <ResultStatBlock label="Kills" value={spotlight.kills} />
+                                <ResultStatBlock label="K/D"   value={spotlight.kd} />
+                                <ResultStatBlock label="HS%"   value={`${spotlight.avgHs ?? 0}%`} />
+                                <ResultStatBlock label="ADR"   value={spotlight.avgAdr ?? 0} />
                               </div>
                             ) : (
                               <p className="text-xs text-slate-600">Sin estadísticas</p>
@@ -1373,8 +1376,8 @@ export function TournamentDetailPage() {
 
             return (
               <div className="space-y-3">
-                <ChampionBanner />
-                <RunnerUpBanner />
+                {ChampionBanner()}
+                {RunnerUpBanner()}
 
                 {/* Compact stats: participants + bracket type */}
                 <div className="grid grid-cols-3 gap-2">
