@@ -1262,7 +1262,7 @@ export function TournamentDetailPage() {
                                     {s.value}
                                   </span>
                                   <div className="w-5 h-px my-1.5" style={{ background: s.accent ? 'rgba(212,175,55,0.45)' : 'rgba(255,255,255,0.08)' }} />
-                                  <span className="text-[8px] font-bold uppercase tracking-[0.22em] text-slate-600">{s.label}</span>
+                                  <span className="text-[8px] font-bold uppercase tracking-[0.22em] text-slate-400">{s.label}</span>
                                 </div>
                               ))}
                             </div>
