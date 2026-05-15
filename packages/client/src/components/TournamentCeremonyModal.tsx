@@ -10,8 +10,10 @@ interface PlayerStat {
   faceitId: string
   nickname: string
   avatar: string | null
+  faceitLevel: number | null
   kills: number
   deaths: number
+  assists: number
   kd: number
   avgAdr: number
   avgHs: number
@@ -83,13 +85,27 @@ function PlayerRow({ player, index, gold }: { player: PlayerStat; index: number;
           style={{ color: accent }}>
           {index + 1}
         </span>
-        {player.avatar
-          ? <img src={player.avatar} alt={player.nickname} className="w-6 h-6 rounded-full object-cover shrink-0" />
-          : <div className="w-6 h-6 rounded-full shrink-0 flex items-center justify-center text-[9px] font-bold"
-              style={{ background: gold ? 'rgba(212,175,55,0.12)' : 'rgba(160,160,160,0.10)', color: gold ? '#d4af37' : '#a0a0a0' }}>
-              {player.nickname[0]?.toUpperCase()}
-            </div>
-        }
+        <div className="relative shrink-0">
+          {player.avatar
+            ? <img src={player.avatar} alt={player.nickname} className="w-7 h-7 rounded-full object-cover" />
+            : <div className="w-7 h-7 rounded-full flex items-center justify-center text-[9px] font-bold"
+                style={{ background: gold ? 'rgba(212,175,55,0.12)' : 'rgba(160,160,160,0.10)', color: gold ? '#d4af37' : '#a0a0a0' }}>
+                {player.nickname[0]?.toUpperCase()}
+              </div>
+          }
+          {player.faceitLevel && (
+            <span
+              className="absolute -bottom-1 -right-1 w-[14px] h-[14px] rounded-full flex items-center justify-center text-[7px] font-black leading-none border"
+              style={{
+                background: player.faceitLevel >= 9 ? '#ff3737' : player.faceitLevel >= 7 ? '#ff6600' : player.faceitLevel >= 4 ? '#ffc800' : '#5b82c7',
+                borderColor: '#090d17',
+                color: '#fff',
+              }}
+            >
+              {player.faceitLevel}
+            </span>
+          )}
+        </div>
         <span className="text-[12px] font-semibold text-slate-200 truncate">{player.nickname}</span>
       </div>
 
@@ -177,7 +193,7 @@ export function TournamentCeremonyModal({ tournamentId, onClose }: Props) {
 
         {data && (
           <div
-            className="cer-scroll relative w-full max-w-lg overflow-y-auto rounded-2xl"
+            className="cer-scroll relative w-full max-w-2xl overflow-y-auto rounded-2xl"
             style={{
               maxHeight: 'calc(100vh - 48px)',
               background: 'linear-gradient(170deg, #0c1018 0%, #080c14 100%)',

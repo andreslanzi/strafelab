@@ -1429,28 +1429,31 @@ tournamentsRouter.get('/:id/ceremony', optionalAuth, async (req: AuthRequest, re
       match: { tournamentId },
       teamId: { in: [winnerTeam.id, runnerUpTeam.id] },
     },
-    include: { user: { select: { steamAvatar: true } } },
+    include: { user: { select: { steamAvatar: true, faceitLevel: true } } },
   })
 
   type PlayerAcc = {
-    faceitId: string; nickname: string; faceitAvatar: string | null; steamAvatar: string | null; teamId: string
-    kills: number; deaths: number; headshots: number
+    faceitId: string; nickname: string; faceitAvatar: string | null; steamAvatar: string | null
+    faceitLevel: number | null; teamId: string
+    kills: number; deaths: number; assists: number; headshots: number
     _hsSum: number; _adrSum: number; matchesPlayed: number
   }
   const byPlayer = new Map<string, PlayerAcc>()
   for (const s of playerStatRows) {
     const ex = byPlayer.get(s.faceitId)
     if (ex) {
-      ex.kills += s.kills; ex.deaths += s.deaths; ex.headshots += s.headshots
+      ex.kills += s.kills; ex.deaths += s.deaths; ex.assists += s.assists; ex.headshots += s.headshots
       ex._hsSum += s.hsPercent; ex._adrSum += s.adr; ex.matchesPlayed++
       if (!ex.faceitAvatar && s.faceitAvatar) ex.faceitAvatar = s.faceitAvatar
+      if (!ex.faceitLevel && s.user?.faceitLevel) ex.faceitLevel = s.user.faceitLevel
     } else {
       byPlayer.set(s.faceitId, {
         faceitId: s.faceitId, nickname: s.nickname,
         faceitAvatar: s.faceitAvatar ?? null,
         steamAvatar: s.user?.steamAvatar ?? null,
+        faceitLevel: s.user?.faceitLevel ?? null,
         teamId: s.teamId,
-        kills: s.kills, deaths: s.deaths, headshots: s.headshots,
+        kills: s.kills, deaths: s.deaths, assists: s.assists, headshots: s.headshots,
         _hsSum: s.hsPercent, _adrSum: s.adr, matchesPlayed: 1,
       })
     }
@@ -1459,8 +1462,10 @@ tournamentsRouter.get('/:id/ceremony', optionalAuth, async (req: AuthRequest, re
     faceitId:     p.faceitId,
     nickname:     p.nickname,
     avatar:       p.faceitAvatar ?? p.steamAvatar ?? null,
+    faceitLevel:  p.faceitLevel,
     kills:        p.kills,
     deaths:       p.deaths,
+    assists:      p.assists,
     kd:           p.deaths > 0 ? +(p.kills / p.deaths).toFixed(2) : p.kills,
     avgAdr:       +(p._adrSum / p.matchesPlayed).toFixed(1),
     avgHs:        +(p._hsSum / p.matchesPlayed).toFixed(1),
