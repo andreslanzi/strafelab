@@ -1533,6 +1533,17 @@ export function TournamentDetailPage() {
         </div>,
         document.body
       )}
+
+      {/* ── Ceremony modal ── */}
+      {showCeremony && id && (
+        <TournamentCeremonyModal
+          tournamentId={id}
+          onClose={() => {
+            setShowCeremony(false)
+            if (ceremonySeenKey) localStorage.setItem(ceremonySeenKey, '1')
+          }}
+        />
+      )}
     </div>
   )
 }
@@ -2890,18 +2901,6 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
             <p className="text-xs text-red-400">Error al guardar. Intentá de nuevo.</p>
           )}
         </form>
-      )}
-
-      {/* ── Ceremony modal ── */}
-      {showCeremony && id && (
-        <TournamentCeremonyModal
-          tournamentId={id}
-          onClose={() => {
-            setShowCeremony(false)
-            // Mark as seen so auto-show doesn't repeat
-            if (ceremonySeenKey) localStorage.setItem(ceremonySeenKey, '1')
-          }}
-        />
       )}
 
       {/* Close tournament confirm modal */}
