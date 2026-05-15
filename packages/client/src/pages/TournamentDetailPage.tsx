@@ -1135,30 +1135,25 @@ export function TournamentDetailPage() {
             const winnerReg   = isPremade ? findReg(tournament.winners)  : null
             const runnerUpReg = isPremade ? findReg(tournament.runnerUp) : null
 
-            // Ceremony stats players (if loaded)
+            // Ceremony stats indexed by player position (same order as tournament.winners)
             const cerWinnerPlayers:   any[] = ceremonyData?.winner?.players   ?? []
             const cerRunnerUpPlayers: any[] = ceremonyData?.runnerUp?.players ?? []
-            const spotlightW  = cerWinnerPlayers.find((p: any) => p.faceitId === selectedWinnerId)   ?? cerWinnerPlayers[0]  ?? null
-            const spotlightRU = cerRunnerUpPlayers.find((p: any) => p.faceitId === selectedRunnerUpId) ?? cerRunnerUpPlayers[0] ?? null
-
-            // Match ceremony players back to tournament.winners for the left-side card coins
-            const mergeWinner = (cerP: any) => {
-              const tw = tournament.winners.find((w: any) => w.steamUsername === cerP.nickname || w.steamAvatar === cerP.avatar)
-              return { ...cerP, coinsPerPlayer: coinsPerWinner, steamId: tw?.steamId }
-            }
-            const mergeRunnerUp = (cerP: any) => {
-              const tu = tournament.runnerUp?.find((u: any) => u.steamUsername === cerP.nickname || u.steamAvatar === cerP.avatar)
-              return { ...cerP, coinsPerPlayer: coinsPerRunnerUp, steamId: tu?.steamId }
-            }
 
             // ── CHAMPION BANNER ──────────────────────────────────────────
+            // IMPORTANT: player cards always use tournament.winners (stable Steam data).
+            // Keys are always steamId — never change regardless of ceremony load state.
+            // Spotlight gets avatar from tournament.winners[idx] and stats from ceremony by index.
             const ChampionBanner = () => {
-              const players = cerWinnerPlayers.length > 0
-                ? cerWinnerPlayers.map(mergeWinner)
-                : tournament.winners.map((w: any) => ({ nickname: w.steamUsername, avatar: w.steamAvatar, faceitLevel: w.faceitLevel, coinsPerPlayer: coinsPerWinner, steamId: w.steamId, faceitId: w.steamId, kills: null, kd: null, avgHs: null, avgAdr: null }))
-              const teamName = winnerReg?.faceitTeamName ?? (isPremade ? `Team ${tournament.winners[0]?.steamUsername}` : null)
+              const teamName   = winnerReg?.faceitTeamName ?? (isPremade ? `Team ${tournament.winners[0]?.steamUsername}` : null)
               const teamAvatar = winnerReg?.faceitTeamAvatar ?? null
-              const spotlight = spotlightW ? { ...spotlightW, coinsPerPlayer: coinsPerWinner } : (players[0] ?? null)
+
+              // Resolve selected index (default 0)
+              const selIdx = selectedWinnerId
+                ? Math.max(0, tournament.winners.findIndex((w: any) => w.steamId === selectedWinnerId))
+                : 0
+              const selWinner = tournament.winners[selIdx] ?? tournament.winners[0]
+              // Stats always from ceremony by same index — null if ceremony not loaded yet
+              const selStats  = cerWinnerPlayers[selIdx] ?? null
 
               return (
                 <div className="relative overflow-hidden rounded-2xl border"
@@ -1166,18 +1161,14 @@ export function TournamentDetailPage() {
 
                   {/* Atmospheric layers */}
                   <div className="absolute inset-0 pointer-events-none">
-                    {/* Gold radial — top right, behind trophy */}
                     <div style={{ position:'absolute', inset:0, background:'radial-gradient(ellipse 55% 70% at 85% 40%, rgba(212,175,55,0.14) 0%, transparent 65%)' }} />
-                    {/* Gold radial — bottom left, behind players */}
                     <div style={{ position:'absolute', inset:0, background:'radial-gradient(ellipse 45% 55% at 10% 80%, rgba(212,175,55,0.07) 0%, transparent 60%)' }} />
-                    {/* Subtle top edge gold gradient */}
                     <div style={{ position:'absolute', top:0, left:0, right:0, height:'2px', background:'linear-gradient(90deg, transparent 0%, rgba(212,175,55,0.5) 40%, rgba(234,179,8,0.7) 60%, transparent 100%)' }} />
-                    {/* Noise texture via SVG */}
                     <div className="absolute inset-0 opacity-[0.025]"
                       style={{ backgroundImage:'url("data:image/svg+xml,%3Csvg viewBox=\'0 0 256 256\' xmlns=\'http://www.w3.org/2000/svg\'%3E%3Cfilter id=\'noise\'%3E%3CfeTurbulence type=\'fractalNoise\' baseFrequency=\'0.9\' numOctaves=\'4\' stitchTiles=\'stitch\'/%3E%3C/filter%3E%3Crect width=\'100%25\' height=\'100%25\' filter=\'url(%23noise)\'/%3E%3C/svg%3E")', backgroundSize:'160px' }} />
                   </div>
 
-                  {/* Top bar: label + team */}
+                  {/* Top bar */}
                   <div className="relative px-5 pt-4 pb-3 flex items-center gap-3 border-b" style={{ borderColor:'rgba(212,175,55,0.12)' }}>
                     <span className="text-[10px] font-black uppercase tracking-[0.28em]" style={{ color:'#d4af37' }}>Campeón</span>
                     <div className="w-px h-3 bg-yellow-600/30" />
@@ -1193,53 +1184,52 @@ export function TournamentDetailPage() {
                     )}
                   </div>
 
-                  {/* Main body: player list | spotlight | trophy */}
+                  {/* Main body */}
                   <div className="relative flex items-stretch gap-0">
 
-                    {/* LEFT — player list */}
+                    {/* LEFT — stable player list from tournament.winners */}
                     <div className="shrink-0 w-44 flex flex-col gap-1.5 p-3 border-r" style={{ borderColor:'rgba(212,175,55,0.10)' }}>
-                      {players.map((p: any) => (
-                        <ResultPlayerCard key={p.faceitId ?? p.steamId} p={p} isGold={true}
-                          selected={(spotlight?.faceitId ?? spotlight?.steamId) === (p.faceitId ?? p.steamId)}
-                          onClick={() => setSelectedWinnerId(p.faceitId ?? p.steamId)} />
+                      {tournament.winners.map((w: any, idx: number) => (
+                        <ResultPlayerCard
+                          key={w.steamId}
+                          p={{ nickname: w.steamUsername, avatar: w.steamAvatar, faceitLevel: w.faceitLevel, coinsPerPlayer: coinsPerWinner }}
+                          isGold={true}
+                          selected={idx === selIdx}
+                          onClick={() => setSelectedWinnerId(w.steamId)}
+                        />
                       ))}
                     </div>
 
-                    {/* CENTER — spotlight */}
+                    {/* CENTER — spotlight: avatar from tournament.winners, stats from ceremony */}
                     <div className="flex-1 min-w-0 flex flex-col items-center justify-center p-5 gap-4">
-                      {spotlight ? (
+                      {selWinner && (
                         <>
-                          {/* Avatar */}
                           <div className="relative">
                             <div className="absolute inset-0 rounded-full blur-xl opacity-50" style={{ background:'rgba(212,175,55,0.4)', transform:'scale(1.3)' }} />
-                            {spotlight.avatar
-                              ? <img src={spotlight.avatar} alt="" className="relative w-20 h-20 rounded-full object-cover ring-2" style={{ ringColor:'rgba(212,175,55,0.6)' }} />
+                            {selWinner.steamAvatar
+                              ? <img src={selWinner.steamAvatar} alt="" className="relative w-20 h-20 rounded-full object-cover" style={{ border:'2px solid rgba(212,175,55,0.6)' }} />
                               : <div className="relative w-20 h-20 rounded-full flex items-center justify-center text-2xl font-black" style={{ background:'rgba(212,175,55,0.12)', color:'#d4af37', border:'2px solid rgba(212,175,55,0.4)' }}>
-                                  {(spotlight.nickname ?? '?').slice(0,1).toUpperCase()}
+                                  {(selWinner.steamUsername ?? '?').slice(0,1).toUpperCase()}
                                 </div>
                             }
-                            {spotlight.faceitLevel && (
+                            {selWinner.faceitLevel && (
                               <span className="absolute -bottom-1 -right-1">
-                                <FaceitLevelBadge level={spotlight.faceitLevel} size="sm" />
+                                <FaceitLevelBadge level={selWinner.faceitLevel} size="sm" />
                               </span>
                             )}
                           </div>
-                          {/* Nickname */}
-                          <p className="text-base font-black tracking-tight" style={{ color:'#fde68a' }}>{spotlight.nickname}</p>
-                          {/* Stats */}
-                          {spotlight.kills != null ? (
+                          <p className="text-base font-black tracking-tight" style={{ color:'#fde68a' }}>{selWinner.steamUsername}</p>
+                          {selStats?.kills != null ? (
                             <div className="w-full flex gap-2">
-                              <ResultStatBlock label="Kills"  value={spotlight.kills}  accent />
-                              <ResultStatBlock label="K/D"    value={spotlight.kd}     accent />
-                              <ResultStatBlock label="HS%"    value={`${spotlight.avgHs ?? 0}%`} />
-                              <ResultStatBlock label="ADR"    value={spotlight.avgAdr ?? 0} />
+                              <ResultStatBlock label="Kills" value={selStats.kills}  accent />
+                              <ResultStatBlock label="K/D"   value={selStats.kd}     accent />
+                              <ResultStatBlock label="HS%"   value={`${selStats.avgHs ?? 0}%`} />
+                              <ResultStatBlock label="ADR"   value={selStats.avgAdr ?? 0} />
                             </div>
                           ) : (
                             <p className="text-xs text-slate-600">Sin estadísticas importadas</p>
                           )}
                         </>
-                      ) : (
-                        <p className="text-xs text-slate-600">Seleccioná un jugador</p>
                       )}
                     </div>
 
@@ -1274,102 +1264,67 @@ export function TournamentDetailPage() {
             }
 
             // ── RUNNER-UP BANNER ─────────────────────────────────────────
+            // Compact — no spotlight, no dynamic stats, only stable tournament.runnerUp data.
             const RunnerUpBanner = () => {
               if (!tournament.runnerUp?.length) return null
-              const players = cerRunnerUpPlayers.length > 0
-                ? cerRunnerUpPlayers.map(mergeRunnerUp)
-                : tournament.runnerUp.map((u: any) => ({ nickname: u.steamUsername, avatar: u.steamAvatar, faceitLevel: u.faceitLevel, coinsPerPlayer: coinsPerRunnerUp, steamId: u.steamId, faceitId: u.steamId, kills: null, kd: null, avgHs: null, avgAdr: null }))
               const teamName   = runnerUpReg?.faceitTeamName ?? null
               const teamAvatar = runnerUpReg?.faceitTeamAvatar ?? null
-              const spotlight  = spotlightRU ? { ...spotlightRU, coinsPerPlayer: coinsPerRunnerUp } : (players[0] ?? null)
 
               return (
                 <div className="relative overflow-hidden rounded-2xl border"
-                  style={{ borderColor:'rgba(100,116,139,0.28)', background:'linear-gradient(135deg, #0c0f14 0%, #080b0f 50%, #050608 100%)' }}>
-
-                  {/* Atmospheric layers */}
+                  style={{ borderColor:'rgba(100,116,139,0.22)', background:'linear-gradient(135deg, #0c0f14 0%, #080b0f 60%, #050608 100%)' }}>
                   <div className="absolute inset-0 pointer-events-none">
-                    <div style={{ position:'absolute', inset:0, background:'radial-gradient(ellipse 40% 50% at 85% 40%, rgba(100,116,139,0.08) 0%, transparent 65%)' }} />
                     <div style={{ position:'absolute', top:0, left:0, right:0, height:'1px', background:'linear-gradient(90deg, transparent 0%, rgba(100,116,139,0.35) 40%, rgba(148,163,184,0.5) 60%, transparent 100%)' }} />
                   </div>
 
-                  {/* Top bar */}
-                  <div className="relative px-5 pt-3 pb-2.5 flex items-center gap-3 border-b" style={{ borderColor:'rgba(100,116,139,0.10)' }}>
-                    <span className="text-[10px] font-black uppercase tracking-[0.28em] text-slate-400">Subcampeón</span>
-                    <div className="w-px h-3 bg-slate-600/30" />
-                    <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-600">Grand Finalist</span>
-                    {teamName && (
+                  <div className="relative px-5 py-3 flex items-center gap-3 flex-wrap">
+                    {/* Label */}
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="text-[10px] font-black uppercase tracking-[0.28em] text-slate-400">Subcampeón</span>
+                      {teamAvatar && <img src={teamAvatar} className="w-4 h-4 rounded object-cover opacity-60" alt="" />}
+                      {teamName && <span className="text-xs font-bold text-slate-500 truncate max-w-[140px]">{teamName}</span>}
+                    </div>
+
+                    <div className="w-px h-4 bg-slate-700/50 shrink-0" />
+
+                    {/* Player row — always from tournament.runnerUp, stable */}
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {tournament.runnerUp.map((u: any) => (
+                        <div key={u.steamId} className="flex items-center gap-1.5 px-2 py-1 rounded-lg"
+                          style={{ background:'rgba(100,116,139,0.08)', border:'1px solid rgba(100,116,139,0.15)' }}>
+                          <div className="relative shrink-0">
+                            {u.steamAvatar
+                              ? <img src={u.steamAvatar} className="w-6 h-6 rounded-full object-cover" alt="" />
+                              : <div className="w-6 h-6 rounded-full flex items-center justify-center text-[9px] font-bold"
+                                  style={{ background:'rgba(100,116,139,0.2)', color:'#94a3b8' }}>
+                                  {(u.steamUsername ?? '?').slice(0,1).toUpperCase()}
+                                </div>
+                            }
+                            {u.faceitLevel && (
+                              <span className="absolute -bottom-0.5 -right-0.5 scale-[0.6] origin-bottom-right">
+                                <FaceitLevelBadge level={u.faceitLevel} size="xs" />
+                              </span>
+                            )}
+                          </div>
+                          <span className="text-xs font-semibold text-slate-400">{u.steamUsername}</span>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Prize */}
+                    {coinsRunnerUp > 0 && (
                       <>
                         <div className="flex-1" />
-                        <div className="flex items-center gap-2">
-                          {teamAvatar && <img src={teamAvatar} className="w-4 h-4 rounded object-cover opacity-60" alt="" />}
-                          <span className="text-xs font-bold text-slate-400/70 truncate max-w-[140px]">{teamName}</span>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span className="text-sm font-black tabular-nums text-slate-400">{coinsRunnerUp.toLocaleString()}</span>
+                          <FaCoins className="w-3 h-3 text-yellow-500/30" />
+                          {coinsPerRunnerUp > 0 && runnerUpCount > 1 && (
+                            <span className="text-[10px] text-slate-600 tabular-nums">({coinsPerRunnerUp.toLocaleString()} c/u)</span>
+                          )}
                         </div>
                       </>
                     )}
                   </div>
-
-                  {/* Main body: player list | compact spotlight */}
-                  <div className="relative flex items-stretch gap-0">
-
-                    {/* LEFT — player list */}
-                    <div className="shrink-0 w-40 flex flex-col gap-1 p-3 border-r" style={{ borderColor:'rgba(100,116,139,0.08)' }}>
-                      {players.map((p: any) => (
-                        <ResultPlayerCard key={p.faceitId ?? p.steamId} p={p} isGold={false}
-                          selected={(spotlight?.faceitId ?? spotlight?.steamId) === (p.faceitId ?? p.steamId)}
-                          onClick={() => setSelectedRunnerUpId(p.faceitId ?? p.steamId)} />
-                      ))}
-                    </div>
-
-                    {/* CENTER — compact spotlight */}
-                    <div className="flex-1 min-w-0 flex items-center gap-5 px-6 py-4">
-                      {spotlight ? (
-                        <>
-                          {/* Avatar small */}
-                          <div className="relative shrink-0">
-                            {spotlight.avatar
-                              ? <img src={spotlight.avatar} alt="" className="w-14 h-14 rounded-full object-cover ring-1 opacity-85" style={{ ringColor:'rgba(100,116,139,0.4)' }} />
-                              : <div className="w-14 h-14 rounded-full flex items-center justify-center text-xl font-black opacity-70"
-                                  style={{ background:'rgba(100,116,139,0.12)', color:'#94a3b8', border:'1px solid rgba(100,116,139,0.25)' }}>
-                                  {(spotlight.nickname ?? '?').slice(0,1).toUpperCase()}
-                                </div>
-                            }
-                            {spotlight.faceitLevel && (
-                              <span className="absolute -bottom-0.5 -right-0.5">
-                                <FaceitLevelBadge level={spotlight.faceitLevel} size="xs" />
-                              </span>
-                            )}
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <p className="text-sm font-black text-slate-300 mb-3 truncate">{spotlight.nickname}</p>
-                            {spotlight.kills != null ? (
-                              <div className="flex gap-2">
-                                <ResultStatBlock label="Kills" value={spotlight.kills} />
-                                <ResultStatBlock label="K/D"   value={spotlight.kd} />
-                                <ResultStatBlock label="HS%"   value={`${spotlight.avgHs ?? 0}%`} />
-                                <ResultStatBlock label="ADR"   value={spotlight.avgAdr ?? 0} />
-                              </div>
-                            ) : (
-                              <p className="text-xs text-slate-600">Sin estadísticas</p>
-                            )}
-                          </div>
-                        </>
-                      ) : null}
-                    </div>
-                  </div>
-
-                  {/* Bottom — total prize */}
-                  {coinsRunnerUp > 0 && (
-                    <div className="relative px-5 py-2.5 border-t flex items-center gap-3" style={{ borderColor:'rgba(100,116,139,0.10)', background:'rgba(100,116,139,0.03)' }}>
-                      <span className="text-[9px] font-bold uppercase tracking-[0.22em] text-slate-700">Premio total</span>
-                      <div className="w-px h-3 bg-slate-600/20" />
-                      <span className="text-base font-black tabular-nums text-slate-400">{coinsRunnerUp.toLocaleString()}</span>
-                      <FaCoins className="w-3 h-3 text-yellow-500/30" />
-                      {coinsPerRunnerUp > 0 && runnerUpCount > 1 && (
-                        <span className="text-[10px] text-slate-700 tabular-nums">({coinsPerRunnerUp.toLocaleString()} c/u)</span>
-                      )}
-                    </div>
-                  )}
                 </div>
               )
             }
