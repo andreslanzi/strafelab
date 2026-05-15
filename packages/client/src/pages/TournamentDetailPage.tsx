@@ -160,6 +160,15 @@ export function TournamentDetailPage() {
   }, [id, queryClient])
 
   // When the tournament is closed: refresh data, coins, and show ceremony once per user
+  // Ensure this page is always in the tournament socket room — even if the
+  // viewer is an admin/organizer who is not a registered participant (Layout.tsx
+  // only joins rooms for registered players, so non-participants miss broadcasts).
+  useEffect(() => {
+    if (!id) return
+    if (!socket.connected) socket.connect()
+    socket.emit('client:join', id)
+  }, [id])
+
   useEffect(() => {
     const handleClosed = (data: {
       tournamentId: string
