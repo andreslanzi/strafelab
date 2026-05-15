@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
-import { useParams, Link } from 'react-router-dom'
+import { useParams, Link, useSearchParams } from 'react-router-dom'
+import { TournamentCeremonyModal } from '../components/TournamentCeremonyModal'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { FaCoins } from 'react-icons/fa6'
 import { api } from '../lib/api'
@@ -34,6 +35,11 @@ export function TournamentDetailPage() {
   const { id } = useParams<{ id: string }>()
   const { user } = useAuth()
   const queryClient = useQueryClient()
+  const [searchParams, setSearchParams] = useSearchParams()
+
+  // ── Ceremony modal ──────────────────────────────────────────────────────────
+  const [showCeremony, setShowCeremony] = useState(false)
+  const ceremonySeenKey = user && id ? `ceremony-seen:${user.id}:${id}` : null
 
   const [selectedTeamId, setSelectedTeamId] = useState('')
   const [selectedTeamName, setSelectedTeamName] = useState('')
@@ -153,7 +159,7 @@ export function TournamentDetailPage() {
     return () => { socket.off('tournament:checkin_removed', handleRemoved) }
   }, [id, queryClient])
 
-  // When the tournament is closed and prizes are awarded, refresh the user's coin balance
+  // When the tournament is closed: refresh data, coins, and show ceremony once per user
   useEffect(() => {
     const handleClosed = (data: {
       tournamentId: string
@@ -162,14 +168,27 @@ export function TournamentDetailPage() {
     }) => {
       if (data.tournamentId !== id) return
       queryClient.invalidateQueries({ queryKey: ['tournament', id] })
-      // If the current user is one of the prize recipients, refresh their balance immediately
       if (user && (data.winnerPlayerIds.includes(user.id) || data.runnerUpPlayerIds.includes(user.id))) {
         queryClient.invalidateQueries({ queryKey: ['me'] })
+      }
+      // Show ceremony to everyone on the page — once per user per tournament
+      const key = user && id ? `ceremony-seen:${user.id}:${id}` : null
+      if (key && !localStorage.getItem(key)) {
+        setShowCeremony(true)
       }
     }
     socket.on('tournament:closed', handleClosed)
     return () => { socket.off('tournament:closed', handleClosed) }
   }, [id, user, queryClient])
+
+  // Auto-open ceremony when arriving via ?ceremony=1 link (shared URLs)
+  useEffect(() => {
+    if (searchParams.get('ceremony') === '1') {
+      setShowCeremony(true)
+      // Clean the query param from the URL without triggering a navigation
+      setSearchParams(prev => { prev.delete('ceremony'); return prev }, { replace: true })
+    }
+  }, [searchParams, setSearchParams])
 
   // Tick every second so the countdown animates live and check-in window updates
   useEffect(() => {
@@ -1006,6 +1025,24 @@ export function TournamentDetailPage() {
 
       {/* ── COMPLETED RESULTS ────────────────────────────────────────── */}
       <div className="space-y-5">
+
+          {/* ── COMPLETED: Ver Ceremonia button ───────────────────────── */}
+          {isCompleted && (
+            <div className="flex justify-end">
+              <button
+                onClick={() => setShowCeremony(true)}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold border transition-all hover:scale-[1.02]"
+                style={{
+                  background: 'rgba(212,175,55,0.08)',
+                  borderColor: 'rgba(212,175,55,0.30)',
+                  color: '#d4af37',
+                  boxShadow: '0 0 16px rgba(212,175,55,0.08)',
+                }}
+              >
+                🏆 Ver Ceremonia
+              </button>
+            </div>
+          )}
 
           {/* ── COMPLETED: Results showcase ───────────────────────────── */}
           {isCompleted && tournament.winners?.length > 0 && (() => {
@@ -2853,6 +2890,18 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
             <p className="text-xs text-red-400">Error al guardar. Intentá de nuevo.</p>
           )}
         </form>
+      )}
+
+      {/* ── Ceremony modal ── */}
+      {showCeremony && id && (
+        <TournamentCeremonyModal
+          tournamentId={id}
+          onClose={() => {
+            setShowCeremony(false)
+            // Mark as seen so auto-show doesn't repeat
+            if (ceremonySeenKey) localStorage.setItem(ceremonySeenKey, '1')
+          }}
+        />
       )}
 
       {/* Close tournament confirm modal */}

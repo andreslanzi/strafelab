@@ -1398,6 +1398,152 @@ tournamentsRouter.get('/:id/team-stats', optionalAuth, async (req: AuthRequest, 
   res.json(result)
 })
 
+// GET /api/tournaments/:id/ceremony — public, returns all data needed for the closing ceremony modal
+tournamentsRouter.get('/:id/ceremony', optionalAuth, async (req: AuthRequest, res: Response) => {
+  const tournamentId = req.params.id
+
+  const tournament = await prisma.tournament.findUnique({
+    where: { id: tournamentId },
+    select: { id: true, name: true, trophyImageUrl: true, status: true, coinsWinner: true, coinsRunnerUp: true, format: true },
+  })
+  if (!tournament) return res.status(404).json({ error: 'Tournament not found' })
+  if (tournament.status !== 'COMPLETED') return res.status(400).json({ error: 'Tournament not completed yet' })
+
+  // Find final match to get winner and runner-up teams
+  const finalMatch = await prisma.match.findFirst({
+    where: { tournamentId, phase: 'FINAL', status: 'COMPLETED' },
+    include: {
+      winner: true,
+      team1: true,
+      team2: true,
+    },
+  })
+  if (!finalMatch?.winner) return res.status(400).json({ error: 'Final match has no winner' })
+
+  const winnerTeam  = finalMatch.winner
+  const runnerUpTeam = winnerTeam.id === finalMatch.team1Id ? finalMatch.team2 : finalMatch.team1
+
+  // ── Aggregate per-player stats for winner and runner-up teams ────────────────
+  const playerStatRows = await prisma.playerMatchStat.findMany({
+    where: {
+      match: { tournamentId },
+      teamId: { in: [winnerTeam.id, runnerUpTeam.id] },
+    },
+    include: { user: { select: { steamAvatar: true } } },
+  })
+
+  type PlayerAcc = {
+    faceitId: string; nickname: string; faceitAvatar: string | null; steamAvatar: string | null; teamId: string
+    kills: number; deaths: number; headshots: number
+    _hsSum: number; _adrSum: number; matchesPlayed: number
+  }
+  const byPlayer = new Map<string, PlayerAcc>()
+  for (const s of playerStatRows) {
+    const ex = byPlayer.get(s.faceitId)
+    if (ex) {
+      ex.kills += s.kills; ex.deaths += s.deaths; ex.headshots += s.headshots
+      ex._hsSum += s.hsPercent; ex._adrSum += s.adr; ex.matchesPlayed++
+      if (!ex.faceitAvatar && s.faceitAvatar) ex.faceitAvatar = s.faceitAvatar
+    } else {
+      byPlayer.set(s.faceitId, {
+        faceitId: s.faceitId, nickname: s.nickname,
+        faceitAvatar: s.faceitAvatar ?? null,
+        steamAvatar: s.user?.steamAvatar ?? null,
+        teamId: s.teamId,
+        kills: s.kills, deaths: s.deaths, headshots: s.headshots,
+        _hsSum: s.hsPercent, _adrSum: s.adr, matchesPlayed: 1,
+      })
+    }
+  }
+  const mapPlayer = (p: PlayerAcc) => ({
+    faceitId:     p.faceitId,
+    nickname:     p.nickname,
+    avatar:       p.faceitAvatar ?? p.steamAvatar ?? null,
+    kills:        p.kills,
+    deaths:       p.deaths,
+    kd:           p.deaths > 0 ? +(p.kills / p.deaths).toFixed(2) : p.kills,
+    avgAdr:       +(p._adrSum / p.matchesPlayed).toFixed(1),
+    avgHs:        +(p._hsSum / p.matchesPlayed).toFixed(1),
+    matchesPlayed: p.matchesPlayed,
+  })
+  const winnerPlayers  = [...byPlayer.values()].filter(p => p.teamId === winnerTeam.id).map(mapPlayer)
+  const runnerUpPlayers = [...byPlayer.values()].filter(p => p.teamId === runnerUpTeam.id).map(mapPlayer)
+
+  // ── Champion path — all matches won by the winner, in phase order ────────────
+  const phaseOrder = ['GROUP', 'ROUND_OF_16', 'QUARTER_FINAL', 'SEMI_FINAL', 'FINAL']
+  const wonMatches = await prisma.match.findMany({
+    where: { tournamentId, winnerId: winnerTeam.id, status: 'COMPLETED' },
+    include: {
+      team1: { select: { name: true, teamNumber: true } },
+      team2: { select: { name: true, teamNumber: true } },
+      mapResults: true,
+    },
+  })
+  const phaseLabel: Record<string, string> = {
+    GROUP: 'Fase de Grupos', ROUND_OF_16: 'Octavos', QUARTER_FINAL: 'Cuartos',
+    SEMI_FINAL: 'Semifinal', FINAL: 'Final',
+  }
+  const championPath = wonMatches
+    .sort((a, b) => phaseOrder.indexOf(a.phase) - phaseOrder.indexOf(b.phase))
+    .map(m => {
+      const opponentTeam = m.team1Id === winnerTeam.id ? m.team2 : m.team1
+      const opponentName = opponentTeam.name ?? `Equipo ${opponentTeam.teamNumber}`
+      // Map score: winner maps won vs opponent maps won
+      const winnerIsT1 = m.team1Id === winnerTeam.id
+      const mapsW = m.mapResults.filter(r => winnerIsT1 ? r.rounds1 > r.rounds2 : r.rounds2 > r.rounds1).length
+      const mapsL = m.mapResults.filter(r => winnerIsT1 ? r.rounds2 > r.rounds1 : r.rounds1 > r.rounds2).length
+      return {
+        phase: phaseLabel[m.phase] ?? m.phase,
+        opponent: opponentName,
+        score: m.mapResults.length > 0 ? `${mapsW}-${mapsL}` : null,
+      }
+    })
+
+  // ── Prize amounts from coin transactions ────────────────────────────────────
+  const championTx = await prisma.coinTransaction.findFirst({
+    where: { tournamentId, type: 'TOURNAMENT_PRIZE_CHAMPION' },
+    select: { amount: true },
+  })
+  const runnerUpTx = await prisma.coinTransaction.findFirst({
+    where: { tournamentId, type: 'TOURNAMENT_PRIZE_RUNNER_UP' },
+    select: { amount: true },
+  })
+
+  // Team avatars (from PREMADE registration data)
+  const [reg1, reg2] = await Promise.all([
+    prisma.tournamentRegistration.findFirst({
+      where: { tournamentId, userId: winnerTeam.captainId },
+      select: { faceitTeamAvatar: true },
+    }),
+    prisma.tournamentRegistration.findFirst({
+      where: { tournamentId, userId: runnerUpTeam.captainId },
+      select: { faceitTeamAvatar: true },
+    }),
+  ])
+
+  res.json({
+    tournamentName:     tournament.name,
+    trophyImageUrl:     tournament.trophyImageUrl ?? null,
+    winner: {
+      teamId:     winnerTeam.id,
+      name:       winnerTeam.name ?? `Equipo ${winnerTeam.teamNumber}`,
+      avatar:     reg1?.faceitTeamAvatar ?? null,
+      prize:      (championTx?.amount ?? tournament.coinsWinner) * (tournament.format === 'DRAFT' ? (winnerPlayers.length || 1) : 1),
+      prizePerPlayer: championTx?.amount ?? tournament.coinsWinner,
+      players:    winnerPlayers,
+    },
+    runnerUp: {
+      teamId:     runnerUpTeam.id,
+      name:       runnerUpTeam.name ?? `Equipo ${runnerUpTeam.teamNumber}`,
+      avatar:     reg2?.faceitTeamAvatar ?? null,
+      prize:      (runnerUpTx?.amount ?? tournament.coinsRunnerUp) * (tournament.format === 'DRAFT' ? (runnerUpPlayers.length || 1) : 1),
+      prizePerPlayer: runnerUpTx?.amount ?? tournament.coinsRunnerUp,
+      players:    runnerUpPlayers,
+    },
+    championPath,
+  })
+})
+
 // POST /api/tournaments/:id/teams/:teamId/verify-faceit [AUTH]
 // Verifies that a FACEIT team contains exactly the same 5 players as the draft team.
 // On success, also confirms the team so the status is broadcast via socket.
