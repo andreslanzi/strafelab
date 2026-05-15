@@ -511,7 +511,7 @@ function TournamentCard({ tournament: t, highlight = false }: { tournament: Tour
                     ))
                   ) : (
                     <>
-                      {t.participants.slice(0, 10).map((p, i) =>
+                      {t.participants.slice(0, 8).map((p, i) =>
                         p.steamAvatar ? (
                           <img
                             key={i}
@@ -532,9 +532,9 @@ function TournamentCard({ tournament: t, highlight = false }: { tournament: Tour
                           </div>
                         )
                       )}
-                      {t.confirmedCount > 10 && (
+                      {t.confirmedCount > 8 && (
                         <div className="-ml-1.5 w-[20px] h-[20px] rounded-full border-[1.5px] border-slate-900 bg-slate-700 flex items-center justify-center shrink-0">
-                          <span className="text-[7px] font-bold text-slate-400 leading-none">+{t.confirmedCount - 10}</span>
+                          <span className="text-[7px] font-bold text-slate-400 leading-none">+{t.confirmedCount - 8}</span>
                         </div>
                       )}
                     </>
