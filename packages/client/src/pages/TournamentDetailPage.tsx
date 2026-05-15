@@ -259,7 +259,7 @@ export function TournamentDetailPage() {
   return (
     <div className="space-y-5 max-w-5xl">
       {/* ── Hero ─────────────────────────────────────────────────────── */}
-      <div className={`group relative rounded-2xl overflow-hidden border border-white/[0.06] ${tournament.bannerImageUrl ? 'min-h-[390px]' : 'min-h-[260px]'}`}>
+      <div className={`group relative rounded-2xl overflow-hidden border border-white/[0.06] ${tournament.bannerImageUrl ? 'min-h-[220px]' : 'min-h-[160px]'}`}>
 
         {/* Background — desaturated + darkened so it reads as atmosphere, not poster */}
         {tournament.bannerImageUrl
@@ -280,13 +280,13 @@ export function TournamentDetailPage() {
         {/* 4. Ambient brand glow — barely-there hint of warmth in the content zone */}
         <div className="absolute bottom-0 left-0 w-3/5 h-1/2 bg-[radial-gradient(ellipse_at_bottom_left,rgba(6,182,212,0.045),transparent_65%)] pointer-events-none" />
 
-        {/* Trophy — hidden on mobile, visible from md up */}
-        {tournament.trophyImageUrl && (
+        {/* Trophy — only while tournament isn't completed yet (moves to champion card on completion) */}
+        {tournament.trophyImageUrl && !isCompleted && (
           <a href={tournament.trophyImageUrl} target="_blank" rel="noopener noreferrer"
             className="hidden md:block absolute top-1/2 right-6 -translate-y-1/2 z-[5] pointer-events-auto">
             <img
               src={tournament.trophyImageUrl} alt=""
-              className="w-36 h-36 lg:w-56 lg:h-56 object-contain transition-all duration-500 group-hover:scale-105 group-hover:[filter:drop-shadow(0_0_60px_rgba(234,179,8,0.9))]"
+              className="w-28 h-28 lg:w-40 lg:h-40 object-contain transition-all duration-500 group-hover:scale-105 group-hover:[filter:drop-shadow(0_0_60px_rgba(234,179,8,0.9))]"
             />
           </a>
         )}
@@ -1035,24 +1035,6 @@ export function TournamentDetailPage() {
       {/* ── COMPLETED RESULTS ────────────────────────────────────────── */}
       <div className="space-y-5">
 
-          {/* ── COMPLETED: Ver Ceremonia button ───────────────────────── */}
-          {isCompleted && (
-            <div className="flex justify-end">
-              <button
-                onClick={() => setShowCeremony(true)}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold border transition-all hover:scale-[1.02]"
-                style={{
-                  background: 'rgba(212,175,55,0.08)',
-                  borderColor: 'rgba(212,175,55,0.30)',
-                  color: '#d4af37',
-                  boxShadow: '0 0 16px rgba(212,175,55,0.08)',
-                }}
-              >
-                🏆 Ver Ceremonia
-              </button>
-            </div>
-          )}
-
           {/* ── COMPLETED: Results showcase ───────────────────────────── */}
           {isCompleted && tournament.winners?.length > 0 && (() => {
             const isPaidT = tournament.entryFee > 0
@@ -1083,6 +1065,30 @@ export function TournamentDetailPage() {
                     <div className="flex items-center gap-2 mb-4">
                       <span className="text-xl leading-none">🏆</span>
                       <span className="text-[11px] font-black uppercase tracking-[0.2em] text-yellow-500">Campeón</span>
+                      <div className="ml-auto flex items-center gap-3">
+                        {/* Trophy image */}
+                        {tournament.trophyImageUrl && (
+                          <a href={tournament.trophyImageUrl} target="_blank" rel="noopener noreferrer"
+                            className="block shrink-0">
+                            <img
+                              src={tournament.trophyImageUrl} alt=""
+                              className="w-12 h-12 object-contain [filter:drop-shadow(0_0_14px_rgba(234,179,8,0.7))]"
+                            />
+                          </a>
+                        )}
+                        {/* Ver Ceremonia */}
+                        <button
+                          onClick={() => setShowCeremony(true)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition-all hover:scale-[1.03] active:scale-[0.98]"
+                          style={{
+                            background: 'rgba(212,175,55,0.10)',
+                            borderColor: 'rgba(212,175,55,0.35)',
+                            color: '#d4af37',
+                          }}
+                        >
+                          🎬 Ver Ceremonia
+                        </button>
+                      </div>
                     </div>
 
                     {isPremade && winnerReg ? (
