@@ -442,6 +442,37 @@ export function TournamentDetailPage() {
             {tournament.name}
           </h1>
 
+          {/* Completed — info chips: players · format · prize */}
+          {isCompleted && (() => {
+            const prize1st = tournament.entryFee > 0
+              ? ((tournament as any).actualPrizeWinner ?? Math.floor((tournament.prizePool ?? 0) * (tournament.championPct ?? 0) / 100))
+              : (tournament.coinsWinner ?? 0)
+            return (
+              <div className="flex items-center gap-2 mt-5 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => tournament.registrations?.length > 0 && setShowRegistrantsModal(true)}
+                  className="bg-black/45 backdrop-blur-sm border border-white/[0.09] px-4 py-2.5 rounded-xl text-center hover:bg-black/60 hover:border-white/[0.15] transition-all"
+                >
+                  <div className="text-lg font-black text-white tabular-nums leading-none">{tournament.confirmedCount}</div>
+                  <div className="text-[9px] font-bold uppercase tracking-[0.20em] text-slate-400 mt-1">{isPremade ? 'Equipos' : 'Jugadores'}</div>
+                </button>
+                <div className="bg-black/45 backdrop-blur-sm border border-white/[0.09] px-4 py-2.5 rounded-xl text-center">
+                  <div className="text-lg font-black text-white leading-none">{bracketLabel.split(' ')[0]}</div>
+                  <div className="text-[9px] font-bold uppercase tracking-[0.20em] text-slate-400 mt-1">Formato</div>
+                </div>
+                {prize1st > 0 && (
+                  <div className="bg-black/45 backdrop-blur-sm border border-white/[0.09] px-4 py-2.5 rounded-xl text-center">
+                    <div className="text-lg font-black text-yellow-400 tabular-nums leading-none flex items-center justify-center gap-1.5">
+                      {prize1st.toLocaleString()} <FaCoins className="w-3 h-3 shrink-0" />
+                    </div>
+                    <div className="text-[9px] font-bold uppercase tracking-[0.20em] text-slate-400 mt-1">Premio 1°</div>
+                  </div>
+                )}
+              </div>
+            )
+          })()}
+
           {/* Prize pool — total (winner + runner-up) */}
           {!isCompleted && (tournament.coinsWinner > 0 || tournament.prizePool > 0) && (() => {
             const totalCoins = tournament.entryFee > 0
@@ -1441,28 +1472,6 @@ export function TournamentDetailPage() {
               <div className="space-y-3">
                 {ChampionBanner()}
                 {RunnerUpBanner()}
-
-                {/* Compact stats: participants + bracket type */}
-                <div className="grid grid-cols-3 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => tournament.registrations?.length > 0 && setShowRegistrantsModal(true)}
-                    className="rounded-xl border border-slate-700/40 bg-slate-800/30 px-3 py-2.5 text-center hover:border-brand-500/30 hover:bg-brand-500/5 transition-all group"
-                  >
-                    <div className="text-lg font-black text-slate-100 tabular-nums">{tournament.confirmedCount}</div>
-                    <div className="text-[10px] text-slate-500 mt-0.5 uppercase tracking-wider">{isPremade ? 'Equipos' : 'Jugadores'}</div>
-                  </button>
-                  <div className="rounded-xl border border-slate-700/40 bg-slate-800/30 px-3 py-2.5 text-center">
-                    <div className="text-lg font-black text-slate-100">{bracketLabel.split(' ')[0]}</div>
-                    <div className="text-[10px] text-slate-500 mt-0.5 uppercase tracking-wider">Formato</div>
-                  </div>
-                  <div className="rounded-xl border border-slate-700/40 bg-slate-800/30 px-3 py-2.5 text-center">
-                    <div className="text-lg font-black text-yellow-400 tabular-nums flex items-center justify-center gap-1">
-                      {coinsWinner.toLocaleString()} <FaCoins className="w-3 h-3 shrink-0" />
-                    </div>
-                    <div className="text-[10px] text-slate-500 mt-0.5 uppercase tracking-wider">Premio 1°</div>
-                  </div>
-                </div>
               </div>
             )
           })()}
