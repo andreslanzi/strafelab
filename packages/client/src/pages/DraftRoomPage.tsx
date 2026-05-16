@@ -733,14 +733,14 @@ export function MatchCard({
       {/* ── Score section ── */}
       <div className="relative z-10 flex items-center justify-center px-3 py-4 gap-4">
         {/* Team 1 */}
-        <div className={`flex-1 text-center transition-opacity ${isCompleted && !team1Won ? 'opacity-35' : 'opacity-100'}`}>
-          <div className="text-[10px] font-bold uppercase tracking-wider truncate mb-1"
-            style={{ color: team1Won ? 'rgba(74,222,128,0.75)' : 'rgba(148,163,184,0.6)' }}>
+        <div className="flex-1 text-center">
+          <div className="text-[11px] font-bold uppercase tracking-wider truncate mb-1"
+            style={{ color: team1Won ? 'rgba(74,222,128,0.85)' : 'rgba(203,213,225,0.70)' }}>
             {team1Label}
           </div>
-          <div className="text-[44px] font-black leading-none tabular-nums"
+          <div className={`text-[44px] font-black leading-none tabular-nums transition-opacity ${isCompleted && !team1Won ? 'opacity-50' : 'opacity-100'}`}
             style={{
-              color: team1Won ? '#ffffff' : 'rgba(100,116,139,0.7)',
+              color: team1Won ? '#ffffff' : 'rgba(148,163,184,0.85)',
               textShadow: team1Won ? '0 0 48px rgba(34,197,94,0.30)' : 'none',
               letterSpacing: '-0.03em',
             }}>
@@ -754,14 +754,14 @@ export function MatchCard({
         </div>
 
         {/* Team 2 */}
-        <div className={`flex-1 text-center transition-opacity ${isCompleted && !team2Won ? 'opacity-35' : 'opacity-100'}`}>
-          <div className="text-[10px] font-bold uppercase tracking-wider truncate mb-1"
-            style={{ color: team2Won ? 'rgba(74,222,128,0.75)' : 'rgba(148,163,184,0.6)' }}>
+        <div className="flex-1 text-center">
+          <div className="text-[11px] font-bold uppercase tracking-wider truncate mb-1"
+            style={{ color: team2Won ? 'rgba(74,222,128,0.85)' : 'rgba(203,213,225,0.70)' }}>
             {team2Label}
           </div>
-          <div className="text-[44px] font-black leading-none tabular-nums"
+          <div className={`text-[44px] font-black leading-none tabular-nums transition-opacity ${isCompleted && !team2Won ? 'opacity-50' : 'opacity-100'}`}
             style={{
-              color: team2Won ? '#ffffff' : 'rgba(100,116,139,0.7)',
+              color: team2Won ? '#ffffff' : 'rgba(148,163,184,0.85)',
               textShadow: team2Won ? '0 0 48px rgba(34,197,94,0.30)' : 'none',
               letterSpacing: '-0.03em',
             }}>
@@ -797,14 +797,14 @@ export function MatchCard({
 
       {/* ── Stats toggle ── */}
       {hasStats && (
-        <div className="relative z-10 border-t" style={{ borderColor: 'rgba(255,255,255,0.05)' }}>
+        <div className="relative z-10 border-t" style={{ borderColor: 'rgba(255,255,255,0.07)', background: 'rgba(8,12,20,0.88)' }}>
           <button type="button" onClick={() => setStatsOpen(o => !o)}
-            className="w-full flex items-center justify-between px-3 py-2 text-xs transition-colors hover:bg-white/[0.03]">
-            <span className="font-bold uppercase tracking-wider text-slate-500 text-[9px]">Estadísticas</span>
-            <svg className={`w-3 h-3 text-slate-600 transition-transform duration-200 ${statsOpen ? 'rotate-180' : ''}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="6 9 12 15 18 9"/></svg>
+            className="w-full flex items-center justify-between px-3 py-2 text-xs transition-colors hover:bg-white/[0.04]">
+            <span className="font-bold uppercase tracking-wider text-[9px]" style={{ color: 'rgba(148,163,184,0.60)' }}>Estadísticas</span>
+            <svg className={`w-3 h-3 transition-transform duration-200 ${statsOpen ? 'rotate-180' : ''}`} style={{ color: 'rgba(100,116,139,0.60)' }} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="6 9 12 15 18 9"/></svg>
           </button>
           {statsOpen && (
-            <div style={{ borderTop: '1px solid rgba(255,255,255,0.04)' }}>
+            <div style={{ borderTop: '1px solid rgba(255,255,255,0.05)' }}>
               <DraftMatchStatsTable
                 stats={match.playerStats!}
                 team1Id={match.team1Id} team2Id={match.team2Id}
@@ -817,7 +817,7 @@ export function MatchCard({
 
       {/* ── Admin result form ── */}
       {isAdmin && (
-        <div className="border-t border-slate-700/50 pt-2">
+        <div className="relative z-10 border-t pt-3 px-3 pb-3" style={{ borderColor: 'rgba(255,255,255,0.08)', background: 'rgba(8,12,20,0.92)' }}>
           {!showForm ? (
             <div className="flex gap-2">
               <button onClick={openForm} className="btn-ghost text-xs flex-1">
@@ -827,9 +827,9 @@ export function MatchCard({
                 <button
                   onClick={() => clearMut.mutate()}
                   disabled={clearMut.isPending}
-                  className="text-[10px] font-semibold px-2 py-1 rounded border border-red-800/40 text-red-500/60 hover:bg-red-950/30 hover:text-red-400 transition-colors disabled:opacity-40"
+                  className="text-xs font-semibold px-3 py-1.5 rounded-lg border border-red-700/50 text-red-400 hover:bg-red-950/40 hover:text-red-300 transition-colors disabled:opacity-40"
                 >
-                  {clearMut.isPending ? '…' : '🗑'}
+                  {clearMut.isPending ? '…' : '🗑 Limpiar'}
                 </button>
               )}
             </div>
