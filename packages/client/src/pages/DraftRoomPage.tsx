@@ -643,6 +643,8 @@ export function MatchCard({
   })
 
   const isCompleted = match.status === 'COMPLETED'
+  const team1Won = match.winnerId === match.team1Id
+  const team2Won = match.winnerId === match.team2Id
   const team1Label = match.team1.name ?? `Team ${match.team1.teamNumber}`
   const team2Label = match.team2.name ?? `Team ${match.team2.teamNumber}`
   const hasResults = match.mapResults.length > 0
@@ -651,125 +653,186 @@ export function MatchCard({
   const hasStats = (match.playerStats?.length ?? 0) > 0
   const [statsOpen, setStatsOpen] = useState(false)
 
-  // BO1: single map; BO3/5: first map for background
   const firstMap = match.mapResults[0]
   const mapBg = firstMap?.mapName ? MAP_IMAGES[firstMap.mapName] : undefined
 
+  // Score display
+  const score1 = hasResults ? (isBO1 ? match.mapResults[0].rounds1 : mapsWon1) : null
+  const score2 = hasResults ? (isBO1 ? match.mapResults[0].rounds2 : mapsWon2) : null
+
+  // Narrative badge
+  let narrative: string | null = null
+  if (isCompleted && hasResults && isBO1) {
+    const r = match.mapResults[0]
+    const total = r.rounds1 + r.rounds2
+    const diff = Math.abs(r.rounds1 - r.rounds2)
+    if (total > 30) narrative = 'Overtime'
+    else if (diff >= 10) narrative = 'Dominante'
+  } else if (isCompleted && !isBO1) {
+    const s1 = mapsWon1, s2 = mapsWon2
+    if ((s1 === 2 && s2 === 0) || (s2 === 2 && s1 === 0)) narrative = 'Sweep'
+  }
+
+  // MVP = top kill player from winning team
+  const winnerTeamId = team1Won ? match.team1Id : team2Won ? match.team2Id : null
+  const mvp = winnerTeamId && match.playerStats?.length
+    ? [...match.playerStats].filter(p => p.teamId === winnerTeamId).sort((a, b) => b.kills - a.kills)[0]
+    : null
+
   return (
-    <div className={`card space-y-2 overflow-hidden relative ${isCompleted ? 'opacity-80' : ''}`}>
-      {/* Map background */}
-      {mapBg && (
-        <div className="absolute inset-0 pointer-events-none z-0">
-          <img src={mapBg} alt="" className="w-full h-full object-cover opacity-[0.18]" />
-          <div className="absolute inset-0 bg-gradient-to-b from-black/30 to-black/60" />
-        </div>
-      )}
-      <div className="relative z-10 flex items-center justify-between text-xs text-slate-500">
-        <div className="flex items-center gap-2">
-          <span>{match.format}</span>
+    <div className="relative overflow-hidden rounded-xl" style={{ border: '1px solid rgba(255,255,255,0.07)', background: 'rgba(8,12,20,0.95)' }}>
+
+      {/* ── Map background ── */}
+      <div className="absolute inset-0 z-0 pointer-events-none">
+        {mapBg && (
+          <img src={mapBg} alt="" className="w-full h-full object-cover scale-[1.06]"
+            style={{ filter: 'blur(3px) saturate(0.35) brightness(0.45)', opacity: 0.85 }} />
+        )}
+        <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(8,12,20,0.82) 0%, rgba(8,12,20,0.65) 45%, rgba(8,12,20,0.90) 100%)' }} />
+        <div className="absolute inset-0" style={{ background: 'radial-gradient(ellipse 80% 60% at 50% 110%, rgba(0,0,0,0.55) 0%, transparent 70%)' }} />
+        {/* Winner side ambient */}
+        {isCompleted && team1Won && <div className="absolute inset-y-0 left-0 w-2/5" style={{ background: 'linear-gradient(90deg, rgba(34,197,94,0.07) 0%, transparent 100%)' }} />}
+        {isCompleted && team2Won && <div className="absolute inset-y-0 right-0 w-2/5" style={{ background: 'linear-gradient(270deg, rgba(34,197,94,0.07) 0%, transparent 100%)' }} />}
+      </div>
+
+      {/* ── Header bar ── */}
+      <div className="relative z-10 flex items-center justify-between px-3 pt-2.5">
+        <div className="flex items-center gap-1.5">
+          <span className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-600">{match.format}</span>
           {firstMap?.mapName && (
-            <span className="font-semibold text-slate-300">{firstMap.mapName}</span>
+            <><span className="text-slate-700 text-[9px]">·</span>
+            <span className="text-[11px] font-bold text-slate-300 tracking-tight">{firstMap.mapName}</span></>
+          )}
+          {narrative && (
+            <span className="text-[8px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded-full ml-1"
+              style={{ background: 'rgba(250,204,21,0.10)', color: 'rgba(250,204,21,0.70)', border: '1px solid rgba(250,204,21,0.18)' }}>
+              {narrative}
+            </span>
           )}
         </div>
-        <div className="flex items-center gap-2">
-          {isCompleted && <span className="text-green-400 font-medium">✓ Completado</span>}
+        <div className="flex items-center gap-3">
+          {isCompleted && (
+            <span className="text-[9px] font-black uppercase tracking-wider flex items-center gap-1" style={{ color: 'rgba(74,222,128,0.75)' }}>
+              <svg className="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round"><polyline points="20 6 9 17 4 12"/></svg>
+              Finalizado
+            </span>
+          )}
           {match.faceitMatchId && (
-            <a
-              href={`https://www.faceit.com/en/cs2/room/${match.faceitMatchId}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              title="Ver en FACEIT"
-              className="flex items-center gap-1 text-orange-500/70 hover:text-orange-400 transition-colors font-medium"
-            >
-              <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-                <polyline points="15 3 21 3 21 9" />
-                <line x1="10" y1="14" x2="21" y2="3" />
-              </svg>
+            <a href={`https://www.faceit.com/en/cs2/room/${match.faceitMatchId}`} target="_blank" rel="noopener noreferrer"
+              className="text-[9px] font-black uppercase tracking-wider flex items-center gap-1 transition-colors"
+              style={{ color: 'rgba(249,115,22,0.55)' }}
+              onMouseEnter={e => (e.currentTarget.style.color = 'rgba(249,115,22,0.90)')}
+              onMouseLeave={e => (e.currentTarget.style.color = 'rgba(249,115,22,0.55)')}>
+              <svg className="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
               FACEIT
             </a>
           )}
         </div>
       </div>
 
-      {/* Team names + score header */}
-      <div className="relative z-10 flex items-center justify-between gap-3">
-        <div className={`flex-1 text-center ${match.winnerId === match.team1Id ? 'text-green-300' : 'text-slate-400'}`}>
-          <div className="font-semibold text-sm truncate">{team1Label}</div>
-          {hasResults && isBO1 && (
-            <div className="text-2xl font-bold leading-tight">{match.mapResults[0].rounds1}</div>
-          )}
+      {/* ── Score section ── */}
+      <div className="relative z-10 flex items-center px-3 py-3 gap-2">
+        {/* Team 1 */}
+        <div className={`flex-1 transition-opacity ${isCompleted && !team1Won ? 'opacity-35' : 'opacity-100'}`}>
+          <div className="text-[10px] font-bold uppercase tracking-wider truncate mb-0.5"
+            style={{ color: team1Won ? 'rgba(74,222,128,0.75)' : 'rgba(148,163,184,0.6)' }}>
+            {team1Label}
+          </div>
+          <div className="text-[42px] font-black leading-none tabular-nums"
+            style={{
+              color: team1Won ? '#ffffff' : 'rgba(100,116,139,0.7)',
+              textShadow: team1Won ? '0 0 48px rgba(34,197,94,0.30)' : 'none',
+              letterSpacing: '-0.03em',
+            }}>
+            {score1 ?? '–'}
+          </div>
         </div>
-        <div className="text-center shrink-0">
-          {hasResults && !isBO1 ? (
-            <div className="text-base font-bold">
-              <span className={mapsWon1 > mapsWon2 ? 'text-green-300' : 'text-slate-400'}>{mapsWon1}</span>
-              <span className="text-slate-400 mx-1">—</span>
-              <span className={mapsWon2 > mapsWon1 ? 'text-green-300' : 'text-slate-400'}>{mapsWon2}</span>
-            </div>
-          ) : (
-            <span className="text-slate-400 text-sm font-medium">VS</span>
-          )}
+
+        {/* VS */}
+        <div className="shrink-0 flex flex-col items-center gap-0.5 px-1">
+          <span className="text-[8px] font-black uppercase tracking-[0.25em] text-slate-700">vs</span>
         </div>
-        <div className={`flex-1 text-center ${match.winnerId === match.team2Id ? 'text-green-300' : 'text-slate-400'}`}>
-          <div className="font-semibold text-sm truncate">{team2Label}</div>
-          {hasResults && isBO1 && (
-            <div className="text-2xl font-bold leading-tight">{match.mapResults[0].rounds2}</div>
-          )}
+
+        {/* Team 2 */}
+        <div className={`flex-1 text-right transition-opacity ${isCompleted && !team2Won ? 'opacity-35' : 'opacity-100'}`}>
+          <div className="text-[10px] font-bold uppercase tracking-wider truncate mb-0.5"
+            style={{ color: team2Won ? 'rgba(74,222,128,0.75)' : 'rgba(148,163,184,0.6)' }}>
+            {team2Label}
+          </div>
+          <div className="text-[42px] font-black leading-none tabular-nums"
+            style={{
+              color: team2Won ? '#ffffff' : 'rgba(100,116,139,0.7)',
+              textShadow: team2Won ? '0 0 48px rgba(34,197,94,0.30)' : 'none',
+              letterSpacing: '-0.03em',
+            }}>
+            {score2 ?? '–'}
+          </div>
         </div>
       </div>
 
-      {/* Per-map breakdown for BO3/BO5 */}
+      {/* ── MVP strip ── */}
+      {mvp && (
+        <div className="relative z-10 flex items-center gap-2 px-3 pb-2.5">
+          <span className="text-[8px] font-black uppercase tracking-[0.2em]" style={{ color: 'rgba(250,204,21,0.55)' }}>MVP</span>
+          <div className="flex items-center gap-1.5">
+            {mvp.faceitAvatar
+              ? <img src={mvp.faceitAvatar} alt="" className="w-4 h-4 rounded-full" />
+              : <div className="w-4 h-4 rounded-full bg-slate-800 flex items-center justify-center text-[7px] font-bold text-slate-400">{mvp.nickname[0]}</div>
+            }
+            <span className="text-[11px] font-bold text-slate-300">{mvp.nickname}</span>
+            <span className="text-[10px] font-black tabular-nums" style={{ color: 'rgba(74,222,128,0.80)' }}>{mvp.kills}K</span>
+            <span className="text-[10px] text-slate-600">·</span>
+            <span className="text-[10px] text-slate-500">{mvp.kd.toFixed(2)} K/D</span>
+          </div>
+        </div>
+      )}
+
+      {/* ── BO3/5 map breakdown ── */}
       {!isBO1 && hasResults && (
-        <div className="relative z-10 border-t border-slate-700/50 pt-2 space-y-1">
+        <div className="relative z-10 border-t px-3 py-2 space-y-1.5" style={{ borderColor: 'rgba(255,255,255,0.05)' }}>
           {match.mapResults.map(map => {
             const t1w = map.rounds1 > map.rounds2
             const t2w = map.rounds2 > map.rounds1
             const bg = map.mapName ? MAP_IMAGES[map.mapName] : undefined
             return (
-              <div key={map.mapNumber} className="relative flex items-center text-xs gap-1 rounded overflow-hidden">
+              <div key={map.mapNumber} className="relative flex items-center rounded-lg overflow-hidden px-2 py-1.5"
+                style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.05)' }}>
                 {bg && (
-                  <div className="absolute inset-0 pointer-events-none rounded overflow-hidden">
-                    <img src={bg} alt="" className="w-full h-full object-cover opacity-[0.18]" />
-                    <div className="absolute inset-0 bg-gradient-to-r from-black/50 via-black/20 to-black/50" />
+                  <div className="absolute inset-0 pointer-events-none">
+                    <img src={bg} alt="" className="w-full h-full object-cover" style={{ filter: 'saturate(0.3) brightness(0.35)', opacity: 0.9 }} />
+                    <div className="absolute inset-0" style={{ background: 'linear-gradient(90deg, rgba(8,12,20,0.7) 0%, rgba(8,12,20,0.3) 50%, rgba(8,12,20,0.7) 100%)' }} />
                   </div>
                 )}
-                <span className={`relative flex-1 text-right font-medium ${t1w ? 'text-green-300' : 'text-slate-400'}`}>{map.rounds1}</span>
-                <span className="relative text-slate-400 w-20 text-center text-[10px]">
-                  {map.mapName ?? `M${map.mapNumber}`}
-                </span>
-                <span className={`relative flex-1 font-medium ${t2w ? 'text-green-300' : 'text-slate-400'}`}>{map.rounds2}</span>
+                <span className={`relative text-sm font-black tabular-nums w-8 text-center ${t1w ? 'text-white' : 'text-slate-600'}`}>{map.rounds1}</span>
+                <span className="relative flex-1 text-center text-[9px] font-bold uppercase tracking-widest text-slate-500">{map.mapName ?? `M${map.mapNumber}`}</span>
+                <span className={`relative text-sm font-black tabular-nums w-8 text-center ${t2w ? 'text-white' : 'text-slate-600'}`}>{map.rounds2}</span>
               </div>
             )
           })}
         </div>
       )}
 
-      {/* Inline player stats (FACEIT import) */}
+      {/* ── Stats toggle ── */}
       {hasStats && (
-        <div className="border-t border-slate-700/50 pt-2">
-          <button
-            type="button"
-            onClick={() => setStatsOpen(o => !o)}
-            className="btn-ghost text-xs w-full flex items-center justify-between"
-          >
-            <span>Estadísticas</span>
-            <span className={`text-slate-500 transition-transform ${statsOpen ? 'rotate-180' : ''}`}>▼</span>
+        <div className="relative z-10 border-t" style={{ borderColor: 'rgba(255,255,255,0.05)' }}>
+          <button type="button" onClick={() => setStatsOpen(o => !o)}
+            className="w-full flex items-center justify-between px-3 py-2 text-xs transition-colors hover:bg-white/[0.03]">
+            <span className="font-bold uppercase tracking-wider text-slate-500 text-[9px]">Estadísticas</span>
+            <svg className={`w-3 h-3 text-slate-600 transition-transform duration-200 ${statsOpen ? 'rotate-180' : ''}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="6 9 12 15 18 9"/></svg>
           </button>
           {statsOpen && (
-            <div className="mt-2">
-            <DraftMatchStatsTable
-              stats={match.playerStats!}
-              team1Id={match.team1Id} team2Id={match.team2Id}
-              team1Label={team1Label} team2Label={team2Label}
-            />
+            <div style={{ borderTop: '1px solid rgba(255,255,255,0.04)' }}>
+              <DraftMatchStatsTable
+                stats={match.playerStats!}
+                team1Id={match.team1Id} team2Id={match.team2Id}
+                team1Label={team1Label} team2Label={team2Label}
+              />
             </div>
           )}
         </div>
       )}
 
-
-      {/* Admin result form */}
+      {/* ── Admin result form ── */}
       {isAdmin && (
         <div className="border-t border-slate-700/50 pt-2">
           {!showForm ? (
@@ -901,6 +964,20 @@ import type { PlayerMatchStat } from '@drxft/shared'
 
 type MatchSortKey = 'kills' | 'deaths' | 'kd' | 'adr' | 'hsPercent'
 
+// Colour helpers
+function kdColor(kd: number): string {
+  if (kd >= 1.5) return '#4ade80'   // bright green
+  if (kd >= 1.15) return '#86efac'  // soft green
+  if (kd >= 0.85) return '#94a3b8'  // neutral slate
+  return '#6b7280'                   // dimmed
+}
+function adrColor(adr: number): string {
+  if (adr >= 90) return '#4ade80'
+  if (adr >= 70) return '#86efac'
+  if (adr >= 55) return '#94a3b8'
+  return '#6b7280'
+}
+
 export function DraftMatchStatsTable({ stats, team1Id, team2Id, team1Label, team2Label }: {
   stats: PlayerMatchStat[]
   team1Id: string; team2Id: string
@@ -911,43 +988,125 @@ export function DraftMatchStatsTable({ stats, team1Id, team2Id, team1Label, team
   const sortPlayers = (players: PlayerMatchStat[]) =>
     [...players].sort((a, b) => sort.dir === 'desc' ? b[sort.key] - a[sort.key] : a[sort.key] - b[sort.key])
 
-  const colH = (key: MatchSortKey, label: string) => (
-    <th onClick={() => setSort(prev => ({ key, dir: prev.key === key && prev.dir === 'desc' ? 'asc' : 'desc' }))}
-      className={`text-center pb-1 cursor-pointer select-none transition-colors hover:text-slate-200 ${sort.key === key ? 'text-brand-400' : 'text-slate-400'}`}>
-      {label}{sort.key === key ? (sort.dir === 'desc' ? ' ↓' : ' ↑') : ''}
-    </th>
-  )
+  // Primary metrics (bigger, coloured) vs secondary (smaller, muted)
+  const PRIMARY: MatchSortKey[] = ['kills', 'kd', 'adr']
+  const isPrimary = (k: MatchSortKey) => PRIMARY.includes(k)
+
+  const ColH = ({ k, label }: { k: MatchSortKey; label: string }) => {
+    const active = sort.key === k
+    const primary = isPrimary(k)
+    return (
+      <th
+        onClick={() => setSort(prev => ({ key: k, dir: prev.key === k && prev.dir === 'desc' ? 'asc' : 'desc' }))}
+        className="cursor-pointer select-none text-right transition-colors"
+        style={{
+          paddingBottom: 6,
+          paddingRight: primary ? 0 : undefined,
+          color: active ? '#e2e8f0' : primary ? '#64748b' : '#374151',
+          fontSize: primary ? 10 : 9,
+          fontWeight: 700,
+          letterSpacing: '0.10em',
+          textTransform: 'uppercase',
+        }}
+      >
+        {label}
+        {active && <span style={{ color: '#00b4ff', marginLeft: 2 }}>{sort.dir === 'desc' ? '↓' : '↑'}</span>}
+      </th>
+    )
+  }
 
   return (
-    <div className="border-t border-slate-700/50 pt-2 space-y-3">
+    <div className="px-3 py-2.5 space-y-4">
       {[{ id: team1Id, label: team1Label }, { id: team2Id, label: team2Label }].map(team => {
         const players = sortPlayers(stats.filter(s => s.teamId === team.id))
         if (!players.length) return null
+        // top killer in this team (for highlight)
+        const topKiller = players.reduce((best, p) => p.kills > best.kills ? p : best, players[0])
         return (
           <div key={team.id}>
-            <p className="text-[10px] text-slate-500 uppercase tracking-wide mb-1">{team.label}</p>
-            <table className="w-full text-xs table-fixed">
+            {/* Team label */}
+            <div className="flex items-center gap-2 mb-1.5">
+              <span className="text-[8px] font-black uppercase tracking-[0.2em]" style={{ color: 'rgba(148,163,184,0.45)' }}>
+                {team.label}
+              </span>
+              <div className="flex-1 h-px" style={{ background: 'rgba(255,255,255,0.04)' }} />
+            </div>
+
+            <table className="w-full" style={{ borderCollapse: 'separate', borderSpacing: 0 }}>
               <thead>
                 <tr>
-                  <th className="text-left pb-1 w-24 text-slate-400">Jugador</th>
-                  {colH('kills', 'K')}
-                  {colH('deaths', 'D')}
-                  {colH('kd', 'KD')}
-                  {colH('adr', 'ADR')}
-                  {colH('hsPercent', 'HS%')}
+                  {/* Player col — left aligned, no sort */}
+                  <th className="text-left" style={{ paddingBottom: 6, fontSize: 9, fontWeight: 700, letterSpacing: '0.10em', textTransform: 'uppercase', color: '#374151' }}>
+                    Jugador
+                  </th>
+                  {/* Primary */}
+                  <ColH k="kills" label="K" />
+                  <ColH k="kd"    label="K/D" />
+                  <ColH k="adr"   label="ADR" />
+                  {/* Secondary */}
+                  <ColH k="deaths"    label="D" />
+                  <ColH k="hsPercent" label="HS%" />
                 </tr>
               </thead>
               <tbody>
-                {players.map(p => (
-                  <tr key={p.faceitId} className="border-t border-slate-800">
-                    <td className="py-0.5 text-slate-300 truncate" title={p.nickname}>{p.nickname}</td>
-                    <td className="text-center text-slate-200">{p.kills}</td>
-                    <td className="text-center text-slate-400">{p.deaths}</td>
-                    <td className={`text-center font-medium ${p.kd >= 1 ? 'text-green-400' : 'text-red-400'}`}>{p.kd.toFixed(2)}</td>
-                    <td className="text-center text-slate-300">{p.adr.toFixed(0)}</td>
-                    <td className="text-center text-slate-400">{p.hsPercent.toFixed(0)}%</td>
-                  </tr>
-                ))}
+                {players.map((p, idx) => {
+                  const isTop = p.faceitId === topKiller.faceitId
+                  return (
+                    <tr key={p.faceitId}
+                      style={{ borderTop: '1px solid rgba(255,255,255,0.035)' }}
+                      onMouseEnter={e => (e.currentTarget.style.background = 'rgba(255,255,255,0.025)')}
+                      onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
+                    >
+                      {/* Player name */}
+                      <td style={{ padding: '5px 0', maxWidth: 0 }}>
+                        <div className="flex items-center gap-1.5" style={{ minWidth: 0 }}>
+                          {p.faceitAvatar
+                            ? <img src={p.faceitAvatar} alt="" className="w-[18px] h-[18px] rounded-full shrink-0" style={{ opacity: 0.85 }} />
+                            : <div className="w-[18px] h-[18px] rounded-full shrink-0 flex items-center justify-center text-[7px] font-bold"
+                                style={{ background: 'rgba(255,255,255,0.06)', color: '#64748b' }}>
+                                {p.nickname[0]}
+                              </div>
+                          }
+                          <span className="truncate text-[11px] font-semibold" title={p.nickname}
+                            style={{ color: isTop ? '#f1f5f9' : '#94a3b8', letterSpacing: '-0.01em' }}>
+                            {p.nickname}
+                          </span>
+                          {isTop && idx === 0 && (
+                            <span className="shrink-0 text-[7px] font-black uppercase tracking-wider px-1 py-px rounded"
+                              style={{ background: 'rgba(250,204,21,0.10)', color: 'rgba(250,204,21,0.65)', border: '1px solid rgba(250,204,21,0.15)' }}>
+                              TOP
+                            </span>
+                          )}
+                        </div>
+                      </td>
+
+                      {/* K — large, white */}
+                      <td className="text-right tabular-nums" style={{ padding: '5px 0', fontSize: 13, fontWeight: 800, color: '#e2e8f0', letterSpacing: '-0.02em' }}>
+                        {p.kills}
+                      </td>
+
+                      {/* K/D — coloured by value */}
+                      <td className="text-right tabular-nums" style={{ padding: '5px 0 5px 8px', fontSize: 12, fontWeight: 700, color: kdColor(p.kd), letterSpacing: '-0.01em' }}>
+                        {p.kd.toFixed(2)}
+                      </td>
+
+                      {/* ADR — coloured */}
+                      <td className="text-right tabular-nums" style={{ padding: '5px 0 5px 8px', fontSize: 12, fontWeight: 700, color: adrColor(p.adr), letterSpacing: '-0.01em' }}>
+                        {p.adr.toFixed(0)}
+                      </td>
+
+                      {/* Deaths — secondary, dimmed */}
+                      <td className="text-right tabular-nums" style={{ padding: '5px 0 5px 8px', fontSize: 10, fontWeight: 500, color: '#374151' }}>
+                        {p.deaths}
+                      </td>
+
+                      {/* HS% — secondary, dimmed */}
+                      <td className="text-right tabular-nums" style={{ padding: '5px 0 5px 8px', fontSize: 10, fontWeight: 500, color: '#374151' }}>
+                        {p.hsPercent.toFixed(0)}%
+                      </td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           </div>
