@@ -730,8 +730,8 @@ export function MatchCard({
       {/* ── Score hero — three-column composition ── */}
       <div className="relative z-10 flex items-center px-3 pt-2.5 pb-3 gap-1">
 
-        {/* Team 1 — left aligned */}
-        <div className="flex-1 min-w-0">
+        {/* Team 1 — right aligned toward center */}
+        <div className="flex-1 min-w-0 text-right">
           <div className="text-[10px] font-bold uppercase tracking-wider truncate mb-0.5"
             style={{ color: team1Won ? 'rgba(74,222,128,0.80)' : 'rgba(203,213,225,0.55)' }}>
             {team1Label}
@@ -766,8 +766,8 @@ export function MatchCard({
           )}
         </div>
 
-        {/* Team 2 — right aligned */}
-        <div className="flex-1 min-w-0 text-right">
+        {/* Team 2 — left aligned toward center */}
+        <div className="flex-1 min-w-0">
           <div className="text-[10px] font-bold uppercase tracking-wider truncate mb-0.5"
             style={{ color: team2Won ? 'rgba(74,222,128,0.80)' : 'rgba(203,213,225,0.55)' }}>
             {team2Label}
