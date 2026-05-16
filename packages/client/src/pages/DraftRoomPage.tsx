@@ -768,6 +768,32 @@ export function MatchCard({
         </div>
       )}
 
+      {/* Demo downloads */}
+      {(match.demoUrls?.length ?? 0) > 0 && (
+        <div className="relative z-10 border-t border-slate-700/50 pt-2">
+          <p className="text-[9px] font-bold uppercase tracking-widest text-slate-500 mb-1.5">Demos</p>
+          <div className="flex flex-wrap gap-1.5">
+            {match.demoUrls.map((url, i) => (
+              <a
+                key={i}
+                href={url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition-colors"
+                style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.08)' }}
+              >
+                <svg className="w-3 h-3 shrink-0 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="7 10 12 15 17 10" />
+                  <line x1="12" y1="15" x2="12" y2="3" />
+                </svg>
+                Demo {match.demoUrls.length > 1 ? i + 1 : ''}
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Admin result form */}
       {isAdmin && (
         <div className="border-t border-slate-700/50 pt-2">

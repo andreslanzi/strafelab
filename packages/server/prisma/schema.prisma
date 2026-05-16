@@ -294,6 +294,7 @@ model Match {
   scheduledAt   DateTime?
   completedAt   DateTime?
   faceitMatchId String?
+  demoUrls      String[]
 
   tournament  Tournament        @relation(fields: [tournamentId], references: [id])
   zone        Zone?             @relation(fields: [zoneId], references: [id])

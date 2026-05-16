@@ -318,6 +318,11 @@ matchesRouter.post('/:id/faceit-result', requireAuth, async (req: AuthRequest, r
 
   const faceitMatchId = (roomData as any[])[0].faceitMatchId
 
+  // Collect demo URLs from all rooms (FACEIT returns demo_url as string[])
+  const demoUrls: string[] = (roomData as any[]).flatMap(({ faceitMatch }) =>
+    Array.isArray(faceitMatch.demo_url) ? faceitMatch.demo_url : []
+  )
+
   // ── Format validation ────────────────────────────────────────────────────────
   // Guard against importing a BO3/BO5 FACEIT room into a BO1 match (and vice versa).
   // Two complementary checks:
@@ -483,6 +488,7 @@ matchesRouter.post('/:id/faceit-result', requireAuth, async (req: AuthRequest, r
       where: { id: match.id },
       data: {
         faceitMatchId,
+        demoUrls,
         status: winnerId ? 'COMPLETED' : 'ONGOING',
         winnerId,
         completedAt: winnerId ? new Date() : null,

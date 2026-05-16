@@ -75,6 +75,7 @@ export interface Match {
   status: MatchStatus
   completedAt: string | null
   faceitMatchId: string | null
+  demoUrls: string[]
   mapResults: MapResult[]
   playerStats?: PlayerMatchStat[]
   team1: { id: string; teamNumber: number; name: string | null }

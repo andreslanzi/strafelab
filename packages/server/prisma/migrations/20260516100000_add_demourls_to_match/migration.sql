@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE "Match" ADD COLUMN "demoUrls" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[];
