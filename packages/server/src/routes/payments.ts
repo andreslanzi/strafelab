@@ -3,6 +3,7 @@ import crypto from 'crypto'
 import { MercadoPagoConfig, Preference, Payment } from 'mercadopago'
 import { prisma } from '../lib/prisma'
 import { requireAuth, requireAdmin, AuthRequest } from '../middleware/auth'
+import { sendAlert } from '../lib/alert'
 
 export const paymentsRouter = Router()
 
@@ -162,6 +163,12 @@ paymentsRouter.post('/webhook', async (req: Request, res: Response) => {
         where: { id: payment.id },
         data: { status: 'REJECTED', mercadopagoId: mpId },
       })
+      const user = await prisma.user.findUnique({ where: { id: payment.userId }, select: { steamUsername: true } })
+      sendAlert('warn', 'Pago rechazado por MercadoPago', `Un pago fue rechazado antes de acreditar coins.`, [
+        { name: 'Usuario', value: user?.steamUsername ?? payment.userId, inline: true },
+        { name: 'Monto', value: `$${payment.amountARS.toLocaleString()} ARS`, inline: true },
+        { name: 'MP ID', value: mpId, inline: true },
+      ])
     } else if (status === 'cancelled') {
       await prisma.payment.update({
         where: { id: payment.id },
@@ -170,6 +177,10 @@ paymentsRouter.post('/webhook', async (req: Request, res: Response) => {
     }
   } catch (err) {
     console.error('Payment webhook error:', err)
+    sendAlert('error', 'Error crítico en webhook de MercadoPago', `El procesamiento del pago falló con una excepción. Los coins **no fueron acreditados**.`, [
+      { name: 'Error', value: String(err).slice(0, 300) },
+      { name: 'MP data.id', value: String(data?.id ?? 'unknown'), inline: true },
+    ])
   }
 
   res.sendStatus(200)

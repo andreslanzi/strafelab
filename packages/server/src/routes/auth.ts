@@ -51,6 +51,10 @@ passport.use(new SteamStrategy(
         user = await prisma.user.create({
           data: { steamId, steamUsername, steamAvatar, steamCreatedAt },
         })
+        sendAlert('info', 'Nuevo usuario registrado', `**${steamUsername}** se unió a StrafeLab por primera vez.`, [
+          { name: 'Steam ID', value: steamId, inline: true },
+          { name: 'Perfil', value: `[Ver en Steam](https://steamcommunity.com/profiles/${steamId})`, inline: true },
+        ])
       } else {
         const needsAge = !user.steamCreatedAt
         const steamCreatedAt = needsAge ? await fetchSteamCreatedAt(steamId) : undefined

@@ -3,6 +3,7 @@ import crypto from 'crypto'
 import axios from 'axios'
 import { prisma } from '../lib/prisma'
 import { requireAuth, AuthRequest } from '../middleware/auth'
+import { sendAlert } from '../lib/alert'
 import { getSocketServer } from '../socket'
 import {
   acceptMatch,
@@ -435,6 +436,11 @@ matchmakingRouter.post('/webhook/faceit', async (req, res: Response) => {
     console.log('[FACEIT Webhook Route] Secret check — expected:', secret, 'got:', headerValue)
     if (headerValue !== secret) {
       console.log('[FACEIT Webhook Route] Rejected — invalid secret')
+      sendAlert('warn', 'Webhook FACEIT rechazado', 'Llegó un webhook con firma inválida. Puede ser un intento de spoofing o un secreto mal configurado.', [
+        { name: 'Event', value: String(req.body?.event ?? 'unknown'), inline: true },
+        { name: 'IP', value: String(req.ip ?? 'unknown'), inline: true },
+        { name: 'Header recibido', value: headerValue ? `\`${headerValue.slice(0, 40)}...\`` : '*(vacío)*', inline: false },
+      ])
       return res.status(401).json({ error: 'Invalid signature' })
     }
   } else {

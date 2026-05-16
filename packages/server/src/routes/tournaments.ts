@@ -1,6 +1,7 @@
 import { Router, Response } from 'express'
 import { prisma } from '../lib/prisma'
 import { requireAuth, requireAdmin, optionalAuth, AuthRequest } from '../middleware/auth'
+import { sendAlert } from '../lib/alert'
 import { faceitService } from '../services/faceit.service'
 import { getChampionship } from '../services/faceit-championship.service'
 import { getSwissTeamStats, generateEliminationFromPool } from '../services/bracket.service'
@@ -984,6 +985,7 @@ tournamentsRouter.post('/:id/close', requireAuth, async (req: AuthRequest, res: 
     platformCut += (championTotal - perWinner * winnerUserIds.length) + (runnerUpTotal - perRunnerUp * runnerUpUserIds.length)
   }
 
+  try {
   await prisma.$transaction(async (tx) => {
     // ── Pay champions ────────────────────────────────────────────────────────
     for (const uid of winnerUserIds) {
@@ -1081,6 +1083,15 @@ tournamentsRouter.post('/:id/close', requireAuth, async (req: AuthRequest, res: 
       data: { status: 'COMPLETED', completedAt: new Date(), prizePool: 0 },
     })
   })
+  } catch (err) {
+    console.error('[close tournament] prize distribution failed:', err)
+    sendAlert('error', 'Error al distribuir premios', `La transacción de cierre del torneo **"${tournament.name}"** falló. Los coins **no fueron distribuidos**.`, [
+      { name: 'Torneo ID', value: tournament.id, inline: true },
+      { name: 'Premio campeón', value: `${championTotal.toLocaleString()} coins`, inline: true },
+      { name: 'Error', value: String(err).slice(0, 300) },
+    ])
+    return res.status(500).json({ error: 'Error al distribuir premios. Revisá las alertas de Discord.' })
+  }
 
   const io = getSocketServer()
   io.to(`tournament:${tournament.id}`).emit('tournament:closed', {
