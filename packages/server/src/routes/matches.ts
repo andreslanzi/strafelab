@@ -274,8 +274,13 @@ matchesRouter.post('/:id/faceit-result', requireAuth, async (req: AuthRequest, r
   // Build mapResults and aggregate player stats across all rooms.
   // Single-room mode: use all rounds[] from that one room (each round = one map).
   // Multi-room mode: each room has one map; use rounds[0] from each room.
-  const mapResults: { mapNumber: number; rounds1: number; rounds2: number }[] = []
+  const mapResults: { mapNumber: number; rounds1: number; rounds2: number; mapName: string | null }[] = []
   const allRoundsWithMap: { round: any; mapNumber: number }[] = []
+
+  function prettifyMap(raw: string): string | null {
+    if (!raw) return null
+    return raw.replace(/^de_/, '').replace(/^(.)/, (c: string) => c.toUpperCase())
+  }
 
   if (urls.length === 1) {
     // Single room — all maps are in stats.rounds[]
@@ -284,25 +289,29 @@ matchesRouter.post('/:id/faceit-result', requireAuth, async (req: AuthRequest, r
       allRoundsWithMap.push({ round, mapNumber: i + 1 })
       const t1Team = (round.teams ?? []).find((t: any) => t.team_id === team1FactionId)
       const t2Team = (round.teams ?? []).find((t: any) => t.team_id === team2FactionId)
+      const rawMap: string = round.round_stats?.['Map'] ?? ''
       mapResults.push({
         mapNumber: i + 1,
         rounds1: Number(t1Team?.team_stats?.['Final Score'] ?? 0),
         rounds2: Number(t2Team?.team_stats?.['Final Score'] ?? 0),
+        mapName: prettifyMap(rawMap),
       })
     })
   } else {
     // Multi-room — one room per map, take rounds[0] from each
-    ;(roomData as any[]).forEach(({ faceitStats }, i) => {
+    ;(roomData as any[]).forEach(({ faceitStats, faceitMatch }, i) => {
       const round = (faceitStats.rounds ?? [])[0]
       if (!round) return
       const mapNumber = i + 1
       allRoundsWithMap.push({ round, mapNumber })
       const t1Team = (round.teams ?? []).find((t: any) => t.team_id === team1FactionId)
       const t2Team = (round.teams ?? []).find((t: any) => t.team_id === team2FactionId)
+      const rawMap: string = round.round_stats?.['Map'] ?? faceitMatch?.voting?.map?.pick?.[0] ?? ''
       mapResults.push({
         mapNumber,
         rounds1: Number(t1Team?.team_stats?.['Final Score'] ?? 0),
         rounds2: Number(t2Team?.team_stats?.['Final Score'] ?? 0),
+        mapName: prettifyMap(rawMap),
       })
     })
   }

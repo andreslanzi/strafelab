@@ -11,6 +11,19 @@ import { FaceitLevelBadge } from '../components/FaceitBadge'
 import { NumberInput } from '../components/NumberInput'
 import { Spinner } from '../components/Spinner'
 
+// ─── CS2 map images ──────────────────────────────────────────────────────────
+const MAP_IMAGES: Record<string, string> = {
+  Mirage:   'https://static.csstats.gg/images/maps/preview/de_mirage.jpg',
+  Inferno:  'https://static.csstats.gg/images/maps/preview/de_inferno.jpg',
+  Nuke:     'https://static.csstats.gg/images/maps/preview/de_nuke.jpg',
+  Ancient:  'https://static.csstats.gg/images/maps/preview/de_ancient.jpg',
+  Anubis:   'https://static.csstats.gg/images/maps/preview/de_anubis.jpg',
+  Dust2:    'https://static.csstats.gg/images/maps/preview/de_dust2.jpg',
+  Vertigo:  'https://static.csstats.gg/images/maps/preview/de_vertigo.jpg',
+  Overpass: 'https://static.csstats.gg/images/maps/preview/de_overpass.jpg',
+  Train:    'https://static.csstats.gg/images/maps/preview/de_train.jpg',
+}
+
 // ─── Tournament context banner ────────────────────────────────────────────────
 export function TournamentBanner({ name, trophyImageUrl }: { name?: string; trophyImageUrl?: string | null }) {
   if (!name) return null
@@ -638,10 +651,26 @@ export function MatchCard({
   const hasStats = (match.playerStats?.length ?? 0) > 0
   const [statsOpen, setStatsOpen] = useState(false)
 
+  // BO1: single map; BO3/5: first map for background
+  const firstMap = match.mapResults[0]
+  const mapBg = firstMap?.mapName ? MAP_IMAGES[firstMap.mapName] : undefined
+
   return (
-    <div className={`card space-y-2 ${isCompleted ? 'opacity-75' : ''}`}>
-      <div className="flex items-center justify-between text-xs text-slate-500">
-        <span>{match.format}</span>
+    <div className={`card space-y-2 overflow-hidden relative ${isCompleted ? 'opacity-80' : ''}`}>
+      {/* Map background */}
+      {mapBg && (
+        <div className="absolute inset-0 pointer-events-none z-0">
+          <img src={mapBg} alt="" className="w-full h-full object-cover opacity-[0.07]" />
+          <div className="absolute inset-0 bg-gradient-to-b from-slate-900/60 to-slate-900/95" />
+        </div>
+      )}
+      <div className="relative z-10 flex items-center justify-between text-xs text-slate-500">
+        <div className="flex items-center gap-2">
+          <span>{match.format}</span>
+          {firstMap?.mapName && (
+            <span className="font-semibold text-slate-300">{firstMap.mapName}</span>
+          )}
+        </div>
         <div className="flex items-center gap-2">
           {isCompleted && <span className="text-green-400 font-medium">✓ Completado</span>}
           {match.faceitMatchId && (
@@ -664,7 +693,7 @@ export function MatchCard({
       </div>
 
       {/* Team names + score header */}
-      <div className="flex items-center justify-between gap-3">
+      <div className="relative z-10 flex items-center justify-between gap-3">
         <div className={`flex-1 text-center ${match.winnerId === match.team1Id ? 'text-green-300' : 'text-slate-400'}`}>
           <div className="font-semibold text-sm truncate">{team1Label}</div>
           {hasResults && isBO1 && (
@@ -692,15 +721,24 @@ export function MatchCard({
 
       {/* Per-map breakdown for BO3/BO5 */}
       {!isBO1 && hasResults && (
-        <div className="border-t border-slate-700/50 pt-2 space-y-1">
+        <div className="relative z-10 border-t border-slate-700/50 pt-2 space-y-1">
           {match.mapResults.map(map => {
             const t1w = map.rounds1 > map.rounds2
             const t2w = map.rounds2 > map.rounds1
+            const bg = map.mapName ? MAP_IMAGES[map.mapName] : undefined
             return (
-              <div key={map.mapNumber} className="flex items-center text-xs gap-1">
-                <span className={`flex-1 text-right font-medium ${t1w ? 'text-green-300' : 'text-slate-400'}`}>{map.rounds1}</span>
-                <span className="text-slate-400 w-10 text-center text-[10px]">M{map.mapNumber}</span>
-                <span className={`flex-1 font-medium ${t2w ? 'text-green-300' : 'text-slate-400'}`}>{map.rounds2}</span>
+              <div key={map.mapNumber} className="relative flex items-center text-xs gap-1 rounded overflow-hidden">
+                {bg && (
+                  <div className="absolute inset-0 pointer-events-none">
+                    <img src={bg} alt="" className="w-full h-full object-cover opacity-[0.10]" />
+                    <div className="absolute inset-0 bg-gradient-to-r from-slate-900/80 via-transparent to-slate-900/80" />
+                  </div>
+                )}
+                <span className={`relative flex-1 text-right font-medium ${t1w ? 'text-green-300' : 'text-slate-400'}`}>{map.rounds1}</span>
+                <span className="relative text-slate-400 w-20 text-center text-[10px]">
+                  {map.mapName ?? `M${map.mapNumber}`}
+                </span>
+                <span className={`relative flex-1 font-medium ${t2w ? 'text-green-300' : 'text-slate-400'}`}>{map.rounds2}</span>
               </div>
             )
           })}

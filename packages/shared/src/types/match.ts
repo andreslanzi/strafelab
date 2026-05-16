@@ -9,6 +9,7 @@ export interface MapResult {
   mapNumber: number
   rounds1: number
   rounds2: number
+  mapName?: string | null
 }
 
 export interface PlayerMatchStat {

@@ -305,11 +305,12 @@ model Match {
 }
 
 model MapResult {
-  id        String @id @default(cuid())
+  id        String  @id @default(cuid())
   matchId   String
   mapNumber Int
   rounds1   Int
   rounds2   Int
+  mapName   String?
 
   match Match @relation(fields: [matchId], references: [id])
 }
