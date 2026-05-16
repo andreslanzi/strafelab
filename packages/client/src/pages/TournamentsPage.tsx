@@ -466,6 +466,8 @@ function TournamentCard({ tournament: t, highlight = false }: { tournament: Tour
               alt="Trofeo"
               className="h-full w-full object-cover opacity-60 group-hover:opacity-80 transition-opacity duration-300"
               style={{ maskImage: 'linear-gradient(to right, transparent 0%, black 30%, black 70%, transparent 100%)' }}
+              loading="lazy"
+              decoding="async"
             />
           </div>
         )}

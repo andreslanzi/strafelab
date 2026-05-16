@@ -89,6 +89,19 @@ function FeaturedTournamentBanner() {
     retry: false,
   })
 
+  // As soon as we have the banner URL, inject a <link rel="preload"> into <head>
+  // so the browser starts fetching it immediately — before React renders the <img>.
+  const bannerUrl: string | undefined = t?.bannerImageUrl
+  if (bannerUrl) {
+    if (!document.querySelector(`link[rel="preload"][href="${bannerUrl}"]`)) {
+      const link = document.createElement('link')
+      link.rel = 'preload'
+      link.as = 'image'
+      link.href = bannerUrl
+      document.head.appendChild(link)
+    }
+  }
+
   if (isLoading || !t) return null
 
   // Don't show completed tournaments
@@ -126,6 +139,8 @@ function FeaturedTournamentBanner() {
           src={t.bannerImageUrl}
           alt={t.name}
           className="absolute inset-0 w-full h-full object-cover object-[center_40%] transition-transform duration-700 group-hover:scale-[1.03]"
+          fetchPriority="high"
+          decoding="async"
           draggable={false}
         />
       ) : (

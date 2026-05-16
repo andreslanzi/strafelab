@@ -124,6 +124,23 @@ export function TournamentDetailPage() {
     queryFn: () => api.get(`/tournaments/${id}`).then(r => r.data),
   })
 
+  // Preload banner + trophy as soon as the API resolves — gives the browser a
+  // head start before the images are encountered in the render tree.
+  if (tournament?.bannerImageUrl) {
+    const url = tournament.bannerImageUrl
+    if (!document.querySelector(`link[rel="preload"][href="${url}"]`)) {
+      const l = document.createElement('link'); l.rel = 'preload'; l.as = 'image'; l.href = url
+      document.head.appendChild(l)
+    }
+  }
+  if (tournament?.trophyImageUrl) {
+    const url = tournament.trophyImageUrl
+    if (!document.querySelector(`link[rel="preload"][href="${url}"]`)) {
+      const l = document.createElement('link'); l.rel = 'preload'; l.as = 'image'; l.href = url
+      document.head.appendChild(l)
+    }
+  }
+
   const statsEnabled = tournament?.status === 'ONGOING' || tournament?.status === 'COMPLETED'
 
   const { data: playerStats = [] } = useQuery<TournamentPlayerStat[]>({
@@ -363,6 +380,8 @@ export function TournamentDetailPage() {
           ? <img src={tournament.bannerImageUrl} alt=""
               className="absolute inset-0 w-full h-full object-cover scale-[1.02]"
               style={{ filter: 'saturate(0.45) brightness(0.42)' }}
+              fetchPriority="high"
+              decoding="async"
               onError={e => { (e.target as HTMLImageElement).style.opacity = '0' }} />
           : <div className="absolute inset-0 bg-gradient-to-br from-slate-900 via-brand-950/30 to-slate-950" />
         }
@@ -384,6 +403,8 @@ export function TournamentDetailPage() {
             <img
               src={tournament.trophyImageUrl} alt=""
               className="w-28 h-28 lg:w-40 lg:h-40 object-contain transition-all duration-500 group-hover:scale-105 group-hover:[filter:drop-shadow(0_0_60px_rgba(234,179,8,0.9))]"
+              fetchPriority="high"
+              decoding="async"
             />
           </a>
         )}
