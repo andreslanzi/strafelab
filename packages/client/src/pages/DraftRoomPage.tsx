@@ -263,6 +263,23 @@ export function BracketMatchCard({ match, isAdmin, onSaved }: { match: Match; is
             {score2 !== null ? score2 : '–'}
           </span>
         </div>
+        {/* FACEIT link strip */}
+        {match.faceitMatchId && (
+          <a
+            href={`https://www.faceit.com/en/cs2/room/${match.faceitMatchId}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={e => e.stopPropagation()}
+            className="flex items-center justify-center gap-1 px-2 py-0.5 border-t border-orange-500/20 bg-orange-500/5 hover:bg-orange-500/12 transition-colors text-[9px] font-semibold text-orange-500/60 hover:text-orange-400"
+          >
+            <svg className="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+              <polyline points="15 3 21 3 21 9" />
+              <line x1="10" y1="14" x2="21" y2="3" />
+            </svg>
+            Ver en FACEIT
+          </a>
+        )}
       </div>
 
       {/* Result modal — fixed overlay, never clipped by bracket container */}
@@ -625,7 +642,25 @@ export function MatchCard({
     <div className={`card space-y-2 ${isCompleted ? 'opacity-75' : ''}`}>
       <div className="flex items-center justify-between text-xs text-slate-500">
         <span>{match.format}</span>
-        {isCompleted && <span className="text-green-400 font-medium">✓ Completado</span>}
+        <div className="flex items-center gap-2">
+          {isCompleted && <span className="text-green-400 font-medium">✓ Completado</span>}
+          {match.faceitMatchId && (
+            <a
+              href={`https://www.faceit.com/en/cs2/room/${match.faceitMatchId}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Ver en FACEIT"
+              className="flex items-center gap-1 text-orange-500/70 hover:text-orange-400 transition-colors font-medium"
+            >
+              <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                <polyline points="15 3 21 3 21 9" />
+                <line x1="10" y1="14" x2="21" y2="3" />
+              </svg>
+              FACEIT
+            </a>
+          )}
+        </div>
       </div>
 
       {/* Team names + score header */}
