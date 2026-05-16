@@ -919,6 +919,68 @@ tournamentsRouter.get('/:id/standings', optionalAuth, async (req: AuthRequest, r
   res.json(standings)
 })
 
+// GET /api/tournaments/:id/admin/search-users?q=... [ADMIN or CREATOR]
+tournamentsRouter.get('/:id/admin/search-users', requireAuth, async (req: AuthRequest, res: Response) => {
+  if (!await assertCanManage(req, res, req.params.id)) return
+  const q = String(req.query.q ?? '').trim()
+  if (q.length < 2) return res.json([])
+
+  const users = await prisma.user.findMany({
+    where: { steamUsername: { contains: q, mode: 'insensitive' } },
+    select: { id: true, steamUsername: true, steamAvatar: true, faceitNickname: true },
+    take: 8,
+    orderBy: { steamUsername: 'asc' },
+  })
+
+  // Mark which users are already registered
+  const registrations = await prisma.tournamentRegistration.findMany({
+    where: { tournamentId: req.params.id, userId: { in: users.map(u => u.id) } },
+    select: { userId: true, status: true },
+  })
+  const regMap = new Map(registrations.map(r => [r.userId, r.status]))
+
+  res.json(users.map(u => ({ ...u, registrationStatus: regMap.get(u.id) ?? null })))
+})
+
+// POST /api/tournaments/:id/admin/register [ADMIN or CREATOR]
+tournamentsRouter.post('/:id/admin/register', requireAuth, async (req: AuthRequest, res: Response) => {
+  if (!await assertCanManage(req, res, req.params.id)) return
+  const { userId } = req.body as { userId: string }
+  if (!userId) return res.status(400).json({ error: 'userId required' })
+
+  const [tournament, user] = await Promise.all([
+    prisma.tournament.findUnique({ where: { id: req.params.id } }),
+    prisma.user.findUnique({ where: { id: userId }, select: { id: true, steamUsername: true } }),
+  ])
+  if (!tournament) return res.status(404).json({ error: 'Tournament not found' })
+  if (!user) return res.status(404).json({ error: 'User not found' })
+
+  const existing = await prisma.tournamentRegistration.findFirst({
+    where: { tournamentId: req.params.id, userId },
+  })
+  if (existing) {
+    // If waitlisted/removed, promote to confirmed; otherwise no-op
+    if (existing.status === 'CONFIRMED') {
+      return res.status(409).json({ error: `${user.steamUsername} ya está inscripto (CONFIRMED)` })
+    }
+    const updated = await prisma.tournamentRegistration.update({
+      where: { id: existing.id },
+      data: { status: 'CONFIRMED' },
+    })
+    return res.json({ ok: true, registration: updated })
+  }
+
+  const registration = await prisma.tournamentRegistration.create({
+    data: {
+      tournamentId: req.params.id,
+      userId,
+      status: 'CONFIRMED',
+    },
+  })
+
+  res.json({ ok: true, registration })
+})
+
 // POST /api/tournaments/:id/close [ADMIN or CREATOR]
 tournamentsRouter.post('/:id/close', requireAuth, async (req: AuthRequest, res: Response) => {
   if (!await assertCanManage(req, res, req.params.id)) return

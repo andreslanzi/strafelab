@@ -2614,6 +2614,9 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
   const [editOpen, setEditOpen] = useState(false)
   const [showCloseConfirm, setShowCloseConfirm] = useState(false)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+  const [addPlayerQuery, setAddPlayerQuery] = useState('')
+  const [addPlayerResults, setAddPlayerResults] = useState<{ id: string; steamUsername: string; steamAvatar: string | null; faceitNickname: string | null; registrationStatus: string | null }[]>([])
+  const [addPlayerLoading, setAddPlayerLoading] = useState(false)
   const [championshipInput, setChampionshipInput] = useState(tournament.faceitChampionshipId ?? '')
   const [championshipResult, setChampionshipResult] = useState<{ name: string; status: string } | null>(null)
   // Converts a UTC ISO string → "YYYY-MM-DDTHH:mm" in Argentina time (UTC-3, no DST)
@@ -2663,6 +2666,28 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
     mutationFn: () => api.put(`/tournaments/${tournamentId}`, { status: 'REGISTRATION_OPEN' }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament', tournamentId] }),
   })
+
+  const adminRegisterMutation = useMutation({
+    mutationFn: (userId: string) => api.post(`/tournaments/${tournamentId}/admin/register`, { userId }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tournament', tournamentId] })
+      setAddPlayerQuery('')
+      setAddPlayerResults([])
+    },
+  })
+
+  // Debounced user search
+  useEffect(() => {
+    if (addPlayerQuery.length < 2) { setAddPlayerResults([]); return }
+    setAddPlayerLoading(true)
+    const t = setTimeout(() => {
+      api.get(`/tournaments/${tournamentId}/admin/search-users?q=${encodeURIComponent(addPlayerQuery)}`)
+        .then(r => setAddPlayerResults(r.data))
+        .catch(() => setAddPlayerResults([]))
+        .finally(() => setAddPlayerLoading(false))
+    }, 300)
+    return () => clearTimeout(t)
+  }, [addPlayerQuery, tournamentId])
 
   const closeTournamentMutation = useMutation({
     mutationFn: () => api.post(`/tournaments/${tournamentId}/close`),
@@ -2764,6 +2789,49 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
         >
           {deleteTournamentMutation.isPending ? 'Eliminando...' : 'Eliminar torneo'}
         </button>
+        {/* Add player manually */}
+        <div className="w-full border-t border-slate-700/50 pt-3 space-y-2">
+          <p className="text-xs text-slate-400 font-semibold uppercase tracking-wider">Agregar jugador</p>
+          <div className="relative">
+            <input
+              type="text"
+              value={addPlayerQuery}
+              onChange={e => setAddPlayerQuery(e.target.value)}
+              placeholder="Buscar por nombre de Steam..."
+              className="input w-full text-sm pr-8"
+            />
+            {addPlayerLoading && (
+              <div className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 border border-slate-400 border-t-transparent rounded-full animate-spin" />
+            )}
+          </div>
+          {addPlayerResults.length > 0 && (
+            <div className="rounded-lg border border-slate-700 bg-slate-900 overflow-hidden divide-y divide-slate-800">
+              {addPlayerResults.map(u => (
+                <div key={u.id} className="flex items-center gap-2.5 px-3 py-2">
+                  {u.steamAvatar
+                    ? <img src={u.steamAvatar} alt="" className="w-7 h-7 rounded-full shrink-0" />
+                    : <div className="w-7 h-7 rounded-full bg-slate-700 shrink-0 flex items-center justify-center text-xs font-bold text-slate-400">{u.steamUsername[0]}</div>
+                  }
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-semibold text-slate-200 truncate">{u.steamUsername}</p>
+                    {u.faceitNickname && <p className="text-[10px] text-slate-500 truncate">{u.faceitNickname}</p>}
+                  </div>
+                  {u.registrationStatus === 'CONFIRMED'
+                    ? <span className="text-[10px] font-bold text-green-400 shrink-0">Ya inscripto</span>
+                    : <button
+                        onClick={() => adminRegisterMutation.mutate(u.id)}
+                        disabled={adminRegisterMutation.isPending}
+                        className="text-xs font-semibold px-3 py-1 rounded-lg bg-brand-500/15 text-brand-400 hover:bg-brand-500/25 border border-brand-500/25 transition-colors disabled:opacity-50 shrink-0"
+                      >
+                        {adminRegisterMutation.isPending ? '...' : u.registrationStatus === 'WAITLISTED' ? 'Promover' : 'Registrar'}
+                      </button>
+                  }
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
         {canEdit && (
           <button
             onClick={() => {
