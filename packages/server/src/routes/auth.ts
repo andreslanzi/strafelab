@@ -6,6 +6,7 @@ import axios from 'axios'
 import { prisma } from '../lib/prisma'
 import { faceitService } from '../services/faceit.service'
 import { requireAuth, AuthRequest } from '../middleware/auth'
+import { sendAlert } from '../lib/alert'
 
 async function fetchSteamCreatedAt(steamId: string): Promise<Date | null> {
   try {
@@ -83,16 +84,22 @@ authRouter.get('/steam/return', (req: Request, res: Response, next) => {
     try {
       if (err) {
         console.error('[auth/steam/return] passport error:', err)
+        sendAlert('error', 'Login de Steam fallido', `\`\`\`${String(err)}\`\`\``, [
+          { name: 'Ruta', value: '/auth/steam/return', inline: true },
+          { name: 'Acción', value: 'Verificar `STEAM_API_KEY` en Railway', inline: true },
+        ])
         return res.redirect(clientUrl + '?login_error=1')
       }
       if (!user) {
         console.warn('[auth/steam/return] no user returned (auth failed silently)')
+        sendAlert('warn', 'Login de Steam sin usuario', 'Passport autenticó pero no devolvió usuario. Posible fallo de OpenID silencioso.')
         return res.redirect(clientUrl + '?login_error=1')
       }
 
       const secret = process.env.JWT_SECRET
       if (!secret) {
         console.error('[auth/steam/return] JWT_SECRET is not set!')
+        sendAlert('error', 'JWT_SECRET no configurado', 'El servidor no puede generar tokens de sesión. Configurar `JWT_SECRET` en Railway de inmediato.')
         return res.redirect(clientUrl + '?login_error=1')
       }
 
