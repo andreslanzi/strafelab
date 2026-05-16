@@ -750,7 +750,7 @@ export function MatchCard({
         <div className="shrink-0 flex flex-col items-center justify-center gap-1 px-1" style={{ minWidth: 76 }}>
           {/* Format pill */}
           <span className="text-[7px] font-black uppercase tracking-[0.25em] px-2 py-0.5 rounded-full"
-            style={{ background: 'rgba(255,255,255,0.06)', color: 'rgba(148,163,184,0.55)', border: '1px solid rgba(255,255,255,0.07)' }}>
+            style={{ background: 'rgba(4,7,14,0.85)', color: 'rgba(148,163,184,0.70)', border: '1px solid rgba(255,255,255,0.12)' }}>
             {match.format}
           </span>
           {/* Thin divider */}
@@ -800,12 +800,12 @@ export function MatchCard({
                     <div className="absolute inset-0" style={{ background: 'linear-gradient(90deg, rgba(6,10,18,0.75) 0%, rgba(6,10,18,0.25) 50%, rgba(6,10,18,0.75) 100%)' }} />
                   </div>
                 )}
-                <span className={`relative text-[13px] font-black tabular-nums w-9 text-center py-1.5 ${t1w ? 'text-white' : 'text-slate-600'}`}>{map.rounds1}</span>
+                <span className={`relative text-[13px] font-black tabular-nums w-7 text-center py-1.5 ${t1w ? 'text-white' : 'text-slate-600'}`}>{map.rounds1}</span>
                 <span className="relative flex-1 text-center text-[8px] font-black uppercase tracking-[0.2em]"
                   style={{ color: 'rgba(148,163,184,0.55)' }}>
                   {map.mapName ?? `M${map.mapNumber}`}
                 </span>
-                <span className={`relative text-[13px] font-black tabular-nums w-9 text-center py-1.5 ${t2w ? 'text-white' : 'text-slate-600'}`}>{map.rounds2}</span>
+                <span className={`relative text-[13px] font-black tabular-nums w-7 text-center py-1.5 ${t2w ? 'text-white' : 'text-slate-600'}`}>{map.rounds2}</span>
               </div>
             )
           })}
