@@ -698,10 +698,10 @@ export function MatchCard({
       {/* ── Header bar ── */}
       <div className="relative z-10 flex items-center justify-between px-3 pt-2.5">
         <div className="flex items-center gap-1.5">
-          <span className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-600">{match.format}</span>
+          <span className="text-[9px] font-black uppercase tracking-[0.2em]" style={{ color: 'rgba(148,163,184,0.55)' }}>{match.format}</span>
           {firstMap?.mapName && (
-            <><span className="text-slate-700 text-[9px]">·</span>
-            <span className="text-[11px] font-bold text-slate-300 tracking-tight">{firstMap.mapName}</span></>
+            <><span className="text-[9px]" style={{ color: 'rgba(148,163,184,0.30)' }}>·</span>
+            <span className="text-[11px] font-bold tracking-tight" style={{ color: 'rgba(226,232,240,0.80)' }}>{firstMap.mapName}</span></>
           )}
           {narrative && (
             <span className="text-[8px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded-full ml-1"
@@ -731,14 +731,14 @@ export function MatchCard({
       </div>
 
       {/* ── Score section ── */}
-      <div className="relative z-10 flex items-center px-3 py-3 gap-2">
+      <div className="relative z-10 flex items-center justify-center px-3 py-4 gap-4">
         {/* Team 1 */}
-        <div className={`flex-1 transition-opacity ${isCompleted && !team1Won ? 'opacity-35' : 'opacity-100'}`}>
-          <div className="text-[10px] font-bold uppercase tracking-wider truncate mb-0.5"
+        <div className={`flex-1 text-center transition-opacity ${isCompleted && !team1Won ? 'opacity-35' : 'opacity-100'}`}>
+          <div className="text-[10px] font-bold uppercase tracking-wider truncate mb-1"
             style={{ color: team1Won ? 'rgba(74,222,128,0.75)' : 'rgba(148,163,184,0.6)' }}>
             {team1Label}
           </div>
-          <div className="text-[42px] font-black leading-none tabular-nums"
+          <div className="text-[44px] font-black leading-none tabular-nums"
             style={{
               color: team1Won ? '#ffffff' : 'rgba(100,116,139,0.7)',
               textShadow: team1Won ? '0 0 48px rgba(34,197,94,0.30)' : 'none',
@@ -749,17 +749,17 @@ export function MatchCard({
         </div>
 
         {/* VS */}
-        <div className="shrink-0 flex flex-col items-center gap-0.5 px-1">
-          <span className="text-[8px] font-black uppercase tracking-[0.25em] text-slate-700">vs</span>
+        <div className="shrink-0 flex flex-col items-center px-2">
+          <span className="text-[9px] font-black uppercase tracking-[0.25em]" style={{ color: 'rgba(100,116,139,0.45)' }}>vs</span>
         </div>
 
         {/* Team 2 */}
-        <div className={`flex-1 text-right transition-opacity ${isCompleted && !team2Won ? 'opacity-35' : 'opacity-100'}`}>
-          <div className="text-[10px] font-bold uppercase tracking-wider truncate mb-0.5"
+        <div className={`flex-1 text-center transition-opacity ${isCompleted && !team2Won ? 'opacity-35' : 'opacity-100'}`}>
+          <div className="text-[10px] font-bold uppercase tracking-wider truncate mb-1"
             style={{ color: team2Won ? 'rgba(74,222,128,0.75)' : 'rgba(148,163,184,0.6)' }}>
             {team2Label}
           </div>
-          <div className="text-[42px] font-black leading-none tabular-nums"
+          <div className="text-[44px] font-black leading-none tabular-nums"
             style={{
               color: team2Won ? '#ffffff' : 'rgba(100,116,139,0.7)',
               textShadow: team2Won ? '0 0 48px rgba(34,197,94,0.30)' : 'none',
@@ -769,23 +769,6 @@ export function MatchCard({
           </div>
         </div>
       </div>
-
-      {/* ── MVP strip ── */}
-      {mvp && (
-        <div className="relative z-10 flex items-center gap-2 px-3 pb-2.5">
-          <span className="text-[8px] font-black uppercase tracking-[0.2em]" style={{ color: 'rgba(250,204,21,0.55)' }}>MVP</span>
-          <div className="flex items-center gap-1.5">
-            {mvp.faceitAvatar
-              ? <img src={mvp.faceitAvatar} alt="" className="w-4 h-4 rounded-full" />
-              : <div className="w-4 h-4 rounded-full bg-slate-800 flex items-center justify-center text-[7px] font-bold text-slate-400">{mvp.nickname[0]}</div>
-            }
-            <span className="text-[11px] font-bold text-slate-300">{mvp.nickname}</span>
-            <span className="text-[10px] font-black tabular-nums" style={{ color: 'rgba(74,222,128,0.80)' }}>{mvp.kills}K</span>
-            <span className="text-[10px] text-slate-600">·</span>
-            <span className="text-[10px] text-slate-500">{mvp.kd.toFixed(2)} K/D</span>
-          </div>
-        </div>
-      )}
 
       {/* ── BO3/5 map breakdown ── */}
       {!isBO1 && hasResults && (
