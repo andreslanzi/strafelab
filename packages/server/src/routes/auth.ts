@@ -125,6 +125,16 @@ authRouter.get('/steam/return', (req: Request, res: Response, next) => {
   })(req, res, next)
 })
 
+// Test alert — admin only, call once to verify Discord webhook is wired up
+authRouter.post('/test-alert', requireAuth, async (req: AuthRequest, res: Response) => {
+  if (!req.isAdmin) return res.status(403).json({ error: 'Forbidden' })
+  await sendAlert('error', 'Test de alertas', 'Si ves este mensaje, las alertas de Discord están funcionando correctamente. 🎉', [
+    { name: 'Env', value: process.env.NODE_ENV || 'unknown', inline: true },
+    { name: 'Webhook', value: process.env.DISCORD_ALERT_WEBHOOK ? 'configurado ✅' : 'NO configurado ❌', inline: true },
+  ])
+  res.json({ ok: true, webhookConfigured: !!process.env.DISCORD_ALERT_WEBHOOK })
+})
+
 authRouter.post('/logout', (_req: Request, res: Response) => {
   res.clearCookie('token')
   res.json({ ok: true })
