@@ -680,128 +680,154 @@ export function MatchCard({
     : null
 
   return (
-    <div className="relative overflow-hidden rounded-xl" style={{ border: '1px solid rgba(255,255,255,0.07)', background: 'rgba(8,12,20,0.95)' }}>
+    <div className="relative overflow-hidden rounded-xl" style={{ border: '1px solid rgba(255,255,255,0.09)', background: '#060a12' }}>
 
-      {/* ── Map background ── */}
+      {/* ── Layer 1: Map background — less blur, more texture ── */}
       <div className="absolute inset-0 z-0 pointer-events-none">
-        {mapBg && (
-          <img src={mapBg} alt="" className="w-full h-full object-cover scale-[1.06]"
-            style={{ filter: 'blur(3px) saturate(0.35) brightness(0.45)', opacity: 0.85 }} />
+        {mapBg ? (
+          <img src={mapBg} alt="" className="absolute inset-0 w-full h-full object-cover"
+            style={{ filter: 'blur(1px) saturate(0.55) brightness(0.55)', opacity: 1 }} />
+        ) : (
+          <div className="absolute inset-0" style={{ background: 'linear-gradient(135deg, #0d1220 0%, #080c14 60%, #0a0f1a 100%)' }} />
         )}
-        <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(8,12,20,0.82) 0%, rgba(8,12,20,0.65) 45%, rgba(8,12,20,0.90) 100%)' }} />
-        <div className="absolute inset-0" style={{ background: 'radial-gradient(ellipse 80% 60% at 50% 110%, rgba(0,0,0,0.55) 0%, transparent 70%)' }} />
-        {/* Winner side ambient */}
-        {isCompleted && team1Won && <div className="absolute inset-y-0 left-0 w-2/5" style={{ background: 'linear-gradient(90deg, rgba(34,197,94,0.07) 0%, transparent 100%)' }} />}
-        {isCompleted && team2Won && <div className="absolute inset-y-0 right-0 w-2/5" style={{ background: 'linear-gradient(270deg, rgba(34,197,94,0.07) 0%, transparent 100%)' }} />}
+
+        {/* Layer 2: Atmospheric overlays */}
+        {/* Top vignette — keeps status bar readable */}
+        <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(6,10,18,0.80) 0%, rgba(6,10,18,0.35) 30%, rgba(6,10,18,0.35) 70%, rgba(6,10,18,0.88) 100%)' }} />
+        {/* Side vignettes — frame the composition */}
+        <div className="absolute inset-0" style={{ background: 'radial-gradient(ellipse 130% 100% at 50% 50%, transparent 35%, rgba(6,10,18,0.70) 100%)' }} />
+        {/* Winner directional glow */}
+        {isCompleted && team1Won && <div className="absolute inset-y-0 left-0 w-2/5" style={{ background: 'linear-gradient(90deg, rgba(34,197,94,0.10) 0%, transparent 100%)' }} />}
+        {isCompleted && team2Won && <div className="absolute inset-y-0 right-0 w-2/5" style={{ background: 'linear-gradient(270deg, rgba(34,197,94,0.10) 0%, transparent 100%)' }} />}
       </div>
 
-      {/* ── Header bar ── */}
-      <div className="relative z-10 flex items-center justify-between px-3 pt-2.5">
-        <div className="flex items-center gap-1.5">
-          <span className="text-[9px] font-black uppercase tracking-[0.2em]" style={{ color: 'rgba(148,163,184,0.55)' }}>{match.format}</span>
-          {firstMap?.mapName && (
-            <><span className="text-[9px]" style={{ color: 'rgba(148,163,184,0.30)' }}>·</span>
-            <span className="text-[11px] font-bold tracking-tight" style={{ color: 'rgba(226,232,240,0.80)' }}>{firstMap.mapName}</span></>
-          )}
-          {narrative && (
-            <span className="text-[8px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded-full ml-1"
-              style={{ background: 'rgba(250,204,21,0.10)', color: 'rgba(250,204,21,0.70)', border: '1px solid rgba(250,204,21,0.18)' }}>
-              {narrative}
-            </span>
-          )}
-        </div>
-        <div className="flex items-center gap-3">
-          {isCompleted && (
-            <span className="text-[9px] font-black uppercase tracking-wider flex items-center gap-1" style={{ color: 'rgba(74,222,128,0.75)' }}>
-              <svg className="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round"><polyline points="20 6 9 17 4 12"/></svg>
+      {/* ── Layer 3: Hero content ── */}
+
+      {/* Status bar — slim, minimal */}
+      <div className="relative z-10 flex items-center justify-between px-3 pt-2 pb-0">
+        <div className="flex items-center gap-2">
+          {isCompleted ? (
+            <span className="text-[9px] font-black uppercase tracking-wider flex items-center gap-1" style={{ color: 'rgba(74,222,128,0.80)' }}>
+              <svg className="w-2 h-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round"><polyline points="20 6 9 17 4 12"/></svg>
               Finalizado
             </span>
-          )}
-          {match.faceitMatchId && (
-            <a href={`https://www.faceit.com/en/cs2/room/${match.faceitMatchId}`} target="_blank" rel="noopener noreferrer"
-              className="text-[9px] font-black uppercase tracking-wider flex items-center gap-1 transition-colors"
-              style={{ color: 'rgba(249,115,22,0.55)' }}
-              onMouseEnter={e => (e.currentTarget.style.color = 'rgba(249,115,22,0.90)')}
-              onMouseLeave={e => (e.currentTarget.style.color = 'rgba(249,115,22,0.55)')}>
-              <svg className="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-              FACEIT
-            </a>
+          ) : (
+            <span className="text-[9px] font-black uppercase tracking-wider" style={{ color: 'rgba(148,163,184,0.40)' }}>Pendiente</span>
           )}
         </div>
+        {match.faceitMatchId && (
+          <a href={`https://www.faceit.com/en/cs2/room/${match.faceitMatchId}`} target="_blank" rel="noopener noreferrer"
+            className="text-[9px] font-black uppercase tracking-wider flex items-center gap-1 transition-colors"
+            style={{ color: 'rgba(249,115,22,0.50)' }}
+            onMouseEnter={e => (e.currentTarget.style.color = 'rgba(249,115,22,0.90)')}
+            onMouseLeave={e => (e.currentTarget.style.color = 'rgba(249,115,22,0.50)')}>
+            <svg className="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+            FACEIT
+          </a>
+        )}
       </div>
 
-      {/* ── Score section ── */}
-      <div className="relative z-10 flex items-center justify-center px-3 py-4 gap-4">
-        {/* Team 1 */}
-        <div className="flex-1 text-center">
-          <div className="text-[11px] font-bold uppercase tracking-wider truncate mb-1"
-            style={{ color: team1Won ? 'rgba(74,222,128,0.85)' : 'rgba(203,213,225,0.70)' }}>
+      {/* ── Score hero — three-column composition ── */}
+      <div className="relative z-10 flex items-center px-3 pt-2.5 pb-3 gap-1">
+
+        {/* Team 1 — left aligned */}
+        <div className="flex-1 min-w-0">
+          <div className="text-[10px] font-bold uppercase tracking-wider truncate mb-0.5"
+            style={{ color: team1Won ? 'rgba(74,222,128,0.80)' : 'rgba(203,213,225,0.55)' }}>
             {team1Label}
           </div>
-          <div className={`text-[44px] font-black leading-none tabular-nums transition-opacity ${isCompleted && !team1Won ? 'opacity-50' : 'opacity-100'}`}
+          <div className="text-[46px] font-black leading-none tabular-nums"
             style={{
-              color: team1Won ? '#ffffff' : 'rgba(148,163,184,0.85)',
-              textShadow: team1Won ? '0 0 48px rgba(34,197,94,0.30)' : 'none',
-              letterSpacing: '-0.03em',
+              color: team1Won ? '#ffffff' : 'rgba(148,163,184,0.65)',
+              textShadow: team1Won ? '0 0 56px rgba(34,197,94,0.40), 0 2px 12px rgba(0,0,0,0.80)' : '0 2px 12px rgba(0,0,0,0.80)',
+              letterSpacing: '-0.04em',
             }}>
             {score1 ?? '–'}
           </div>
         </div>
 
-        {/* VS */}
-        <div className="shrink-0 flex flex-col items-center px-2">
-          <span className="text-[9px] font-black uppercase tracking-[0.25em]" style={{ color: 'rgba(100,116,139,0.45)' }}>vs</span>
+        {/* Center anchor — format + map name. Fills the dead zone. */}
+        <div className="shrink-0 flex flex-col items-center justify-center gap-1 px-1" style={{ minWidth: 76 }}>
+          {/* Format pill */}
+          <span className="text-[7px] font-black uppercase tracking-[0.25em] px-2 py-0.5 rounded-full"
+            style={{ background: 'rgba(255,255,255,0.06)', color: 'rgba(148,163,184,0.55)', border: '1px solid rgba(255,255,255,0.07)' }}>
+            {match.format}
+          </span>
+          {/* Thin divider */}
+          <div className="w-px h-3" style={{ background: 'linear-gradient(180deg, transparent, rgba(255,255,255,0.14), transparent)' }} />
+          {/* Map name — the visual anchor */}
+          {firstMap?.mapName ? (
+            <span className="text-[12px] font-black uppercase text-center leading-none"
+              style={{ color: 'rgba(226,232,240,0.80)', letterSpacing: '-0.02em' }}>
+              {firstMap.mapName}
+            </span>
+          ) : (
+            <span className="text-[8px] uppercase tracking-[0.3em]" style={{ color: 'rgba(100,116,139,0.30)' }}>·  ·  ·</span>
+          )}
         </div>
 
-        {/* Team 2 */}
-        <div className="flex-1 text-center">
-          <div className="text-[11px] font-bold uppercase tracking-wider truncate mb-1"
-            style={{ color: team2Won ? 'rgba(74,222,128,0.85)' : 'rgba(203,213,225,0.70)' }}>
+        {/* Team 2 — right aligned */}
+        <div className="flex-1 min-w-0 text-right">
+          <div className="text-[10px] font-bold uppercase tracking-wider truncate mb-0.5"
+            style={{ color: team2Won ? 'rgba(74,222,128,0.80)' : 'rgba(203,213,225,0.55)' }}>
             {team2Label}
           </div>
-          <div className={`text-[44px] font-black leading-none tabular-nums transition-opacity ${isCompleted && !team2Won ? 'opacity-50' : 'opacity-100'}`}
+          <div className="text-[46px] font-black leading-none tabular-nums"
             style={{
-              color: team2Won ? '#ffffff' : 'rgba(148,163,184,0.85)',
-              textShadow: team2Won ? '0 0 48px rgba(34,197,94,0.30)' : 'none',
-              letterSpacing: '-0.03em',
+              color: team2Won ? '#ffffff' : 'rgba(148,163,184,0.65)',
+              textShadow: team2Won ? '0 0 56px rgba(34,197,94,0.40), 0 2px 12px rgba(0,0,0,0.80)' : '0 2px 12px rgba(0,0,0,0.80)',
+              letterSpacing: '-0.04em',
             }}>
             {score2 ?? '–'}
           </div>
         </div>
       </div>
 
-      {/* ── BO3/5 map breakdown ── */}
+      {/* ── BO3/5 per-map breakdown ── */}
       {!isBO1 && hasResults && (
-        <div className="relative z-10 border-t px-3 py-2 space-y-1.5" style={{ borderColor: 'rgba(255,255,255,0.05)' }}>
+        <div className="relative z-10 px-3 pb-2.5 space-y-1" style={{ borderTop: '1px solid rgba(255,255,255,0.05)', paddingTop: 8 }}>
           {match.mapResults.map(map => {
             const t1w = map.rounds1 > map.rounds2
             const t2w = map.rounds2 > map.rounds1
             const bg = map.mapName ? MAP_IMAGES[map.mapName] : undefined
             return (
-              <div key={map.mapNumber} className="relative flex items-center rounded-lg overflow-hidden px-2 py-1.5"
-                style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.05)' }}>
+              <div key={map.mapNumber} className="relative flex items-center rounded-md overflow-hidden"
+                style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.05)', minHeight: 28 }}>
                 {bg && (
                   <div className="absolute inset-0 pointer-events-none">
-                    <img src={bg} alt="" className="w-full h-full object-cover" style={{ filter: 'saturate(0.3) brightness(0.35)', opacity: 0.9 }} />
-                    <div className="absolute inset-0" style={{ background: 'linear-gradient(90deg, rgba(8,12,20,0.7) 0%, rgba(8,12,20,0.3) 50%, rgba(8,12,20,0.7) 100%)' }} />
+                    <img src={bg} alt="" className="w-full h-full object-cover"
+                      style={{ filter: 'saturate(0.40) brightness(0.40)', opacity: 1 }} />
+                    <div className="absolute inset-0" style={{ background: 'linear-gradient(90deg, rgba(6,10,18,0.75) 0%, rgba(6,10,18,0.25) 50%, rgba(6,10,18,0.75) 100%)' }} />
                   </div>
                 )}
-                <span className={`relative text-sm font-black tabular-nums w-8 text-center ${t1w ? 'text-white' : 'text-slate-600'}`}>{map.rounds1}</span>
-                <span className="relative flex-1 text-center text-[9px] font-bold uppercase tracking-widest text-slate-500">{map.mapName ?? `M${map.mapNumber}`}</span>
-                <span className={`relative text-sm font-black tabular-nums w-8 text-center ${t2w ? 'text-white' : 'text-slate-600'}`}>{map.rounds2}</span>
+                <span className={`relative text-[13px] font-black tabular-nums w-9 text-center py-1.5 ${t1w ? 'text-white' : 'text-slate-600'}`}>{map.rounds1}</span>
+                <span className="relative flex-1 text-center text-[8px] font-black uppercase tracking-[0.2em]"
+                  style={{ color: 'rgba(148,163,184,0.55)' }}>
+                  {map.mapName ?? `M${map.mapNumber}`}
+                </span>
+                <span className={`relative text-[13px] font-black tabular-nums w-9 text-center py-1.5 ${t2w ? 'text-white' : 'text-slate-600'}`}>{map.rounds2}</span>
               </div>
             )
           })}
         </div>
       )}
 
-      {/* ── Stats toggle ── */}
+      {/* ── Layer 4: Stats — floating surface ── */}
       {hasStats && (
-        <div className="relative z-10 border-t" style={{ borderColor: 'rgba(255,255,255,0.07)', background: 'rgba(8,12,20,0.88)' }}>
+        <div className="relative z-10 mx-2 mb-2 rounded-lg overflow-hidden"
+          style={{
+            background: 'rgba(4,7,14,0.72)',
+            border: '1px solid rgba(255,255,255,0.07)',
+            backdropFilter: 'blur(10px)',
+            WebkitBackdropFilter: 'blur(10px)',
+          }}>
           <button type="button" onClick={() => setStatsOpen(o => !o)}
-            className="w-full flex items-center justify-between px-3 py-2 text-xs transition-colors hover:bg-white/[0.04]">
-            <span className="font-bold uppercase tracking-wider text-[9px]" style={{ color: 'rgba(148,163,184,0.60)' }}>Estadísticas</span>
-            <svg className={`w-3 h-3 transition-transform duration-200 ${statsOpen ? 'rotate-180' : ''}`} style={{ color: 'rgba(100,116,139,0.60)' }} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="6 9 12 15 18 9"/></svg>
+            className="w-full flex items-center justify-between px-3 py-2 transition-colors hover:bg-white/[0.03]">
+            <span className="text-[9px] font-black uppercase tracking-[0.18em]" style={{ color: 'rgba(148,163,184,0.50)' }}>Estadísticas</span>
+            <svg className={`w-3 h-3 transition-transform duration-200 ${statsOpen ? 'rotate-180' : ''}`}
+              style={{ color: 'rgba(100,116,139,0.50)' }} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+              <polyline points="6 9 12 15 18 9"/>
+            </svg>
           </button>
           {statsOpen && (
             <div style={{ borderTop: '1px solid rgba(255,255,255,0.05)' }}>
