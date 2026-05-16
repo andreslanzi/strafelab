@@ -13,15 +13,15 @@ import { Spinner } from '../components/Spinner'
 
 // ─── CS2 map images ──────────────────────────────────────────────────────────
 const MAP_IMAGES: Record<string, string> = {
-  Mirage:   'https://static.csstats.gg/images/maps/preview/de_mirage.jpg',
-  Inferno:  'https://static.csstats.gg/images/maps/preview/de_inferno.jpg',
-  Nuke:     'https://static.csstats.gg/images/maps/preview/de_nuke.jpg',
-  Ancient:  'https://static.csstats.gg/images/maps/preview/de_ancient.jpg',
-  Anubis:   'https://static.csstats.gg/images/maps/preview/de_anubis.jpg',
-  Dust2:    'https://static.csstats.gg/images/maps/preview/de_dust2.jpg',
-  Vertigo:  'https://static.csstats.gg/images/maps/preview/de_vertigo.jpg',
-  Overpass: 'https://static.csstats.gg/images/maps/preview/de_overpass.jpg',
-  Train:    'https://static.csstats.gg/images/maps/preview/de_train.jpg',
+  Mirage:   '/maps/mirage.jpeg',
+  Inferno:  '/maps/inferno.jpeg',
+  Nuke:     '/maps/nuke.jpeg',
+  Ancient:  '/maps/ancient.jpeg',
+  Anubis:   '/maps/anubis.jpeg',
+  Dust2:    '/maps/dust2.jpeg',
+  Vertigo:  '/maps/vertigo.jpeg',
+  Overpass: '/maps/overpass.jpeg',
+  Train:    '/maps/train.jpeg',
 }
 
 // ─── Tournament context banner ────────────────────────────────────────────────
@@ -660,8 +660,8 @@ export function MatchCard({
       {/* Map background */}
       {mapBg && (
         <div className="absolute inset-0 pointer-events-none z-0">
-          <img src={mapBg} alt="" className="w-full h-full object-cover opacity-[0.07]" />
-          <div className="absolute inset-0 bg-gradient-to-b from-slate-900/60 to-slate-900/95" />
+          <img src={mapBg} alt="" className="w-full h-full object-cover opacity-[0.18]" />
+          <div className="absolute inset-0 bg-gradient-to-b from-black/30 to-black/60" />
         </div>
       )}
       <div className="relative z-10 flex items-center justify-between text-xs text-slate-500">
@@ -729,9 +729,9 @@ export function MatchCard({
             return (
               <div key={map.mapNumber} className="relative flex items-center text-xs gap-1 rounded overflow-hidden">
                 {bg && (
-                  <div className="absolute inset-0 pointer-events-none">
-                    <img src={bg} alt="" className="w-full h-full object-cover opacity-[0.10]" />
-                    <div className="absolute inset-0 bg-gradient-to-r from-slate-900/80 via-transparent to-slate-900/80" />
+                  <div className="absolute inset-0 pointer-events-none rounded overflow-hidden">
+                    <img src={bg} alt="" className="w-full h-full object-cover opacity-[0.18]" />
+                    <div className="absolute inset-0 bg-gradient-to-r from-black/50 via-black/20 to-black/50" />
                   </div>
                 )}
                 <span className={`relative flex-1 text-right font-medium ${t1w ? 'text-green-300' : 'text-slate-400'}`}>{map.rounds1}</span>
@@ -768,31 +768,6 @@ export function MatchCard({
         </div>
       )}
 
-      {/* Demo downloads */}
-      {(match.demoUrls?.length ?? 0) > 0 && (
-        <div className="relative z-10 border-t border-slate-700/50 pt-2">
-          <p className="text-[9px] font-bold uppercase tracking-widest text-slate-500 mb-1.5">Demos</p>
-          <div className="flex flex-wrap gap-1.5">
-            {match.demoUrls.map((url, i) => (
-              <a
-                key={i}
-                href={url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition-colors"
-                style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.08)' }}
-              >
-                <svg className="w-3 h-3 shrink-0 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                  <polyline points="7 10 12 15 17 10" />
-                  <line x1="12" y1="15" x2="12" y2="3" />
-                </svg>
-                Demo {match.demoUrls.length > 1 ? i + 1 : ''}
-              </a>
-            ))}
-          </div>
-        </div>
-      )}
 
       {/* Admin result form */}
       {isAdmin && (
