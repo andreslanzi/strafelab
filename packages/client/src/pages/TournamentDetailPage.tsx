@@ -790,8 +790,8 @@ export function TournamentDetailPage() {
           </div>
 
           {/* ── Cómo funciona el check-in ── */}
-          {tournament.checkInMinutesBefore && (isCheckInUpcoming || isCheckInWindowOpen) && (() => {
-            const half = Math.round(tournament.checkInMinutesBefore / 2)
+          {tournament.checkInMinutesBefore && (isCheckInUpcoming || isCheckInWindowOpen) && checkInOpenAt && checkInMidAt && checkInCloseAt && (() => {
+            const fmtTime = (d: Date) => d.toLocaleTimeString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', hour: '2-digit', minute: '2-digit', hour12: false })
             return (
               <div className="px-4 pb-4 pt-0">
                 <div className="border-t border-slate-800/50 pt-3 flex flex-col">
@@ -801,7 +801,7 @@ export function TournamentDetailPage() {
                       <span className="w-4 h-4 rounded-full bg-green-500/20 border border-green-500/40 flex items-center justify-center text-[9px] font-bold text-green-400">1</span>
                     </div>
                     <p className="text-[11px] text-slate-400 leading-snug py-0.5">
-                      <span className="font-semibold text-green-400">Primera mitad — {half} min</span>
+                      <span className="font-semibold text-green-400">Primera mitad — {fmtTime(checkInOpenAt)} a {fmtTime(checkInMidAt)} hs</span>
                       <br />
                       Solo los <span className="text-slate-200 font-medium">inscriptos confirmados</span> pueden hacer check-in y asegurar su lugar.
                     </p>
@@ -816,7 +816,7 @@ export function TournamentDetailPage() {
                       <span className="w-4 h-4 rounded-full bg-yellow-500/20 border border-yellow-500/40 flex items-center justify-center text-[9px] font-bold text-yellow-400">2</span>
                     </div>
                     <p className="text-[11px] text-slate-400 leading-snug py-0.5">
-                      <span className="font-semibold text-yellow-400">Segunda mitad — {half} min</span>
+                      <span className="font-semibold text-yellow-400">Segunda mitad — {fmtTime(checkInMidAt)} a {fmtTime(checkInCloseAt)} hs</span>
                       <br />
                       La <span className="text-slate-200 font-medium">lista de espera</span> puede hacer check-in para ocupar los cupos que hayan quedado libres.
                     </p>
