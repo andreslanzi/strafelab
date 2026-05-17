@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useParams, Link, useNavigate, useLocation } from 'react-router-dom'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
 import { useAuth } from '../hooks/useAuth'
 import type { Match, ZoneStandingsRow, TournamentPlayerStat } from '@drxft/shared'
@@ -11,6 +11,146 @@ import {
   PlayoffBracketEditor,
   CloseTournamentButton,
 } from './DraftRoomPage'
+
+// ─── ZoneResetPanel ──────────────────────────────────────────────────────────
+// Admin-only emergency panel to wipe and regenerate group stage zones.
+
+type ZoneConfig = { teams: number; advancing: number }
+
+function ZoneResetPanel({
+  tournamentId,
+  onReset,
+}: {
+  tournamentId: string
+  onReset: () => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [confirmed, setConfirmed] = useState(false)
+  const [numZones, setNumZones] = useState(2)
+  const [teamsPerZone, setTeamsPerZone] = useState(4)
+  const [advancingPerZone, setAdvancingPerZone] = useState(2)
+  const [error, setError] = useState<string | null>(null)
+  const [success, setSuccess] = useState(false)
+
+  const mutation = useMutation({
+    mutationFn: () => {
+      const zones: ZoneConfig[] = Array.from({ length: numZones }, () => ({
+        teams: teamsPerZone,
+        advancing: advancingPerZone,
+      }))
+      return api.post(`/tournaments/${tournamentId}/draft/reset-group-stage`, { zones })
+    },
+    onSuccess: () => {
+      setSuccess(true)
+      setError(null)
+      setConfirmed(false)
+      onReset()
+    },
+    onError: (err: any) => {
+      setError(err?.response?.data?.error ?? 'Error al resetear las zonas')
+    },
+  })
+
+  if (!open) {
+    return (
+      <button
+        onClick={() => setOpen(true)}
+        className="text-xs text-orange-400 hover:text-orange-300 border border-orange-800 hover:border-orange-600 rounded-lg px-3 py-1.5 transition-colors"
+      >
+        ⚠ Admin: Resetear zonas
+      </button>
+    )
+  }
+
+  return (
+    <div className="border border-orange-800 bg-orange-950/20 rounded-xl p-4 space-y-4">
+      <div className="flex items-center justify-between">
+        <h3 className="text-sm font-semibold text-orange-300">⚠ Resetear zonas del grupo</h3>
+        <button onClick={() => { setOpen(false); setConfirmed(false); setError(null); setSuccess(false) }}
+          className="text-slate-500 hover:text-slate-300 text-xs">✕ Cerrar</button>
+      </div>
+
+      <p className="text-xs text-slate-400">
+        Esto borra <strong className="text-orange-300">todos los partidos y resultados</strong> actuales
+        y redistribuye los equipos en nuevas zonas. Usalo solo si las zonas quedaron mal armadas.
+      </p>
+
+      <div className="grid grid-cols-3 gap-3">
+        <div className="space-y-1">
+          <label className="text-xs text-slate-400">N° de zonas</label>
+          <input
+            type="number" min={1} max={8} value={numZones}
+            onChange={e => setNumZones(Math.max(1, parseInt(e.target.value) || 1))}
+            className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-sm text-slate-200 text-center"
+          />
+        </div>
+        <div className="space-y-1">
+          <label className="text-xs text-slate-400">Equipos / zona</label>
+          <input
+            type="number" min={2} max={16} value={teamsPerZone}
+            onChange={e => setTeamsPerZone(Math.max(2, parseInt(e.target.value) || 2))}
+            className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-sm text-slate-200 text-center"
+          />
+        </div>
+        <div className="space-y-1">
+          <label className="text-xs text-slate-400">Clasifican / zona</label>
+          <input
+            type="number" min={1} max={teamsPerZone - 1} value={advancingPerZone}
+            onChange={e => setAdvancingPerZone(Math.max(1, parseInt(e.target.value) || 1))}
+            className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-sm text-slate-200 text-center"
+          />
+        </div>
+      </div>
+
+      <p className="text-xs text-slate-500">
+        Total esperado: {numZones} × {teamsPerZone} = <strong className="text-slate-300">{numZones * teamsPerZone} equipos</strong>
+        {' '}· Clasifican: {numZones} × {advancingPerZone} = <strong className="text-slate-300">{numZones * advancingPerZone}</strong>
+      </p>
+      <p className="text-xs text-slate-500 italic">
+        Si el total no coincide exactamente con los equipos del torneo, el servidor redistribuye automáticamente.
+      </p>
+
+      {error && (
+        <p className="text-xs text-red-400 bg-red-950/50 border border-red-800 rounded-lg px-3 py-2">{error}</p>
+      )}
+      {success && (
+        <p className="text-xs text-green-400 bg-green-950/50 border border-green-800 rounded-lg px-3 py-2">
+          ✓ Zonas reseteadas correctamente. Recargá la página para ver los nuevos partidos.
+        </p>
+      )}
+
+      {!confirmed ? (
+        <button
+          onClick={() => setConfirmed(true)}
+          className="w-full py-2 text-sm font-medium rounded-lg bg-orange-900/50 text-orange-300 border border-orange-700 hover:bg-orange-900 transition-colors"
+        >
+          Continuar →
+        </button>
+      ) : (
+        <div className="space-y-2">
+          <p className="text-xs text-orange-300 font-semibold text-center">
+            ¿Seguro? Esta acción no se puede deshacer.
+          </p>
+          <div className="flex gap-2">
+            <button
+              onClick={() => setConfirmed(false)}
+              className="flex-1 py-2 text-sm rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700 transition-colors"
+            >
+              Cancelar
+            </button>
+            <button
+              onClick={() => mutation.mutate()}
+              disabled={mutation.isPending}
+              className="flex-1 py-2 text-sm font-semibold rounded-lg bg-orange-700 text-white hover:bg-orange-600 disabled:opacity-50 transition-colors"
+            >
+              {mutation.isPending ? 'Reseteando...' : '🔄 Resetear zonas'}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
 
 // Re-export for backward-compat (TournamentDetailPage imports PlayerStatsTable from here)
 export { DraftPlayerStatsTable as PlayerStatsTable } from './DraftRoomPage'
@@ -140,6 +280,11 @@ export function BracketPage() {
       {/* ── Grupos tab ──────────────────────────────────────────────────────── */}
       {effectiveTab === 'grupos' && isGroupStage && (
         <div className="space-y-4">
+          {/* Admin: zone reset panel */}
+          {user?.isAdmin && !isCompleted && (
+            <ZoneResetPanel tournamentId={tournamentId!} onReset={invalidateAll} />
+          )}
+
           {standings.length === 0 && groupMatches.length === 0 ? (
             <div className="card text-center py-8 text-slate-500">
               No hay fase de grupos para este torneo.

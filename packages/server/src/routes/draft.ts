@@ -467,3 +467,92 @@ draftRouter.post('/:id/draft/generate-bracket', requireAuth, async (req: AuthReq
     res.status(500).json({ error: err.message })
   }
 })
+
+// POST /api/tournaments/:id/draft/reset-group-stage [ADMIN or CREATOR]
+// Emergency endpoint: wipes all matches + zones for a GROUP_STAGE tournament
+// and regenerates the group bracket with the supplied zone configs.
+// Useful when teams ended up in the wrong zones after bracket generation.
+draftRouter.post('/:id/draft/reset-group-stage', requireAuth, async (req: AuthRequest, res: Response) => {
+  if (!await assertCanManage(req, res, req.params.id)) return
+  let tournament = await prisma.tournament.findUnique({ where: { id: req.params.id } })
+  if (!tournament) return res.status(404).json({ error: 'Tournament not found' })
+  if (tournament.type !== 'GROUP_STAGE') {
+    return res.status(400).json({ error: 'Solo disponible para torneos de fase de grupos' })
+  }
+
+  const { zones } = req.body as { zones?: ZoneConfig[] }
+  if (!Array.isArray(zones) || zones.length === 0) {
+    return res.status(400).json({ error: 'zones[] requerido' })
+  }
+
+  // Reconcile zone counts with actual teams in DB
+  const actualTeamCount = await prisma.draftTeam.count({ where: { tournamentId: req.params.id } })
+  if (actualTeamCount < 2) {
+    return res.status(400).json({ error: 'No hay suficientes equipos para generar el bracket' })
+  }
+
+  const sentTotal = zones.reduce((s, z) => s + z.teams, 0)
+  let zoneConfigs: ZoneConfig[]
+
+  if (sentTotal !== actualTeamCount) {
+    // Auto-redistribute keeping the number of zones requested
+    const numZones = zones.length
+    const base = Math.floor(actualTeamCount / numZones)
+    const remainder = actualTeamCount % numZones
+    zoneConfigs = Array.from({ length: numZones }, (_, i) => {
+      const teams = base + (i < remainder ? 1 : 0)
+      const advancing = zones[i]?.advancing ?? Math.max(1, Math.floor(teams / 2))
+      return { teams, advancing: Math.min(advancing, teams - 1) }
+    })
+  } else {
+    for (const z of zones) {
+      if (!z.teams || z.teams < 2) return res.status(400).json({ error: 'Cada zona necesita al menos 2 equipos' })
+      if (!z.advancing || z.advancing < 1 || z.advancing >= z.teams) {
+        return res.status(400).json({ error: 'Los clasificados deben ser >= 1 y < equipos en la zona' })
+      }
+    }
+    zoneConfigs = zones
+  }
+
+  try {
+    // Collect all match IDs to delete their stats
+    const allMatchIds = (await prisma.match.findMany({
+      where: { tournamentId: req.params.id },
+      select: { id: true },
+    })).map(m => m.id)
+
+    // Wipe everything: stats → map results → matches → zones → clear team zone assignments
+    await prisma.$transaction([
+      prisma.playerMatchStat.deleteMany({ where: { matchId: { in: allMatchIds } } }),
+      prisma.mapResult.deleteMany({ where: { matchId: { in: allMatchIds } } }),
+      prisma.match.deleteMany({ where: { tournamentId: req.params.id } }),
+      prisma.zone.deleteMany({ where: { tournamentId: req.params.id } }),
+      prisma.draftTeam.updateMany({ where: { tournamentId: req.params.id }, data: { zoneId: null } }),
+    ])
+
+    // Persist new zone count and regenerate
+    tournament = await prisma.tournament.update({
+      where: { id: req.params.id },
+      data: { numZones: zoneConfigs.length },
+    })
+
+    await generateBracket(tournament, zoneConfigs)
+
+    const matches = await prisma.match.findMany({
+      where: { tournamentId: req.params.id },
+      include: { team1: true, team2: true, mapResults: true },
+      orderBy: [{ phase: 'asc' }, { matchOrder: 'asc' }],
+    })
+
+    const io = getSocketServer()
+    io.to(`tournament:${req.params.id}`).emit('tournament:status_change', {
+      tournamentId: req.params.id,
+      status: tournament.status,
+    })
+
+    res.json({ ok: true, zoneConfigs, matches })
+  } catch (err: any) {
+    console.error('[reset-group-stage] error:', err)
+    res.status(500).json({ error: err.message ?? 'Internal server error' })
+  }
+})
