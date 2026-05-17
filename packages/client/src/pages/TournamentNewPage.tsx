@@ -105,7 +105,9 @@ export function TournamentNewPage() {
     testMode:               false,
   })
 
-  const toISO = (s: string) => s ? new Date(s).toISOString() : s
+  // datetime-local gives "YYYY-MM-DDTHH:mm" with no timezone.
+  // We always treat it as Argentina time (ART = UTC-3, no DST).
+  const toISO = (s: string) => s ? new Date(s + ':00-03:00').toISOString() : s
 
   // ── Derived ───────────────────────────────────────────────────────────────
   const isSwiss     = form.type   === 'SWISS'
@@ -619,8 +621,9 @@ export function TournamentNewPage() {
                 <option value={120}>120 min antes</option>
               </select>
               {form.checkInMinutesBefore > 0 && form.scheduledStartAt && (() => {
-                const fmt = (d: Date) => d.toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
-                const start = new Date(form.scheduledStartAt)
+                const fmt = (d: Date) => d.toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
+                // Parse as ART (UTC-3, no DST) so the preview is timezone-accurate
+                const start = new Date(form.scheduledStartAt + ':00-03:00')
                 const opensAt = new Date(start.getTime() - (form.checkInMinutesBefore + 1) * 60000)
                 const closesAt = new Date(start.getTime() - 1 * 60000)
                 return (

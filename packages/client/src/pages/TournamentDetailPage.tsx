@@ -2159,11 +2159,11 @@ function PremadeTeamCard({ reg, tournamentId, isAdmin }: { reg: RegistrationWith
           cap. {reg.user.faceitNickname ?? reg.user.steamUsername}
         </Link>
         <div className="flex items-center gap-2 flex-wrap mt-0.5">
-          {regTime && <span className="text-[10px] text-slate-400">📝 {regTime}</span>}
-          {checkTime
+          {isAdmin && regTime && <span className="text-[10px] text-slate-400">📝 {regTime}</span>}
+          {isAdmin && (checkTime
             ? <span className="text-[10px] text-green-600">✓ {checkTime}</span>
             : reg.checkedIn === false && <span className="text-[10px] text-red-700">Sin check-in</span>
-          }
+          )}
           {reg.status === 'WAITLISTED' && <span className="text-[10px] text-yellow-500">Lista de espera</span>}
         </div>
       </div>
@@ -2325,11 +2325,11 @@ function DraftPlayerCard({ reg, tournamentId, isAdmin, checkInStarted = false }:
               {reg.user.secondaryRole}
             </span>
           )}
-          {regTime && <span className="text-[9px] text-slate-500">{regTime}</span>}
-          {checkTime
+          {isAdmin && regTime && <span className="text-[9px] text-slate-500">{regTime}</span>}
+          {isAdmin && (checkTime
             ? <span className="text-[9px] text-green-500/70 font-medium">✓ {checkTime}</span>
             : (checkInStarted && reg.checkedIn === false) && <span className="text-[9px] text-red-500/70 font-medium">Sin check-in</span>
-          }
+          )}
           {isWaitlisted && <span className="text-[9px] text-yellow-500/80 font-bold">Espera</span>}
         </div>
       </div>
