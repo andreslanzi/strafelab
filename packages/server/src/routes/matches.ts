@@ -8,6 +8,28 @@ import { notifyMatchResult, type TournamentForNotify } from '../services/discord
 
 export const matchesRouter = Router()
 
+/**
+ * Deletes the entire playoff bracket (ELIMINATION / SEMI_FINAL / FINAL matches)
+ * for a GROUP_STAGE tournament, including child MapResults and PlayerMatchStats.
+ * Called whenever a group-phase result changes so the bracket can be regenerated
+ * from scratch with correct seeding.
+ */
+async function deletePlayoffBracket(tournamentId: string): Promise<void> {
+  const playoffMatches = await prisma.match.findMany({
+    where: { tournamentId, phase: { in: ['ELIMINATION', 'SEMI_FINAL', 'FINAL'] } },
+    select: { id: true },
+  })
+  if (playoffMatches.length === 0) return
+
+  const ids = playoffMatches.map(m => m.id)
+  await prisma.$transaction([
+    prisma.mapResult.deleteMany({ where: { matchId: { in: ids } } }),
+    prisma.playerMatchStat.deleteMany({ where: { matchId: { in: ids } } }),
+    prisma.match.deleteMany({ where: { id: { in: ids } } }),
+  ])
+  console.log(`[Playoffs] Deleted ${ids.length} playoff match(es) for tournament ${tournamentId} — will regenerate when all group matches are done`)
+}
+
 /** Builds a human-readable score string from map round results.
  *  BO1 → "13–2"
  *  BO3/BO5 → "13–2  ·  7–13  ·  13–11"
@@ -87,12 +109,15 @@ matchesRouter.put('/:id/result', requireAuth, async (req: AuthRequest, res: Resp
   // Phase progression / winner change propagation
   if (winnerId) {
     const prevWinnerId = match.winnerId
-    if (prevWinnerId && prevWinnerId !== winnerId) {
-      // Winner changed — update the existing downstream bracket slot
+    if (match.phase === 'GROUP') {
+      // Any group result change invalidates the playoff bracket — delete and regenerate.
+      await deletePlayoffBracket(match.tournamentId)
+      await tryGeneratePlayoffs(match.tournamentId)
+    } else if (prevWinnerId && prevWinnerId !== winnerId) {
+      // Non-group winner changed — propagate to downstream bracket slot
       await propagateWinnerChange(match.tournamentId, prevWinnerId, winnerId)
     } else if (!prevWinnerId) {
       // First time setting a winner — create downstream matches
-      if (match.phase === 'GROUP')  await tryGeneratePlayoffs(match.tournamentId)
       if (match.phase === 'SWISS')  await tryGenerateNextSwissRound(match.tournamentId)
       if (!['GROUP', 'SWISS'].includes(match.phase)) {
         await tryAdvanceBracket(match.tournamentId, match.matchOrder)
@@ -499,12 +524,15 @@ matchesRouter.post('/:id/faceit-result', requireAuth, async (req: AuthRequest, r
   // Downstream triggers / winner change propagation
   if (winnerId) {
     const prevWinnerId = match.winnerId
-    if (prevWinnerId && prevWinnerId !== winnerId) {
-      // Winner changed — update the existing downstream bracket slot
+    if (match.phase === 'GROUP') {
+      // Any group result change invalidates the playoff bracket — delete and regenerate.
+      await deletePlayoffBracket(match.tournamentId)
+      await tryGeneratePlayoffs(match.tournamentId)
+    } else if (prevWinnerId && prevWinnerId !== winnerId) {
+      // Non-group winner changed — propagate to downstream bracket slot
       await propagateWinnerChange(match.tournamentId, prevWinnerId, winnerId)
     } else if (!prevWinnerId) {
       // First time setting a winner — create downstream matches
-      if (match.phase === 'GROUP')  await tryGeneratePlayoffs(match.tournamentId)
       if (match.phase === 'SWISS')  await tryGenerateNextSwissRound(match.tournamentId)
       if (!['GROUP', 'SWISS'].includes(match.phase)) {
         await tryAdvanceBracket(match.tournamentId, match.matchOrder)
@@ -565,6 +593,12 @@ matchesRouter.delete('/:id/result', requireAuth, async (req: AuthRequest, res: R
       data: { status: 'ONGOING', winnerId: null, completedAt: null, faceitMatchId: null },
     }),
   ])
+
+  // If a group match result is cleared, the playoff bracket seeding is now stale — delete it.
+  // It will regenerate automatically once all group matches have a result again.
+  if (match.phase === 'GROUP') {
+    await deletePlayoffBracket(match.tournamentId)
+  }
 
   const io = getSocketServer()
   io.to(`tournament:${match.tournamentId}`).emit('match:result_updated', { matchId: match.id, winnerId: '' })
