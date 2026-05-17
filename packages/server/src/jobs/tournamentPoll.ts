@@ -15,7 +15,7 @@ import axios from 'axios'
 import { prisma } from '../lib/prisma'
 import { getSocketServer } from '../socket'
 import { tryGenerateNextSwissRound } from '../services/bracket.service'
-import { tryAdvanceBracket, tryGeneratePlayoffs } from '../routes/matches'
+import { tryAdvanceBracket } from '../routes/matches'
 import {
   getChampionshipMatches,
   extractFactionPlayerIds,
@@ -358,7 +358,7 @@ export async function pollTournamentMatches(): Promise<void> {
       // Advance the bracket
       try {
         if (match.phase === 'GROUP') {
-          await tryGeneratePlayoffs(match.tournamentId)
+          // GROUP playoffs are generated manually by admin via PlayoffBracketEditor
         } else if (match.phase === 'SWISS') {
           await tryGenerateNextSwissRound(match.tournamentId)
         } else {
@@ -761,7 +761,7 @@ export async function pollChampionshipMatches(): Promise<void> {
 
       try {
         if (targetMatch.phase === 'GROUP') {
-          await tryGeneratePlayoffs(targetMatch.tournamentId)
+          // GROUP playoffs are generated manually by admin via PlayoffBracketEditor
         } else if (targetMatch.phase === 'SWISS') {
           await tryGenerateNextSwissRound(targetMatch.tournamentId)
         } else {

@@ -10,7 +10,7 @@
 import axios from 'axios'
 import { prisma } from '../lib/prisma'
 import { getSocketServer } from '../socket'
-import { tryAdvanceBracket, tryGeneratePlayoffs } from '../routes/matches'
+import { tryAdvanceBracket } from '../routes/matches'
 import { tryGenerateNextSwissRound } from './bracket.service'
 import { notifyMatchResult, type TournamentForNotify } from './discord.service'
 
@@ -296,7 +296,7 @@ export async function resolveFromFaceitWebhookForTournament(payload: any): Promi
 
   if (winnerId) {
     if (targetMatch.phase === 'GROUP') {
-      await tryGeneratePlayoffs(targetMatch.tournamentId)
+      // GROUP playoffs are generated manually by admin via PlayoffBracketEditor
     } else if (targetMatch.phase === 'SWISS') {
       await tryGenerateNextSwissRound(targetMatch.tournamentId)
     } else {

@@ -110,9 +110,9 @@ matchesRouter.put('/:id/result', requireAuth, async (req: AuthRequest, res: Resp
   if (winnerId) {
     const prevWinnerId = match.winnerId
     if (match.phase === 'GROUP') {
-      // Any group result change invalidates the playoff bracket — delete and regenerate.
+      // Group result changed — delete existing playoff bracket so the admin
+      // can review and confirm the new seeding via the PlayoffBracketEditor.
       await deletePlayoffBracket(match.tournamentId)
-      await tryGeneratePlayoffs(match.tournamentId)
     } else if (prevWinnerId && prevWinnerId !== winnerId) {
       // Non-group winner changed — propagate to downstream bracket slot
       await propagateWinnerChange(match.tournamentId, prevWinnerId, winnerId)
@@ -525,9 +525,9 @@ matchesRouter.post('/:id/faceit-result', requireAuth, async (req: AuthRequest, r
   if (winnerId) {
     const prevWinnerId = match.winnerId
     if (match.phase === 'GROUP') {
-      // Any group result change invalidates the playoff bracket — delete and regenerate.
+      // Group result changed — delete existing playoff bracket so the admin
+      // can review and confirm the new seeding via the PlayoffBracketEditor.
       await deletePlayoffBracket(match.tournamentId)
-      await tryGeneratePlayoffs(match.tournamentId)
     } else if (prevWinnerId && prevWinnerId !== winnerId) {
       // Non-group winner changed — propagate to downstream bracket slot
       await propagateWinnerChange(match.tournamentId, prevWinnerId, winnerId)
