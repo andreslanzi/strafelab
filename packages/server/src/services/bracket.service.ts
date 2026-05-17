@@ -85,6 +85,39 @@ async function generateGroupStageBracket(tournament: Tournament, teams: any[], z
   // Playoff matches (SEMI_FINAL, FINAL) will be created after group stage completes
 }
 
+/**
+ * Adjusts a globally-seeded teams array so that no first-round playoff matchup
+ * contains two teams from the same zone.
+ *
+ * Pairs are (0, n-1), (1, n-2), ... — i.e. best seed vs worst seed.
+ * When a conflict is detected, we scan inward from the weak end and swap
+ * with the first team that is NOT from the same zone as the strong seed.
+ * Only the "weak half" is touched, preserving the top seeds' positions.
+ *
+ * If no valid swap exists for a pair (all remaining are same zone), the pair
+ * is left as-is — the constraint simply cannot be satisfied in that edge case.
+ */
+function avoidSameZonePairs<T extends { zoneId?: string | null }>(teams: T[]): T[] {
+  const n = teams.length
+  const result = [...teams]
+
+  for (let i = 0; i < Math.floor(n / 2); i++) {
+    const j = n - 1 - i
+    if (!result[i].zoneId || result[i].zoneId !== result[j].zoneId) continue
+
+    // Conflict: seed i+1 and seed n-i are from the same zone.
+    // Scan from j-1 inward to find the closest different-zone swap candidate.
+    for (let k = j - 1; k > i; k--) {
+      if (result[k].zoneId !== result[i].zoneId) {
+        ;[result[j], result[k]] = [result[k], result[j]]
+        break
+      }
+    }
+  }
+
+  return result
+}
+
 // Called after all group stage matches are done — creates playoff matches.
 // orderedTeamIds: optional custom order from the frontend editor.
 // Default: cross-seeding (1st of zone A vs 2nd of zone B, etc.)
@@ -143,7 +176,7 @@ export async function generatePlayoffMatches(tournamentId: string, orderedTeamId
     // Pairing in generateEliminationFromPool: [0] vs [N-1], [1] vs [N-2], ...
     // → best team plays worst, 2nd best plays 2nd worst, etc.
     allAdvancing.sort((a, b) => b.won - a.won || b.roundDiff - a.roundDiff || b.roundsFor - a.roundsFor)
-    teamsInOrder = allAdvancing.map(s => s.team)
+    teamsInOrder = avoidSameZonePairs(allAdvancing.map(s => s.team))
   }
 
   if (teamsInOrder.length < 2) return
