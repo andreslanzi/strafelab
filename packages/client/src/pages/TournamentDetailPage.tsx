@@ -113,7 +113,7 @@ export function TournamentDetailPage() {
   const [statsOpen, setStatsOpen]   = useState(false)
   const [statsTab, setStatsTab]     = useState<'players' | 'teams'>('players')
   const [checkInListModal, setCheckInListModal] = useState<'confirmed' | 'pending' | null>(null)
-  const [activeTab, setActiveTab] = useState<'info' | 'participants' | 'rewards' | 'rules' | 'format'>('info')
+  const [activeTab, setActiveTab] = useState<'info' | 'participants' | 'rewards' | 'rules' | 'format'>('participants')
   const [trophyModalOpen, setTrophyModalOpen] = useState(false)
 
   // Live clock so check-in window opens/closes automatically without requiring a page reload
@@ -832,8 +832,8 @@ export function TournamentDetailPage() {
       {!isCompleted && (() => {
         const hasMatchFormat = !!(tournament.formatGroupStage || tournament.formatElimination || tournament.formatSemiFinal || tournament.formatFinal)
         const tabs = [
-          { key: 'info',         label: 'Info' },
           { key: 'participants', label: `Participantes${tournament.confirmedCount > 0 ? ` (${tournament.confirmedCount + (tournament.waitlistedCount ?? 0)})` : ''}` },
+          { key: 'info',         label: 'Info' },
           { key: 'format',       label: 'Formato',      show: hasMatchFormat },
           { key: 'rewards',      label: 'Premios',      show: tournament.coinsWinner > 0 || tournament.prizePool > 0 },
           { key: 'rules',        label: 'Reglas',       show: !!(tournament.description || tournament.rules) },
