@@ -386,13 +386,29 @@ draftRouter.post('/:id/draft/generate-bracket', requireAuth, async (req: AuthReq
     const { zones } = req.body as { zones?: ZoneConfig[] }
 
     if (Array.isArray(zones) && zones.length >= 1) {
-      // Client sent explicit zones — validate and use them
+      // Client sent explicit zones — validate structure, then reconcile with actual team count.
       for (const z of zones) {
         if (!z.teams || z.teams < 2) return res.status(400).json({ error: 'Cada zona necesita al menos 2 equipos' })
         if (!z.advancing || z.advancing < 1) return res.status(400).json({ error: 'Cada zona necesita al menos 1 clasificado' })
         if (z.advancing >= z.teams) return res.status(400).json({ error: 'Los equipos que clasifican deben ser menos que los equipos de la zona' })
       }
-      zoneConfigs = zones
+
+      // If the zone totals don't match the actual team count, redistribute evenly
+      // keeping the number of zones the client specified.
+      const actualTeamCount = await prisma.draftTeam.count({ where: { tournamentId: tournament.id } })
+      const sentTotal = zones.reduce((s, z) => s + z.teams, 0)
+      if (sentTotal !== actualTeamCount) {
+        const numZones = zones.length
+        const base = Math.floor(actualTeamCount / numZones)
+        const remainder = actualTeamCount % numZones
+        zoneConfigs = Array.from({ length: numZones }, (_, i) => {
+          const teams = base + (i < remainder ? 1 : 0)
+          const advancing = zones[i]?.advancing ?? Math.max(1, Math.floor(teams / 2))
+          return { teams, advancing: Math.min(advancing, teams - 1) }
+        })
+      } else {
+        zoneConfigs = zones
+      }
     } else if (tournament.numZones && tournament.numZones >= 1) {
       // Client didn't send zones (e.g. page was refreshed after setup).
       // Auto-derive equal zones from the persisted numZones + actual team count.
