@@ -868,7 +868,12 @@ tournamentsRouter.get('/:id/standings', optionalAuth, async (req: AuthRequest, r
   const zones = await prisma.zone.findMany({
     where: { tournamentId: req.params.id },
     include: {
-      teams: { include: { members: true } },
+      teams: {
+        include: {
+          captain: { select: { steamUsername: true, faceitNickname: true } },
+          members: { include: { user: { select: { steamUsername: true, faceitNickname: true } } } },
+        },
+      },
       matches: {
         where: { status: 'COMPLETED' },
         include: { mapResults: true },
@@ -895,6 +900,13 @@ tournamentsRouter.get('/:id/standings', optionalAuth, async (req: AuthRequest, r
         }
       }
 
+      // Build player list: captain first, then members in pick order
+      const captainName = team.captain.faceitNickname ?? team.captain.steamUsername
+      const memberNames = team.members
+        .sort((a, b) => a.pickOrder - b.pickOrder)
+        .map(m => m.user.faceitNickname ?? m.user.steamUsername)
+      const playerNames = [captainName, ...memberNames]
+
       return {
         teamId: team.id,
         teamNumber: team.teamNumber,
@@ -906,6 +918,7 @@ tournamentsRouter.get('/:id/standings', optionalAuth, async (req: AuthRequest, r
         roundsFor,
         roundsAgainst,
         roundDiff: roundsFor - roundsAgainst,
+        members: playerNames,
       }
     })
 

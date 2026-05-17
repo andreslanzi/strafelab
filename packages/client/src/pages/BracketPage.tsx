@@ -357,11 +357,30 @@ export function BracketPage() {
                                   isAdvancing ? 'bg-green-950/20' : '',
                                 ].join(' ')}
                               >
-                                <td className="py-1.5 font-medium text-slate-200 flex items-center gap-1.5">
-                                  {isAdvancing && (
-                                    <span className="w-1.5 h-1.5 rounded-full bg-green-500 shrink-0" />
-                                  )}
-                                  {row.name ?? `Team ${row.teamNumber}`}
+                                <td className="py-1.5 font-medium text-slate-200">
+                                  <div className="relative inline-flex items-center gap-1.5 group/team cursor-default">
+                                    {isAdvancing && (
+                                      <span className="w-1.5 h-1.5 rounded-full bg-green-500 shrink-0" />
+                                    )}
+                                    <span>{row.name ?? `Team ${row.teamNumber}`}</span>
+                                    {/* Hover tooltip with player list */}
+                                    {row.members && row.members.length > 0 && (
+                                      <div className="absolute left-0 top-full mt-1.5 z-50 hidden group-hover/team:block w-max max-w-[200px] bg-slate-900 border border-slate-700 rounded-lg shadow-xl px-3 py-2 pointer-events-none">
+                                        <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Jugadores</p>
+                                        {row.members.map((name, idx) => (
+                                          <div key={idx} className="flex items-center gap-1.5 py-0.5">
+                                            {idx === 0 && (
+                                              <span className="text-[9px] font-bold text-brand-400 uppercase tracking-wide shrink-0">C</span>
+                                            )}
+                                            {idx > 0 && (
+                                              <span className="w-3 shrink-0" />
+                                            )}
+                                            <span className="text-xs text-slate-200 truncate">{name}</span>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    )}
+                                  </div>
                                 </td>
                                 <td className="text-center text-slate-400">{row.played}</td>
                                 <td className="text-center text-green-400">{row.won}</td>

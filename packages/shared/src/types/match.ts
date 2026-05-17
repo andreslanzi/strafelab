@@ -93,6 +93,7 @@ export interface ZoneStanding {
   roundsFor: number
   roundsAgainst: number
   roundDiff: number
+  members: string[]
 }
 
 export interface ZoneStandingsRow {
