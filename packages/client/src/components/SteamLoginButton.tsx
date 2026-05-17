@@ -76,7 +76,7 @@ export function SteamLoginButton({ className = 'btn-primary', children }: Props)
         children ?? (
           <span className="flex items-center gap-2">
             <SteamMark className="w-5 h-5" />
-            Iniciar sesión con Steam
+            Log In
           </span>
         )
       )}
