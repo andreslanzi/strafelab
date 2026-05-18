@@ -1606,6 +1606,7 @@ tournamentsRouter.get('/:id/ceremony', optionalAuth, async (req: AuthRequest, re
         phase: phaseLabel[m.phase] ?? m.phase,
         opponent: opponentName,
         score: m.mapResults.length > 0 ? `${mapsW}-${mapsL}` : null,
+        faceitMatchId: m.faceitMatchId ?? null,
       }
     })
 

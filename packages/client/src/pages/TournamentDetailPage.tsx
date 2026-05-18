@@ -1903,41 +1903,66 @@ export function TournamentDetailPage() {
             </div>
 
             {/* Timeline */}
-            <div className="px-5 py-4 space-y-0">
-              {ceremonyData.championPath.map((step: { phase: string; opponent: string; score: string | null }, i: number) => {
-                const isFinal = i === ceremonyData.championPath.length - 1
+            <div className="px-5 py-4">
+              {ceremonyData.championPath.map((step: { phase: string; opponent: string; score: string | null; faceitMatchId?: string | null }, i: number) => {
+                const isFinal   = i === ceremonyData.championPath.length - 1
+                const faceitHref = step.faceitMatchId
+                  ? `https://www.faceit.com/en/cs2/room/${step.faceitMatchId}`
+                  : null
                 return (
-                  <div key={i} className="relative flex items-start gap-3 py-2.5">
-                    {/* Vertical connector */}
-                    {!isFinal && (
-                      <div className="absolute left-[13px] top-8 bottom-0 w-px" style={{ background: 'rgba(212,175,55,0.12)' }} />
-                    )}
-                    {/* Node */}
-                    <div className="shrink-0 w-[26px] h-[26px] rounded-full flex items-center justify-center mt-0.5"
-                      style={{
-                        background: isFinal ? 'rgba(212,175,55,0.18)' : 'rgba(255,255,255,0.04)',
-                        border: `1px solid ${isFinal ? 'rgba(212,175,55,0.45)' : 'rgba(255,255,255,0.09)'}`,
-                      }}>
-                      {isFinal
-                        ? <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="#d4af37" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                        : <svg className="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="rgba(100,116,139,0.7)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                      }
+                  <div key={i} className="flex gap-3">
+
+                    {/* Left column: node + connector line in document flow so they always touch */}
+                    <div className="flex flex-col items-center shrink-0" style={{ width: 26 }}>
+                      <div className="w-[26px] h-[26px] rounded-full flex items-center justify-center shrink-0"
+                        style={{
+                          background: isFinal ? 'rgba(212,175,55,0.20)' : 'rgba(255,255,255,0.05)',
+                          border: `1.5px solid ${isFinal ? 'rgba(212,175,55,0.55)' : 'rgba(255,255,255,0.12)'}`,
+                          boxShadow: isFinal ? '0 0 10px rgba(212,175,55,0.28)' : 'none',
+                        }}>
+                        {isFinal
+                          ? <span className="text-[11px] leading-none" style={{ color: '#d4af37' }}>★</span>
+                          : <span className="text-[10px] font-black tabular-nums leading-none" style={{ color: 'rgba(148,163,184,0.75)' }}>{i + 1}</span>
+                        }
+                      </div>
+                      {/* Connector grows to fill space between this node and the next */}
+                      {!isFinal && (
+                        <div className="w-px flex-1 mt-1" style={{ background: 'linear-gradient(to bottom, rgba(212,175,55,0.22), rgba(212,175,55,0.05))', minHeight: 20 }} />
+                      )}
                     </div>
-                    {/* Content */}
-                    <div className="flex-1 flex items-center justify-between min-w-0 gap-3">
+
+                    {/* Right column: phase label + opponent + score + FACEIT link */}
+                    <div className={`flex-1 flex items-start justify-between min-w-0 gap-3 ${!isFinal ? 'pb-4' : 'pb-1'}`}>
                       <div className="min-w-0">
-                        <p className="text-[9px] font-bold uppercase tracking-[0.20em] text-slate-600 leading-none">{step.phase}</p>
-                        <p className={`text-[13px] font-semibold leading-snug mt-0.5 truncate ${isFinal ? 'text-yellow-300' : 'text-slate-400'}`}>
+                        <p className="text-[9px] font-bold uppercase tracking-[0.20em] leading-none"
+                          style={{ color: isFinal ? 'rgba(212,175,55,0.65)' : 'rgba(148,163,184,0.55)' }}>
+                          {step.phase}
+                        </p>
+                        <p className={`text-[13px] font-semibold leading-snug mt-1 truncate ${isFinal ? 'text-yellow-300' : 'text-slate-300'}`}>
                           vs {step.opponent}
                         </p>
                       </div>
-                      {step.score && (
-                        <span className="shrink-0 text-[13px] font-black tabular-nums"
-                          style={{ color: isFinal ? '#d4af37' : 'rgba(100,116,139,0.55)' }}>
-                          {step.score}
-                        </span>
-                      )}
+                      <div className="flex items-center gap-2 shrink-0 mt-0.5">
+                        {step.score && (
+                          <span className="text-[13px] font-black tabular-nums"
+                            style={{ color: isFinal ? '#d4af37' : 'rgba(148,163,184,0.60)' }}>
+                            {step.score}
+                          </span>
+                        )}
+                        {faceitHref && (
+                          <a href={faceitHref} target="_blank" rel="noopener noreferrer"
+                            className="flex items-center gap-1 text-[9px] font-bold uppercase tracking-widest px-2 py-1 rounded-md transition-all"
+                            style={{ color: 'rgba(255,85,0,0.72)', background: 'rgba(255,85,0,0.08)', border: '1px solid rgba(255,85,0,0.20)' }}
+                            onMouseEnter={e => { const el = e.currentTarget as HTMLElement; el.style.color='rgba(255,85,0,1)'; el.style.background='rgba(255,85,0,0.16)' }}
+                            onMouseLeave={e => { const el = e.currentTarget as HTMLElement; el.style.color='rgba(255,85,0,0.72)'; el.style.background='rgba(255,85,0,0.08)' }}
+                            onClick={e => e.stopPropagation()}
+                          >
+                            FACEIT ↗
+                          </a>
+                        )}
+                      </div>
                     </div>
+
                   </div>
                 )
               })}
