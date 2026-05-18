@@ -231,6 +231,35 @@ function DepositsTab({ deposits }: { deposits: Deposit[] }) {
 function OrdersTab({ orders }: { orders: Order[] }) {
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('ALL')
+  const [actionOrder, setActionOrder] = useState<Order | null>(null)
+  const [actionType, setActionType] = useState<'FULFILLED' | 'CANCELLED' | null>(null)
+  const [adminNotes, setAdminNotes] = useState('')
+  const queryClient = useQueryClient()
+
+  const updateMutation = useMutation({
+    mutationFn: ({ id, status, notes }: { id: string; status: string; notes: string }) =>
+      api.put(`/marketplace/orders/${id}`, { status, adminNotes: notes || undefined }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-transactions'] })
+      setActionOrder(null)
+      setActionType(null)
+      setAdminNotes('')
+    },
+  })
+
+  function openAction(order: Order, type: 'FULFILLED' | 'CANCELLED') {
+    setActionOrder(order)
+    setActionType(type)
+    setAdminNotes('')
+    updateMutation.reset()
+  }
+
+  function closeAction() {
+    setActionOrder(null)
+    setActionType(null)
+    setAdminNotes('')
+    updateMutation.reset()
+  }
 
   const filtered = orders.filter(o => {
     if (statusFilter !== 'ALL' && o.status !== statusFilter) return false
@@ -250,6 +279,93 @@ function OrdersTab({ orders }: { orders: Order[] }) {
 
   return (
     <div className="space-y-4">
+      {/* Confirm action modal */}
+      {actionOrder && actionType && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm px-4">
+          <div className="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl p-6 w-full max-w-md space-y-5">
+            {/* Header */}
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className={`text-base font-semibold ${actionType === 'FULFILLED' ? 'text-green-400' : 'text-red-400'}`}>
+                  {actionType === 'FULFILLED' ? '✓ Confirmar entrega' : '✕ Cancelar pedido'}
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {actionType === 'FULFILLED'
+                    ? 'Marca el pedido como entregado. Las coins ya fueron descontadas.'
+                    : 'Cancela el pedido y devuelve las coins al usuario.'}
+                </p>
+              </div>
+              <button onClick={closeAction} className="text-slate-500 hover:text-slate-300 text-lg leading-none mt-0.5">✕</button>
+            </div>
+
+            {/* Order summary */}
+            <div className="bg-slate-800/60 rounded-xl p-3 space-y-2 text-sm">
+              <div className="flex items-center gap-2">
+                {actionOrder.item.imageUrl && (
+                  <img src={actionOrder.item.imageUrl} alt="" className="w-8 h-8 object-contain rounded shrink-0" />
+                )}
+                <div>
+                  <p className="font-medium text-slate-200">{actionOrder.item.name}</p>
+                  <p className="text-xs text-slate-500">{actionOrder.item.category}</p>
+                </div>
+                <span className="ml-auto flex items-center gap-1 text-brand-400 font-semibold shrink-0">
+                  <FaCoins className="w-3.5 h-3.5" /> {actionOrder.coinsSpent.toLocaleString()}
+                </span>
+              </div>
+              <div className="border-t border-slate-700 pt-2 text-xs text-slate-400 space-y-0.5">
+                <p>Usuario: <span className="text-slate-200">{actionOrder.user.steamUsername}</span></p>
+                {actionOrder.user.email && <p>Email: <span className="text-slate-200">{actionOrder.user.email}</span></p>}
+                {actionOrder.tradeUrl && (
+                  <p>Trade URL: <a href={actionOrder.tradeUrl} target="_blank" rel="noopener noreferrer"
+                    className="text-brand-400 hover:underline font-mono break-all">{actionOrder.tradeUrl}</a></p>
+                )}
+              </div>
+            </div>
+
+            {/* Admin notes */}
+            <div className="space-y-1.5">
+              <label className="text-xs text-slate-400 font-medium">Nota interna (opcional)</label>
+              <textarea
+                className="input text-sm w-full resize-none"
+                rows={2}
+                placeholder={actionType === 'FULFILLED' ? 'Ej: Gift card enviada por email' : 'Ej: Item sin stock'}
+                value={adminNotes}
+                onChange={e => setAdminNotes(e.target.value)}
+              />
+            </div>
+
+            {updateMutation.isError && (
+              <p className="text-xs text-red-400 bg-red-950/50 border border-red-800 rounded-lg px-3 py-2">
+                {(updateMutation.error as any)?.response?.data?.error ?? 'Error al actualizar el pedido'}
+              </p>
+            )}
+
+            {/* Actions */}
+            <div className="flex gap-2 pt-1">
+              <button
+                onClick={closeAction}
+                className="flex-1 py-2 text-sm rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700 transition-colors"
+              >
+                Volver
+              </button>
+              <button
+                onClick={() => updateMutation.mutate({ id: actionOrder.id, status: actionType, notes: adminNotes })}
+                disabled={updateMutation.isPending}
+                className={`flex-1 py-2 text-sm font-semibold rounded-lg transition-colors disabled:opacity-50 ${
+                  actionType === 'FULFILLED'
+                    ? 'bg-green-700 hover:bg-green-600 text-white'
+                    : 'bg-red-700 hover:bg-red-600 text-white'
+                }`}
+              >
+                {updateMutation.isPending
+                  ? 'Procesando...'
+                  : actionType === 'FULFILLED' ? '✓ Confirmar entrega' : '✕ Cancelar y reembolsar'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Filters */}
       <div className="flex flex-wrap gap-3 items-center">
         <input
@@ -296,12 +412,13 @@ function OrdersTab({ orders }: { orders: Order[] }) {
               <th className="px-4 py-3 text-center">Estado</th>
               <th className="px-4 py-3 text-left">Trade URL</th>
               <th className="px-4 py-3 text-left">Fecha</th>
+              <th className="px-4 py-3 text-center">Acción</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-700/40">
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-slate-500">Sin resultados</td>
+                <td colSpan={8} className="px-4 py-8 text-center text-slate-500">Sin resultados</td>
               </tr>
             )}
             {filtered.map(o => (
@@ -328,7 +445,14 @@ function OrdersTab({ orders }: { orders: Order[] }) {
                     <FaCoins className="w-3.5 h-3.5" /> {o.coinsSpent.toLocaleString()}
                   </span>
                 </td>
-                <td className="px-4 py-3 text-center">{statusBadge(o.status)}</td>
+                <td className="px-4 py-3 text-center">
+                  {statusBadge(o.status)}
+                  {o.adminNotes && (
+                    <p className="text-[10px] text-slate-500 mt-0.5 max-w-[120px] mx-auto truncate" title={o.adminNotes}>
+                      {o.adminNotes}
+                    </p>
+                  )}
+                </td>
                 <td className="px-4 py-3">
                   {o.tradeUrl ? (
                     <a
@@ -343,7 +467,32 @@ function OrdersTab({ orders }: { orders: Order[] }) {
                     <span className="text-xs text-slate-400">—</span>
                   )}
                 </td>
-                <td className="px-4 py-3 text-xs text-slate-500 whitespace-nowrap">{fmt(o.createdAt)}</td>
+                <td className="px-4 py-3 text-xs text-slate-500 whitespace-nowrap">
+                  {fmt(o.createdAt)}
+                  {o.fulfilledAt && (
+                    <p className="text-green-500/70 mt-0.5">↳ {fmt(o.fulfilledAt)}</p>
+                  )}
+                </td>
+                <td className="px-4 py-3 text-center">
+                  {o.status === 'PENDING' ? (
+                    <div className="flex flex-col gap-1.5 items-center">
+                      <button
+                        onClick={() => openAction(o, 'FULFILLED')}
+                        className="text-[11px] font-semibold px-3 py-1 rounded-full bg-green-700/30 text-green-400 border border-green-700/50 hover:bg-green-700/60 transition-colors whitespace-nowrap"
+                      >
+                        ✓ Entregar
+                      </button>
+                      <button
+                        onClick={() => openAction(o, 'CANCELLED')}
+                        className="text-[11px] font-semibold px-3 py-1 rounded-full bg-red-700/20 text-red-400 border border-red-700/40 hover:bg-red-700/50 transition-colors whitespace-nowrap"
+                      >
+                        ✕ Cancelar
+                      </button>
+                    </div>
+                  ) : (
+                    <span className="text-xs text-slate-600">—</span>
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>
