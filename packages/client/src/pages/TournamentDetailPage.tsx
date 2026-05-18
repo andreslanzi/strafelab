@@ -1277,6 +1277,69 @@ export function TournamentDetailPage() {
             const togglePlayer = (steamId: string) => setSelectedId((prev: string | null) => prev === steamId ? null : steamId)
 
             return (
+              <div className="space-y-3">
+
+              {/* ── View toggle — outside banner, prominent ── */}
+              {hasRunnerUp && (
+                <div className="flex items-center justify-center">
+                  <div className="flex items-center rounded-xl overflow-hidden"
+                    style={{ border:'1px solid rgba(255,255,255,0.07)', background:'rgba(0,0,0,0.35)', backdropFilter:'blur(8px)' }}>
+
+                    {/* Champion tab */}
+                    <button
+                      onClick={() => setCeremonyView('champion')}
+                      className="relative flex items-center gap-2.5 px-5 py-2.5 transition-all duration-250"
+                      style={{
+                        background: isChamp ? 'rgba(212,175,55,0.13)' : 'transparent',
+                        borderRight: '1px solid rgba(255,255,255,0.06)',
+                      }}
+                    >
+                      {isChamp && (
+                        <div className="absolute inset-0 pointer-events-none"
+                          style={{ background:'radial-gradient(ellipse 80% 100% at 50% 100%, rgba(212,175,55,0.10) 0%, transparent 70%)' }} />
+                      )}
+                      <span className="text-base leading-none" style={{ filter: isChamp ? 'none' : 'grayscale(1) opacity(0.4)' }}>🏆</span>
+                      <div className="flex flex-col items-start gap-0.5">
+                        <span className="text-[9px] font-black uppercase tracking-[0.22em]"
+                          style={{ color: isChamp ? 'rgba(212,175,55,0.55)' : 'rgba(255,255,255,0.20)' }}>
+                          1er Lugar
+                        </span>
+                        <span className="text-sm font-black leading-none"
+                          style={{ color: isChamp ? '#f5d060' : 'rgba(255,255,255,0.30)', textShadow: isChamp ? '0 0 14px rgba(212,175,55,0.50)' : 'none' }}>
+                          Campeón
+                        </span>
+                      </div>
+                      {isChamp && <div className="absolute bottom-0 left-3 right-3 h-px" style={{ background:'linear-gradient(90deg, transparent, rgba(212,175,55,0.55), transparent)' }} />}
+                    </button>
+
+                    {/* Runner-up tab */}
+                    <button
+                      onClick={() => setCeremonyView('runnerUp')}
+                      className="relative flex items-center gap-2.5 px-5 py-2.5 transition-all duration-250"
+                      style={{ background: !isChamp ? 'rgba(71,85,105,0.20)' : 'transparent' }}
+                    >
+                      {!isChamp && (
+                        <div className="absolute inset-0 pointer-events-none"
+                          style={{ background:'radial-gradient(ellipse 80% 100% at 50% 100%, rgba(148,163,184,0.07) 0%, transparent 70%)' }} />
+                      )}
+                      <span className="text-base leading-none" style={{ filter: !isChamp ? 'none' : 'grayscale(1) opacity(0.4)' }}>🥈</span>
+                      <div className="flex flex-col items-start gap-0.5">
+                        <span className="text-[9px] font-black uppercase tracking-[0.22em]"
+                          style={{ color: !isChamp ? 'rgba(148,163,184,0.55)' : 'rgba(255,255,255,0.20)' }}>
+                          2do Lugar
+                        </span>
+                        <span className="text-sm font-black leading-none"
+                          style={{ color: !isChamp ? '#e2e8f0' : 'rgba(255,255,255,0.30)', textShadow: !isChamp ? '0 0 14px rgba(148,163,184,0.35)' : 'none' }}>
+                          Subcampeón
+                        </span>
+                      </div>
+                      {!isChamp && <div className="absolute bottom-0 left-3 right-3 h-px" style={{ background:'linear-gradient(90deg, transparent, rgba(148,163,184,0.40), transparent)' }} />}
+                    </button>
+
+                  </div>
+                </div>
+              )}
+
               <div className="relative overflow-hidden rounded-2xl transition-all duration-500" style={bgStyle}>
 
                 {/* ── Atmosphere layer ── */}
@@ -1331,38 +1394,6 @@ export function TournamentDetailPage() {
                       </button>
                     )}
 
-                    {/* Toggle — only when runner-up exists */}
-                    {hasRunnerUp && (
-                      <button
-                        onClick={() => setCeremonyView(v => v === 'champion' ? 'runnerUp' : 'champion')}
-                        className="shrink-0 flex items-center gap-0 rounded-full p-0.5 transition-all duration-300"
-                        style={{
-                          background: isChamp ? 'rgba(212,175,55,0.12)' : 'rgba(71,85,105,0.18)',
-                          border: isChamp ? '1px solid rgba(212,175,55,0.25)' : '1px solid rgba(71,85,105,0.35)',
-                          width: 52, height: 26,
-                        }}
-                        title={isChamp ? 'Ver Subcampeón' : 'Ver Campeón'}
-                      >
-                        {/* Track labels */}
-                        <span className="text-[8px] font-black uppercase tracking-wide transition-all duration-300 flex-1 text-center"
-                          style={{ color: isChamp ? 'rgba(212,175,55,0.50)' : 'rgba(148,163,184,0.35)', paddingLeft: isChamp ? 0 : 2 }}>
-                          {isChamp ? '1°' : ''}
-                        </span>
-                        {/* Thumb */}
-                        <div className="rounded-full transition-all duration-300 flex items-center justify-center shrink-0"
-                          style={{
-                            width: 20, height: 20,
-                            background: isChamp ? 'linear-gradient(135deg, #d4af37, #f5d060)' : 'linear-gradient(135deg, #64748b, #94a3b8)',
-                            boxShadow: isChamp ? '0 0 8px rgba(212,175,55,0.55)' : '0 0 6px rgba(71,85,105,0.45)',
-                          }}>
-                          <span className="text-[7px] font-black text-black/70">{isChamp ? '🏆' : '🥈'}</span>
-                        </div>
-                        <span className="text-[8px] font-black uppercase tracking-wide transition-all duration-300 flex-1 text-center"
-                          style={{ color: isChamp ? 'rgba(148,163,184,0.35)' : 'rgba(148,163,184,0.50)', paddingRight: isChamp ? 2 : 0 }}>
-                          {isChamp ? '' : '2°'}
-                        </span>
-                      </button>
-                    )}
                   </div>
                 </div>
 
@@ -1581,6 +1612,7 @@ export function TournamentDetailPage() {
                     </div>
                   </div>
                 )}
+              </div>
               </div>
             )
           })()}
