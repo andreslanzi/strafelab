@@ -592,23 +592,24 @@ export function LandingPage() {
             <HUDStat value={stats ? Math.max(stats.totalKills, STAT_FLOORS.totalKills) : null} label="Kills" />
             <HUDStat value={stats ? Math.max(stats.totalHeadshots, STAT_FLOORS.totalHeadshots) : null} label="Headshots" />
           </div>
+
+          {/* Discord CTA — bottom of hero */}
+          <a href="https://discord.gg/njeh9p6ne" target="_blank" rel="noopener noreferrer"
+            className="group flex items-center gap-3 px-5 py-2.5 rounded-full border border-[#5865F2]/25 bg-[#5865F2]/8 hover:bg-[#5865F2]/16 hover:border-[#5865F2]/50 transition-all duration-300 overflow-hidden relative">
+            <span className="pointer-events-none absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-600 ease-in-out bg-gradient-to-r from-transparent via-[#5865F2]/10 to-transparent" />
+            {/* Live dot */}
+            <span className="relative flex h-1.5 w-1.5 shrink-0">
+              <span className="absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-70 animate-ping" />
+              <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-green-400" />
+            </span>
+            <DiscordIcon className="relative w-4 h-4 text-[#7289da] shrink-0 group-hover:scale-110 transition-transform duration-300" />
+            <span className="relative text-[11px] font-semibold text-slate-400 group-hover:text-slate-300 transition-colors">
+              Sumate al Discord · torneos, sorteos y novedades en tiempo real
+            </span>
+            <span className="relative text-[#7289da] text-xs font-bold group-hover:translate-x-1 transition-transform duration-300 shrink-0">→</span>
+          </a>
         </div>
       </section>
-
-      {/* ══ DISCORD BAR ════════════════════════════════════════════════════════ */}
-      <a href="https://discord.gg/njeh9p6ne" target="_blank" rel="noopener noreferrer"
-        className="relative flex items-center justify-center gap-3 px-4 py-3.5 rounded-xl border border-[#5865F2]/30 bg-[#5865F2]/8 dark:bg-[#5865F2]/10 hover:bg-[#5865F2]/14 hover:border-[#5865F2]/55 hover:shadow-[0_4px_24px_rgba(0,0,0,0.4)] hover:scale-[1.012] active:scale-[0.997] transition-all duration-300 group my-4 overflow-hidden">
-        <span className="pointer-events-none absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-700 ease-in-out bg-gradient-to-r from-transparent via-[#5865F2]/10 to-transparent" />
-        <span className="relative flex h-2 w-2 shrink-0">
-          <span className="absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-60 animate-ping" />
-          <span className="relative inline-flex h-2 w-2 rounded-full bg-green-400" />
-        </span>
-        <DiscordIcon className="w-5 h-5 text-[#5865F2] shrink-0 group-hover:rotate-[-10deg] group-hover:scale-110 transition-transform duration-300" />
-        <span className="text-sm font-semibold text-[#4752C4] dark:text-[#8b9cf4]">
-          Unite a la comunidad · torneos, novedades y soporte en tiempo real
-        </span>
-        <span className="text-sm font-bold text-[#5865F2] shrink-0 group-hover:translate-x-1.5 transition-transform duration-300">→</span>
-      </a>
 
       {/* ══ FEATURED TOURNAMENT ════════════════════════════════════════════════ */}
       {FEATURED_TOURNAMENT_ID && <div className="mb-2"><FeaturedTournamentBanner /></div>}
@@ -628,16 +629,13 @@ export function LandingPage() {
             <div className="md:hidden w-full h-px bg-[#FF5500]/12" />
             <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-5">
               {[
-                { icon: '🔗', title: 'Jugadores verificados', desc: 'Solo cuentas FACEIT reales. ELO, nivel y stats sincronizados.' },
-                { icon: '⚡', title: 'Resultados automáticos', desc: 'El marcador se importa directo de tu sala de FACEIT. Sin reportes manuales.' },
-                { icon: '🎯', title: 'Rangos reales', desc: 'Matchmaking por nivel FACEIT. Partidas justas, siempre.' },
+                { title: 'Jugadores verificados', desc: 'Solo cuentas FACEIT reales. ELO, nivel y stats sincronizados.' },
+                { title: 'Resultados automáticos', desc: 'El marcador se importa directo de tu sala de FACEIT. Sin reportes manuales.' },
+                { title: 'Rangos reales', desc: 'Matchmaking por nivel FACEIT. Partidas justas, siempre.' },
               ].map(f => (
-                <div key={f.title} className="flex items-start gap-3">
-                  <span className="text-xl shrink-0 mt-0.5">{f.icon}</span>
-                  <div>
-                    <p className="text-sm font-bold text-slate-100 leading-snug">{f.title}</p>
-                    <p className="text-xs text-slate-400 mt-0.5 leading-snug">{f.desc}</p>
-                  </div>
+                <div key={f.title} className="space-y-1">
+                  <p className="text-sm font-bold text-slate-100 leading-snug">{f.title}</p>
+                  <p className="text-xs text-slate-400 leading-snug">{f.desc}</p>
                 </div>
               ))}
             </div>
