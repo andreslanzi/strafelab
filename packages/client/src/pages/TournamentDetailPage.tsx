@@ -288,11 +288,15 @@ export function TournamentDetailPage() {
     }
   }, [tournament])
 
-  // Tick every second so the countdown animates live and check-in window updates
+  // Tick every second so the countdown animates live and check-in window updates.
+  // For COMPLETED tournaments none of the now-dependent UI is visible (no check-in,
+  // no registration countdown), so we skip the interval entirely to avoid re-rendering
+  // the ceremony banner every second.
   useEffect(() => {
+    if (tournament?.status === 'COMPLETED') return
     const interval = setInterval(() => setNow(new Date()), 1_000)
     return () => clearInterval(interval)
-  }, [])
+  }, [tournament?.status])
 
   if (isLoading) return <div className="animate-pulse card h-64" />
   if (!tournament) return <div className="text-slate-400">Torneo no encontrado.</div>
@@ -1646,14 +1650,30 @@ export function TournamentDetailPage() {
                 })()}
 
                 {/* ── Bottom — champion path (horizontal strip, scrollable) ── */}
-                {isChamp && (ceremonyData?.championPath?.length ?? 0) > 0 && (
+                {isChamp && (isCeremonyLoading || (ceremonyData?.championPath?.length ?? 0) > 0) && (
                   <div className="relative" style={{ borderTop:`1px solid rgba(${acc.r},0.08)` }}>
                     {/* Subtle top glow line */}
                     <div className="absolute top-0 left-[12%] right-[12%] h-px pointer-events-none"
                       style={{ background:`linear-gradient(90deg, transparent, rgba(${acc.r},0.22) 50%, transparent)` }} />
                     <div className="px-4 py-3 overflow-x-auto bracket-scroll">
                       <div className="flex items-center gap-2" style={{ width:'max-content', margin:'0 auto' }}>
-                      {(ceremonyData.championPath as any[]).map((step: any, i: number, arr: any[]) => {
+
+                      {/* Skeleton while loading */}
+                      {isCeremonyLoading ? (
+                        [0,1,2,3].map(i => (
+                          <Fragment key={i}>
+                            <div className="rounded-lg animate-pulse shrink-0"
+                              style={{ width:136, height:68, background:`rgba(${acc.r},0.06)`, border:`1px solid rgba(${acc.r},0.08)` }}>
+                              <div className="h-full flex flex-col items-center justify-center gap-2 px-3">
+                                <div className="h-2 w-14 rounded-full" style={{ background:`rgba(${acc.r},0.12)` }} />
+                                <div className="h-2.5 w-20 rounded-full" style={{ background:'rgba(255,255,255,0.06)' }} />
+                                <div className="h-2 w-12 rounded-full" style={{ background:'rgba(255,255,255,0.04)' }} />
+                              </div>
+                            </div>
+                            {i < 3 && <FaChevronRight className="w-2.5 h-2.5 shrink-0 opacity-20" style={{ color:'rgba(255,255,255,0.15)' }} />}
+                          </Fragment>
+                        ))
+                      ) : (ceremonyData.championPath as any[]).map((step: any, i: number, arr: any[]) => {
                         const isFinal   = i === arr.length - 1
                         const mapScores = step.score ? (step.score as string).split(' · ') : []
                         const faceitUrl = step.faceitMatchId
@@ -1730,6 +1750,7 @@ export function TournamentDetailPage() {
                     </div>
                   </div>
                 )}
+
               </div>
               </div>
             )
