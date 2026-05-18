@@ -210,103 +210,23 @@ export function BracketMatchCard({ match, isAdmin, onSaved }: { match: Match; is
   const mapsWon1 = match.mapResults.filter(r => r.rounds1 > r.rounds2).length
   const mapsWon2 = match.mapResults.filter(r => r.rounds2 > r.rounds1).length
   const isBO1 = match.format === 'BO1'
-  const mapsCount = { BO1: 1, BO3: 3, BO5: 5 }[match.format] ?? 1
   const hasResult = match.mapResults.length > 0
-  const isCompleted = match.status === 'COMPLETED'
   const score1 = hasResult ? (isBO1 ? match.mapResults[0].rounds1 : mapsWon1) : null
   const score2 = hasResult ? (isBO1 ? match.mapResults[0].rounds2 : mapsWon2) : null
 
-  const [hovered, setHovered] = useState(false)
-  const [open, setOpen] = useState(false)
-  const [inputMode, setInputMode] = useState<'faceit' | 'manual'>('faceit')
-  const [faceitUrl, setFaceitUrl] = useState('')
-  const [mapInputs, setMapInputs] = useState(() =>
-    Array.from({ length: mapsCount }, () => ({ rounds1: 0, rounds2: 0 }))
-  )
+  const [detailOpen, setDetailOpen] = useState(false)
 
-  const faceitMut = useMutation({
-    mutationFn: (force = false) => api.post(`/matches/${match.id}/faceit-result`, { faceitMatchUrl: faceitUrl, force }),
-    onSuccess: () => { setOpen(false); setFaceitUrl(''); onSaved() },
-  })
-  const clearMut = useMutation({
-    mutationFn: () => api.delete(`/matches/${match.id}/result`),
-    onSuccess: () => { setOpen(false); onSaved() },
-  })
-  const manualMut = useMutation({
-    mutationFn: () => api.put(`/matches/${match.id}/result`, {
-      mapResults: mapInputs.map((m, i) => ({ mapNumber: i + 1, ...m })),
-    }),
-    onSuccess: () => { setOpen(false); onSaved() },
-  })
+  // Clicking always opens the detail modal (view for all, edit form for admin inside MatchCard)
+  const canOpen = hasResult || isAdmin
 
   return (
-    <div className="relative w-full h-full"
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-    >
-      {/* ── Hover stats tooltip ── shows map breakdown on completed matches */}
-      {hovered && hasResult && (
-        <div
-          className="absolute top-full left-0 mt-1.5 z-50 pointer-events-none"
-          style={{ minWidth: 220 }}
-        >
-          <div className="rounded-xl border border-slate-700 bg-slate-900/95 shadow-2xl backdrop-blur-sm overflow-hidden text-xs">
-            {/* Header */}
-            <div className="px-3 py-1.5 border-b border-slate-800 flex items-center justify-between gap-3">
-              <span className="font-semibold text-slate-400 uppercase tracking-wide text-[9px]">{match.format}</span>
-              {match.faceitMatchId && (
-                <a
-                  href={`https://www.faceit.com/en/cs2/room/${match.faceitMatchId}`}
-                  target="_blank" rel="noopener noreferrer"
-                  className="pointer-events-auto text-[9px] text-orange-400/70 hover:text-orange-300 flex items-center gap-0.5"
-                  onClick={e => e.stopPropagation()}
-                >
-                  FACEIT ↗
-                </a>
-              )}
-            </div>
-            {/* Per-map rows */}
-            {match.mapResults.map((r, i) => {
-              const t1w = r.rounds1 > r.rounds2
-              const t2w = r.rounds2 > r.rounds1
-              const bg = r.mapName ? MAP_IMAGES[r.mapName] : undefined
-              return (
-                <div key={i} className="relative flex items-center gap-2 px-3 py-1.5 border-b border-slate-800/60 last:border-0">
-                  {/* Subtle map bg */}
-                  {bg && <div className="absolute inset-0 opacity-[0.06]" style={{ backgroundImage: `url(${bg})`, backgroundSize: 'cover', backgroundPosition: 'center' }} />}
-                  <span className="relative text-[9px] font-bold uppercase tracking-wider text-slate-500 w-3 shrink-0">{i + 1}</span>
-                  <span className="relative text-[10px] text-slate-400 flex-1 truncate">{r.mapName ?? `Mapa ${r.mapNumber}`}</span>
-                  {/* Score */}
-                  <span className="relative flex items-center gap-1.5 shrink-0 tabular-nums">
-                    <span className={`font-black text-[13px] ${t1w ? 'text-green-300' : 'text-slate-500'}`}>{r.rounds1}</span>
-                    <span className="text-slate-700 text-[10px]">–</span>
-                    <span className={`font-black text-[13px] ${t2w ? 'text-green-300' : 'text-slate-500'}`}>{r.rounds2}</span>
-                  </span>
-                </div>
-              )
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* Card */}
+    <>
+      {/* ── Compact bracket card ── */}
       <div
         className={`w-full h-full rounded-lg border overflow-hidden bg-slate-900 shadow-md text-xs transition-colors ${
-          isAdmin
-            ? 'border-slate-700 hover:border-brand-500/50 cursor-pointer'
-            : hasResult ? 'border-slate-700 cursor-default' : 'border-slate-700'
+          canOpen ? 'border-slate-700 hover:border-brand-500/40 cursor-pointer' : 'border-slate-700'
         }`}
-        onClick={() => {
-          if (!isAdmin) return
-          if (hasResult) {
-            setMapInputs(Array.from({ length: mapsCount }, (_, i) => {
-              const r = match.mapResults.find(m => m.mapNumber === i + 1)
-              return r ? { rounds1: r.rounds1, rounds2: r.rounds2 } : { rounds1: 0, rounds2: 0 }
-            }))
-            if (match.faceitMatchId) setFaceitUrl(`https://www.faceit.com/en/cs2/room/${match.faceitMatchId}`)
-          }
-          setOpen(o => !o)
-        }}
+        onClick={() => canOpen && setDetailOpen(true)}
       >
         {/* Team 1 row */}
         <div className={`flex items-center justify-between px-3 border-b border-slate-700/60 ${team1Won ? 'bg-green-950/50' : ''}`} style={{ height: '50%' }}>
@@ -326,141 +246,36 @@ export function BracketMatchCard({ match, isAdmin, onSaved }: { match: Match; is
             {score2 !== null ? score2 : '–'}
           </span>
         </div>
-        {/* FACEIT link strip */}
-        {match.faceitMatchId && (
-          <a
-            href={`https://www.faceit.com/en/cs2/room/${match.faceitMatchId}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={e => e.stopPropagation()}
-            className="flex items-center justify-center gap-1 px-2 py-0.5 border-t border-orange-500/20 bg-orange-500/5 hover:bg-orange-500/12 transition-colors text-[9px] font-semibold text-orange-500/60 hover:text-orange-400"
-          >
-            <svg className="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-              <polyline points="15 3 21 3 21 9" />
-              <line x1="10" y1="14" x2="21" y2="3" />
-            </svg>
-            Ver en FACEIT
-          </a>
-        )}
       </div>
 
-      {/* Result modal — fixed overlay, never clipped by bracket container */}
-      {open && (
+      {/* ── Full detail modal — fixed overlay, renders MatchCard with all stats ── */}
+      {detailOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          onClick={() => setOpen(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
+          onClick={() => setDetailOpen(false)}
         >
-          {/* Backdrop */}
-          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
-
-          {/* Dialog */}
+          <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
           <div
-            className="relative bg-slate-900 border border-slate-600 rounded-2xl shadow-2xl w-full max-w-lg p-5 space-y-4"
+            className="relative w-full max-w-xl max-h-[90vh] overflow-y-auto"
             onClick={e => e.stopPropagation()}
           >
-            {/* Header */}
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-widest text-slate-500 mb-0.5">Resultado</p>
-                <p className="text-sm font-semibold text-slate-200 leading-snug">{t1} <span className="text-slate-500">vs</span> {t2}</p>
-                <p className="text-[10px] text-slate-400 mt-0.5">{match.format}</p>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                {hasResult && (
-                  <button
-                    onClick={() => clearMut.mutate()}
-                    disabled={clearMut.isPending}
-                    title="Limpiar resultado y estadísticas"
-                    className="text-[10px] font-semibold px-2 py-1 rounded border border-red-700/40 text-red-400/70 hover:bg-red-950/30 hover:text-red-400 transition-colors disabled:opacity-40"
-                  >
-                    {clearMut.isPending ? '…' : '🗑 Limpiar resultado'}
-                  </button>
-                )}
-                <button onClick={() => setOpen(false)} className="text-slate-400 hover:text-slate-100 text-lg leading-none mt-0.5">✕</button>
-              </div>
-            </div>
-
-            {/* Mode tabs */}
-            <div className="flex border-b border-slate-700/60 text-xs -mx-5 px-5">
-              {(['faceit', 'manual'] as const).map(m => (
-                <button key={m} onClick={() => setInputMode(m)}
-                  className={`px-4 py-2 font-semibold transition-colors ${
-                    inputMode === m
-                      ? 'text-brand-400 border-b-2 border-brand-500 -mb-px'
-                      : 'text-slate-500 hover:text-slate-300'
-                  }`}>
-                  {m === 'faceit' ? 'FACEIT URL' : 'Manual'}
-                </button>
-              ))}
-            </div>
-
-            {/* FACEIT URL */}
-            {inputMode === 'faceit' ? (
-              <div className="space-y-3">
-                <input type="text" placeholder="https://www.faceit.com/en/cs2/room/..."
-                  value={faceitUrl} onChange={e => { setFaceitUrl(e.target.value); faceitMut.reset() }}
-                  className="input text-sm w-full" />
-                {faceitMut.isError && (
-                  <div className="space-y-2">
-                    <p className="text-xs text-red-400">{(faceitMut.error as any)?.response?.data?.error ?? 'Error al importar'}</p>
-                    {(faceitMut.error as any)?.response?.data?.canForce && (
-                      <button
-                        onClick={() => faceitMut.mutate(true)}
-                        disabled={faceitMut.isPending}
-                        className="w-full text-xs py-1.5 rounded-lg border border-yellow-600/40 bg-yellow-950/20 text-yellow-400 hover:bg-yellow-950/40 hover:text-yellow-300 transition-colors font-semibold disabled:opacity-50"
-                      >
-                        ⚠ Forzar importación de todas formas
-                      </button>
-                    )}
-                  </div>
-                )}
-                <div className="flex gap-2">
-                  <button onClick={() => faceitMut.mutate(false)} disabled={faceitMut.isPending || !faceitUrl.trim()}
-                    className="btn-primary text-sm flex-1 disabled:opacity-50">
-                    {faceitMut.isPending ? 'Importando...' : 'Importar de FACEIT'}
-                  </button>
-                  <button onClick={() => setOpen(false)} className="btn-secondary text-sm">Cancelar</button>
-                </div>
-              </div>
-            ) : (
-              /* Manual score */
-              <div className="space-y-3">
-                {/* Column headers */}
-                <div className="grid grid-cols-[80px_1fr_24px_1fr] gap-x-3 items-center text-[11px] font-semibold text-slate-400">
-                  <span />
-                  <span className="text-center truncate">{t1}</span>
-                  <span />
-                  <span className="text-center truncate">{t2}</span>
-                </div>
-                {mapInputs.map((map, i) => (
-                  <div key={i} className="grid grid-cols-[80px_1fr_24px_1fr] gap-x-3 items-center">
-                    <span className="text-xs text-slate-500">Mapa {i + 1}</span>
-                    <input type="number" min={0} max={30} value={map.rounds1}
-                      onChange={e => setMapInputs(p => p.map((m, j) => j === i ? { ...m, rounds1: +e.target.value } : m))}
-                      className="input w-full text-center text-sm py-1.5" />
-                    <span className="text-slate-400 text-sm font-bold text-center">:</span>
-                    <input type="number" min={0} max={30} value={map.rounds2}
-                      onChange={e => setMapInputs(p => p.map((m, j) => j === i ? { ...m, rounds2: +e.target.value } : m))}
-                      className="input w-full text-center text-sm py-1.5" />
-                  </div>
-                ))}
-                {manualMut.isError && (
-                  <p className="text-xs text-red-400">{(manualMut.error as any)?.response?.data?.error ?? 'Error al guardar'}</p>
-                )}
-                <div className="flex gap-2 pt-1">
-                  <button onClick={() => manualMut.mutate()} disabled={manualMut.isPending}
-                    className="btn-primary text-sm flex-1">
-                    {manualMut.isPending ? 'Guardando...' : 'Guardar resultado'}
-                  </button>
-                  <button onClick={() => setOpen(false)} className="btn-secondary text-sm">Cancelar</button>
-                </div>
-              </div>
-            )}
+            {/* Close button */}
+            <button
+              onClick={() => setDetailOpen(false)}
+              className="absolute top-3 right-3 z-10 w-7 h-7 flex items-center justify-center rounded-full bg-black/50 text-slate-400 hover:text-white transition-colors"
+            >
+              ✕
+            </button>
+            {/* Reuse the full MatchCard — handles view + admin edit internally */}
+            <MatchCard
+              match={match}
+              isAdmin={isAdmin}
+              onSaved={() => { onSaved(); setDetailOpen(false) }}
+            />
           </div>
         </div>
       )}
-    </div>
+    </>
   )
 }
 
