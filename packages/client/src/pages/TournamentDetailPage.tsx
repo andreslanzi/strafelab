@@ -1874,100 +1874,132 @@ export function TournamentDetailPage() {
       {showChampionPath && ceremonyData?.championPath?.length > 0 && createPortal(
         <div
           className="fixed inset-0 z-[200] flex items-center justify-center p-4"
-          style={{ background: 'rgba(0,0,0,0.80)', backdropFilter: 'blur(12px)' }}
+          style={{ background: 'rgba(0,0,0,0.82)', backdropFilter: 'blur(14px)' }}
           onClick={() => setShowChampionPath(false)}
         >
           <div
-            className="relative w-full max-w-sm rounded-2xl overflow-hidden"
-            style={{ background: 'linear-gradient(160deg, #14100a 0%, #0a0800 100%)', border: '1px solid rgba(212,175,55,0.22)', boxShadow: '0 24px 64px rgba(0,0,0,0.70)' }}
+            className="relative w-full max-w-2xl rounded-2xl overflow-hidden"
+            style={{ background: 'linear-gradient(160deg, #14100a 0%, #0a0800 100%)', border: '1px solid rgba(212,175,55,0.22)', boxShadow: '0 32px 80px rgba(0,0,0,0.80)' }}
             onClick={e => e.stopPropagation()}
           >
             {/* Top accent line */}
             <div className="absolute top-0 left-0 right-0 h-px" style={{ background: 'linear-gradient(90deg, transparent, rgba(212,175,55,0.6) 50%, transparent)' }} />
 
             {/* Header */}
-            <div className="px-6 pt-5 pb-4 flex items-center justify-between" style={{ borderBottom: '1px solid rgba(212,175,55,0.10)' }}>
+            <div className="px-7 pt-6 pb-4 flex items-center justify-between" style={{ borderBottom: '1px solid rgba(212,175,55,0.10)' }}>
               <div>
-                <p className="text-[9px] font-black uppercase tracking-[0.28em]" style={{ color: 'rgba(212,175,55,0.50)' }}>
+                <p className="text-xs font-black uppercase tracking-[0.28em]" style={{ color: 'rgba(212,175,55,0.55)' }}>
                   {ceremonyData.winner?.name ?? tournament.name}
                 </p>
-                <h2 className="text-base font-black text-white leading-tight mt-0.5">Camino al Título</h2>
+                <h2 className="text-2xl font-black text-white leading-tight mt-1">Camino al Título</h2>
               </div>
               <button
                 onClick={() => setShowChampionPath(false)}
-                className="w-7 h-7 rounded-full flex items-center justify-center text-slate-500 hover:text-white transition-colors"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-slate-500 hover:text-white transition-colors"
                 style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.09)' }}
               >
-                <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
               </button>
             </div>
 
-            {/* Timeline */}
-            <div className="px-5 py-4">
-              {ceremonyData.championPath.map((step: { phase: string; opponent: string; score: string | null; faceitMatchId?: string | null }, i: number) => {
-                const isFinal   = i === ceremonyData.championPath.length - 1
-                const faceitHref = step.faceitMatchId
-                  ? `https://www.faceit.com/en/cs2/room/${step.faceitMatchId}`
-                  : null
-                return (
-                  <div key={i} className="flex gap-3">
+            {/* Body: timeline + trophy column */}
+            <div className="flex">
 
-                    {/* Left column: node + connector line in document flow so they always touch */}
-                    <div className="flex flex-col items-center shrink-0" style={{ width: 26 }}>
-                      <div className="w-[26px] h-[26px] rounded-full flex items-center justify-center shrink-0"
-                        style={{
-                          background: isFinal ? 'rgba(212,175,55,0.20)' : 'rgba(255,255,255,0.05)',
-                          border: `1.5px solid ${isFinal ? 'rgba(212,175,55,0.55)' : 'rgba(255,255,255,0.12)'}`,
-                          boxShadow: isFinal ? '0 0 10px rgba(212,175,55,0.28)' : 'none',
-                        }}>
-                        {isFinal
-                          ? <span className="text-[11px] leading-none" style={{ color: '#d4af37' }}>★</span>
-                          : <span className="text-[10px] font-black tabular-nums leading-none" style={{ color: 'rgba(148,163,184,0.75)' }}>{i + 1}</span>
-                        }
-                      </div>
-                      {/* Connector grows to fill space between this node and the next */}
-                      {!isFinal && (
-                        <div className="w-px flex-1 mt-1" style={{ background: 'linear-gradient(to bottom, rgba(212,175,55,0.22), rgba(212,175,55,0.05))', minHeight: 20 }} />
-                      )}
-                    </div>
+              {/* Timeline */}
+              <div className="flex-1 min-w-0 px-7 py-5">
+                {ceremonyData.championPath.map((step: { phase: string; opponent: string; score: string | null; faceitMatchId?: string | null }, i: number) => {
+                  const isFinal    = i === ceremonyData.championPath.length - 1
+                  const faceitHref = step.faceitMatchId
+                    ? `https://www.faceit.com/en/cs2/room/${step.faceitMatchId}`
+                    : null
+                  // Split per-map scores so each renders on its own line
+                  const mapScores  = step.score ? step.score.split(' · ') : []
+                  return (
+                    <div key={i} className="flex gap-4">
 
-                    {/* Right column: phase label + opponent + score + FACEIT link */}
-                    <div className={`flex-1 flex items-start justify-between min-w-0 gap-3 ${!isFinal ? 'pb-4' : 'pb-1'}`}>
-                      <div className="min-w-0">
-                        <p className="text-[9px] font-bold uppercase tracking-[0.20em] leading-none"
-                          style={{ color: isFinal ? 'rgba(212,175,55,0.65)' : 'rgba(148,163,184,0.55)' }}>
-                          {step.phase}
-                        </p>
-                        <p className={`text-[13px] font-semibold leading-snug mt-1 truncate ${isFinal ? 'text-yellow-300' : 'text-slate-300'}`}>
-                          vs {step.opponent}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0 mt-0.5">
-                        {step.score && (
-                          <span className="text-[13px] font-black tabular-nums"
-                            style={{ color: isFinal ? '#d4af37' : 'rgba(148,163,184,0.60)' }}>
-                            {step.score}
-                          </span>
-                        )}
-                        {faceitHref && (
-                          <a href={faceitHref} target="_blank" rel="noopener noreferrer"
-                            title="Ver partida en FACEIT"
-                            className="shrink-0 text-slate-500 hover:text-orange-400 transition-colors"
-                            onClick={e => e.stopPropagation()}
-                          >
-                            <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-                              <polyline points="15 3 21 3 21 9" />
-                              <line x1="10" y1="14" x2="21" y2="3" />
-                            </svg>
-                          </a>
+                      {/* Node + connector */}
+                      <div className="flex flex-col items-center shrink-0" style={{ width: 32 }}>
+                        <div className="w-8 h-8 rounded-full flex items-center justify-center shrink-0"
+                          style={{
+                            background: isFinal ? 'rgba(212,175,55,0.22)' : 'rgba(255,255,255,0.06)',
+                            border: `1.5px solid ${isFinal ? 'rgba(212,175,55,0.60)' : 'rgba(255,255,255,0.14)'}`,
+                            boxShadow: isFinal ? '0 0 12px rgba(212,175,55,0.32)' : 'none',
+                          }}>
+                          {isFinal
+                            ? <span className="text-sm leading-none" style={{ color: '#d4af37' }}>★</span>
+                            : <span className="text-xs font-black tabular-nums leading-none" style={{ color: 'rgba(148,163,184,0.80)' }}>{i + 1}</span>
+                          }
+                        </div>
+                        {!isFinal && (
+                          <div className="w-px flex-1 mt-1.5" style={{ background: 'linear-gradient(to bottom, rgba(212,175,55,0.25), rgba(212,175,55,0.05))', minHeight: 24 }} />
                         )}
                       </div>
-                    </div>
 
-                  </div>
-                )
-              })}
+                      {/* Content row */}
+                      <div className={`flex-1 flex items-start justify-between min-w-0 gap-4 ${!isFinal ? 'pb-5' : 'pb-1'}`}>
+                        {/* Phase + opponent */}
+                        <div className="min-w-0">
+                          <p className="text-[11px] font-bold uppercase tracking-[0.20em] leading-none"
+                            style={{ color: isFinal ? 'rgba(212,175,55,0.68)' : 'rgba(148,163,184,0.55)' }}>
+                            {step.phase}
+                          </p>
+                          <p className={`text-base font-bold leading-snug mt-1.5 truncate ${isFinal ? 'text-yellow-300' : 'text-slate-200'}`}>
+                            vs {step.opponent}
+                          </p>
+                        </div>
+
+                        {/* Scores (one per line) + FACEIT icon top-aligned */}
+                        <div className="flex items-start gap-2.5 shrink-0">
+                          {mapScores.length > 0 && (
+                            <div className="flex flex-col items-end gap-1">
+                              {mapScores.map((s, idx) => (
+                                <span key={idx} className="text-sm font-black tabular-nums leading-none"
+                                  style={{ color: isFinal ? '#d4af37' : 'rgba(148,163,184,0.65)' }}>
+                                  {s}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                          {faceitHref && (
+                            <a href={faceitHref} target="_blank" rel="noopener noreferrer"
+                              title="Ver partida en FACEIT"
+                              className="shrink-0 text-slate-500 hover:text-orange-400 transition-colors mt-px"
+                              onClick={e => e.stopPropagation()}
+                            >
+                              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                                <polyline points="15 3 21 3 21 9" />
+                                <line x1="10" y1="14" x2="21" y2="3" />
+                              </svg>
+                            </a>
+                          )}
+                        </div>
+                      </div>
+
+                    </div>
+                  )
+                })}
+              </div>
+
+              {/* Trophy column */}
+              {(ceremonyData.trophyImageUrl ?? tournament.trophyImageUrl) && (
+                <div className="shrink-0 flex flex-col items-center justify-center px-6 py-5 relative"
+                  style={{ width: 160, borderLeft: '1px solid rgba(212,175,55,0.08)' }}>
+                  {/* Ambient glow */}
+                  <div className="absolute inset-0 pointer-events-none"
+                    style={{ background: 'radial-gradient(ellipse 80% 70% at 50% 50%, rgba(212,175,55,0.07) 0%, transparent 70%)' }} />
+                  {/* Floor glow */}
+                  <div className="absolute bottom-0 left-1/2 -translate-x-1/2 pointer-events-none"
+                    style={{ width: '75%', height: 32, background: 'radial-gradient(ellipse at center, rgba(180,120,0,0.22) 0%, transparent 70%)', filter: 'blur(10px)' }} />
+                  <img
+                    src={ceremonyData.trophyImageUrl ?? tournament.trophyImageUrl}
+                    alt="Trofeo"
+                    className="relative z-10 w-28 h-auto object-contain"
+                    style={{ filter: 'drop-shadow(0 0 22px rgba(212,175,55,0.65)) drop-shadow(0 6px 12px rgba(0,0,0,0.90))' }}
+                  />
+                </div>
+              )}
+
             </div>
           </div>
         </div>,
