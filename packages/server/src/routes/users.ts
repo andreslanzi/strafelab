@@ -63,7 +63,7 @@ usersRouter.get('/:steamId', optionalAuth, async (req: AuthRequest, res: Respons
 
   // Only expose coins to the profile owner or admins
   const isSelf = req.userId === user.id
-  const isAdmin = (req as any).user?.isAdmin ?? false
+  const isAdmin = req.isAdmin ?? false
   if (!isSelf && !isAdmin) {
     const { coins, ...publicUser } = user as any
     return res.json(publicUser)
