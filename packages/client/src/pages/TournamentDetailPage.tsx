@@ -1948,8 +1948,8 @@ export function TournamentDetailPage() {
                           </p>
                         </div>
 
-                        {/* Scores (one per line) + FACEIT icon top-aligned */}
-                        <div className="flex items-start gap-2.5 shrink-0">
+                        {/* Scores (one per line) + FACEIT icon — centered relative to score column height */}
+                        <div className="flex items-center gap-2.5 shrink-0">
                           {mapScores.length > 0 && (
                             <div className="flex flex-col items-end gap-1">
                               {mapScores.map((s, idx) => (
@@ -1963,7 +1963,7 @@ export function TournamentDetailPage() {
                           {faceitHref && (
                             <a href={faceitHref} target="_blank" rel="noopener noreferrer"
                               title="Ver partida en FACEIT"
-                              className="shrink-0 text-slate-500 hover:text-orange-400 transition-colors mt-px"
+                              className="shrink-0 text-slate-500 hover:text-orange-400 transition-colors"
                               onClick={e => e.stopPropagation()}
                             >
                               <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
