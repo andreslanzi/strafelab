@@ -9,14 +9,16 @@ export const statsRouter = Router()
 // - mapsPlayed:  tournament map results + completed matchmaking matches
 //                (matchmaking doesn't store per-map records, so each completed match = 1 unit)
 statsRouter.get('/', async (_req, res) => {
-  const [players, tournamentMaps, matchmakingMatches] = await Promise.all([
+  const [players, tournamentMaps, matchmakingMatches, killsAgg] = await Promise.all([
     prisma.user.count(),
     prisma.mapResult.count(),
     prisma.matchmakingMatch.count({ where: { status: 'COMPLETED' } }),
+    prisma.playerMatchStat.aggregate({ _sum: { kills: true } }),
   ])
 
   res.json({
     players,
     mapsPlayed: tournamentMaps + matchmakingMatches,
+    totalKills: killsAgg._sum.kills ?? 0,
   })
 })

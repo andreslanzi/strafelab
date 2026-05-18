@@ -8,7 +8,7 @@ import { api } from '../lib/api'
 import { FaCoins, FaUsers, FaTrophy } from 'react-icons/fa6'
 
 // Minimum displayed values — shown until real data exceeds them
-const STAT_FLOORS = { players: 28, mapsPlayed: 121 }
+const STAT_FLOORS = { players: 28, mapsPlayed: 121, totalKills: 1000 }
 
 function FaceitLogo({ height = 28, className }: { height?: number; className?: string }) {
   return (
@@ -29,7 +29,7 @@ function formatStat(n: number): string {
 function useStats() {
   return useQuery({
     queryKey: ['platform-stats'],
-    queryFn: () => api.get<{ players: number; mapsPlayed: number }>('/stats').then(r => r.data),
+    queryFn: () => api.get<{ players: number; mapsPlayed: number; totalKills: number }>('/stats').then(r => r.data),
     staleTime: 5 * 60 * 1000,
     retry: false,
   })
@@ -302,15 +302,10 @@ export function LandingPage() {
               target={stats ? Math.max(stats.mapsPlayed, STAT_FLOORS.mapsPlayed) : null}
               label="Partidas"
             />
-            <div className="text-center">
-              <div
-                className="text-2xl font-bold text-brand-600 dark:text-brand-400 leading-none"
-                style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif' }}
-              >
-                #1
-              </div>
-              <div className="text-[10px] uppercase tracking-widest text-gray-400 dark:text-slate-500 mt-1">LATAM CS2</div>
-            </div>
+            <AnimatedStat
+              target={stats ? Math.max(stats.totalKills, STAT_FLOORS.totalKills) : null}
+              label="Kills"
+            />
           </div>
 
           {/* Trust signals */}

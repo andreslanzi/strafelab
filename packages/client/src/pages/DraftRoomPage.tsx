@@ -1155,6 +1155,7 @@ export function DraftPlayerStatsTable({ stats }: { stats: import('@drxft/shared'
       <table className="w-full text-xs min-w-[520px]">
         <thead>
           <tr className="border-b border-slate-700">
+            <th className="text-left pb-2 text-slate-500 w-6 pr-2">#</th>
             <th className="text-left pb-2 text-slate-500">Jugador</th>
             {col('matchesPlayed', 'PJ')}
             {col('kills', 'K')}
@@ -1167,6 +1168,7 @@ export function DraftPlayerStatsTable({ stats }: { stats: import('@drxft/shared'
         <tbody>
           {sorted.map((p, i) => (
             <tr key={p.faceitId} className="border-t border-slate-800">
+              <td className="py-2 pr-2 text-slate-600 font-mono text-[11px] w-6 select-none">{i + 1}</td>
               <td className="py-2">
                 {p.user?.steamId ? (
                   <UserPopover steamId={p.user.steamId} steamUsername={p.user.steamUsername} steamAvatar={p.user.steamAvatar}>
