@@ -1417,22 +1417,24 @@ export function TournamentDetailPage() {
                         return best?.kd && best.kd > 0 ? best.id : null
                       })()
 
-                      // Series score from map count
-                      const toSeries = (score: string | null) => {
-                        const n = score ? score.split(' · ').length : null
-                        return n === 1 ? '1–0' : n === 2 ? '2–0' : n === 3 ? '2–1' : n === 4 ? '3–1' : n === 5 ? '3–2' : null
-                      }
+                      // Abbreviate phase name
+                      const abbrPhase = (s: string) =>
+                        /grupo|group/i.test(s) ? 'Grupos'
+                        : /cuarto|quarter/i.test(s) ? 'Cuartos'
+                        : /semi/i.test(s) ? 'Semifinal'
+                        : /final/i.test(s) ? 'Final'
+                        : s
 
                       return (
                       <div className="relative flex items-stretch min-h-[260px]">
 
                         {/* LEFT — champion path vertical panel */}
                         {isChamp && (ceremonyData?.championPath?.length ?? 0) > 0 && (
-                          <div className="shrink-0 w-[152px] flex flex-col justify-center px-4 py-5"
+                          <div className="shrink-0 w-[180px] flex flex-col justify-center px-4 py-5"
                             style={{ borderRight:`1px solid rgba(${acc.r},0.08)` }}>
                             {(ceremonyData.championPath as any[]).map((step, i, arr) => {
-                              const isFinal = i === arr.length - 1
-                              const series  = toSeries(step.score)
+                              const isFinal  = i === arr.length - 1
+                              const mapScores = step.score ? (step.score as string).split(' · ') : []
                               return (
                                 <div key={i} className="flex gap-2.5">
                                   {/* Node + connector */}
@@ -1453,19 +1455,24 @@ export function TournamentDetailPage() {
                                   <div className={`flex flex-col gap-0.5 min-w-0 ${isFinal ? '' : 'pb-3'}`}>
                                     <span className="text-[9px] font-black uppercase tracking-[0.14em] leading-none"
                                       style={{ color: isFinal ? `rgba(${acc.r},0.70)` : 'rgba(255,255,255,0.30)' }}>
-                                      {step.phase}
+                                      {abbrPhase(step.phase)}
                                     </span>
                                     {step.opponent && (
                                       <span className="text-[10px] font-medium leading-none truncate"
-                                        style={{ color: isFinal ? 'rgba(255,255,255,0.80)' : 'rgba(255,255,255,0.45)', maxWidth:100 }}>
+                                        style={{ color: isFinal ? 'rgba(255,255,255,0.80)' : 'rgba(255,255,255,0.45)', maxWidth:130 }}>
                                         vs {step.opponent}
                                       </span>
                                     )}
-                                    {series && (
-                                      <span className="text-[11px] font-black tabular-nums leading-none"
-                                        style={{ color: isFinal ? acc.hi : 'rgba(255,255,255,0.50)' }}>
-                                        {series}
-                                      </span>
+                                    {/* Per-map round scores stacked */}
+                                    {mapScores.length > 0 && (
+                                      <div className="flex flex-col gap-px mt-0.5">
+                                        {mapScores.map((s, mi) => (
+                                          <span key={mi} className="text-[10px] font-black tabular-nums leading-none"
+                                            style={{ color: isFinal ? acc.hi : 'rgba(255,255,255,0.50)' }}>
+                                            {s}
+                                          </span>
+                                        ))}
+                                      </div>
                                     )}
                                   </div>
                                 </div>
@@ -1478,15 +1485,15 @@ export function TournamentDetailPage() {
                         <div className="flex-1 flex flex-col items-center justify-center px-4 py-5 gap-0">
 
                           {/* Campeón / Subcampeón label */}
-                          <span className="text-[9px] font-black uppercase tracking-[0.35em] mb-1.5" style={{ color: acc.label }}>
+                          <span className="text-[11px] font-black uppercase tracking-[0.40em] mb-2" style={{ color: acc.label }}>
                             {isChamp ? 'Campeón' : 'Subcampeón'}
                           </span>
 
                           {/* Team name — large */}
                           {teamName ? (
                             <div className="flex items-center gap-2 mb-5">
-                              {teamAvatar && <img src={teamAvatar} className="w-5 h-5 rounded object-cover opacity-70 shrink-0" alt="" />}
-                              <span className="text-xl font-black tracking-tight leading-none" style={{ color: acc.text }}>
+                              {teamAvatar && <img src={teamAvatar} className="w-6 h-6 rounded object-cover opacity-70 shrink-0" alt="" />}
+                              <span className="text-3xl font-black tracking-tight leading-none" style={{ color: acc.text }}>
                                 {teamName}
                               </span>
                             </div>
