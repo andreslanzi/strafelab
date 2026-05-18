@@ -455,11 +455,11 @@ export function TournamentDetailPage() {
           {(tournament.status === 'ONGOING' || tournament.status === 'COMPLETED') && (
             <div className="flex gap-2">
               <Link to={`/tournaments/${id}/bracket`}
-                className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-black/65 border border-white/[0.1] text-white/75 hover:bg-black/85 hover:text-white hover:border-white/20 transition-all backdrop-blur-sm">
+                className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-black/75 border border-white/30 text-white hover:bg-black/90 hover:border-white/55 transition-all backdrop-blur-sm">
                 Bracket
               </Link>
               <button onClick={() => setStatsOpen(true)}
-                className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-black/65 border border-white/[0.1] text-white/75 hover:bg-black/85 hover:text-white hover:border-white/20 transition-all backdrop-blur-sm">
+                className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-black/75 border border-white/30 text-white hover:bg-black/90 hover:border-white/55 transition-all backdrop-blur-sm">
                 Estadísticas
               </button>
             </div>
@@ -1951,13 +1951,15 @@ export function TournamentDetailPage() {
                         )}
                         {faceitHref && (
                           <a href={faceitHref} target="_blank" rel="noopener noreferrer"
-                            className="flex items-center gap-1 text-[9px] font-bold uppercase tracking-widest px-2 py-1 rounded-md transition-all"
-                            style={{ color: 'rgba(255,85,0,0.72)', background: 'rgba(255,85,0,0.08)', border: '1px solid rgba(255,85,0,0.20)' }}
-                            onMouseEnter={e => { const el = e.currentTarget as HTMLElement; el.style.color='rgba(255,85,0,1)'; el.style.background='rgba(255,85,0,0.16)' }}
-                            onMouseLeave={e => { const el = e.currentTarget as HTMLElement; el.style.color='rgba(255,85,0,0.72)'; el.style.background='rgba(255,85,0,0.08)' }}
+                            title="Ver partida en FACEIT"
+                            className="shrink-0 text-slate-500 hover:text-orange-400 transition-colors"
                             onClick={e => e.stopPropagation()}
                           >
-                            FACEIT ↗
+                            <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                              <polyline points="15 3 21 3 21 9" />
+                              <line x1="10" y1="14" x2="21" y2="3" />
+                            </svg>
                           </a>
                         )}
                       </div>

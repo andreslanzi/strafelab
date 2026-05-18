@@ -1600,12 +1600,18 @@ tournamentsRouter.get('/:id/ceremony', optionalAuth, async (req: AuthRequest, re
       const opponentName = opponentTeam.name ?? `Equipo ${opponentTeam.teamNumber}`
       // Map score: winner maps won vs opponent maps won
       const winnerIsT1 = m.team1Id === winnerTeam.id
-      const mapsW = m.mapResults.filter(r => winnerIsT1 ? r.rounds1 > r.rounds2 : r.rounds2 > r.rounds1).length
-      const mapsL = m.mapResults.filter(r => winnerIsT1 ? r.rounds2 > r.rounds1 : r.rounds1 > r.rounds2).length
+      // Per-map round scores from winner's perspective: "16-10", "16-10 · 8-16 · 16-12"
+      const perMapScores = m.mapResults
+        .sort((a, b) => a.mapNumber - b.mapNumber)
+        .map(r => {
+          const wRounds = winnerIsT1 ? r.rounds1 : r.rounds2
+          const oRounds = winnerIsT1 ? r.rounds2 : r.rounds1
+          return `${wRounds}-${oRounds}`
+        })
       return {
         phase: phaseLabel[m.phase] ?? m.phase,
         opponent: opponentName,
-        score: m.mapResults.length > 0 ? `${mapsW}-${mapsL}` : null,
+        score: perMapScores.length > 0 ? perMapScores.join(' · ') : null,
         faceitMatchId: m.faceitMatchId ?? null,
       }
     })
