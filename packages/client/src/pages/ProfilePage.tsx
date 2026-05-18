@@ -99,6 +99,119 @@ export function ProfilePage() {
 
       <ProfileHero profile={profile} showCoins={isOwnProfile || !!me?.isAdmin} />
 
+      {/* ── Trophy Cabinet ─────────────────────────────────────────── */}
+      {profile.medals?.length > 0 && (
+        <div className="relative overflow-hidden rounded-2xl border border-yellow-500/20"
+          style={{ background: 'linear-gradient(135deg, #110d00 0%, #0a0800 50%, #040300 100%)' }}>
+
+          {/* Atmosphere layers */}
+          <div className="absolute inset-0 pointer-events-none select-none">
+            <div style={{ position:'absolute', inset:0, background:'radial-gradient(ellipse 55% 120% at 8% 50%, rgba(212,175,55,0.10) 0%, transparent 60%)' }} />
+            <div style={{ position:'absolute', inset:0, background:'radial-gradient(ellipse 30% 80% at 92% 50%, rgba(180,120,0,0.06) 0%, transparent 60%)' }} />
+            {/* Top shimmer line */}
+            <div style={{ position:'absolute', top:0, left:0, right:0, height:'1px', background:'linear-gradient(90deg, transparent 0%, rgba(212,175,55,0.25) 25%, rgba(234,179,8,0.55) 55%, rgba(212,175,55,0.25) 78%, transparent 100%)' }} />
+            {/* Noise */}
+            <div className="absolute inset-0 opacity-[0.025]"
+              style={{ backgroundImage:'url("data:image/svg+xml,%3Csvg viewBox=\'0 0 200 200\' xmlns=\'http://www.w3.org/2000/svg\'%3E%3Cfilter id=\'n\'%3E%3CfeTurbulence type=\'fractalNoise\' baseFrequency=\'0.85\' numOctaves=\'4\' stitchTiles=\'stitch\'/%3E%3C/filter%3E%3Crect width=\'100%25\' height=\'100%25\' filter=\'url(%23n)\'/%3E%3C/svg%3E")', backgroundSize:'140px' }} />
+          </div>
+
+          {/* Header */}
+          <div className="relative px-6 pt-4 pb-3 flex items-center gap-3"
+            style={{ borderBottom:'1px solid rgba(212,175,55,0.08)' }}>
+            <span className="text-[9px] font-black uppercase tracking-[0.32em]" style={{ color:'#c9a227' }}>Vitrina de Trofeos</span>
+            <span className="text-[9px] font-bold px-2 py-0.5 rounded-full"
+              style={{ background:'rgba(212,175,55,0.10)', color:'rgba(212,175,55,0.55)', border:'1px solid rgba(212,175,55,0.18)' }}>
+              {profile.medals.length}
+            </span>
+          </div>
+
+          {/* Trophies — horizontal scroll on small screens */}
+          <div className="relative px-6 py-6 flex gap-5 overflow-x-auto scrollbar-none">
+            {profile.medals.map((medal: any) => {
+              const isGold = medal.placement === 1
+              return (
+                <Link key={medal.id} to={`/tournaments/${medal.tournamentId}`}
+                  className="group relative flex-none flex flex-col items-center gap-2.5">
+
+                  {/* Frame */}
+                  <div className="relative w-36 h-36 rounded-2xl flex items-center justify-center border transition-all duration-300 group-hover:scale-[1.06]"
+                    style={{
+                      background: isGold
+                        ? 'linear-gradient(160deg, rgba(212,175,55,0.14) 0%, rgba(140,90,0,0.10) 50%, rgba(0,0,0,0.35) 100%)'
+                        : 'linear-gradient(160deg, rgba(71,85,105,0.18) 0%, rgba(15,23,42,0.55) 100%)',
+                      borderColor: isGold ? 'rgba(212,175,55,0.45)' : 'rgba(71,85,105,0.40)',
+                      boxShadow: isGold
+                        ? '0 0 0 0 rgba(212,175,55,0), inset 0 1px 0 rgba(212,175,55,0.12)'
+                        : 'inset 0 1px 0 rgba(255,255,255,0.04)',
+                      transition: 'transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease',
+                    }}
+                    onMouseEnter={e => {
+                      const el = e.currentTarget as HTMLElement
+                      el.style.boxShadow = isGold
+                        ? '0 0 32px rgba(212,175,55,0.35), 0 0 12px rgba(212,175,55,0.20), inset 0 1px 0 rgba(212,175,55,0.18)'
+                        : '0 0 20px rgba(148,163,184,0.18), inset 0 1px 0 rgba(255,255,255,0.06)'
+                      el.style.borderColor = isGold ? 'rgba(212,175,55,0.75)' : 'rgba(148,163,184,0.55)'
+                    }}
+                    onMouseLeave={e => {
+                      const el = e.currentTarget as HTMLElement
+                      el.style.boxShadow = isGold
+                        ? '0 0 0 0 rgba(212,175,55,0), inset 0 1px 0 rgba(212,175,55,0.12)'
+                        : 'inset 0 1px 0 rgba(255,255,255,0.04)'
+                      el.style.borderColor = isGold ? 'rgba(212,175,55,0.45)' : 'rgba(71,85,105,0.40)'
+                    }}
+                  >
+                    {/* Inner floor glow */}
+                    {isGold && (
+                      <div className="absolute bottom-0 left-1/2 -translate-x-1/2 pointer-events-none"
+                        style={{ width:'80%', height:'30%', background:'radial-gradient(ellipse at bottom, rgba(180,120,0,0.22) 0%, transparent 70%)', filter:'blur(8px)' }} />
+                    )}
+
+                    {medal.trophyImageUrl ? (
+                      <img src={medal.trophyImageUrl} alt={medal.tournamentName}
+                        className="w-[116px] h-[116px] object-contain relative z-10"
+                        style={{
+                          filter: isGold
+                            ? 'drop-shadow(0 0 18px rgba(212,175,55,0.65)) drop-shadow(0 4px 10px rgba(0,0,0,0.90))'
+                            : 'drop-shadow(0 0 8px rgba(148,163,184,0.28)) drop-shadow(0 4px 8px rgba(0,0,0,0.80))',
+                        }} />
+                    ) : (
+                      <span className="text-6xl relative z-10 select-none"
+                        style={{ filter: isGold ? 'drop-shadow(0 0 12px rgba(212,175,55,0.6))' : undefined }}>
+                        {isGold ? '🏆' : '🥈'}
+                      </span>
+                    )}
+
+                    {/* Bottom accent stripe */}
+                    <div className={`absolute bottom-0 left-0 right-0 h-[3px] rounded-b-2xl`}
+                      style={{ background: isGold
+                        ? 'linear-gradient(90deg, transparent 0%, rgba(212,175,55,0.5) 25%, rgba(234,179,8,0.90) 55%, rgba(212,175,55,0.5) 78%, transparent 100%)'
+                        : 'linear-gradient(90deg, transparent, rgba(148,163,184,0.35) 50%, transparent)'
+                      }} />
+
+                    {/* Placement badge */}
+                    <div className="absolute -top-2.5 -right-2.5 w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-black z-20 shadow-lg"
+                      style={{
+                        background: isGold ? '#d4af37' : 'rgb(71,85,105)',
+                        color: isGold ? '#1c1200' : '#e2e8f0',
+                        border: isGold ? '1.5px solid rgba(255,220,100,0.7)' : '1.5px solid rgba(148,163,184,0.4)',
+                        boxShadow: isGold ? '0 0 10px rgba(212,175,55,0.55)' : 'none',
+                      }}>
+                      {medal.placement}
+                    </div>
+                  </div>
+
+                  {/* Tournament name */}
+                  <span className="text-[10px] font-semibold text-center max-w-[144px] leading-snug line-clamp-2"
+                    style={{ color: isGold ? 'rgba(253,230,138,0.65)' : 'rgba(148,163,184,0.55)' }}>
+                    {medal.tournamentName}
+                  </span>
+                </Link>
+              )
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Map Stats Dashboard */}
       {profile.faceitId && (
         <MapStatsCard steamId={profile.steamId} />
@@ -192,55 +305,6 @@ export function ProfilePage() {
               )}
             </div>
           )}
-        </div>
-      )}
-
-      {/* Trophy cabinet */}
-      {profile.medals?.length > 0 && (
-        <div className="card space-y-4">
-          <h2 className="font-semibold text-slate-200">Vitrina de Trofeos</h2>
-          <div className="flex flex-wrap gap-4">
-            {profile.medals.map((medal: any) => (
-              <Link
-                key={medal.id}
-                to={`/tournaments/${medal.tournamentId}`}
-                className="relative group"
-              >
-                {/* Trophy frame */}
-                <div className={`relative w-28 h-28 rounded-2xl flex items-center justify-center border transition-all duration-200
-                  group-hover:scale-105 group-hover:shadow-[0_0_24px_rgba(234,179,8,0.25)]
-                  ${medal.placement === 1
-                    ? 'border-yellow-500/50 bg-gradient-to-b from-yellow-950/40 to-yellow-900/10 group-hover:border-yellow-400/70'
-                    : 'border-slate-500/40 bg-slate-800/40 group-hover:border-slate-400/60'
-                  }`}
-                >
-                  {medal.trophyImageUrl ? (
-                    <img
-                      src={medal.trophyImageUrl}
-                      alt={medal.tournamentName}
-                      className="w-20 h-20 object-contain drop-shadow-lg"
-                    />
-                  ) : (
-                    <span className="text-5xl drop-shadow-lg">{medal.placement === 1 ? '🏆' : '🥈'}</span>
-                  )}
-
-                  {/* Placement ribbon — bottom strip */}
-                  <div className={`absolute bottom-0 left-0 right-0 h-[3px] rounded-b-2xl ${
-                    medal.placement === 1 ? 'bg-gradient-to-r from-yellow-600 via-yellow-400 to-yellow-600' : 'bg-slate-500'
-                  }`} />
-                </div>
-
-                {/* Tooltip on hover */}
-                <div className="absolute -bottom-8 left-1/2 -translate-x-1/2 whitespace-nowrap
-                  bg-slate-800 border border-slate-700 text-[11px] text-slate-200 font-medium
-                  px-2 py-1 rounded-md shadow-lg
-                  opacity-0 group-hover:opacity-100 translate-y-1 group-hover:translate-y-0
-                  transition-all duration-150 pointer-events-none z-10">
-                  {medal.tournamentName}
-                </div>
-              </Link>
-            ))}
-          </div>
         </div>
       )}
 
