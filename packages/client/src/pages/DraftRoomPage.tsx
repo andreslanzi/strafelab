@@ -254,20 +254,25 @@ export function BracketMatchCard({ match, isAdmin, onSaved }: { match: Match; is
           className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
           onClick={() => setDetailOpen(false)}
         >
+          {/* Backdrop */}
           <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
+
+          {/* Close button — lives on the overlay, never covered by MatchCard layers */}
+          <button
+            onClick={() => setDetailOpen(false)}
+            className="absolute top-4 right-4 z-[60] w-8 h-8 flex items-center justify-center rounded-full bg-black/70 border border-white/10 text-slate-400 hover:text-white hover:bg-black/90 transition-colors"
+          >
+            ✕
+          </button>
+
+          {/* Scrollable card — stopPropagation so backdrop click doesn't fire when scrolling */}
           <div
             className="relative w-full max-w-xl max-h-[90vh] overflow-y-auto"
             onClick={e => e.stopPropagation()}
           >
-            {/* Close button */}
-            <button
-              onClick={() => setDetailOpen(false)}
-              className="absolute top-3 right-3 z-10 w-7 h-7 flex items-center justify-center rounded-full bg-black/50 text-slate-400 hover:text-white transition-colors"
-            >
-              ✕
-            </button>
-            {/* Reuse the full MatchCard — handles view + admin edit internally */}
+            {/* key forces a clean re-render if match data updates while modal is open */}
             <MatchCard
+              key={`${match.id}-${match.mapResults.length}`}
               match={match}
               isAdmin={isAdmin}
               onSaved={() => { onSaved(); setDetailOpen(false) }}
