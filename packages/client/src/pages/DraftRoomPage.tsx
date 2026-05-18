@@ -216,6 +216,7 @@ export function BracketMatchCard({ match, isAdmin, onSaved }: { match: Match; is
   const score1 = hasResult ? (isBO1 ? match.mapResults[0].rounds1 : mapsWon1) : null
   const score2 = hasResult ? (isBO1 ? match.mapResults[0].rounds2 : mapsWon2) : null
 
+  const [hovered, setHovered] = useState(false)
   const [open, setOpen] = useState(false)
   const [inputMode, setInputMode] = useState<'faceit' | 'manual'>('faceit')
   const [faceitUrl, setFaceitUrl] = useState('')
@@ -239,13 +240,61 @@ export function BracketMatchCard({ match, isAdmin, onSaved }: { match: Match; is
   })
 
   return (
-    <>
+    <div className="relative w-full h-full"
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+    >
+      {/* ── Hover stats tooltip ── shows map breakdown on completed matches */}
+      {hovered && hasResult && (
+        <div
+          className="absolute top-full left-0 mt-1.5 z-50 pointer-events-none"
+          style={{ minWidth: 220 }}
+        >
+          <div className="rounded-xl border border-slate-700 bg-slate-900/95 shadow-2xl backdrop-blur-sm overflow-hidden text-xs">
+            {/* Header */}
+            <div className="px-3 py-1.5 border-b border-slate-800 flex items-center justify-between gap-3">
+              <span className="font-semibold text-slate-400 uppercase tracking-wide text-[9px]">{match.format}</span>
+              {match.faceitMatchId && (
+                <a
+                  href={`https://www.faceit.com/en/cs2/room/${match.faceitMatchId}`}
+                  target="_blank" rel="noopener noreferrer"
+                  className="pointer-events-auto text-[9px] text-orange-400/70 hover:text-orange-300 flex items-center gap-0.5"
+                  onClick={e => e.stopPropagation()}
+                >
+                  FACEIT ↗
+                </a>
+              )}
+            </div>
+            {/* Per-map rows */}
+            {match.mapResults.map((r, i) => {
+              const t1w = r.rounds1 > r.rounds2
+              const t2w = r.rounds2 > r.rounds1
+              const bg = r.mapName ? MAP_IMAGES[r.mapName] : undefined
+              return (
+                <div key={i} className="relative flex items-center gap-2 px-3 py-1.5 border-b border-slate-800/60 last:border-0">
+                  {/* Subtle map bg */}
+                  {bg && <div className="absolute inset-0 opacity-[0.06]" style={{ backgroundImage: `url(${bg})`, backgroundSize: 'cover', backgroundPosition: 'center' }} />}
+                  <span className="relative text-[9px] font-bold uppercase tracking-wider text-slate-500 w-3 shrink-0">{i + 1}</span>
+                  <span className="relative text-[10px] text-slate-400 flex-1 truncate">{r.mapName ?? `Mapa ${r.mapNumber}`}</span>
+                  {/* Score */}
+                  <span className="relative flex items-center gap-1.5 shrink-0 tabular-nums">
+                    <span className={`font-black text-[13px] ${t1w ? 'text-green-300' : 'text-slate-500'}`}>{r.rounds1}</span>
+                    <span className="text-slate-700 text-[10px]">–</span>
+                    <span className={`font-black text-[13px] ${t2w ? 'text-green-300' : 'text-slate-500'}`}>{r.rounds2}</span>
+                  </span>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Card */}
       <div
         className={`w-full h-full rounded-lg border overflow-hidden bg-slate-900 shadow-md text-xs transition-colors ${
           isAdmin
             ? 'border-slate-700 hover:border-brand-500/50 cursor-pointer'
-            : 'border-slate-700'
+            : hasResult ? 'border-slate-700 cursor-default' : 'border-slate-700'
         }`}
         onClick={() => {
           if (!isAdmin) return
@@ -411,7 +460,7 @@ export function BracketMatchCard({ match, isAdmin, onSaved }: { match: Match; is
           </div>
         </div>
       )}
-    </>
+    </div>
   )
 }
 
