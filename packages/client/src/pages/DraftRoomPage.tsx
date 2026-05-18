@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useRef, useMemo } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, useDroppable, useDraggable } from '@dnd-kit/core'
@@ -3534,9 +3534,6 @@ export function DraftRoomPage() {
   const [captainPickOrder, setCaptainPickOrder] = useState<'selection' | 'random'>('selection')
   const [captainSort, setCaptainSort] = useState<'checkin' | 'elo'>('checkin')
 
-  // ── Live draft state ──────────────────────────────────────────────────────
-  const [currentTurnTeamId, setCurrentTurnTeamId] = useState<string | null>(null)
-
   // ── Play view state ───────────────────────────────────────────────────────
   const [activeTab, setActiveTab] = useState<'grupos' | 'bracket' | 'stats'>('grupos')
   const [activeZone, setActiveZone] = useState(0)
@@ -3608,6 +3605,14 @@ export function DraftRoomPage() {
     refetchInterval: 0,
   })
 
+  // Derived — always computed from the canonical draft state so it stays in sync
+  // even on page load, reconnect, or refresh mid-draft. Never stale like a useState.
+  const currentTurnTeamId = useMemo<string | null>(() => {
+    if (!liveDraftData || liveDraftData.status !== 'IN_PROGRESS') return null
+    const teamNumber = liveDraftData.snakeOrder[liveDraftData.currentPickIndex]
+    return liveDraftData.teams.find(t => t.teamNumber === teamNumber)?.id ?? null
+  }, [liveDraftData])
+
   const startLiveDraftMutation = useMutation({
     mutationFn: (captainIds: string[]) =>
       api.post(`/tournaments/${tournamentId}/draft/start`, { numTeams: captainIds.length, captainIds }),
@@ -3621,15 +3626,9 @@ export function DraftRoomPage() {
     mutationFn: (targetUserId: string) =>
       api.post(`/tournaments/${tournamentId}/draft/pick`, { targetUserId }),
     onSuccess: (res) => {
-      const state = res.data as DraftState
-      queryClient.setQueryData(['draft-state', tournamentId], state)
-      if (state.status === 'IN_PROGRESS') {
-        const nextTeamNumber = state.snakeOrder[state.currentPickIndex]
-        const nextTeam = state.teams.find(t => t.teamNumber === nextTeamNumber)
-        setCurrentTurnTeamId(nextTeam?.id ?? null)
-      } else {
-        setCurrentTurnTeamId(null)
-      }
+      // Update query cache with the fresh state from the response —
+      // currentTurnTeamId is now derived from liveDraftData, so no setState needed
+      queryClient.setQueryData(['draft-state', tournamentId], res.data)
     },
   })
 
@@ -3651,18 +3650,14 @@ export function DraftRoomPage() {
     if (!socket.connected) socket.connect()
     socket.emit('client:join', tournamentId)
 
+    // Update query cache — currentTurnTeamId is derived from it, no setState needed
     socket.on('draft:state', (state: DraftState) => {
       queryClient.setQueryData(['draft-state', tournamentId], state)
-      if (state.status === 'IN_PROGRESS') {
-        const nextTeamNumber = state.snakeOrder[state.currentPickIndex]
-        const nextTeam = state.teams.find(t => t.teamNumber === nextTeamNumber)
-        setCurrentTurnTeamId(nextTeam?.id ?? null)
-      }
     })
     // draft:pick and draft:turn_change are superseded by draft:state which the server
     // now broadcasts after every pick — no HTTP round-trip needed from any client.
     socket.on('draft:complete', () => {
-      setCurrentTurnTeamId(null)
+      queryClient.invalidateQueries({ queryKey: ['draft-state', tournamentId] })
     })
     socket.on('draft:team_confirmed', ({ teamId, confirmedTeams, teamName }: { teamId: string; confirmedTeams: string[]; teamName?: string }) => {
       queryClient.setQueryData(['draft-state', tournamentId], (prev: DraftState | undefined) => {
