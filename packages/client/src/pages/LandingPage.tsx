@@ -8,7 +8,7 @@ import { api } from '../lib/api'
 import { FaCoins, FaUsers, FaTrophy } from 'react-icons/fa6'
 
 // Minimum displayed values — shown until real data exceeds them
-const STAT_FLOORS = { players: 28, mapsPlayed: 121, totalKills: 1000 }
+const STAT_FLOORS = { players: 28, mapsPlayed: 121, totalKills: 1000, totalHeadshots: 500 }
 
 function FaceitLogo({ height = 28, className }: { height?: number; className?: string }) {
   return (
@@ -29,7 +29,7 @@ function formatStat(n: number): string {
 function useStats() {
   return useQuery({
     queryKey: ['platform-stats'],
-    queryFn: () => api.get<{ players: number; mapsPlayed: number; totalKills: number }>('/stats').then(r => r.data),
+    queryFn: () => api.get<{ players: number; mapsPlayed: number; totalKills: number; totalHeadshots: number }>('/stats').then(r => r.data),
     staleTime: 5 * 60 * 1000,
     retry: false,
   })
@@ -305,6 +305,10 @@ export function LandingPage() {
             <AnimatedStat
               target={stats ? Math.max(stats.totalKills, STAT_FLOORS.totalKills) : null}
               label="Kills"
+            />
+            <AnimatedStat
+              target={stats ? Math.max(stats.totalHeadshots, STAT_FLOORS.totalHeadshots) : null}
+              label="Headshots"
             />
           </div>
 
