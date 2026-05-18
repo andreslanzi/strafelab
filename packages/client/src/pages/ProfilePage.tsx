@@ -11,6 +11,7 @@ import { AiOutlineAim } from 'react-icons/ai'
 import { PiStrategyBold } from 'react-icons/pi'
 import { FaRunning, FaHandsHelping } from 'react-icons/fa'
 import { BiSolidHide } from 'react-icons/bi'
+import { FaCoins } from 'react-icons/fa6'
 
 // ── Role icons ────────────────────────────────────────────────────────────────
 
@@ -96,7 +97,7 @@ export function ProfilePage() {
         </div>
       )}
 
-      <ProfileHero profile={profile} />
+      <ProfileHero profile={profile} showCoins={isOwnProfile || !!me?.isAdmin} />
 
       {/* Map Stats Dashboard */}
       {profile.faceitId && (
@@ -368,7 +369,7 @@ export function ProfilePage() {
 
 // ── Profile hero (identity + stats merged) ───────────────────────────────────
 
-function ProfileHero({ profile }: { profile: any }) {
+function ProfileHero({ profile, showCoins }: { profile: any; showCoins?: boolean }) {
   const level   = profile.faceitLevel  as number | null
   const ranking = profile.faceitRanking as number | null
   const isElite = level === 10 && ranking != null && ranking > 0 && ranking <= 1000
@@ -505,6 +506,12 @@ function ProfileHero({ profile }: { profile: any }) {
               {profile.canOrganize && (
                 <span className="text-[9px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full border bg-brand-500/10 border-brand-500/30 text-brand-300">
                   Organizador
+                </span>
+              )}
+              {showCoins && profile.coins != null && (
+                <span className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full border bg-amber-500/10 border-amber-500/30 text-amber-300">
+                  <FaCoins className="w-2.5 h-2.5" />
+                  {(profile.coins as number).toLocaleString()}
                 </span>
               )}
             </div>
