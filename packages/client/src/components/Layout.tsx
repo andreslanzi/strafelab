@@ -31,13 +31,20 @@ function MoonIcon() {
 
 function StrafeLabLogo() {
   return (
-    <span
-      className="text-2xl font-bold tracking-widest uppercase select-none"
-      style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif' }}
-    >
-      <span className="text-gray-900 dark:text-white">Strafe</span>
-      <span className="text-brand-500">Lab</span>
-    </span>
+    <>
+      {/* Wide logo — desktop */}
+      <img
+        src="/logo-wide.png"
+        alt="StrafeLab"
+        className="hidden sm:block h-8 w-auto select-none"
+      />
+      {/* Icon logo — mobile */}
+      <img
+        src="/logo-icon.png"
+        alt="StrafeLab"
+        className="block sm:hidden h-8 w-auto select-none"
+      />
+    </>
   )
 }
 
@@ -768,8 +775,9 @@ const navLinks = [
 
       <footer className="border-t border-gray-200 dark:border-slate-800 py-5">
         <div className="max-w-6xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <span className="text-xs text-gray-500 dark:text-slate-500">
-            © {new Date().getFullYear()} <span className="font-semibold text-gray-600 dark:text-slate-400">StrafeLab</span>
+          <span className="flex items-center gap-2 text-xs text-gray-500 dark:text-slate-500">
+            <img src="/logo-icon.png" alt="StrafeLab" className="h-5 w-auto opacity-70" />
+            © {new Date().getFullYear()} StrafeLab
           </span>
           <div className="flex items-center gap-4">
             <a
