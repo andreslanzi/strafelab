@@ -1206,19 +1206,21 @@ export function TournamentDetailPage() {
             const winnerReg   = isPremade ? findReg(tournament.winners)  : null
             const runnerUpReg = isPremade ? findReg(tournament.runnerUp) : null
 
-            // Ceremony stats indexed by player position (same order as tournament.winners)
+            // Ceremony stats — keyed by steamId for reliable lookup
             const cerWinnerPlayers:   any[] = ceremonyData?.winner?.players   ?? []
             const cerRunnerUpPlayers: any[] = ceremonyData?.runnerUp?.players ?? []
+            const cerWinnerByPlayer   = new Map<string, any>(cerWinnerPlayers.map((p: any) => [p.steamId, p]))
+            const cerRunnerUpByPlayer = new Map<string, any>(cerRunnerUpPlayers.map((p: any) => [p.steamId, p]))
 
             // ── CHAMPION BANNER ──────────────────────────────────────────
             const ChampionBanner = () => {
               const teamName   = winnerReg?.faceitTeamName ?? ceremonyData?.winner?.name ?? null
               const teamAvatar = winnerReg?.faceitTeamAvatar ?? null
-              const selIdx     = selectedWinnerId
-                ? Math.max(0, tournament.winners.findIndex((w: any) => w.steamId === selectedWinnerId))
-                : 0
-              const selWinner  = tournament.winners[selIdx] ?? tournament.winners[0]
-              const selStats   = cerWinnerPlayers[selIdx] ?? null
+              const selWinner  = (selectedWinnerId
+                ? tournament.winners.find((w: any) => w.steamId === selectedWinnerId)
+                : null) ?? tournament.winners[0]
+              // Match stats by steamId — not by array position (order differs between arrays)
+              const selStats   = selWinner?.steamId ? (cerWinnerByPlayer.get(selWinner.steamId) ?? null) : null
               const hasStats   = selStats?.kills != null
 
               return (
@@ -1269,12 +1271,12 @@ export function TournamentDetailPage() {
 
                     {/* LEFT — player lineup */}
                     <div className="shrink-0 w-44 flex flex-col gap-1.5 p-3" style={{ borderRight:'1px solid rgba(212,175,55,0.08)' }}>
-                      {tournament.winners.map((w: any, idx: number) => (
+                      {tournament.winners.map((w: any) => (
                         <ResultPlayerCard
                           key={w.steamId}
                           p={{ nickname: w.steamUsername, avatar: w.steamAvatar, faceitLevel: w.faceitLevel, coinsPerPlayer: coinsPerWinner }}
                           isGold={true}
-                          selected={idx === selIdx}
+                          selected={w.steamId === selWinner?.steamId}
                           onClick={() => setSelectedWinnerId(w.steamId)}
                         />
                       ))}

@@ -1525,7 +1525,7 @@ tournamentsRouter.get('/:id/ceremony', optionalAuth, async (req: AuthRequest, re
   ])
   const playerStatRows = await prisma.playerMatchStat.findMany({
     where: { match: { tournamentId } },
-    include: { user: { select: { steamAvatar: true, faceitLevel: true } } },
+    include: { user: { select: { steamId: true, steamAvatar: true, faceitLevel: true } } },
   })
 
   const winnerMemberIds   = new Set([winnerTeam.captainId,   ...( winnerTeamFull?.members.map(m => m.userId) ?? [])])
@@ -1533,7 +1533,7 @@ tournamentsRouter.get('/:id/ceremony', optionalAuth, async (req: AuthRequest, re
 
   type PlayerAcc = {
     faceitId: string; nickname: string; faceitAvatar: string | null; steamAvatar: string | null
-    faceitLevel: number | null; userId: string | null
+    faceitLevel: number | null; userId: string | null; steamId: string | null
     kills: number; deaths: number; assists: number; headshots: number
     _hsSum: number; _adrSum: number; matchesPlayed: number
   }
@@ -1547,6 +1547,7 @@ tournamentsRouter.get('/:id/ceremony', optionalAuth, async (req: AuthRequest, re
       if (!ex.faceitAvatar && sAny.faceitAvatar) ex.faceitAvatar = sAny.faceitAvatar
       if (!ex.faceitLevel && s.user?.faceitLevel) ex.faceitLevel = s.user.faceitLevel
       if (!ex.userId && s.userId) ex.userId = s.userId
+      if (!ex.steamId && s.user?.steamId) ex.steamId = s.user.steamId
     } else {
       byPlayer.set(s.faceitId, {
         faceitId: s.faceitId, nickname: s.nickname,
@@ -1554,6 +1555,7 @@ tournamentsRouter.get('/:id/ceremony', optionalAuth, async (req: AuthRequest, re
         steamAvatar: s.user?.steamAvatar ?? null,
         faceitLevel: s.user?.faceitLevel ?? null,
         userId: s.userId ?? null,
+        steamId: s.user?.steamId ?? null,
         kills: s.kills, deaths: s.deaths, assists: s.assists, headshots: s.headshots,
         _hsSum: s.hsPercent, _adrSum: s.adr, matchesPlayed: 1,
       })
@@ -1561,6 +1563,7 @@ tournamentsRouter.get('/:id/ceremony', optionalAuth, async (req: AuthRequest, re
   }
   const mapPlayer = (p: PlayerAcc) => ({
     faceitId:     p.faceitId,
+    steamId:      p.steamId,
     nickname:     p.nickname,
     avatar:       p.steamAvatar ?? p.faceitAvatar ?? null,
     faceitLevel:  p.faceitLevel,
