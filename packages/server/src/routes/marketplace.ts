@@ -1,6 +1,16 @@
 import { Router, Response } from 'express'
 import { prisma } from '../lib/prisma'
 import { requireAuth, requireAdmin, AuthRequest } from '../middleware/auth'
+import { sendAlert } from '../lib/alert'
+
+const CATEGORY_LABELS: Record<string, string> = {
+  GIFT_CARD: '🎁 Gift Card',
+  CS2_SKIN:  '🔫 CS2 Skin',
+  FACEIT:    '⚡ FACEIT',
+  OTHER:     '📦 Otro',
+}
+
+const APP_URL = (process.env.APP_URL ?? 'https://www.strafe-lab.com').replace(/\/$/, '')
 
 export const marketplaceRouter = Router()
 
@@ -172,6 +182,24 @@ marketplaceRouter.post('/orders', requireAuth, async (req: AuthRequest, res: Res
   if (!order) {
     return res.status(400).json({ error: 'Sin stock disponible' })
   }
+
+  // ── Discord admin alert ──────────────────────────────────────────────────
+  const fields: { name: string; value: string; inline?: boolean }[] = [
+    { name: 'Item',       value: item.name,                                  inline: true },
+    { name: 'Categoría', value: CATEGORY_LABELS[item.category] ?? item.category, inline: true },
+    { name: 'Coins',     value: `${item.priceCoins.toLocaleString()} 🪙`,   inline: true },
+    { name: 'Estado',    value: '⏳ PENDIENTE — requiere entrega manual',    inline: false },
+    { name: 'Admin',     value: `[Ver orden en admin](${APP_URL}/admin)`,    inline: false },
+  ]
+  if (item.category === 'CS2_SKIN' && user.tradeUrl) {
+    fields.push({ name: 'Trade URL', value: user.tradeUrl, inline: false })
+  }
+  sendAlert(
+    'info',
+    `🛒 Nueva orden de marketplace`,
+    `**${user.steamUsername}** canjeó **${item.name}**.`,
+    fields,
+  )
 
   res.status(201).json(order)
 })
