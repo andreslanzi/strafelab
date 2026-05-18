@@ -923,7 +923,7 @@ export function LandingPage() {
             ))}
           </div>
 
-          <p className="text-[10px] text-center text-slate-600 uppercase tracking-widest mb-3">{t.mm.tiers_title}</p>
+          <p className="text-[10px] text-center text-slate-400 uppercase tracking-widest mb-3">{t.mm.tiers_title}</p>
           <div className="grid grid-cols-3 gap-3 mb-8">
             {[
               { range: t.mm.tier_low,  label: t.mm.tier_low_label,  color: '#22c55e', border: 'rgba(34,197,94,0.15)' },
@@ -936,7 +936,7 @@ export function LandingPage() {
               </div>
             ))}
           </div>
-          <p className="text-[11px] text-center text-slate-600 mb-8">{t.mm.tier_note}</p>
+          <p className="text-[11px] text-center text-slate-400 mb-8">{t.mm.tier_note}</p>
           <div className="text-center">
             <Link to="/matchmaking"
               className="inline-flex items-center gap-2 text-sm font-bold uppercase tracking-widest px-8 py-3 rounded-full bg-brand-500 text-white hover:bg-brand-400 transition-all duration-200 hover:scale-[1.04]">
@@ -1074,7 +1074,7 @@ export function LandingPage() {
             )}
           </div>
 
-          <p className="text-xs text-slate-600">{t.closer.tagline}</p>
+          <p className="text-xs text-slate-400">{t.closer.tagline}</p>
         </div>
       </section>
 
