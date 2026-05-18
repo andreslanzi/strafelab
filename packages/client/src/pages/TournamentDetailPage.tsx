@@ -1387,76 +1387,82 @@ export function TournamentDetailPage() {
                   </div>
                 )}
 
-                {/* ── Reusable trophy column ── */}
+                {/* ── Banner body — team view / spotlight ── */}
                 {(() => {
-                  const TrophyCol = ({ compact = false }: { compact?: boolean }) => !tournament.trophyImageUrl ? null : (
-                    <div className={`shrink-0 ${compact ? 'w-28 lg:w-36' : 'w-40 lg:w-56'} flex items-center justify-center relative overflow-visible`}>
-                      <div className="absolute pointer-events-none"
-                        style={{ inset:'-28px', background:`radial-gradient(ellipse 80% 75% at 50% 46%, rgba(${acc.r},${isChamp ? '0.13' : '0.07'}) 0%, transparent 68%)` }} />
-                      <div className="absolute bottom-0 left-0 right-0 pointer-events-none"
-                        style={{ height:'48%', background:`radial-gradient(ellipse 95% 65% at 50% 100%, rgba(${acc.r},${isChamp ? '0.18' : '0.10'}) 0%, transparent 72%)`, filter:'blur(16px)' }} />
-                      <div className="absolute bottom-0 left-1/2 -translate-x-1/2 pointer-events-none"
-                        style={{ width:'65%', height:'20px', background:`radial-gradient(ellipse at center, rgba(${acc.r},${isChamp ? '0.22' : '0.12'}) 0%, transparent 70%)`, filter:'blur(10px)' }} />
-                      <a href={tournament.trophyImageUrl} target="_blank" rel="noopener noreferrer" className="relative z-10">
-                        <img src={tournament.trophyImageUrl} alt=""
-                          className={`${compact ? 'w-24 lg:w-32' : 'w-36 lg:w-52'} h-auto object-contain transition-all duration-500`}
-                          style={{
-                            opacity: isChamp ? 1 : 0.55,
-                            filter: isChamp
-                              ? ['drop-shadow(0 0 55px rgba(180,130,0,0.70))','drop-shadow(0 0 25px rgba(150,100,0,0.60))','drop-shadow(0 0 6px rgba(220,180,80,0.35))','drop-shadow(0 8px 16px rgba(0,0,0,0.95))'].join(' ')
-                              : ['drop-shadow(0 0 30px rgba(71,85,105,0.45))','drop-shadow(0 0 12px rgba(100,116,139,0.30))','drop-shadow(0 8px 16px rgba(0,0,0,0.95))'].join(' '),
-                          }} />
-                      </a>
+                  // MVP — player with highest K/D in loaded ceremony stats
+                  const mvpId = (() => {
+                    let best: { id: string; kd: number } | null = null
+                    for (const [id, st] of (activeByPlayer as Map<string,any>).entries()) {
+                      const kd = parseFloat(String(st?.kd ?? 0))
+                      if (!best || kd > best.kd) best = { id, kd }
+                    }
+                    return best?.kd && best.kd > 0 ? best.id : null
+                  })()
+
+                  // ── Right column: trophy + coins (shared between team/spotlight) ──
+                  const RightCol = ({ compact = false }: { compact?: boolean }) => (
+                    <div className={`shrink-0 flex flex-col items-center justify-center gap-3 px-5 py-5 border-t md:border-t-0 md:border-l ${compact ? 'w-full md:w-44 lg:w-52' : 'w-full md:w-52 lg:w-64'}`}
+                      style={{ borderColor:`rgba(${acc.r},0.08)` }}>
+
+                      {/* Trophy */}
+                      {tournament.trophyImageUrl && (
+                        <div className="relative flex items-center justify-center">
+                          <div className="absolute pointer-events-none"
+                            style={{ inset:'-28px', background:`radial-gradient(ellipse 80% 75% at 50% 46%, rgba(${acc.r},${isChamp ? '0.13' : '0.07'}) 0%, transparent 68%)` }} />
+                          <div className="absolute bottom-0 left-0 right-0 pointer-events-none"
+                            style={{ height:'48%', background:`radial-gradient(ellipse 95% 65% at 50% 100%, rgba(${acc.r},${isChamp ? '0.18' : '0.10'}) 0%, transparent 72%)`, filter:'blur(16px)' }} />
+                          <div className="absolute bottom-0 left-1/2 -translate-x-1/2 pointer-events-none"
+                            style={{ width:'65%', height:'20px', background:`radial-gradient(ellipse at center, rgba(${acc.r},${isChamp ? '0.22' : '0.12'}) 0%, transparent 70%)`, filter:'blur(10px)' }} />
+                          <a href={tournament.trophyImageUrl} target="_blank" rel="noopener noreferrer" className="relative z-10">
+                            <img src={tournament.trophyImageUrl} alt=""
+                              className={`${compact ? 'w-20 lg:w-28' : 'w-28 lg:w-40'} h-auto object-contain transition-all duration-500`}
+                              style={{
+                                opacity: isChamp ? 1 : 0.55,
+                                filter: isChamp
+                                  ? ['drop-shadow(0 0 55px rgba(180,130,0,0.70))','drop-shadow(0 0 25px rgba(150,100,0,0.60))','drop-shadow(0 0 6px rgba(220,180,80,0.35))','drop-shadow(0 8px 16px rgba(0,0,0,0.95))'].join(' ')
+                                  : ['drop-shadow(0 0 30px rgba(71,85,105,0.45))','drop-shadow(0 0 12px rgba(100,116,139,0.30))','drop-shadow(0 8px 16px rgba(0,0,0,0.95))'].join(' '),
+                              }} />
+                          </a>
+                        </div>
+                      )}
+
+                      {/* Coins prize */}
+                      {coinsActive > 0 && (
+                        <div className="flex flex-col items-center gap-1">
+                          <span className="text-[8px] font-black uppercase tracking-[0.28em] text-center leading-snug"
+                            style={{ color:`rgba(${acc.r},0.50)` }}>
+                            {isChamp ? 'Premio del Campeón' : 'Premio del Subcampeón'}
+                          </span>
+                          <div className="flex items-center gap-1.5 mt-1">
+                            <FaCoins className="w-4 h-4 shrink-0"
+                              style={{ color:`rgba(${acc.r},0.68)`, filter:`drop-shadow(0 0 7px rgba(${acc.r},0.60))` }} />
+                            <span className="font-black tabular-nums leading-none"
+                              style={{
+                                fontSize: compact ? 'clamp(1.4rem,2.5vw,1.9rem)' : 'clamp(1.6rem,3vw,2.2rem)',
+                                color: acc.hi,
+                                textShadow:`0 0 40px rgba(${acc.r},${isChamp ? '0.75' : '0.40'}), 0 0 18px rgba(${acc.r},${isChamp ? '0.50' : '0.25'}), 0 2px 0 rgba(0,0,0,0.85)`,
+                                letterSpacing:'-0.03em',
+                              }}>
+                              {coinsActive.toLocaleString()}
+                            </span>
+                            <span className="text-[11px] font-bold self-end mb-0.5" style={{ color:`rgba(${acc.r},0.38)` }}>coins</span>
+                          </div>
+                          {activeCount > 1 && coinsPerActive > 0 && (
+                            <span className="text-[9px] font-semibold text-center leading-snug mt-0.5"
+                              style={{ color:`rgba(${acc.r},0.32)` }}>
+                              {coinsPerActive.toLocaleString()} por jugador · {activeCount} jugadores
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </div>
                   )
+
                   return (
 
                   selPlayer === null ? (
                     /* ══ TEAM VIEW — cinematic roster card ══ */
-                    (() => {
-                      // MVP — player with highest K/D in loaded ceremony stats
-                      const mvpId = (() => {
-                        let best: { id: string; kd: number } | null = null
-                        for (const [id, st] of (activeByPlayer as Map<string,any>).entries()) {
-                          const kd = parseFloat(String(st?.kd ?? 0))
-                          if (!best || kd > best.kd) best = { id, kd }
-                        }
-                        return best?.kd && best.kd > 0 ? best.id : null
-                      })()
-
-                      return (
-                      <div className="relative flex items-stretch min-h-[260px]">
-
-                        {/* LEFT — prize info */}
-                        {coinsActive > 0 && (
-                          <div className="shrink-0 w-[180px] flex flex-col items-center justify-center px-4 py-5 gap-3"
-                            style={{ borderRight:`1px solid rgba(${acc.r},0.08)` }}>
-                            <span className="text-[8px] font-black uppercase tracking-[0.28em] text-center leading-snug"
-                              style={{ color:`rgba(${acc.r},0.50)` }}>
-                              {isChamp ? 'Premio del Campeón' : 'Premio del Subcampeón'}
-                            </span>
-                            <div className="flex flex-col items-center gap-1">
-                              <FaCoins className="w-5 h-5"
-                                style={{ color:`rgba(${acc.r},0.68)`, filter:`drop-shadow(0 0 8px rgba(${acc.r},0.60))` }} />
-                              <span className="font-black tabular-nums leading-none"
-                                style={{
-                                  fontSize:'clamp(1.8rem, 3vw, 2.4rem)',
-                                  color: acc.hi,
-                                  textShadow:`0 0 45px rgba(${acc.r},${isChamp ? '0.80' : '0.45'}), 0 0 22px rgba(${acc.r},${isChamp ? '0.55' : '0.30'}), 0 2px 0 rgba(0,0,0,0.85)`,
-                                  letterSpacing:'-0.03em',
-                                }}>
-                                {coinsActive.toLocaleString()}
-                              </span>
-                              <span className="text-xs font-bold" style={{ color:`rgba(${acc.r},0.38)` }}>coins</span>
-                            </div>
-                            {activeCount > 1 && coinsPerActive > 0 && (
-                              <span className="text-[9px] font-semibold text-center leading-snug"
-                                style={{ color:`rgba(${acc.r},0.32)` }}>
-                                {coinsPerActive.toLocaleString()} por jugador<br/>{activeCount} jugadores
-                              </span>
-                            )}
-                          </div>
-                        )}
+                    <div className="relative flex flex-col md:flex-row items-stretch">
 
                         {/* CENTER — title + team name + player lineup */}
                         <div className="flex-1 flex flex-col items-center justify-center px-4 py-5 gap-0">
@@ -1476,8 +1482,8 @@ export function TournamentDetailPage() {
                             </div>
                           ) : <div className="mb-5" />}
 
-                          {/* Player row */}
-                          <div className="flex items-end justify-center gap-4 sm:gap-5">
+                          {/* Player row — smaller avatars on mobile */}
+                          <div className="flex items-end justify-center gap-2 sm:gap-4 md:gap-5 flex-wrap">
                             {activePlayers.map((p: any) => {
                               const isMVP = mvpId === p.steamId
                               return (
@@ -1494,8 +1500,8 @@ export function TournamentDetailPage() {
                                     )}
                                   </div>
 
-                                  {/* Avatar */}
-                                  <div className="relative" style={{ width:88, height:88 }}>
+                                  {/* Avatar — 68px mobile, 88px md+ */}
+                                  <div className="relative" style={{ width:'clamp(68px,10vw,88px)', height:'clamp(68px,10vw,88px)' }}>
                                     <div className="absolute rounded-full pointer-events-none transition-opacity duration-300"
                                       style={{ inset:'-20px', background:`radial-gradient(circle, rgba(${acc.r},${isMVP ? '0.30' : '0.18'}) 0%, transparent 62%)`, filter:'blur(16px)', opacity: isMVP ? 0.85 : 0.55 }} />
                                     <div className="absolute rounded-full pointer-events-none transition-all duration-300 group-hover:scale-110"
@@ -1535,17 +1541,15 @@ export function TournamentDetailPage() {
                           </div>
                         </div>
 
-                        {/* Trophy */}
-                        <TrophyCol />
+                        {/* RIGHT — trophy + coins */}
+                        <RightCol />
                       </div>
-                      )
-                    })()
                   ) : (
                     /* ══ PLAYER SPOTLIGHT — after selecting a player ══ */
-                    <div className="relative flex items-stretch min-h-[220px]">
+                    <div className="relative flex flex-col sm:flex-row items-stretch min-h-[220px]">
 
                       {/* LEFT — compact player list */}
-                      <div className="shrink-0 w-40 flex flex-col gap-1.5 p-3" style={{ borderRight:`1px solid rgba(${acc.r},0.08)` }}>
+                      <div className="shrink-0 w-full sm:w-36 md:w-40 flex flex-col gap-1.5 p-3 border-b sm:border-b-0 sm:border-r" style={{ borderColor:`rgba(${acc.r},0.08)` }}>
                         {activePlayers.map((p: any) => (
                           <ResultPlayerCard
                             key={p.steamId}
@@ -1634,53 +1638,76 @@ export function TournamentDetailPage() {
                         </>
                       </div>
 
-                      {/* RIGHT — trophy (compact in spotlight view) */}
-                      <TrophyCol compact />
+                      {/* RIGHT — trophy + coins (compact) */}
+                      <RightCol compact />
                     </div>
                   )
                   )
                 })()}
 
-                {/* ── Bottom — champion path (horizontal strip) ── */}
+                {/* ── Bottom — champion path (horizontal strip, scrollable on mobile) ── */}
                 {isChamp && (ceremonyData?.championPath?.length ?? 0) > 0 && (
                   <div className="relative overflow-hidden" style={{ borderTop:`1px solid rgba(${acc.r},0.08)` }}>
                     {/* Subtle top glow line */}
                     <div className="absolute top-0 left-[12%] right-[12%] h-px pointer-events-none"
                       style={{ background:`linear-gradient(90deg, transparent, rgba(${acc.r},0.22) 50%, transparent)` }} />
-                    <div className="relative px-4 py-3 flex items-center justify-center gap-2 flex-wrap">
+                    <div className="relative px-4 py-3 overflow-x-auto bracket-scroll">
+                      <div className="flex items-center justify-start md:justify-center gap-2 min-w-max md:min-w-0">
                       {(ceremonyData.championPath as any[]).map((step: any, i: number, arr: any[]) => {
                         const isFinal   = i === arr.length - 1
                         const mapScores = step.score ? (step.score as string).split(' · ') : []
-                        return (
-                          <Fragment key={i}>
+                        const faceitUrl = step.faceitMatchId
+                          ? `https://www.faceit.com/en/cs2/room/${step.faceitMatchId}`
+                          : null
+                        const ChipWrapper = ({ children }: { children: React.ReactNode }) =>
+                          faceitUrl ? (
+                            <a href={faceitUrl} target="_blank" rel="noopener noreferrer"
+                              className="group flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-lg transition-all duration-200"
+                              style={{
+                                background: isFinal ? `rgba(${acc.r},0.10)` : 'rgba(255,255,255,0.03)',
+                                border: isFinal ? `1px solid rgba(${acc.r},0.22)` : '1px solid rgba(255,255,255,0.05)',
+                              }}
+                              onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = isFinal ? `rgba(${acc.r},0.18)` : 'rgba(255,255,255,0.07)' }}
+                              onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = isFinal ? `rgba(${acc.r},0.10)` : 'rgba(255,255,255,0.03)' }}>
+                              {children}
+                            </a>
+                          ) : (
                             <div className="flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-lg"
                               style={{
                                 background: isFinal ? `rgba(${acc.r},0.10)` : 'rgba(255,255,255,0.03)',
                                 border: isFinal ? `1px solid rgba(${acc.r},0.22)` : '1px solid rgba(255,255,255,0.05)',
                               }}>
-                              <span className="text-[8px] font-black uppercase tracking-[0.18em] leading-none"
+                              {children}
+                            </div>
+                          )
+                        return (
+                          <Fragment key={i}>
+                            <ChipWrapper>
+                              <span className="text-[8px] font-black uppercase tracking-[0.18em] leading-none whitespace-nowrap"
                                 style={{ color: isFinal ? `rgba(${acc.r},0.82)` : 'rgba(255,255,255,0.28)' }}>
                                 {abbrPhase(step.phase)}
+                                {faceitUrl && <span className="ml-1 opacity-50">↗</span>}
                               </span>
                               {step.opponent && (
-                                <span className="text-[10px] font-medium leading-tight text-center"
-                                  style={{ color: isFinal ? 'rgba(255,255,255,0.80)' : 'rgba(255,255,255,0.40)', maxWidth:90 }}>
+                                <span className="text-[10px] font-medium leading-tight text-center whitespace-nowrap"
+                                  style={{ color: isFinal ? 'rgba(255,255,255,0.80)' : 'rgba(255,255,255,0.40)' }}>
                                   vs {step.opponent}
                                 </span>
                               )}
                               {mapScores.length > 0 && (
-                                <span className="text-[10px] font-black tabular-nums leading-none"
+                                <span className="text-[10px] font-black tabular-nums leading-none whitespace-nowrap"
                                   style={{ color: isFinal ? acc.hi : 'rgba(255,255,255,0.40)', textShadow: isFinal ? `0 0 12px rgba(${acc.r},0.55)` : 'none' }}>
                                   {mapScores.join(' · ')}
                                 </span>
                               )}
-                            </div>
+                            </ChipWrapper>
                             {i < arr.length - 1 && (
                               <FaChevronRight className="w-2.5 h-2.5 shrink-0" style={{ color:'rgba(255,255,255,0.15)' }} />
                             )}
                           </Fragment>
                         )
                       })}
+                      </div>
                     </div>
                   </div>
                 )}
