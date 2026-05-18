@@ -1669,13 +1669,14 @@ export function TournamentDetailPage() {
                             <line x1="10" y1="14" x2="21" y2="3"/>
                           </svg>
                         )
-                        /* Fixed-width chip — same size for every step */
+                        /* Fixed-size chip — same width AND height for every step */
                         const chipStyle = {
                           width: 136,
+                          height: 68,
                           background: isFinal ? `rgba(${acc.r},0.10)` : 'rgba(255,255,255,0.03)',
                           border: isFinal ? `1px solid rgba(${acc.r},0.22)` : '1px solid rgba(255,255,255,0.06)',
                         }
-                        const chipClass = 'group flex flex-col items-center justify-center gap-0.5 py-2 rounded-lg transition-all duration-200'
+                        const chipClass = 'group flex flex-col items-center justify-center gap-0.5 rounded-lg transition-all duration-200 overflow-hidden'
                         const chipContent = (
                           <>
                             {/* Phase label + optional link icon */}
@@ -1690,10 +1691,11 @@ export function TournamentDetailPage() {
                                 </span>
                               )}
                             </div>
-                            {/* Opponent */}
+                            {/* Opponent — single line with ellipsis */}
                             {step.opponent && (
-                              <span className="text-[10px] font-semibold leading-tight text-center px-1"
-                                style={{ color: isFinal ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.42)', wordBreak:'break-word' }}>
+                              <span className="text-[10px] font-semibold leading-tight text-center w-full px-2 truncate"
+                                style={{ color: isFinal ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.42)' }}
+                                title={`vs ${step.opponent}`}>
                                 vs {step.opponent}
                               </span>
                             )}
