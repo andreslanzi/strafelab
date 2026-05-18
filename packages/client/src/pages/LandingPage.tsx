@@ -269,6 +269,124 @@ function HUDStat({ value, label, suffix = '' }: { value: number | null; label: s
   )
 }
 
+// ─── NetworkCanvas — moving nodes + connection lines (FACEIT section) ────────
+
+function NetworkCanvas() {
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+    let w = 0, h = 0, frameId: number
+
+    interface Node { x: number; y: number; vx: number; vy: number }
+    const nodes: Node[] = []
+
+    const resize = () => {
+      w = canvas.width = canvas.offsetWidth
+      h = canvas.height = canvas.offsetHeight
+      nodes.length = 0
+      for (let i = 0; i < 22; i++) {
+        nodes.push({ x: Math.random() * w, y: Math.random() * h, vx: (Math.random() - 0.5) * 0.35, vy: (Math.random() - 0.5) * 0.35 })
+      }
+    }
+    resize()
+    window.addEventListener('resize', resize)
+
+    const draw = () => {
+      ctx.clearRect(0, 0, w, h)
+      for (const n of nodes) {
+        n.x += n.vx; n.y += n.vy
+        if (n.x < 0 || n.x > w) n.vx *= -1
+        if (n.y < 0 || n.y > h) n.vy *= -1
+      }
+      for (let i = 0; i < nodes.length; i++) {
+        for (let j = i + 1; j < nodes.length; j++) {
+          const dx = nodes[i].x - nodes[j].x, dy = nodes[i].y - nodes[j].y
+          const d = Math.sqrt(dx * dx + dy * dy)
+          if (d < 130) {
+            ctx.beginPath()
+            ctx.moveTo(nodes[i].x, nodes[i].y)
+            ctx.lineTo(nodes[j].x, nodes[j].y)
+            ctx.strokeStyle = `rgba(255,85,0,${(1 - d / 130) * 0.18})`
+            ctx.lineWidth = 0.6
+            ctx.stroke()
+          }
+        }
+      }
+      for (const n of nodes) {
+        ctx.beginPath()
+        ctx.arc(n.x, n.y, 1.4, 0, Math.PI * 2)
+        ctx.fillStyle = 'rgba(255,85,0,0.3)'
+        ctx.fill()
+      }
+      frameId = requestAnimationFrame(draw)
+    }
+    frameId = requestAnimationFrame(draw)
+    return () => { cancelAnimationFrame(frameId); window.removeEventListener('resize', resize) }
+  }, [])
+  return <canvas ref={canvasRef} className="absolute inset-0 w-full h-full pointer-events-none" style={{ opacity: 0.55 }} />
+}
+
+// ─── SparkCanvas — rising sparks (Prizes section) ────────────────────────────
+
+function SparkCanvas() {
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+    let w = 0, h = 0, frameId: number, lastSpawn = 0
+
+    interface Spark { x: number; y: number; vy: number; size: number; alpha: number; life: number; maxLife: number; drift: number }
+    const sparks: Spark[] = []
+
+    const resize = () => { w = canvas.width = canvas.offsetWidth; h = canvas.height = canvas.offsetHeight }
+    resize()
+    window.addEventListener('resize', resize)
+
+    const draw = (t: number) => {
+      ctx.clearRect(0, 0, w, h)
+      if (t - lastSpawn > 180 && sparks.length < 30) {
+        sparks.push({ x: Math.random() * w, y: h + 4, vy: 0.6 + Math.random() * 1.1, size: 0.8 + Math.random() * 1.8, alpha: 0.25 + Math.random() * 0.45, life: 0, maxLife: 90 + Math.random() * 90, drift: (Math.random() - 0.5) * 0.4 })
+        lastSpawn = t
+      }
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const s = sparks[i]
+        s.y -= s.vy; s.x += s.drift; s.life++
+        if (s.life > s.maxLife || s.y < -5) { sparks.splice(i, 1); continue }
+        const p = s.life / s.maxLife
+        const a = (p < 0.15 ? p / 0.15 : p > 0.75 ? (1 - p) / 0.25 : 1) * s.alpha
+        ctx.beginPath()
+        ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2)
+        ctx.fillStyle = `rgba(234,179,8,${a})`
+        ctx.fill()
+      }
+      frameId = requestAnimationFrame(draw)
+    }
+    frameId = requestAnimationFrame(draw)
+    return () => { cancelAnimationFrame(frameId); window.removeEventListener('resize', resize) }
+  }, [])
+  return <canvas ref={canvasRef} className="absolute inset-0 w-full h-full pointer-events-none" style={{ opacity: 0.5 }} />
+}
+
+// ─── SectionBg — shared dark canvas + grid + glow ────────────────────────────
+
+function SectionBg({ glow }: { glow: string }) {
+  return (
+    <>
+      <div className="absolute inset-0" style={{ background: '#080c14' }} />
+      <div className="absolute inset-0 pointer-events-none" style={{
+        backgroundImage: 'linear-gradient(rgba(0,180,255,0.02) 1px,transparent 1px),linear-gradient(90deg,rgba(0,180,255,0.02) 1px,transparent 1px)',
+        backgroundSize: '64px 64px',
+      }} />
+      <div className="absolute inset-0 pointer-events-none" style={{ background: glow }} />
+    </>
+  )
+}
+
 // ─── Featured Tournament Banner ───────────────────────────────────────────────
 
 function FeaturedTournamentBanner() {
@@ -617,25 +735,31 @@ export function LandingPage() {
       {/* ══ FACEIT INTEGRATION ═════════════════════════════════════════════════ */}
       <section
         ref={faceitReveal.ref as React.RefObject<HTMLElement>}
-        className={`py-14 border-t border-slate-800/50 transition-all duration-700 ${faceitReveal.visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6'}`}>
-        <div className="rounded-2xl border border-[#FF5500]/20 overflow-hidden"
-          style={{ background: 'linear-gradient(135deg, rgba(255,85,0,0.04) 0%, transparent 55%)' }}>
-          <div className="flex flex-col md:flex-row items-center gap-6 px-6 py-7 md:px-10 md:py-9">
-            <div className="flex flex-col items-center md:items-start gap-3 md:min-w-[200px]">
-              <FaceitLogo height={38} />
-              <p className="text-[11px] uppercase tracking-[0.2em] text-slate-500 font-semibold">Plataforma oficial integrada</p>
+        className={`relative py-16 -mx-3 sm:-mx-4 px-3 sm:px-4 overflow-hidden border-t border-slate-800/30 transition-all duration-700 ${faceitReveal.visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6'}`}>
+        <SectionBg glow="radial-gradient(ellipse 65% 55% at 50% 50%, rgba(255,85,0,0.055) 0%, transparent 70%)" />
+        <NetworkCanvas />
+        <div className="relative z-10 rounded-2xl border border-[#FF5500]/18 overflow-hidden"
+          style={{ background: 'rgba(255,85,0,0.03)' }}>
+          <div className="flex flex-col md:flex-row items-center gap-6 px-6 py-8 md:px-10 md:py-10">
+            <div className="flex flex-col items-center md:items-start gap-3 md:min-w-[210px]">
+              <FaceitLogo height={40} />
+              <p className="text-[10px] uppercase tracking-[0.22em] text-slate-500 font-bold">Plataforma oficial integrada</p>
             </div>
             <div className="hidden md:block w-px self-stretch bg-[#FF5500]/12" />
             <div className="md:hidden w-full h-px bg-[#FF5500]/12" />
-            <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-5">
+            <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-6">
               {[
-                { title: 'Jugadores verificados', desc: 'Solo cuentas FACEIT reales. ELO, nivel y stats sincronizados.' },
+                { title: 'Jugadores verificados', desc: 'Solo cuentas FACEIT reales. ELO, nivel y stats sincronizados automáticamente.' },
                 { title: 'Resultados automáticos', desc: 'El marcador se importa directo de tu sala de FACEIT. Sin reportes manuales.' },
                 { title: 'Rangos reales', desc: 'Matchmaking por nivel FACEIT. Partidas justas, siempre.' },
-              ].map(f => (
-                <div key={f.title} className="space-y-1">
+              ].map((f, i) => (
+                <div key={f.title} className="space-y-1.5">
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="text-[10px] font-black text-[#FF5500]/60 tabular-nums" style={{ fontFamily: '"Barlow Condensed",system-ui,sans-serif' }}>0{i + 1}</span>
+                    <span className="flex-1 h-px bg-[#FF5500]/15" />
+                  </div>
                   <p className="text-sm font-bold text-slate-100 leading-snug">{f.title}</p>
-                  <p className="text-xs text-slate-400 leading-snug">{f.desc}</p>
+                  <p className="text-xs text-slate-400 leading-relaxed">{f.desc}</p>
                 </div>
               ))}
             </div>
@@ -645,204 +769,256 @@ export function LandingPage() {
 
       {/* ══ DRAFT ══════════════════════════════════════════════════════════════ */}
       <section ref={draftReveal.ref as React.RefObject<HTMLElement>}
-        className={`py-16 border-t border-slate-800/50 transition-all duration-700 ${draftReveal.visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6'}`}>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
+        className={`relative py-16 -mx-3 sm:-mx-4 px-3 sm:px-4 overflow-hidden border-t border-slate-800/30 transition-all duration-700 ${draftReveal.visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6'}`}>
+        <SectionBg glow="radial-gradient(ellipse 60% 55% at 20% 50%, rgba(139,92,246,0.07) 0%, transparent 65%)" />
+        {/* Decorative reticle — top right */}
+        <svg className="absolute top-8 right-8 opacity-[0.06] pointer-events-none" width="100" height="100" viewBox="0 0 100 100">
+          <circle cx="50" cy="50" r="40" fill="none" stroke="#8b5cf6" strokeWidth="1" />
+          <circle cx="50" cy="50" r="28" fill="none" stroke="#8b5cf6" strokeWidth="0.6" strokeDasharray="4 4" />
+          <circle cx="50" cy="50" r="2" fill="#8b5cf6" />
+          <line x1="50" y1="5" x2="50" y2="18" stroke="#8b5cf6" strokeWidth="1.5" />
+          <line x1="50" y1="82" x2="50" y2="95" stroke="#8b5cf6" strokeWidth="1.5" />
+          <line x1="5" y1="50" x2="18" y2="50" stroke="#8b5cf6" strokeWidth="1.5" />
+          <line x1="82" y1="50" x2="95" y2="50" stroke="#8b5cf6" strokeWidth="1.5" />
+        </svg>
+        <div className="relative z-10 grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
           <div className="space-y-6">
             <span className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.22em] text-brand-500">
               <span className="w-4 h-px bg-brand-500 inline-block" />{t.draft.label}
             </span>
             <h2 className="text-3xl md:text-4xl font-black text-slate-100 leading-[1.08] tracking-tight whitespace-pre-line"
-              style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif' }}>
+              style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif', letterSpacing: '-0.03em' }}>
               {t.draft.title}
             </h2>
             <p className="text-slate-400 leading-relaxed text-sm">{t.draft.sub}</p>
             <ul className="space-y-3">
               {[t.draft.b1, t.draft.b2, t.draft.b3].map(text => (
                 <li key={text} className="flex items-start gap-3 text-sm text-slate-300">
-                  <span className="mt-2 w-1 h-1 rounded-full bg-brand-500 shrink-0 inline-block" />{text}
+                  <span className="mt-2 w-1 h-1 rounded-full bg-violet-500 shrink-0 inline-block" />{text}
                 </li>
               ))}
             </ul>
             <Link to="/tournaments"
-              className="inline-flex items-center gap-2 px-6 py-2.5 text-sm rounded-full border border-slate-700 text-slate-300 hover:border-slate-600 hover:text-white transition-colors">
+              className="inline-flex items-center gap-2 px-6 py-2.5 text-sm rounded-full border border-slate-700 text-slate-300 hover:border-violet-500/40 hover:text-white transition-colors duration-200">
               {t.draft.cta}
             </Link>
           </div>
 
-          {/* Draft preview */}
-          <div className="rounded-xl border border-slate-800 bg-slate-900/80 p-5 space-y-3">
-            <div className="flex items-center justify-between mb-1">
-              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-[0.18em]">{t.draft.preview_label}</span>
-              <span className="flex items-center gap-1.5 text-xs text-green-400">
-                <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse inline-block" />
-                {t.draft.preview_live}
-              </span>
-            </div>
-            {[
-              { team: 'Team xX_headshotr', pick: 'devGOD',       role: 'IGL',   elo: 2140, roleColor: 'text-purple-400' },
-              { team: 'Team clutchmaster', pick: 'awpOrNothing',  role: 'AWPer', elo: 2310, roleColor: 'text-red-400'    },
-              { team: 'Team xX_headshotr', pick: 'rushB_cyka',    role: 'Entry', elo: 1980, roleColor: 'text-orange-400' },
-            ].map((row, i) => (
-              <div key={i} className="flex items-center gap-3 text-sm py-2 border-b border-slate-800/70 last:border-0">
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded border border-slate-700 bg-slate-800 text-slate-400 shrink-0">
-                  Pick {i + 1}
-                </span>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="text-slate-200 font-medium truncate">{row.pick}</span>
-                    <span className={`text-[10px] font-semibold shrink-0 ${row.roleColor}`}>{row.role}</span>
-                  </div>
-                  <span className="text-xs text-slate-500">{row.team}</span>
+          {/* Draft preview — tactical HUD style */}
+          <div className="relative rounded-xl border border-violet-500/15 overflow-hidden" style={{ background: 'rgba(10,8,20,0.85)' }}>
+            {/* Scanlines overlay */}
+            <div className="absolute inset-0 pointer-events-none opacity-[0.025]" style={{
+              backgroundImage: 'repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(255,255,255,1) 2px,rgba(255,255,255,1) 4px)',
+            }} />
+            {/* Top accent bar */}
+            <div className="h-px w-full" style={{ background: 'linear-gradient(90deg, transparent, rgba(139,92,246,0.6) 50%, transparent)' }} />
+            <div className="p-5 space-y-3">
+              <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-[9px] font-black uppercase tracking-[0.2em] text-violet-400/70">PICK PHASE</span>
+                  <span className="text-[9px] text-slate-600">·</span>
+                  <span className="text-[9px] font-bold text-slate-500 uppercase tracking-wider">{t.draft.preview_label}</span>
                 </div>
-                <span className="text-xs text-slate-400 font-semibold tabular-nums shrink-0">{row.elo} ELO</span>
+                <span className="flex items-center gap-1.5 text-[10px] text-green-400 font-bold">
+                  <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse inline-block" />
+                  {t.draft.preview_live}
+                </span>
               </div>
-            ))}
-            <div className="flex items-center gap-2 pt-1 animate-pulse">
-              <span className="w-2 h-2 rounded-full bg-yellow-400 inline-block" />
-              <span className="text-xs text-yellow-300 font-semibold">{t.draft.preview_turn} Team clutchmaster...</span>
+              {[
+                { team: 'Team xX_headshotr', pick: 'devGOD',       role: 'IGL',   elo: 2140, roleColor: 'text-purple-400' },
+                { team: 'Team clutchmaster', pick: 'awpOrNothing',  role: 'AWPer', elo: 2310, roleColor: 'text-red-400'    },
+                { team: 'Team xX_headshotr', pick: 'rushB_cyka',    role: 'Entry', elo: 1980, roleColor: 'text-orange-400' },
+              ].map((row, i) => (
+                <div key={i} className="flex items-center gap-3 text-sm py-2 border-b border-slate-800/60 last:border-0">
+                  <span className="text-[10px] font-black px-2 py-0.5 rounded border border-slate-700/70 bg-slate-900 text-slate-500 shrink-0 tabular-nums"
+                    style={{ fontFamily: '"Barlow Condensed",system-ui,sans-serif' }}>
+                    {String(i + 1).padStart(2, '0')}
+                  </span>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-slate-100 font-semibold truncate">{row.pick}</span>
+                      <span className={`text-[10px] font-bold shrink-0 ${row.roleColor}`}>{row.role}</span>
+                    </div>
+                    <span className="text-[10px] text-slate-600">{row.team}</span>
+                  </div>
+                  <span className="text-[11px] text-slate-500 font-semibold tabular-nums shrink-0">{row.elo}</span>
+                </div>
+              ))}
+              <div className="flex items-center gap-2 pt-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-yellow-400 animate-pulse inline-block" />
+                <span className="text-[11px] text-yellow-300/80 font-semibold">{t.draft.preview_turn} Team clutchmaster...</span>
+              </div>
             </div>
+            {/* Bottom accent bar */}
+            <div className="h-px w-full" style={{ background: 'linear-gradient(90deg, transparent, rgba(139,92,246,0.3) 50%, transparent)' }} />
           </div>
         </div>
       </section>
 
       {/* ══ FEATURES GRID ══════════════════════════════════════════════════════ */}
-      <section className="py-16 border-t border-slate-800/50">
-        <div className="flex flex-col items-center text-center gap-2 mb-10">
-          <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-brand-500">{t.tournaments.label}</span>
-          <h2 className="text-3xl md:text-4xl font-black text-slate-100 tracking-tight"
-            style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif' }}>
-            {t.tournaments.title}
-          </h2>
-          <p className="text-slate-400 text-sm max-w-lg mt-2">{t.tournaments.sub}</p>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <FeatureCard n="01" icon="🏆" title={t.tournaments.f1_title} desc={t.tournaments.f1_desc} delay={0} />
-          <FeatureCard n="02" icon="🎯" title={t.tournaments.f2_title} desc={t.tournaments.f2_desc} delay={80} />
-          <FeatureCard n="03" icon="⚡" title={t.tournaments.f3_title} desc={t.tournaments.f3_desc} delay={160} />
-          <FeatureCard n="04" icon="📊" title={t.tournaments.f4_title} desc={t.tournaments.f4_desc} delay={240} />
-        </div>
-        <div className="text-center mt-8">
-          <Link to="/tournaments"
-            className="inline-flex items-center gap-2 text-sm font-bold uppercase tracking-widest px-8 py-3 rounded-full transition-all duration-200 hover:scale-[1.04]"
-            style={{ background: '#00b4ff', color: '#fff' }}>
-            {t.tournaments.cta}
-          </Link>
+      <section className="relative py-16 -mx-3 sm:-mx-4 px-3 sm:px-4 overflow-hidden border-t border-slate-800/30">
+        <SectionBg glow="radial-gradient(ellipse 70% 50% at 80% 50%, rgba(0,180,255,0.05) 0%, transparent 65%)" />
+        <div className="relative z-10">
+          <div className="flex flex-col items-center text-center gap-2 mb-10">
+            <span className="inline-flex items-center gap-3 text-[10px] font-bold uppercase tracking-[0.22em] text-brand-500">
+              <span className="w-4 h-px bg-brand-500/60" />{t.tournaments.label}<span className="w-4 h-px bg-brand-500/60" />
+            </span>
+            <h2 className="text-3xl md:text-4xl font-black text-slate-100 tracking-tight"
+              style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif', letterSpacing: '-0.03em' }}>
+              {t.tournaments.title}
+            </h2>
+            <p className="text-slate-400 text-sm max-w-lg mt-2">{t.tournaments.sub}</p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <FeatureCard n="01" icon="🏆" title={t.tournaments.f1_title} desc={t.tournaments.f1_desc} delay={0} />
+            <FeatureCard n="02" icon="🎯" title={t.tournaments.f2_title} desc={t.tournaments.f2_desc} delay={80} />
+            <FeatureCard n="03" icon="⚡" title={t.tournaments.f3_title} desc={t.tournaments.f3_desc} delay={160} />
+            <FeatureCard n="04" icon="📊" title={t.tournaments.f4_title} desc={t.tournaments.f4_desc} delay={240} />
+          </div>
+          <div className="text-center mt-8">
+            <Link to="/tournaments"
+              className="inline-flex items-center gap-2 text-sm font-bold uppercase tracking-widest px-8 py-3 rounded-full bg-brand-500 text-white hover:bg-brand-400 transition-all duration-200 hover:scale-[1.04]">
+              {t.tournaments.cta}
+            </Link>
+          </div>
         </div>
       </section>
 
       {/* ══ PRIZES / ECONOMY ═══════════════════════════════════════════════════ */}
       <section ref={prizesReveal.ref as React.RefObject<HTMLElement>}
-        className={`py-16 border-t border-slate-800/50 transition-all duration-700 ${prizesReveal.visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6'}`}>
-        <div className="flex flex-col items-center text-center gap-2 mb-8">
-          <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-brand-500">{t.prizes.label}</span>
-          <h2 className="text-3xl md:text-4xl font-black text-slate-100 tracking-tight"
-            style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif' }}>
-            {t.prizes.title}
-          </h2>
-          <p className="text-slate-400 text-sm max-w-lg mt-2">{t.prizes.sub}</p>
-        </div>
+        className={`relative py-16 -mx-3 sm:-mx-4 px-3 sm:px-4 overflow-hidden border-t border-slate-800/30 transition-all duration-700 ${prizesReveal.visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6'}`}>
+        <SectionBg glow="radial-gradient(ellipse 65% 60% at 50% 100%, rgba(234,179,8,0.06) 0%, transparent 65%)" />
+        <SparkCanvas />
+        <div className="relative z-10">
+          <div className="flex flex-col items-center text-center gap-2 mb-8">
+            <span className="inline-flex items-center gap-3 text-[10px] font-bold uppercase tracking-[0.22em] text-amber-500/80">
+              <span className="w-4 h-px bg-amber-500/40" />{t.prizes.label}<span className="w-4 h-px bg-amber-500/40" />
+            </span>
+            <h2 className="text-3xl md:text-4xl font-black text-slate-100 tracking-tight"
+              style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif', letterSpacing: '-0.03em' }}>
+              {t.prizes.title}
+            </h2>
+            <p className="text-slate-400 text-sm max-w-lg mt-2">{t.prizes.sub}</p>
+          </div>
 
-        <div className="flex items-center justify-center gap-4 mb-8 px-4 py-3 rounded-xl border border-[#FF5500]/25 bg-[#FF5500]/5">
-          <FaceitLogo height={20} />
-          <span className="text-sm font-semibold text-slate-200">{t.prizes.no_commission}</span>
-        </div>
+          <div className="flex items-center justify-center gap-4 mb-8 px-4 py-3 rounded-xl border border-[#FF5500]/20 bg-[#FF5500]/5">
+            <FaceitLogo height={20} />
+            <span className="text-sm font-semibold text-slate-200">{t.prizes.no_commission}</span>
+          </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
-          {[
-            { title: t.prizes.c1_title, desc: t.prizes.c1_desc, hi: false },
-            { title: t.prizes.c2_title, desc: t.prizes.c2_desc, hi: true },
-            { title: t.prizes.c3_title, desc: t.prizes.c3_desc, hi: false },
-          ].map(({ title, desc, hi }) => (
-            <div key={title}
-              className={`rounded-xl border p-6 space-y-3 ${hi ? 'border-slate-700 bg-slate-800/80' : 'border-slate-800 bg-slate-900/60'}`}>
-              <div className="flex items-center gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-brand-500 inline-block" />
-                <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">{title}</span>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
+            {[
+              { title: t.prizes.c1_title, desc: t.prizes.c1_desc, hi: false },
+              { title: t.prizes.c2_title, desc: t.prizes.c2_desc, hi: true },
+              { title: t.prizes.c3_title, desc: t.prizes.c3_desc, hi: false },
+            ].map(({ title, desc, hi }) => (
+              <div key={title}
+                className={`rounded-xl border p-6 space-y-3 transition-colors duration-200 hover:border-amber-500/20 ${hi ? 'border-amber-500/15 bg-amber-500/5' : 'border-slate-800 bg-slate-900/60'}`}>
+                <div className="flex items-center gap-2">
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500/60 inline-block" />
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">{title}</span>
+                </div>
+                <p className="text-sm text-slate-300 leading-relaxed">{desc}</p>
               </div>
-              <p className="text-sm text-slate-300 leading-relaxed">{desc}</p>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
 
-        {/* Tier strip */}
-        <p className="text-[10px] text-center text-slate-500 uppercase tracking-widest mb-3">{t.mm.tiers_title}</p>
-        <div className="grid grid-cols-3 gap-3 mb-8">
-          {[
-            { range: t.mm.tier_low,  label: t.mm.tier_low_label,  color: '#22c55e' },
-            { range: t.mm.tier_mid,  label: t.mm.tier_mid_label,  color: '#eab308' },
-            { range: t.mm.tier_high, label: t.mm.tier_high_label, color: '#ef4444' },
-          ].map(({ range, label, color }) => (
-            <div key={range} className="rounded-lg border border-slate-800 bg-slate-900 px-3 py-3 text-center">
-              <div className="text-sm font-black" style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif', color }}>{range}</div>
-              <div className="text-[9px] uppercase tracking-widest text-slate-500 mt-0.5">{label}</div>
-            </div>
-          ))}
-        </div>
-        <p className="text-[11px] text-center text-slate-500 mb-8">{t.mm.tier_note}</p>
-        <div className="text-center">
-          <Link to="/matchmaking"
-            className="inline-flex items-center gap-2 text-sm font-bold uppercase tracking-widest px-8 py-3 rounded-full transition-all duration-200 hover:scale-[1.04]"
-            style={{ background: '#00b4ff', color: '#fff' }}>
-            {t.prizes.cta}
-          </Link>
+          <p className="text-[10px] text-center text-slate-600 uppercase tracking-widest mb-3">{t.mm.tiers_title}</p>
+          <div className="grid grid-cols-3 gap-3 mb-8">
+            {[
+              { range: t.mm.tier_low,  label: t.mm.tier_low_label,  color: '#22c55e', border: 'rgba(34,197,94,0.15)' },
+              { range: t.mm.tier_mid,  label: t.mm.tier_mid_label,  color: '#eab308', border: 'rgba(234,179,8,0.15)'  },
+              { range: t.mm.tier_high, label: t.mm.tier_high_label, color: '#ef4444', border: 'rgba(239,68,68,0.15)'  },
+            ].map(({ range, label, color, border }) => (
+              <div key={range} className="rounded-lg px-3 py-4 text-center border" style={{ borderColor: border, background: 'rgba(0,0,0,0.3)' }}>
+                <div className="text-base font-black tabular-nums" style={{ fontFamily: '"Barlow Condensed",system-ui,sans-serif', color, letterSpacing: '-0.02em' }}>{range}</div>
+                <div className="text-[9px] uppercase tracking-widest text-slate-500 mt-1">{label}</div>
+              </div>
+            ))}
+          </div>
+          <p className="text-[11px] text-center text-slate-600 mb-8">{t.mm.tier_note}</p>
+          <div className="text-center">
+            <Link to="/matchmaking"
+              className="inline-flex items-center gap-2 text-sm font-bold uppercase tracking-widest px-8 py-3 rounded-full bg-brand-500 text-white hover:bg-brand-400 transition-all duration-200 hover:scale-[1.04]">
+              {t.prizes.cta}
+            </Link>
+          </div>
         </div>
       </section>
 
       {/* ══ PROFILE ════════════════════════════════════════════════════════════ */}
-      <section className="py-16 border-t border-slate-800/50">
-        <div className="flex flex-col items-center text-center gap-2 mb-10">
-          <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-brand-500">{t.profile.label}</span>
-          <h2 className="text-3xl md:text-4xl font-black text-slate-100 tracking-tight"
-            style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif' }}>
-            {t.profile.title}
-          </h2>
-          <p className="text-slate-400 text-sm max-w-lg mt-2">{t.profile.sub}</p>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
-          {[
-            { title: t.profile.s1_title, items: [t.profile.s1_i1, t.profile.s1_i2, t.profile.s1_i3] },
-            { title: t.profile.s2_title, items: [t.profile.s2_i1, t.profile.s2_i2, t.profile.s2_i3] },
-            { title: t.profile.s3_title, items: [t.profile.s3_i1, t.profile.s3_i2, t.profile.s3_i3] },
-          ].map(({ title, items }) => (
-            <div key={title} className="rounded-xl border border-slate-800 bg-slate-900/60 p-5 space-y-3">
-              <h3 className="font-bold text-sm text-slate-100 pb-2 border-b border-slate-800">{title}</h3>
-              <ul className="space-y-2">
-                {items.map(item => (
-                  <li key={item} className="flex items-start gap-2 text-xs text-slate-400">
-                    <span className="mt-1.5 w-1 h-1 rounded-full bg-brand-500/60 shrink-0 inline-block" />{item}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
-        <div className="text-center">
-          {user ? (
-            <Link to="/profile"
-              className="inline-flex px-6 py-2.5 text-sm rounded-full border border-slate-700 text-slate-300 hover:border-slate-600 hover:text-white transition-colors">
-              {t.profile.cta}
-            </Link>
-          ) : (
-            <SteamLoginButton
-              className="inline-flex items-center gap-2 px-6 py-2.5 text-sm rounded-full border border-slate-700 text-slate-300 hover:border-slate-600 hover:text-white transition-colors mx-auto">
-              <SteamMark className="w-5 h-5" />
-              {t.profile.cta}
-            </SteamLoginButton>
-          )}
+      <section className="relative py-16 -mx-3 sm:-mx-4 px-3 sm:px-4 overflow-hidden border-t border-slate-800/30">
+        <SectionBg glow="radial-gradient(ellipse 60% 55% at 20% 50%, rgba(59,130,246,0.06) 0%, transparent 65%)" />
+        {/* Decorative corner crosshair */}
+        <svg className="absolute bottom-6 left-6 opacity-[0.05] pointer-events-none" width="80" height="80" viewBox="0 0 80 80">
+          <circle cx="40" cy="40" r="32" fill="none" stroke="#3b82f6" strokeWidth="1" />
+          <circle cx="40" cy="40" r="2" fill="#3b82f6" />
+          <line x1="40" y1="4" x2="40" y2="22" stroke="#3b82f6" strokeWidth="1.5" />
+          <line x1="40" y1="58" x2="40" y2="76" stroke="#3b82f6" strokeWidth="1.5" />
+          <line x1="4" y1="40" x2="22" y2="40" stroke="#3b82f6" strokeWidth="1.5" />
+          <line x1="58" y1="40" x2="76" y2="40" stroke="#3b82f6" strokeWidth="1.5" />
+        </svg>
+        <div className="relative z-10">
+          <div className="flex flex-col items-center text-center gap-2 mb-10">
+            <span className="inline-flex items-center gap-3 text-[10px] font-bold uppercase tracking-[0.22em] text-blue-400/70">
+              <span className="w-4 h-px bg-blue-500/40" />{t.profile.label}<span className="w-4 h-px bg-blue-500/40" />
+            </span>
+            <h2 className="text-3xl md:text-4xl font-black text-slate-100 tracking-tight"
+              style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif', letterSpacing: '-0.03em' }}>
+              {t.profile.title}
+            </h2>
+            <p className="text-slate-400 text-sm max-w-lg mt-2">{t.profile.sub}</p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
+            {[
+              { title: t.profile.s1_title, items: [t.profile.s1_i1, t.profile.s1_i2, t.profile.s1_i3] },
+              { title: t.profile.s2_title, items: [t.profile.s2_i1, t.profile.s2_i2, t.profile.s2_i3] },
+              { title: t.profile.s3_title, items: [t.profile.s3_i1, t.profile.s3_i2, t.profile.s3_i3] },
+            ].map(({ title, items }) => (
+              <div key={title} className="rounded-xl border border-slate-800 bg-slate-900/50 p-5 space-y-3 hover:border-blue-500/20 transition-colors duration-200">
+                <div className="flex items-center gap-2 pb-2 border-b border-slate-800">
+                  <span className="w-1 h-4 rounded-full bg-blue-500/40 inline-block" />
+                  <h3 className="font-bold text-sm text-slate-100">{title}</h3>
+                </div>
+                <ul className="space-y-2">
+                  {items.map(item => (
+                    <li key={item} className="flex items-start gap-2 text-xs text-slate-400">
+                      <span className="mt-1.5 w-1 h-1 rounded-full bg-blue-500/50 shrink-0 inline-block" />{item}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+          <div className="text-center">
+            {user ? (
+              <Link to="/profile"
+                className="inline-flex px-6 py-2.5 text-sm rounded-full border border-slate-700 text-slate-300 hover:border-blue-500/40 hover:text-white transition-colors duration-200">
+                {t.profile.cta}
+              </Link>
+            ) : (
+              <SteamLoginButton
+                className="inline-flex items-center gap-2 px-6 py-2.5 text-sm rounded-full border border-slate-700 text-slate-300 hover:border-blue-500/40 hover:text-white transition-colors duration-200 mx-auto">
+                <SteamMark className="w-5 h-5" />
+                {t.profile.cta}
+              </SteamLoginButton>
+            )}
+          </div>
         </div>
       </section>
 
       {/* ══ REQUIREMENTS ═══════════════════════════════════════════════════════ */}
-      <section className="py-10 border-t border-slate-800/50">
-        <div className="rounded-xl border border-slate-800 bg-slate-900/50 px-6 py-5">
+      <section className="relative py-10 -mx-3 sm:-mx-4 px-3 sm:px-4 overflow-hidden border-t border-slate-800/30">
+        <SectionBg glow="radial-gradient(ellipse 50% 80% at 50% 50%, rgba(255,85,0,0.03) 0%, transparent 70%)" />
+        <div className="relative z-10 rounded-xl border border-slate-800/80 px-6 py-5" style={{ background: 'rgba(13,18,32,0.6)' }}>
           <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
-            <h3 className="font-semibold text-slate-200 text-sm uppercase tracking-wide">{t.req.title}</h3>
+            <h3 className="font-bold text-slate-200 text-sm uppercase tracking-wide">{t.req.title}</h3>
             <FaceitLogo height={18} />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
             {[t.req.r1, t.req.r2, t.req.r3].map(req => (
               <div key={req} className="flex items-start gap-2.5">
-                <span className="mt-1.5 w-1 h-1 rounded-full bg-brand-500 shrink-0 inline-block" />
+                <span className="mt-1.5 w-1 h-1 rounded-full bg-brand-500/60 shrink-0 inline-block" />
                 <span className="text-slate-400">{req}</span>
               </div>
             ))}
