@@ -4,11 +4,13 @@ import { Navigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { api } from '../lib/api'
 import { FaCoins } from 'react-icons/fa6'
+import { UserPopover } from '../components/UserPopover'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 interface BillingUser {
   id: string
+  steamId?: string | null
   steamUsername: string
   steamAvatar?: string | null
   firstName?: string | null
@@ -81,17 +83,23 @@ function statusBadge(status: string) {
 function UserInfo({ user }: { user: BillingUser }) {
   const hasName = user.firstName || user.lastName
   const fullName = [user.firstName, user.lastName].filter(Boolean).join(' ')
-  return (
+  const inner = (
     <div className="flex items-center gap-2 min-w-0">
       {user.steamAvatar && (
         <img src={user.steamAvatar} alt="" className="w-7 h-7 rounded-full shrink-0" />
       )}
       <div className="min-w-0">
-        <p className="text-sm font-medium text-slate-200 truncate">{user.steamUsername}</p>
+        <p className="text-sm font-medium text-slate-200 truncate hover:text-brand-400 transition-colors">{user.steamUsername}</p>
         {hasName && <p className="text-xs text-slate-500 truncate">{fullName}</p>}
         {user.email && <p className="text-xs text-slate-500 truncate">{user.email}</p>}
       </div>
     </div>
+  )
+  if (!user.steamId) return inner
+  return (
+    <UserPopover steamId={user.steamId} steamUsername={user.steamUsername} steamAvatar={user.steamAvatar}>
+      {inner}
+    </UserPopover>
   )
 }
 

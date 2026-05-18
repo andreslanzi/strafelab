@@ -13,6 +13,7 @@ import {
 } from '@drxft/shared'
 import { FaceitLevelBadge } from '../components/FaceitBadge'
 import { NumberInput } from '../components/NumberInput'
+import { UserPopover } from '../components/UserPopover'
 import { RangeSlider } from '../components/RangeSlider'
 import { Spinner } from '../components/Spinner'
 import { SteamLoginButton } from '../components/SteamLoginButton'
@@ -52,14 +53,14 @@ function RoleBadge({ role }: { role: string | null }) {
 // ── Participant row ───────────────────────────────────────────────────────────
 
 function ParticipantRow({ p, isCaptain }: { p: MatchmakingParticipant; isCaptain: boolean }) {
-  return (
+  const inner = (
     <div className={`flex items-center gap-2 px-3 py-2 rounded-lg ${isCaptain ? 'bg-brand-900/40 border border-brand-700/40' : 'bg-slate-800/60'}`}>
       {p.user.steamAvatar
         ? <img src={p.user.steamAvatar} className="w-7 h-7 rounded-full shrink-0" alt="" />
         : <div className="w-7 h-7 rounded-full bg-slate-700 shrink-0" />
       }
       <div className="flex-1 min-w-0">
-        <p className="text-sm font-medium text-slate-100 truncate">
+        <p className="text-sm font-medium text-slate-100 truncate hover:text-brand-400 transition-colors">
           {isCaptain && <span className="text-brand-400 text-xs mr-1">C</span>}
           {p.user.steamUsername}
         </p>
@@ -73,6 +74,12 @@ function ParticipantRow({ p, isCaptain }: { p: MatchmakingParticipant; isCaptain
         </span>
       )}
     </div>
+  )
+  if (!p.user.steamId) return inner
+  return (
+    <UserPopover steamId={p.user.steamId} steamUsername={p.user.steamUsername} steamAvatar={p.user.steamAvatar}>
+      {inner}
+    </UserPopover>
   )
 }
 

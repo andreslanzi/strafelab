@@ -49,7 +49,7 @@ export interface TournamentPlayerStat {
   faceitId: string
   nickname: string
   faceitAvatar?: string | null
-  user?: { steamUsername: string; steamAvatar: string | null; faceitLevel: number | null } | null
+  user?: { steamId?: string | null; steamUsername: string; steamAvatar: string | null; faceitLevel: number | null } | null
   kills: number
   deaths: number
   assists: number

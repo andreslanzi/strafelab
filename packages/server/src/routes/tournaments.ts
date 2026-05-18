@@ -1331,7 +1331,7 @@ tournamentsRouter.get('/:id/player-stats', optionalAuth, async (req: AuthRequest
   const stats = await prisma.playerMatchStat.findMany({
     where: { match: { tournamentId: req.params.id } },
     include: {
-      user: { select: { steamUsername: true, steamAvatar: true, faceitLevel: true } },
+      user: { select: { steamId: true, steamUsername: true, steamAvatar: true, faceitLevel: true } },
     },
   })
 

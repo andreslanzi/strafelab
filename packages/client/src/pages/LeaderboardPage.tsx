@@ -3,11 +3,13 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
 import { FaceitLevelBadge, FACEIT_LEVEL_COLORS } from '../components/FaceitBadge'
+import { UserPopover } from '../components/UserPopover'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 interface PlayerEntry {
   userId: string
+  steamId: string | null
   steamUsername: string
   steamAvatar: string | null
   faceitNickname: string | null
@@ -301,21 +303,41 @@ function PlayerRow({ player: p, rank, displayRank, sortKey }: {
 
       {/* Player */}
       <td className="px-3 py-3 min-w-[200px]">
-        <div className="flex items-center gap-3">
-          {p.steamAvatar
-            ? <img src={p.steamAvatar} alt="" className="w-8 h-8 rounded-full shrink-0" />
-            : <div className="w-8 h-8 rounded-full bg-slate-700 shrink-0" />
-          }
-          <div className="min-w-0">
-            <p className="text-sm font-semibold text-slate-200 truncate">{p.steamUsername}</p>
-            {p.faceitNickname && (
-              <div className="flex items-center gap-1 mt-0.5">
-                {p.faceitLevel && <FaceitLevelBadge level={p.faceitLevel} size="xs" />}
-                <span className="text-[10px] text-slate-500 truncate">{p.faceitNickname}</span>
+        {p.steamId ? (
+          <UserPopover steamId={p.steamId} steamUsername={p.steamUsername} steamAvatar={p.steamAvatar}>
+            <div className="flex items-center gap-3">
+              {p.steamAvatar
+                ? <img src={p.steamAvatar} alt="" className="w-8 h-8 rounded-full shrink-0" />
+                : <div className="w-8 h-8 rounded-full bg-slate-700 shrink-0" />
+              }
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-slate-200 truncate hover:text-brand-400 transition-colors">{p.steamUsername}</p>
+                {p.faceitNickname && (
+                  <div className="flex items-center gap-1 mt-0.5">
+                    {p.faceitLevel && <FaceitLevelBadge level={p.faceitLevel} size="xs" />}
+                    <span className="text-[10px] text-slate-500 truncate">{p.faceitNickname}</span>
+                  </div>
+                )}
               </div>
-            )}
+            </div>
+          </UserPopover>
+        ) : (
+          <div className="flex items-center gap-3">
+            {p.steamAvatar
+              ? <img src={p.steamAvatar} alt="" className="w-8 h-8 rounded-full shrink-0" />
+              : <div className="w-8 h-8 rounded-full bg-slate-700 shrink-0" />
+            }
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-slate-200 truncate">{p.steamUsername}</p>
+              {p.faceitNickname && (
+                <div className="flex items-center gap-1 mt-0.5">
+                  {p.faceitLevel && <FaceitLevelBadge level={p.faceitLevel} size="xs" />}
+                  <span className="text-[10px] text-slate-500 truncate">{p.faceitNickname}</span>
+                </div>
+              )}
+            </div>
           </div>
-        </div>
+        )}
       </td>
 
       {/* Stats */}
@@ -344,18 +366,28 @@ function PlayerRow({ player: p, rank, displayRank, sortKey }: {
 // ─── Mobile card ──────────────────────────────────────────────────────────────
 
 function PlayerCard({ player: p, rank, displayRank }: { player: PlayerEntry; rank: number; displayRank: number }) {
-  return (
-    <div className="px-4 py-3 flex items-start gap-3">
-      <RankBadge rank={rank} />
+  const identity = (
+    <div className="flex items-start gap-3 flex-1 min-w-0">
       {p.steamAvatar
         ? <img src={p.steamAvatar} alt="" className="w-9 h-9 rounded-full shrink-0 mt-0.5" />
         : <div className="w-9 h-9 rounded-full bg-slate-700 shrink-0 mt-0.5" />
       }
-      <div className="flex-1 min-w-0">
-        <p className="text-sm font-semibold text-slate-200">{p.steamUsername}</p>
+      <div className="min-w-0">
+        <p className="text-sm font-semibold text-slate-200 hover:text-brand-400 transition-colors">{p.steamUsername}</p>
         {p.faceitNickname && (
           <p className="text-[11px] text-slate-500">{p.faceitNickname} · Lvl {p.faceitLevel}</p>
         )}
+      </div>
+    </div>
+  )
+  return (
+    <div className="px-4 py-3 flex items-start gap-3">
+      <RankBadge rank={rank} />
+      {p.steamId
+        ? <UserPopover steamId={p.steamId} steamUsername={p.steamUsername} steamAvatar={p.steamAvatar} className="flex-1 min-w-0">{identity}</UserPopover>
+        : identity
+      }
+      <div className="flex-1 min-w-0">
         <div className="mt-2 grid grid-cols-3 gap-x-4 gap-y-1">
           <StatPill label="K" value={p.totalKills} />
           <StatPill label="K/D" value={p.avgKD.toFixed(2)} highlight={p.avgKD >= 1.5} />

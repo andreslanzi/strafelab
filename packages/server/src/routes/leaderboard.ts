@@ -40,6 +40,7 @@ leaderboardRouter.get('/', async (req: Request, res: Response) => {
         },
         user: {
           select: {
+            steamId: true,
             steamUsername: true,
             steamAvatar: true,
             faceitNickname: true,
@@ -65,6 +66,7 @@ leaderboardRouter.get('/', async (req: Request, res: Response) => {
     // 3. Aggregate per user
     type Entry = {
       userId: string
+      steamId: string | null
       steamUsername: string
       steamAvatar: string | null
       faceitNickname: string | null
@@ -137,6 +139,7 @@ leaderboardRouter.get('/', async (req: Request, res: Response) => {
       const m = medalsByUser.get(userId) ?? { wins: 0, podiums: 0 }
       entries.push({
         userId,
+        steamId: d.user?.steamId ?? null,
         steamUsername: d.user?.steamUsername ?? 'Unknown',
         steamAvatar: d.user?.steamAvatar ?? null,
         faceitNickname: d.user?.faceitNickname ?? null,

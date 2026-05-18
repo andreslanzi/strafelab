@@ -201,6 +201,7 @@ paymentsRouter.get('/my-history', requireAuth, async (req: AuthRequest, res: Res
 paymentsRouter.get('/admin/transactions', requireAuth, requireAdmin, async (_req: AuthRequest, res: Response) => {
   const userSelect = {
     id: true,
+    steamId: true,
     steamUsername: true,
     steamAvatar: true,
     firstName: true,

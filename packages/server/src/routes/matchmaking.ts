@@ -59,7 +59,7 @@ matchmakingRouter.get('/status', requireAuth, async (req: AuthRequest, res: Resp
         include: {
           participants: {
             include: {
-              user: { select: { id: true, steamUsername: true, steamAvatar: true, faceitNickname: true, faceitLevel: true, faceitElo: true, primaryRole: true } },
+              user: { select: { id: true, steamId: true, steamUsername: true, steamAvatar: true, faceitNickname: true, faceitLevel: true, faceitElo: true, primaryRole: true } },
             },
           },
         },
@@ -229,7 +229,7 @@ matchmakingRouter.get('/matches/history', requireAuth, async (req: AuthRequest, 
     include: {
       participants: {
         include: {
-          user: { select: { id: true, steamUsername: true, steamAvatar: true, faceitLevel: true, faceitElo: true, primaryRole: true } },
+          user: { select: { id: true, steamId: true, steamUsername: true, steamAvatar: true, faceitLevel: true, faceitElo: true, primaryRole: true } },
         },
       },
     },
@@ -246,7 +246,7 @@ matchmakingRouter.get('/matches/:id/summary', requireAuth, async (req: AuthReque
     include: {
       participants: {
         include: {
-          user: { select: { id: true, steamUsername: true, steamAvatar: true, faceitLevel: true, faceitElo: true, faceitNickname: true, primaryRole: true } },
+          user: { select: { id: true, steamId: true, steamUsername: true, steamAvatar: true, faceitLevel: true, faceitElo: true, faceitNickname: true, primaryRole: true } },
         },
       },
     },

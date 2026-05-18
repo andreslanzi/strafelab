@@ -10,6 +10,7 @@ import { ROLE_LABELS, ROLE_COLORS, type PlayerRole } from '@drxft/shared'
 import { FaceitLevelBadge } from '../components/FaceitBadge'
 import { NumberInput } from '../components/NumberInput'
 import { Spinner } from '../components/Spinner'
+import { UserPopover } from '../components/UserPopover'
 
 // ─── CS2 map images ──────────────────────────────────────────────────────────
 const MAP_IMAGES: Record<string, string> = {
@@ -1167,12 +1168,23 @@ export function DraftPlayerStatsTable({ stats }: { stats: import('@drxft/shared'
           {sorted.map((p, i) => (
             <tr key={p.faceitId} className="border-t border-slate-800">
               <td className="py-2">
-                <div className="flex items-center gap-2">
-                  {(p.user?.steamAvatar || p.faceitAvatar) && (
-                    <img src={p.user?.steamAvatar ?? p.faceitAvatar!} alt="" className="w-5 h-5 rounded-full shrink-0" />
-                  )}
-                  <span className={`font-medium ${i === 0 ? 'text-yellow-300' : 'text-slate-200'}`}>{p.nickname}</span>
-                </div>
+                {p.user?.steamId ? (
+                  <UserPopover steamId={p.user.steamId} steamUsername={p.user.steamUsername} steamAvatar={p.user.steamAvatar}>
+                    <div className="flex items-center gap-2">
+                      {(p.user?.steamAvatar || p.faceitAvatar) && (
+                        <img src={p.user?.steamAvatar ?? p.faceitAvatar!} alt="" className="w-5 h-5 rounded-full shrink-0" />
+                      )}
+                      <span className={`font-medium hover:text-brand-400 transition-colors ${i === 0 ? 'text-yellow-300' : 'text-slate-200'}`}>{p.nickname}</span>
+                    </div>
+                  </UserPopover>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    {(p.user?.steamAvatar || p.faceitAvatar) && (
+                      <img src={p.user?.steamAvatar ?? p.faceitAvatar!} alt="" className="w-5 h-5 rounded-full shrink-0" />
+                    )}
+                    <span className={`font-medium ${i === 0 ? 'text-yellow-300' : 'text-slate-200'}`}>{p.nickname}</span>
+                  </div>
+                )}
               </td>
               <td className="text-center text-slate-400">{p.matchesPlayed}</td>
               <td className="text-center text-slate-100 font-semibold">{p.kills}</td>

@@ -29,6 +29,7 @@ export interface MatchmakingParticipant {
   team: 1 | 2
   accepted: boolean
   user: {
+    steamId?: string | null
     steamUsername: string
     steamAvatar: string | null
     faceitLevel: number | null

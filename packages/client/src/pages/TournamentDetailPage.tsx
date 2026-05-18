@@ -1289,34 +1289,38 @@ export function TournamentDetailPage() {
                       {selWinner && (
                         <>
                           {/* Avatar with cinematic frame */}
-                          <div className="relative flex items-center justify-center" style={{ width:96, height:96 }}>
-                            {/* Outer bloom */}
-                            <div className="absolute rounded-full pointer-events-none"
-                              style={{ inset:'-18px', background:'radial-gradient(circle, rgba(212,175,55,0.18) 0%, transparent 68%)', filter:'blur(8px)' }} />
-                            {/* Decorative ring */}
-                            <div className="absolute rounded-full pointer-events-none"
-                              style={{ inset:'-5px', border:'1px solid rgba(212,175,55,0.22)' }} />
-                            {selWinner.steamAvatar
-                              ? <img src={selWinner.steamAvatar} alt=""
-                                  className="w-24 h-24 rounded-full object-cover relative z-10"
-                                  style={{ border:'2px solid rgba(212,175,55,0.55)' }} />
-                              : <div className="w-24 h-24 rounded-full flex items-center justify-center text-3xl font-black relative z-10"
-                                  style={{ background:'rgba(212,175,55,0.10)', color:'#d4af37', border:'2px solid rgba(212,175,55,0.4)' }}>
-                                  {(selWinner.steamUsername ?? '?').slice(0,1).toUpperCase()}
-                                </div>
-                            }
-                            {selWinner.faceitLevel && (
-                              <span className="absolute -bottom-1 -right-1 z-20">
-                                <FaceitLevelBadge level={selWinner.faceitLevel} size="sm" />
-                              </span>
-                            )}
-                          </div>
+                          <UserPopover steamId={selWinner.steamId} steamUsername={selWinner.steamUsername} steamAvatar={selWinner.steamAvatar}>
+                            <div className="relative flex items-center justify-center" style={{ width:96, height:96 }}>
+                              {/* Outer bloom */}
+                              <div className="absolute rounded-full pointer-events-none"
+                                style={{ inset:'-18px', background:'radial-gradient(circle, rgba(212,175,55,0.18) 0%, transparent 68%)', filter:'blur(8px)' }} />
+                              {/* Decorative ring */}
+                              <div className="absolute rounded-full pointer-events-none"
+                                style={{ inset:'-5px', border:'1px solid rgba(212,175,55,0.22)' }} />
+                              {selWinner.steamAvatar
+                                ? <img src={selWinner.steamAvatar} alt=""
+                                    className="w-24 h-24 rounded-full object-cover relative z-10"
+                                    style={{ border:'2px solid rgba(212,175,55,0.55)' }} />
+                                : <div className="w-24 h-24 rounded-full flex items-center justify-center text-3xl font-black relative z-10"
+                                    style={{ background:'rgba(212,175,55,0.10)', color:'#d4af37', border:'2px solid rgba(212,175,55,0.4)' }}>
+                                    {(selWinner.steamUsername ?? '?').slice(0,1).toUpperCase()}
+                                  </div>
+                              }
+                              {selWinner.faceitLevel && (
+                                <span className="absolute -bottom-1 -right-1 z-20">
+                                  <FaceitLevelBadge level={selWinner.faceitLevel} size="sm" />
+                                </span>
+                              )}
+                            </div>
+                          </UserPopover>
 
                           {/* Nickname */}
-                          <p className="text-base font-black tracking-tight leading-none"
-                            style={{ color:'#fde68a', textShadow:'0 0 18px rgba(212,175,55,0.35)' }}>
-                            {selWinner.steamUsername}
-                          </p>
+                          <UserPopover steamId={selWinner.steamId} steamUsername={selWinner.steamUsername} steamAvatar={selWinner.steamAvatar}>
+                            <p className="text-base font-black tracking-tight leading-none hover:opacity-80 transition-opacity"
+                              style={{ color:'#fde68a', textShadow:'0 0 18px rgba(212,175,55,0.35)' }}>
+                              {selWinner.steamUsername}
+                            </p>
+                          </UserPopover>
 
                           {/* Broadcast-style stats */}
                           {hasStats ? (
@@ -1470,24 +1474,26 @@ export function TournamentDetailPage() {
                   {/* Player avatars — compact, stable data */}
                   <div className="relative px-4 py-3 flex items-center gap-2 flex-wrap">
                     {tournament.runnerUp.map((u: any) => (
-                      <div key={u.steamId} className="group flex items-center gap-1.5 px-2 py-1 rounded-lg transition-colors"
-                        style={{ background:'rgba(71,85,105,0.08)', border:'1px solid rgba(71,85,105,0.14)' }}>
-                        <div className="relative shrink-0">
-                          {u.steamAvatar
-                            ? <img src={u.steamAvatar} className="w-6 h-6 rounded-full object-cover opacity-70 group-hover:opacity-90 transition-opacity" alt="" />
-                            : <div className="w-6 h-6 rounded-full flex items-center justify-center text-[9px] font-bold opacity-60"
-                                style={{ background:'rgba(71,85,105,0.25)', color:'#94a3b8' }}>
-                                {(u.steamUsername ?? '?').slice(0,1).toUpperCase()}
-                              </div>
-                          }
-                          {u.faceitLevel && (
-                            <span className="absolute -bottom-0.5 -right-0.5 scale-[0.6] origin-bottom-right">
-                              <FaceitLevelBadge level={u.faceitLevel} size="xs" />
-                            </span>
-                          )}
+                      <UserPopover key={u.steamId} steamId={u.steamId} steamUsername={u.steamUsername} steamAvatar={u.steamAvatar}>
+                        <div className="group flex items-center gap-1.5 px-2 py-1 rounded-lg transition-colors"
+                          style={{ background:'rgba(71,85,105,0.08)', border:'1px solid rgba(71,85,105,0.14)' }}>
+                          <div className="relative shrink-0">
+                            {u.steamAvatar
+                              ? <img src={u.steamAvatar} className="w-6 h-6 rounded-full object-cover opacity-70 group-hover:opacity-90 transition-opacity" alt="" />
+                              : <div className="w-6 h-6 rounded-full flex items-center justify-center text-[9px] font-bold opacity-60"
+                                  style={{ background:'rgba(71,85,105,0.25)', color:'#94a3b8' }}>
+                                  {(u.steamUsername ?? '?').slice(0,1).toUpperCase()}
+                                </div>
+                            }
+                            {u.faceitLevel && (
+                              <span className="absolute -bottom-0.5 -right-0.5 scale-[0.6] origin-bottom-right">
+                                <FaceitLevelBadge level={u.faceitLevel} size="xs" />
+                              </span>
+                            )}
+                          </div>
+                          <span className="text-[11px] font-semibold text-slate-500 group-hover:text-slate-400 transition-colors">{u.steamUsername}</span>
                         </div>
-                        <span className="text-[11px] font-semibold text-slate-500 group-hover:text-slate-400 transition-colors">{u.steamUsername}</span>
-                      </div>
+                      </UserPopover>
                     ))}
                   </div>
 
