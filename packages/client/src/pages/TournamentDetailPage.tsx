@@ -1279,59 +1279,50 @@ export function TournamentDetailPage() {
             return (
               <div className="space-y-3">
 
-              {/* ── View toggle — outside banner, prominent ── */}
+              {/* ── View toggle — premium segmented control ── */}
               {hasRunnerUp && (
-                <div className="flex items-center justify-center">
-                  <div className="flex items-center rounded-xl overflow-hidden"
-                    style={{ border:'1px solid rgba(255,255,255,0.07)', background:'rgba(0,0,0,0.35)', backdropFilter:'blur(8px)' }}>
+                <div className="flex flex-col items-center gap-2">
+                  <span className="text-[8px] font-black uppercase tracking-[0.30em]"
+                    style={{ color:'rgba(255,255,255,0.18)' }}>
+                    Resultado Final
+                  </span>
+                  <div className="relative flex items-center rounded-xl p-1"
+                    style={{ background:'rgba(0,0,0,0.45)', border:'1px solid rgba(255,255,255,0.07)', backdropFilter:'blur(10px)' }}>
 
-                    {/* Champion tab */}
-                    <button
-                      onClick={() => setCeremonyView('champion')}
-                      className="relative flex items-center gap-2.5 px-5 py-2.5 transition-all duration-250"
+                    {/* Sliding active pill */}
+                    <div className="absolute top-1 bottom-1 rounded-lg pointer-events-none transition-all duration-300 ease-out"
                       style={{
-                        background: isChamp ? 'rgba(212,175,55,0.13)' : 'transparent',
-                        borderRight: '1px solid rgba(255,255,255,0.06)',
-                      }}
-                    >
-                      {isChamp && (
-                        <div className="absolute inset-0 pointer-events-none"
-                          style={{ background:'radial-gradient(ellipse 80% 100% at 50% 100%, rgba(212,175,55,0.10) 0%, transparent 70%)' }} />
-                      )}
-                      <div className="flex flex-col items-start gap-0.5">
-                        <span className="text-[9px] font-black uppercase tracking-[0.22em]"
-                          style={{ color: isChamp ? 'rgba(212,175,55,0.55)' : 'rgba(255,255,255,0.20)' }}>
-                          1er Lugar
-                        </span>
-                        <span className="text-sm font-black leading-none"
-                          style={{ color: isChamp ? '#f5d060' : 'rgba(255,255,255,0.30)', textShadow: isChamp ? '0 0 14px rgba(212,175,55,0.50)' : 'none' }}>
-                          Campeón
-                        </span>
-                      </div>
-                      {isChamp && <div className="absolute bottom-0 left-3 right-3 h-px" style={{ background:'linear-gradient(90deg, transparent, rgba(212,175,55,0.55), transparent)' }} />}
+                        width:'calc(50% - 4px)',
+                        left: isChamp ? 4 : 'calc(50%)',
+                        background: isChamp ? 'rgba(212,175,55,0.14)' : 'rgba(71,85,105,0.28)',
+                        border: isChamp ? '1px solid rgba(212,175,55,0.28)' : '1px solid rgba(100,116,139,0.40)',
+                        boxShadow: isChamp ? '0 0 16px rgba(212,175,55,0.18), inset 0 1px 0 rgba(212,175,55,0.12)' : '0 0 10px rgba(71,85,105,0.18), inset 0 1px 0 rgba(148,163,184,0.08)',
+                      }} />
+
+                    {/* Champion option */}
+                    <button onClick={() => setCeremonyView('champion')}
+                      className="relative z-10 flex flex-col items-center gap-0.5 px-7 py-2.5 transition-all duration-250 rounded-lg">
+                      <span className="text-[8px] font-black uppercase tracking-[0.22em] transition-colors duration-250"
+                        style={{ color: isChamp ? 'rgba(212,175,55,0.65)' : 'rgba(255,255,255,0.20)' }}>
+                        1er Lugar
+                      </span>
+                      <span className="text-[13px] font-black leading-none transition-all duration-250"
+                        style={{ color: isChamp ? '#f5d060' : 'rgba(255,255,255,0.25)', textShadow: isChamp ? '0 0 20px rgba(212,175,55,0.60)' : 'none', letterSpacing:'-0.01em' }}>
+                        Campeón
+                      </span>
                     </button>
 
-                    {/* Runner-up tab */}
-                    <button
-                      onClick={() => setCeremonyView('runnerUp')}
-                      className="relative flex items-center gap-2.5 px-5 py-2.5 transition-all duration-250"
-                      style={{ background: !isChamp ? 'rgba(71,85,105,0.20)' : 'transparent' }}
-                    >
-                      {!isChamp && (
-                        <div className="absolute inset-0 pointer-events-none"
-                          style={{ background:'radial-gradient(ellipse 80% 100% at 50% 100%, rgba(148,163,184,0.07) 0%, transparent 70%)' }} />
-                      )}
-                      <div className="flex flex-col items-start gap-0.5">
-                        <span className="text-[9px] font-black uppercase tracking-[0.22em]"
-                          style={{ color: !isChamp ? 'rgba(148,163,184,0.55)' : 'rgba(255,255,255,0.20)' }}>
-                          2do Lugar
-                        </span>
-                        <span className="text-sm font-black leading-none"
-                          style={{ color: !isChamp ? '#e2e8f0' : 'rgba(255,255,255,0.30)', textShadow: !isChamp ? '0 0 14px rgba(148,163,184,0.35)' : 'none' }}>
-                          Subcampeón
-                        </span>
-                      </div>
-                      {!isChamp && <div className="absolute bottom-0 left-3 right-3 h-px" style={{ background:'linear-gradient(90deg, transparent, rgba(148,163,184,0.40), transparent)' }} />}
+                    {/* Runner-up option */}
+                    <button onClick={() => setCeremonyView('runnerUp')}
+                      className="relative z-10 flex flex-col items-center gap-0.5 px-7 py-2.5 transition-all duration-250 rounded-lg">
+                      <span className="text-[8px] font-black uppercase tracking-[0.22em] transition-colors duration-250"
+                        style={{ color: !isChamp ? 'rgba(148,163,184,0.65)' : 'rgba(255,255,255,0.20)' }}>
+                        2do Lugar
+                      </span>
+                      <span className="text-[13px] font-black leading-none transition-all duration-250"
+                        style={{ color: !isChamp ? '#e2e8f0' : 'rgba(255,255,255,0.25)', textShadow: !isChamp ? '0 0 20px rgba(148,163,184,0.45)' : 'none', letterSpacing:'-0.01em' }}>
+                        Subcampeón
+                      </span>
                     </button>
 
                   </div>
@@ -1377,21 +1368,42 @@ export function TournamentDetailPage() {
                     </span>
                   </div>
 
-                  {/* Right controls */}
-                  <div className="flex items-center gap-2 flex-1 justify-end">
-                    {/* Champion path — champion view only */}
-                    {isChamp && ceremonyData?.championPath?.length > 0 && (
-                      <button
-                        onClick={() => setShowChampionPath(true)}
-                        className="shrink-0 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.18em] px-2.5 py-1 rounded-md transition-all"
-                        style={{ color:`rgba(${acc.r},0.60)`, background:`rgba(${acc.r},0.07)`, border:`1px solid rgba(${acc.r},0.18)` }}
-                        onMouseEnter={e => { (e.currentTarget as HTMLElement).style.color=`rgba(${acc.r},0.90)`; (e.currentTarget as HTMLElement).style.background=`rgba(${acc.r},0.13)` }}
-                        onMouseLeave={e => { (e.currentTarget as HTMLElement).style.color=`rgba(${acc.r},0.60)`; (e.currentTarget as HTMLElement).style.background=`rgba(${acc.r},0.07)` }}
-                      >
-                        Camino al Título
-                      </button>
-                    )}
-
+                  {/* Right — journey mini-chips (champion only, when path available) */}
+                  <div className="flex items-center gap-1.5 flex-1 justify-end">
+                    {isChamp && (() => {
+                      const path = ceremonyData?.championPath ?? []
+                      if (!path.length) return null
+                      const abbr = (s: string) =>
+                        /final/i.test(s) && !/semi|cuarto|quarter/i.test(s) ? 'Final'
+                        : /semi/i.test(s) ? 'Semi'
+                        : /cuarto|quarter/i.test(s) ? 'QF'
+                        : /grupo|group/i.test(s) ? 'Fase G.'
+                        : s.slice(0, 5)
+                      const last3 = path.slice(-3)
+                      return last3.map((step: any, i: number) => {
+                        const isFinal = i === last3.length - 1
+                        const mapCount = step.score ? step.score.split(' · ').length : null
+                        const seriesScore = mapCount === 1 ? '1–0' : mapCount === 2 ? '2–0' : mapCount === 3 ? '2–1' : mapCount === 4 ? '3–1' : mapCount === 5 ? '3–2' : null
+                        return (
+                          <div key={i} className="flex flex-col items-center gap-0.5 px-2 py-1 rounded-md shrink-0"
+                            style={{
+                              background: isFinal ? `rgba(${acc.r},0.10)` : 'rgba(255,255,255,0.04)',
+                              border: isFinal ? `1px solid rgba(${acc.r},0.22)` : '1px solid rgba(255,255,255,0.06)',
+                            }}>
+                            <span className="text-[8px] font-black uppercase tracking-wide leading-none"
+                              style={{ color: isFinal ? `rgba(${acc.r},0.65)` : 'rgba(255,255,255,0.28)' }}>
+                              {abbr(step.phase)}
+                            </span>
+                            {seriesScore && (
+                              <span className="text-[11px] font-black tabular-nums leading-none"
+                                style={{ color: isFinal ? acc.hi : 'rgba(255,255,255,0.55)' }}>
+                                {seriesScore}
+                              </span>
+                            )}
+                          </div>
+                        )
+                      })
+                    })()}
                   </div>
                 </div>
 
@@ -1421,54 +1433,86 @@ export function TournamentDetailPage() {
 
                   selPlayer === null ? (
                     /* ══ TEAM VIEW — cinematic roster card ══ */
-                    <div className="relative flex items-stretch min-h-[200px]">
+                    (() => {
+                      // MVP — player with highest K/D in loaded ceremony stats
+                      const mvpId = (() => {
+                        let best: { id: string; kd: number } | null = null
+                        for (const [id, st] of (activeByPlayer as Map<string,any>).entries()) {
+                          const kd = parseFloat(String(st?.kd ?? 0))
+                          if (!best || kd > best.kd) best = { id, kd }
+                        }
+                        return best?.kd && best.kd > 0 ? best.id : null
+                      })()
 
-                      {/* Players area */}
-                      <div className="flex-1 flex items-center justify-center gap-3 sm:gap-5 px-4 sm:px-6 py-7">
-                        {activePlayers.map((p: any) => (
-                          <button key={p.steamId} onClick={() => togglePlayer(p.steamId)}
-                            className="flex flex-col items-center gap-2 group outline-none">
+                      return (
+                      <div className="relative flex items-stretch min-h-[220px]">
 
-                            {/* Avatar */}
-                            <div className="relative" style={{ width:76, height:76 }}>
-                              {/* Bloom */}
-                              <div className="absolute rounded-full pointer-events-none transition-opacity duration-300 opacity-60 group-hover:opacity-100"
-                                style={{ inset:'-16px', background:`radial-gradient(circle, rgba(${acc.r},0.22) 0%, transparent 65%)`, filter:'blur(14px)' }} />
-                              {/* Decorative ring — animates on hover */}
-                              <div className="absolute rounded-full pointer-events-none transition-all duration-300 group-hover:scale-110"
-                                style={{ inset:'-4px', border:`1px solid rgba(${acc.r},0.22)`, borderRadius:'50%' }} />
-                              {p.steamAvatar
-                                ? <img src={p.steamAvatar} alt=""
-                                    className="absolute inset-0 w-full h-full rounded-full object-cover transition-all duration-300 group-hover:scale-105 group-hover:brightness-110"
-                                    style={{ border:`2px solid rgba(${acc.r},0.50)` }} />
-                                : <div className="absolute inset-0 rounded-full flex items-center justify-center text-2xl font-black"
-                                    style={{ background:`rgba(${acc.r},0.12)`, color: acc.hi, border:`2px solid rgba(${acc.r},0.40)` }}>
-                                    {(p.steamUsername ?? '?').slice(0,1).toUpperCase()}
-                                  </div>
-                              }
-                              {p.faceitLevel && (
-                                <span className="absolute -bottom-1 -right-1 z-20">
-                                  <FaceitLevelBadge level={p.faceitLevel} size="sm" />
+                        {/* Players area */}
+                        <div className="flex-1 flex items-end justify-center gap-4 sm:gap-6 px-4 sm:px-7 pb-6 pt-5">
+                          {activePlayers.map((p: any) => {
+                            const isMVP = mvpId === p.steamId
+                            return (
+                              <button key={p.steamId} onClick={() => togglePlayer(p.steamId)}
+                                className="flex flex-col items-center gap-0 group outline-none">
+
+                                {/* MVP label — above avatar */}
+                                <div className="h-5 flex items-center justify-center mb-1">
+                                  {isMVP && (
+                                    <span className="flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[8px] font-black uppercase tracking-[0.18em]"
+                                      style={{ background:`rgba(${acc.r},0.14)`, border:`1px solid rgba(${acc.r},0.28)`, color: acc.hi }}>
+                                      ★ MVP
+                                    </span>
+                                  )}
+                                </div>
+
+                                {/* Avatar */}
+                                <div className="relative" style={{ width:88, height:88 }}>
+                                  {/* Outer bloom */}
+                                  <div className="absolute rounded-full pointer-events-none transition-opacity duration-300"
+                                    style={{ inset:'-20px', background:`radial-gradient(circle, rgba(${acc.r},${isMVP ? '0.30' : '0.18'}) 0%, transparent 62%)`, filter:'blur(16px)', opacity: isMVP ? 0.85 : 0.55 }} />
+                                  {/* Decorative ring */}
+                                  <div className="absolute rounded-full pointer-events-none transition-all duration-300 group-hover:scale-110"
+                                    style={{ inset:'-4px', border:`1px solid rgba(${acc.r},${isMVP ? '0.40' : '0.20'})`, borderRadius:'50%' }} />
+                                  {/* MVP extra ring */}
+                                  {isMVP && (
+                                    <div className="absolute rounded-full pointer-events-none"
+                                      style={{ inset:'-8px', border:`1px solid rgba(${acc.r},0.14)`, borderRadius:'50%' }} />
+                                  )}
+                                  {p.steamAvatar
+                                    ? <img src={p.steamAvatar} alt=""
+                                        className="absolute inset-0 w-full h-full rounded-full object-cover transition-all duration-300 group-hover:scale-105 group-hover:brightness-110"
+                                        style={{ border:`2px solid rgba(${acc.r},${isMVP ? '0.70' : '0.45'})` }} />
+                                    : <div className="absolute inset-0 rounded-full flex items-center justify-center text-2xl font-black"
+                                        style={{ background:`rgba(${acc.r},0.12)`, color: acc.hi, border:`2px solid rgba(${acc.r},0.45)` }}>
+                                        {(p.steamUsername ?? '?').slice(0,1).toUpperCase()}
+                                      </div>
+                                  }
+                                  {p.faceitLevel && (
+                                    <span className="absolute -bottom-1 -right-1 z-20">
+                                      <FaceitLevelBadge level={p.faceitLevel} size="sm" />
+                                    </span>
+                                  )}
+                                </div>
+
+                                {/* Floor glow */}
+                                <div className="w-12 h-2 mt-1 pointer-events-none transition-opacity duration-300"
+                                  style={{ background:`radial-gradient(ellipse at center, rgba(${acc.r},${isMVP ? '0.45' : '0.28'}) 0%, transparent 70%)`, filter:'blur(4px)', opacity: isMVP ? 1 : 0.65 }} />
+
+                                {/* Name */}
+                                <span className="mt-2 text-[11px] font-semibold truncate leading-none transition-colors duration-200 group-hover:text-white"
+                                  style={{ maxWidth:82, color: isMVP ? acc.hi : 'rgba(255,255,255,0.55)', textShadow: isMVP ? `0 0 10px rgba(${acc.r},0.30)` : 'none' }}>
+                                  {p.steamUsername}
                                 </span>
-                              )}
-                            </div>
+                              </button>
+                            )
+                          })}
+                        </div>
 
-                            {/* Floor glow */}
-                            <div className="w-10 h-1.5 -mt-1 pointer-events-none opacity-70 group-hover:opacity-100 transition-opacity"
-                              style={{ background:`radial-gradient(ellipse at center, rgba(${acc.r},0.35) 0%, transparent 70%)`, filter:'blur(3px)' }} />
-
-                            {/* Name */}
-                            <span className="text-[11px] font-bold text-slate-400 group-hover:text-white transition-colors truncate leading-none"
-                              style={{ maxWidth:72 }}>
-                              {p.steamUsername}
-                            </span>
-                          </button>
-                        ))}
+                        {/* Trophy */}
+                        <TrophyCol />
                       </div>
-
-                      {/* Trophy */}
-                      <TrophyCol />
-                    </div>
+                      )
+                    })()
                   ) : (
                     /* ══ PLAYER SPOTLIGHT — after selecting a player ══ */
                     <div className="relative flex items-stretch min-h-[220px]">
