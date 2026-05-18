@@ -1364,7 +1364,7 @@ export function TournamentDetailPage() {
                   <div className="relative px-5 pt-3.5 pb-3 flex items-center gap-3" style={{ borderBottom:`1px solid rgba(${acc.r},0.10)` }}>
                     <div className="flex items-center gap-2 min-w-0 flex-1">
                       {teamAvatar && <img src={teamAvatar} className="w-5 h-5 rounded object-cover shrink-0" style={{ opacity: isChamp ? 0.75 : 0.55 }} alt="" />}
-                      {teamName && <span className="text-sm font-bold truncate" style={{ color: acc.text }}>{teamName}</span>}
+                      {teamName && <span className="text-sm font-bold truncate uppercase" style={{ color: acc.text }}>{teamName}</span>}
                     </div>
                     <div className="flex flex-col items-center shrink-0">
                       <span className="text-[11px] font-black uppercase tracking-[0.32em]" style={{ color: acc.label }}>
@@ -1476,7 +1476,7 @@ export function TournamentDetailPage() {
                           {teamName ? (
                             <div className="flex items-center gap-2 mb-5">
                               {teamAvatar && <img src={teamAvatar} className="w-6 h-6 rounded object-cover opacity-70 shrink-0" alt="" />}
-                              <span className="text-3xl font-black tracking-tight leading-none" style={{ color: acc.text }}>
+                              <span className="text-3xl font-black tracking-tight leading-none uppercase" style={{ color: acc.text }}>
                                 {teamName}
                               </span>
                             </div>
@@ -1645,62 +1645,79 @@ export function TournamentDetailPage() {
                   )
                 })()}
 
-                {/* ── Bottom — champion path (horizontal strip, scrollable on mobile) ── */}
+                {/* ── Bottom — champion path (horizontal strip, scrollable) ── */}
                 {isChamp && (ceremonyData?.championPath?.length ?? 0) > 0 && (
-                  <div className="relative overflow-hidden" style={{ borderTop:`1px solid rgba(${acc.r},0.08)` }}>
+                  <div className="relative" style={{ borderTop:`1px solid rgba(${acc.r},0.08)` }}>
                     {/* Subtle top glow line */}
                     <div className="absolute top-0 left-[12%] right-[12%] h-px pointer-events-none"
                       style={{ background:`linear-gradient(90deg, transparent, rgba(${acc.r},0.22) 50%, transparent)` }} />
-                    <div className="relative px-4 py-3 overflow-x-auto bracket-scroll">
-                      <div className="flex items-center justify-start md:justify-center gap-2 min-w-max md:min-w-0">
+                    <div className="px-4 py-3 overflow-x-auto bracket-scroll">
+                      <div className="flex items-center gap-2" style={{ width:'max-content', margin:'0 auto' }}>
                       {(ceremonyData.championPath as any[]).map((step: any, i: number, arr: any[]) => {
                         const isFinal   = i === arr.length - 1
                         const mapScores = step.score ? (step.score as string).split(' · ') : []
                         const faceitUrl = step.faceitMatchId
                           ? `https://www.faceit.com/en/cs2/room/${step.faceitMatchId}`
                           : null
-                        const ChipWrapper = ({ children }: { children: React.ReactNode }) =>
-                          faceitUrl ? (
-                            <a href={faceitUrl} target="_blank" rel="noopener noreferrer"
-                              className="group flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-lg transition-all duration-200"
-                              style={{
-                                background: isFinal ? `rgba(${acc.r},0.10)` : 'rgba(255,255,255,0.03)',
-                                border: isFinal ? `1px solid rgba(${acc.r},0.22)` : '1px solid rgba(255,255,255,0.05)',
-                              }}
-                              onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = isFinal ? `rgba(${acc.r},0.18)` : 'rgba(255,255,255,0.07)' }}
-                              onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = isFinal ? `rgba(${acc.r},0.10)` : 'rgba(255,255,255,0.03)' }}>
-                              {children}
-                            </a>
-                          ) : (
-                            <div className="flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-lg"
-                              style={{
-                                background: isFinal ? `rgba(${acc.r},0.10)` : 'rgba(255,255,255,0.03)',
-                                border: isFinal ? `1px solid rgba(${acc.r},0.22)` : '1px solid rgba(255,255,255,0.05)',
-                              }}>
-                              {children}
+                        /* External link icon — same SVG used across brackets/profile */
+                        const ExternalIcon = () => (
+                          <svg className="w-2.5 h-2.5 shrink-0 opacity-50 group-hover:opacity-90 transition-opacity"
+                            viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"
+                            strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+                            <polyline points="15 3 21 3 21 9"/>
+                            <line x1="10" y1="14" x2="21" y2="3"/>
+                          </svg>
+                        )
+                        /* Fixed-width chip — same size for every step */
+                        const chipStyle = {
+                          width: 136,
+                          background: isFinal ? `rgba(${acc.r},0.10)` : 'rgba(255,255,255,0.03)',
+                          border: isFinal ? `1px solid rgba(${acc.r},0.22)` : '1px solid rgba(255,255,255,0.06)',
+                        }
+                        const chipClass = 'group flex flex-col items-center justify-center gap-0.5 py-2 rounded-lg transition-all duration-200'
+                        const chipContent = (
+                          <>
+                            {/* Phase label + optional link icon */}
+                            <div className="flex items-center gap-1">
+                              <span className="text-[8px] font-black uppercase tracking-[0.18em] leading-none"
+                                style={{ color: isFinal ? `rgba(${acc.r},0.88)` : 'rgba(255,255,255,0.30)' }}>
+                                {abbrPhase(step.phase)}
+                              </span>
+                              {faceitUrl && (
+                                <span style={{ color: isFinal ? `rgba(${acc.r},0.55)` : 'rgba(255,255,255,0.22)' }}>
+                                  <ExternalIcon />
+                                </span>
+                              )}
                             </div>
-                          )
+                            {/* Opponent */}
+                            {step.opponent && (
+                              <span className="text-[10px] font-semibold leading-tight text-center px-1"
+                                style={{ color: isFinal ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.42)', wordBreak:'break-word' }}>
+                                vs {step.opponent}
+                              </span>
+                            )}
+                            {/* Scores */}
+                            {mapScores.length > 0 && (
+                              <span className="text-[10px] font-black tabular-nums leading-none"
+                                style={{ color: isFinal ? acc.hi : 'rgba(255,255,255,0.42)', textShadow: isFinal ? `0 0 12px rgba(${acc.r},0.55)` : 'none' }}>
+                                {mapScores.join(' · ')}
+                              </span>
+                            )}
+                          </>
+                        )
                         return (
                           <Fragment key={i}>
-                            <ChipWrapper>
-                              <span className="text-[8px] font-black uppercase tracking-[0.18em] leading-none whitespace-nowrap"
-                                style={{ color: isFinal ? `rgba(${acc.r},0.82)` : 'rgba(255,255,255,0.28)' }}>
-                                {abbrPhase(step.phase)}
-                                {faceitUrl && <span className="ml-1 opacity-50">↗</span>}
-                              </span>
-                              {step.opponent && (
-                                <span className="text-[10px] font-medium leading-tight text-center whitespace-nowrap"
-                                  style={{ color: isFinal ? 'rgba(255,255,255,0.80)' : 'rgba(255,255,255,0.40)' }}>
-                                  vs {step.opponent}
-                                </span>
-                              )}
-                              {mapScores.length > 0 && (
-                                <span className="text-[10px] font-black tabular-nums leading-none whitespace-nowrap"
-                                  style={{ color: isFinal ? acc.hi : 'rgba(255,255,255,0.40)', textShadow: isFinal ? `0 0 12px rgba(${acc.r},0.55)` : 'none' }}>
-                                  {mapScores.join(' · ')}
-                                </span>
-                              )}
-                            </ChipWrapper>
+                            {faceitUrl ? (
+                              <a href={faceitUrl} target="_blank" rel="noopener noreferrer"
+                                className={chipClass} style={chipStyle}
+                                onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = isFinal ? `rgba(${acc.r},0.18)` : 'rgba(255,255,255,0.07)' }}
+                                onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = isFinal ? `rgba(${acc.r},0.10)` : 'rgba(255,255,255,0.03)' }}>
+                                {chipContent}
+                              </a>
+                            ) : (
+                              <div className={chipClass} style={chipStyle}>{chipContent}</div>
+                            )}
                             {i < arr.length - 1 && (
                               <FaChevronRight className="w-2.5 h-2.5 shrink-0" style={{ color:'rgba(255,255,255,0.15)' }} />
                             )}
