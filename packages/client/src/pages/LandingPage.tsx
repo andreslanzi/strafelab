@@ -683,23 +683,23 @@ export function LandingPage() {
 
           {/* CTA buttons */}
           <div ref={ctaRef} className="flex flex-wrap gap-4 justify-center" style={{ opacity: 0 }}>
+            <Link to="/tournaments"
+              className="inline-flex items-center gap-2 text-sm font-bold uppercase tracking-widest px-8 py-3 rounded-full transition-all duration-200 hover:scale-[1.04] active:scale-[0.97]"
+              style={{ background: '#00b4ff', color: '#fff' }}>
+              {t.hero.cta_tournaments}
+            </Link>
             {user ? (
               <Link to="/matchmaking"
-                className="inline-flex items-center gap-2 text-sm font-bold uppercase tracking-widest px-8 py-3 rounded-full transition-all duration-200 hover:scale-[1.04] active:scale-[0.97]"
-                style={{ background: '#00b4ff', color: '#fff' }}>
+                className="inline-flex items-center gap-2 text-sm font-semibold uppercase tracking-widest px-7 py-3 rounded-full border border-slate-700 text-slate-300 hover:border-slate-600 hover:text-white transition-all duration-200">
                 {t.hero.cta_play}
               </Link>
             ) : (
               <SteamLoginButton
-                className="inline-flex items-center gap-2 text-sm font-bold uppercase tracking-widest px-8 py-3 rounded-full bg-brand-500 text-white hover:bg-brand-400 transition-all duration-200 hover:scale-[1.04] active:scale-[0.97]">
+                className="inline-flex items-center gap-2 text-sm font-semibold uppercase tracking-widest px-7 py-3 rounded-full border border-slate-700 text-slate-300 hover:border-slate-400 hover:text-white transition-all duration-200 hover:scale-[1.04] active:scale-[0.97]">
                 <SteamMark className="w-5 h-5" />
                 {t.hero.cta_steam}
               </SteamLoginButton>
             )}
-            <Link to="/tournaments"
-              className="inline-flex items-center gap-2 text-sm font-semibold uppercase tracking-widest px-7 py-3 rounded-full border border-slate-700 text-slate-300 hover:border-slate-600 hover:text-white transition-all duration-200">
-              {t.hero.cta_tournaments}
-            </Link>
           </div>
 
           {/* Stats HUD */}
