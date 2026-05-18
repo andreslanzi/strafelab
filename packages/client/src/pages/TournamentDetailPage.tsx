@@ -1298,7 +1298,6 @@ export function TournamentDetailPage() {
                         <div className="absolute inset-0 pointer-events-none"
                           style={{ background:'radial-gradient(ellipse 80% 100% at 50% 100%, rgba(212,175,55,0.10) 0%, transparent 70%)' }} />
                       )}
-                      <span className="text-base leading-none" style={{ filter: isChamp ? 'none' : 'grayscale(1) opacity(0.4)' }}>🏆</span>
                       <div className="flex flex-col items-start gap-0.5">
                         <span className="text-[9px] font-black uppercase tracking-[0.22em]"
                           style={{ color: isChamp ? 'rgba(212,175,55,0.55)' : 'rgba(255,255,255,0.20)' }}>
@@ -1322,7 +1321,6 @@ export function TournamentDetailPage() {
                         <div className="absolute inset-0 pointer-events-none"
                           style={{ background:'radial-gradient(ellipse 80% 100% at 50% 100%, rgba(148,163,184,0.07) 0%, transparent 70%)' }} />
                       )}
-                      <span className="text-base leading-none" style={{ filter: !isChamp ? 'none' : 'grayscale(1) opacity(0.4)' }}>🥈</span>
                       <div className="flex flex-col items-start gap-0.5">
                         <span className="text-[9px] font-black uppercase tracking-[0.22em]"
                           style={{ color: !isChamp ? 'rgba(148,163,184,0.55)' : 'rgba(255,255,255,0.20)' }}>
