@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useParams, Link, useNavigate, useLocation } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
 import { useAuth } from '../hooks/useAuth'
+import { socket } from '../lib/socket'
 import type { Match, ZoneStandingsRow, TournamentPlayerStat } from '@drxft/shared'
 import {
   MatchCard,
@@ -161,6 +162,27 @@ export function BracketPage() {
   const navigate = useNavigate()
   const { user } = useAuth()
   const queryClient = useQueryClient()
+
+  // ── Real-time updates from FACEIT webhook ────────────────────────────────
+  // When the webhook imports a match result the server emits match:result_updated.
+  // Immediately invalidate all bracket queries so the map image, score, standings
+  // and player stats refresh without waiting for the polling interval.
+  useEffect(() => {
+    if (!tournamentId) return
+    if (!socket.connected) socket.connect()
+    socket.emit('client:join', tournamentId)
+
+    const handler = () => {
+      queryClient.invalidateQueries({ queryKey: ['matches', tournamentId] })
+      queryClient.invalidateQueries({ queryKey: ['standings', tournamentId] })
+      queryClient.invalidateQueries({ queryKey: ['tournament', tournamentId] })
+      queryClient.invalidateQueries({ queryKey: ['player-stats', tournamentId] })
+    }
+    socket.on('match:result_updated', handler)
+    return () => {
+      socket.off('match:result_updated', handler)
+    }
+  }, [tournamentId, queryClient])
 
   // /playoffs route redirects to /bracket
   const isPlayoffsRoute = location.pathname.endsWith('/playoffs')
