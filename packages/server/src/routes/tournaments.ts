@@ -1510,35 +1510,50 @@ tournamentsRouter.get('/:id/ceremony', optionalAuth, async (req: AuthRequest, re
   const runnerUpTeam = winnerTeam.id === finalMatch.team1Id ? finalMatch.team2 : finalMatch.team1
 
   // ── Aggregate per-player stats for winner and runner-up teams ────────────────
+  // Fetch canonical team membership to determine which players belong to each team.
+  // We use DraftTeam.members (userId) instead of the teamId stored on each stat row,
+  // because GROUP-phase stats can carry stale teamIds that don't match the final winnerTeam.id.
+  const [winnerTeamFull, runnerUpTeamFull] = await Promise.all([
+    prisma.draftTeam.findUnique({
+      where: { id: winnerTeam.id },
+      include: { members: { select: { userId: true } } },
+    }),
+    prisma.draftTeam.findUnique({
+      where: { id: runnerUpTeam.id },
+      include: { members: { select: { userId: true } } },
+    }),
+  ])
   const playerStatRows = await prisma.playerMatchStat.findMany({
-    where: {
-      match: { tournamentId },
-      teamId: { in: [winnerTeam.id, runnerUpTeam.id] },
-    },
+    where: { match: { tournamentId } },
     include: { user: { select: { steamAvatar: true, faceitLevel: true } } },
   })
 
+  const winnerMemberIds   = new Set([winnerTeam.captainId,   ...( winnerTeamFull?.members.map(m => m.userId) ?? [])])
+  const runnerUpMemberIds = new Set([runnerUpTeam.captainId, ...(runnerUpTeamFull?.members.map(m => m.userId) ?? [])])
+
   type PlayerAcc = {
     faceitId: string; nickname: string; faceitAvatar: string | null; steamAvatar: string | null
-    faceitLevel: number | null; teamId: string
+    faceitLevel: number | null; userId: string | null
     kills: number; deaths: number; assists: number; headshots: number
     _hsSum: number; _adrSum: number; matchesPlayed: number
   }
   const byPlayer = new Map<string, PlayerAcc>()
   for (const s of playerStatRows) {
+    const sAny = s as any
     const ex = byPlayer.get(s.faceitId)
     if (ex) {
       ex.kills += s.kills; ex.deaths += s.deaths; ex.assists += s.assists; ex.headshots += s.headshots
       ex._hsSum += s.hsPercent; ex._adrSum += s.adr; ex.matchesPlayed++
-      if (!ex.faceitAvatar && s.faceitAvatar) ex.faceitAvatar = s.faceitAvatar
+      if (!ex.faceitAvatar && sAny.faceitAvatar) ex.faceitAvatar = sAny.faceitAvatar
       if (!ex.faceitLevel && s.user?.faceitLevel) ex.faceitLevel = s.user.faceitLevel
+      if (!ex.userId && s.userId) ex.userId = s.userId
     } else {
       byPlayer.set(s.faceitId, {
         faceitId: s.faceitId, nickname: s.nickname,
-        faceitAvatar: s.faceitAvatar ?? null,
+        faceitAvatar: sAny.faceitAvatar ?? null,
         steamAvatar: s.user?.steamAvatar ?? null,
         faceitLevel: s.user?.faceitLevel ?? null,
-        teamId: s.teamId,
+        userId: s.userId ?? null,
         kills: s.kills, deaths: s.deaths, assists: s.assists, headshots: s.headshots,
         _hsSum: s.hsPercent, _adrSum: s.adr, matchesPlayed: 1,
       })
@@ -1557,8 +1572,9 @@ tournamentsRouter.get('/:id/ceremony', optionalAuth, async (req: AuthRequest, re
     avgHs:        +(p._hsSum / p.matchesPlayed).toFixed(1),
     matchesPlayed: p.matchesPlayed,
   })
-  const winnerPlayers  = [...byPlayer.values()].filter(p => p.teamId === winnerTeam.id).map(mapPlayer)
-  const runnerUpPlayers = [...byPlayer.values()].filter(p => p.teamId === runnerUpTeam.id).map(mapPlayer)
+  // Assign players to their team using canonical DraftTeam membership (userId), not the stored teamId
+  const winnerPlayers   = [...byPlayer.values()].filter(p => p.userId && winnerMemberIds.has(p.userId)).map(mapPlayer)
+  const runnerUpPlayers = [...byPlayer.values()].filter(p => p.userId && runnerUpMemberIds.has(p.userId)).map(mapPlayer)
 
   // ── Champion path — all matches won by the winner, in phase order ────────────
   const phaseOrder = ['GROUP', 'ROUND_OF_16', 'QUARTER_FINAL', 'SEMI_FINAL', 'FINAL']
