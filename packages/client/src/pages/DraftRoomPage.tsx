@@ -670,12 +670,12 @@ export function MatchCard({
                     <div className="absolute inset-0" style={{ background: 'linear-gradient(90deg, rgba(6,10,18,0.75) 0%, rgba(6,10,18,0.25) 50%, rgba(6,10,18,0.75) 100%)' }} />
                   </div>
                 )}
-                <span className={`relative text-[13px] font-black tabular-nums w-7 text-center py-1.5 ${t1w ? 'text-white' : 'text-slate-600'}`}>{map.rounds1}</span>
+                <span className={`relative text-[13px] font-black tabular-nums w-9 text-center py-1.5 ${t1w ? 'text-green-300' : 'text-slate-400'}`}>{map.rounds1}</span>
                 <span className="relative flex-1 text-center text-[8px] font-black uppercase tracking-[0.2em]"
                   style={{ color: 'rgba(148,163,184,0.55)' }}>
                   {map.mapName ?? `M${map.mapNumber}`}
                 </span>
-                <span className={`relative text-[13px] font-black tabular-nums w-7 text-center py-1.5 ${t2w ? 'text-white' : 'text-slate-600'}`}>{map.rounds2}</span>
+                <span className={`relative text-[13px] font-black tabular-nums w-9 text-center py-1.5 ${t2w ? 'text-green-300' : 'text-slate-400'}`}>{map.rounds2}</span>
               </div>
             )
           })}
