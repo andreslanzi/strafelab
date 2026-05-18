@@ -163,7 +163,9 @@ export function TournamentsPage() {
           </div>
 
           {upcoming.length === 0 ? (
-            <div className="text-center py-10 text-slate-500">No hay torneos próximos.</div>
+            <div className="rounded-xl border border-slate-800 border-dashed py-10 text-center text-slate-600 text-sm">
+              No hay torneos próximos.
+            </div>
           ) : (
             <>
               {/* Mis torneos primero */}
