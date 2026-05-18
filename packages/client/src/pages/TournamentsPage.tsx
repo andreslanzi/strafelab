@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { FaCoins } from 'react-icons/fa6'
@@ -109,17 +108,23 @@ const STATUS_THEME: Record<TournamentStatus, {
 // ─── Page ────────────────────────────────────────────────────────────────────
 export function TournamentsPage() {
   const { user } = useAuth()
-  const [tab, setTab] = useState<'upcoming' | 'past'>('upcoming')
 
-  const { data: tournaments = [], isLoading } = useQuery<TournamentWithCounts[]>({
-    queryKey: ['tournaments', tab],
-    queryFn: () => api.get(`/tournaments?tab=${tab}`).then(r => r.data),
-    refetchInterval: tab === 'upcoming' ? 30_000 : false,
+  const { data: upcoming = [], isLoading: loadingUpcoming } = useQuery<TournamentWithCounts[]>({
+    queryKey: ['tournaments', 'upcoming'],
+    queryFn: () => api.get('/tournaments?tab=upcoming').then(r => r.data),
+    refetchInterval: 30_000,
     refetchIntervalInBackground: false,
   })
 
-  const myActive = tab === 'upcoming' ? tournaments.filter(t => t.isRegistered) : []
-  const rest     = tab === 'upcoming' ? tournaments.filter(t => !t.isRegistered) : tournaments
+  const { data: past = [], isLoading: loadingPast } = useQuery<TournamentWithCounts[]>({
+    queryKey: ['tournaments', 'past'],
+    queryFn: () => api.get('/tournaments?tab=past').then(r => r.data),
+  })
+
+  const isLoading = loadingUpcoming && loadingPast
+
+  const myActive      = upcoming.filter(t => t.isRegistered)
+  const otherUpcoming = upcoming.filter(t => !t.isRegistered)
 
   return (
     <div className="relative space-y-6">
@@ -132,68 +137,68 @@ export function TournamentsPage() {
             <Link to="/tournaments/new" className="btn-primary text-sm px-3 py-1.5">+ Torneo</Link>
           )}
           <Link to="/tournaments/leaderboard" className="btn-secondary text-sm px-3 py-1.5">Leaderboards</Link>
-          <div className="flex rounded-lg overflow-hidden border border-slate-700">
-            {([
-              { key: 'upcoming', label: 'Próximos' },
-              { key: 'past',     label: 'Historial' },
-            ] as const).map(({ key, label }) => (
-              <button key={key} onClick={() => setTab(key)}
-                className={`px-3 py-2 text-sm transition-colors ${
-                  tab === key ? 'bg-slate-800 text-slate-100' : 'text-slate-400 hover:text-slate-100'
-                }`}
-              >{label}</button>
-            ))}
-          </div>
         </div>
       </div>
 
-      {/* ── Content ── */}
-      {isLoading ? (
+      {/* ── Skeletons ── */}
+      {isLoading && (
         <div className="flex flex-col gap-3">
           {[...Array(3)].map((_, i) => (
             <div key={i} className="rounded-xl border border-slate-700/60 bg-slate-900/60 animate-pulse h-[100px]" />
           ))}
         </div>
-      ) : tournaments.length === 0 ? (
-        <div className="text-center py-16 text-slate-500">
-          {tab === 'upcoming' ? 'No hay torneos próximos.' : 'No hay torneos finalizados.'}
-        </div>
-      ) : (
-        <div className="space-y-8">
-
-          {myActive.length > 0 && (
-            <section>
-              <div className="flex items-center gap-2 mb-3">
-                <span className="block w-0.5 h-4 rounded-full bg-brand-500 shrink-0" />
-                <h2 className="text-[10px] font-black uppercase tracking-[0.2em] text-brand-400">
-                  Mis torneos ({myActive.length})
-                </h2>
-                <span className="ml-1 w-2 h-2 rounded-full bg-brand-400 animate-pulse" />
-              </div>
-              <div className="flex flex-col gap-2.5">
-                {myActive.map(t => <TournamentCard key={t.id} tournament={t} highlight />)}
-              </div>
-            </section>
-          )}
-
-          {rest.length > 0 && (
-            <section>
-              {myActive.length > 0 && (
-                <div className="flex items-center gap-2 mb-3">
-                  <span className="block w-0.5 h-4 rounded-full bg-slate-600 shrink-0" />
-                  <h2 className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
-                    {tab === 'upcoming' ? `Otros torneos (${rest.length})` : `Historial (${rest.length})`}
-                  </h2>
-                </div>
-              )}
-              <div className="flex flex-col gap-2.5">
-                {rest.map(t => <TournamentCard key={t.id} tournament={t} />)}
-              </div>
-            </section>
-          )}
-
-        </div>
       )}
+
+      {/* ── Upcoming / Active section ── */}
+      {!loadingUpcoming && (
+        <section className="space-y-2.5">
+          <div className="flex items-center gap-2 mb-3">
+            <span className="block w-0.5 h-4 rounded-full bg-brand-500 shrink-0" />
+            <h2 className="text-[10px] font-black uppercase tracking-[0.2em] text-brand-400">
+              Próximos &amp; activos
+            </h2>
+            {upcoming.some(t => t.status === 'ONGOING' || t.status === 'DRAFT') && (
+              <span className="w-2 h-2 rounded-full bg-brand-400 animate-pulse" />
+            )}
+          </div>
+
+          {upcoming.length === 0 ? (
+            <div className="text-center py-10 text-slate-500">No hay torneos próximos.</div>
+          ) : (
+            <>
+              {/* Mis torneos primero */}
+              {myActive.length > 0 && (
+                <>
+                  <div className="flex items-center gap-1.5 mb-1.5">
+                    <span className="text-[9px] font-bold uppercase tracking-widest text-brand-400/70">Inscripto</span>
+                  </div>
+                  {myActive.map(t => <TournamentCard key={t.id} tournament={t} highlight />)}
+                  {otherUpcoming.length > 0 && (
+                    <div className="pt-2 flex items-center gap-1.5">
+                      <span className="text-[9px] font-bold uppercase tracking-widest text-slate-500">Otros</span>
+                    </div>
+                  )}
+                </>
+              )}
+              {otherUpcoming.map(t => <TournamentCard key={t.id} tournament={t} />)}
+            </>
+          )}
+        </section>
+      )}
+
+      {/* ── Completed section ── */}
+      {!loadingPast && past.length > 0 && (
+        <section className="space-y-2.5 pt-4">
+          <div className="flex items-center gap-2 mb-3">
+            <span className="block w-0.5 h-4 rounded-full bg-slate-600 shrink-0" />
+            <h2 className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
+              Finalizados
+            </h2>
+          </div>
+          {past.map(t => <TournamentCard key={t.id} tournament={t} />)}
+        </section>
+      )}
+
     </div>
   )
 }
