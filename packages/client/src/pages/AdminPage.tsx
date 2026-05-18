@@ -640,7 +640,7 @@ type FinanzasTab = 'deposits' | 'orders' | 'skin-active' | 'skin-history' | 'ski
 
 export function AdminPage() {
   const { user, isLoading: authLoading } = useAuth()
-  const [section, setSection] = useState<Section>('admin')
+  const [section, setSection] = useState<Section>('finanzas')
   const [finanzasTab, setFinanzasTab] = useState<FinanzasTab>('deposits')
 
   const { data, isLoading, isError, refetch } = useQuery({
@@ -673,9 +673,9 @@ export function AdminPage() {
   const platformWalletBalance: number | null = (user as any)?.platformWalletBalance ?? null
 
   const sections: { id: Section; label: string }[] = [
-    { id: 'admin', label: 'Administrativas' },
     { id: 'finanzas', label: 'Finanzas' },
     { id: 'metricas', label: 'Métricas' },
+    { id: 'admin', label: 'Administrativas' },
   ]
 
   return (
