@@ -6,22 +6,23 @@ import { useT } from '../hooks/useT'
 import { SteamLoginButton, SteamMark } from '../components/SteamLoginButton'
 import { api } from '../lib/api'
 import { FaCoins, FaUsers, FaTrophy } from 'react-icons/fa6'
+import anime from 'animejs'
 
-// Minimum displayed values — shown until real data exceeds them
 const STAT_FLOORS = { players: 28, mapsPlayed: 121, totalKills: 1000, totalHeadshots: 500 }
+const FEATURED_TOURNAMENT_ID = 'cmoszlme400028923ldogebd7'
+
+// ─── Utilities ────────────────────────────────────────────────────────────────
 
 function FaceitLogo({ height = 28, className }: { height?: number; className?: string }) {
   return (
-    <img
-      src="/faceit-logo.png"
-      alt="FACEIT"
+    <img src="/faceit-logo.png" alt="FACEIT"
       style={{ height, width: 'auto', display: 'inline-block' }}
-      className={`dark:brightness-0 dark:invert ${className ?? ''}`}
-    />
+      className={`dark:brightness-0 dark:invert ${className ?? ''}`} />
   )
 }
 
 function formatStat(n: number): string {
+  if (n >= 1_000_000) return (n / 1_000_000).toFixed(1) + 'M+'
   if (n >= 1000) return n.toLocaleString('es-AR') + '+'
   return String(n)
 }
@@ -29,57 +30,246 @@ function formatStat(n: number): string {
 function useStats() {
   return useQuery({
     queryKey: ['platform-stats'],
-    queryFn: () => api.get<{ players: number; mapsPlayed: number; totalKills: number; totalHeadshots: number }>('/stats').then(r => r.data),
+    queryFn: () => api.get<{
+      players: number; mapsPlayed: number; totalKills: number; totalHeadshots: number
+    }>('/stats').then(r => r.data),
     staleTime: 5 * 60 * 1000,
     retry: false,
   })
 }
 
-// Animates a number from 0 to `target` over `duration` ms using easeOutQuart
-function useCountUp(target: number | null, duration = 1400): number | null {
-  const [display, setDisplay] = useState<number | null>(null)
-  const rafRef = useRef<number | null>(null)
+// ─── Canvas: Bullet tracer particles ─────────────────────────────────────────
 
-  useEffect(() => {
-    if (target === null) return
-    const start = performance.now()
-    const animate = (now: number) => {
-      const elapsed = now - start
-      const progress = Math.min(elapsed / duration, 1)
-      // easeOutQuart
-      const eased = 1 - Math.pow(1 - progress, 4)
-      setDisplay(Math.round(eased * target))
-      if (progress < 1) {
-        rafRef.current = requestAnimationFrame(animate)
-      }
-    }
-    rafRef.current = requestAnimationFrame(animate)
-    return () => { if (rafRef.current) cancelAnimationFrame(rafRef.current) }
-  }, [target, duration])
-
-  return display
+interface Tracer {
+  x: number; y: number; vx: number; vy: number
+  tail: [number, number][]
+  life: number; maxLife: number
 }
 
-function AnimatedStat({ target, label }: { target: number | null; label: string }) {
-  const count = useCountUp(target)
+function HeroCanvas() {
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+
+    let w = 0, h = 0
+    let frameId: number
+    let lastSpawn = 0
+    const tracers: Tracer[] = []
+
+    const resize = () => {
+      w = canvas.width = canvas.offsetWidth
+      h = canvas.height = canvas.offsetHeight
+    }
+    resize()
+    window.addEventListener('resize', resize)
+
+    const spawnTracer = () => {
+      // Tracers fly from top-left area diagonally downward-right
+      const side = Math.random() < 0.6 ? 'left' : 'top'
+      const x = side === 'left' ? -8 : Math.random() * w * 0.7
+      const y = side === 'left' ? Math.random() * h * 0.5 : -8
+      const angleVariance = (Math.random() - 0.5) * 0.6
+      const baseAngle = Math.PI * 0.22 + angleVariance
+      const speed = 6 + Math.random() * 5
+      tracers.push({
+        x, y,
+        vx: Math.cos(baseAngle) * speed,
+        vy: Math.sin(baseAngle) * speed,
+        tail: [],
+        life: 0,
+        maxLife: 70 + Math.random() * 55,
+      })
+    }
+
+    const draw = (time: number) => {
+      ctx.clearRect(0, 0, w, h)
+
+      if (time - lastSpawn > 1300 && tracers.length < 5) {
+        spawnTracer()
+        lastSpawn = time
+      }
+
+      for (let i = tracers.length - 1; i >= 0; i--) {
+        const t = tracers[i]
+        t.tail.push([t.x, t.y])
+        if (t.tail.length > 22) t.tail.shift()
+
+        t.x += t.vx
+        t.y += t.vy
+        t.life++
+
+        if (t.life > t.maxLife || t.x > w + 20 || t.y > h + 20) {
+          tracers.splice(i, 1)
+          continue
+        }
+
+        const p = t.life / t.maxLife
+        const alpha = p < 0.12 ? (p / 0.12) * 0.8 : p > 0.72 ? ((1 - p) / 0.28) * 0.8 : 0.8
+
+        // Tail gradient
+        for (let j = 1; j < t.tail.length; j++) {
+          const ta = (j / t.tail.length) * alpha
+          ctx.beginPath()
+          ctx.moveTo(t.tail[j - 1][0], t.tail[j - 1][1])
+          ctx.lineTo(t.tail[j][0], t.tail[j][1])
+          ctx.strokeStyle = `rgba(0,180,255,${ta * 0.65})`
+          ctx.lineWidth = 0.8 + (j / t.tail.length)
+          ctx.stroke()
+        }
+
+        // Bright head
+        ctx.beginPath()
+        ctx.arc(t.x, t.y, 1.8, 0, Math.PI * 2)
+        ctx.fillStyle = `rgba(210,240,255,${alpha})`
+        ctx.fill()
+
+        // Glow halo
+        const grd = ctx.createRadialGradient(t.x, t.y, 0, t.x, t.y, 7)
+        grd.addColorStop(0, `rgba(0,180,255,${alpha * 0.28})`)
+        grd.addColorStop(1, 'rgba(0,180,255,0)')
+        ctx.beginPath()
+        ctx.arc(t.x, t.y, 7, 0, Math.PI * 2)
+        ctx.fillStyle = grd
+        ctx.fill()
+      }
+
+      frameId = requestAnimationFrame(draw)
+    }
+
+    frameId = requestAnimationFrame(draw)
+    return () => {
+      cancelAnimationFrame(frameId)
+      window.removeEventListener('resize', resize)
+    }
+  }, [])
+
   return (
-    <div className="text-center">
+    <canvas ref={canvasRef}
+      className="absolute inset-0 w-full h-full pointer-events-none"
+      style={{ opacity: 0.45 }} />
+  )
+}
+
+// ─── SVG Crosshair (animated) ─────────────────────────────────────────────────
+
+function CrosshairSVG() {
+  const svgRef = useRef<SVGSVGElement>(null)
+
+  useEffect(() => {
+    const svg = svgRef.current
+    if (!svg) return
+
+    // Draw crosshair arms via stroke-dashoffset
+    anime({
+      targets: svg.querySelectorAll('.ch-arm'),
+      strokeDashoffset: [anime.setDashoffset, 0] as any,
+      opacity: [0, 0.28],
+      easing: 'easeOutExpo',
+      duration: 900,
+      delay: anime.stagger(90, { start: 700 }),
+    })
+
+    // Center dot pop
+    anime({
+      targets: svg.querySelector('.ch-dot'),
+      scale: [0, 1],
+      opacity: [0, 0.45],
+      easing: 'easeOutBack',
+      duration: 500,
+      delay: 1000,
+    })
+
+    // Breathing loop
+    setTimeout(() => {
+      anime({
+        targets: svg,
+        scale: [1, 1.055],
+        opacity: [0.22, 0.38],
+        duration: 3200,
+        direction: 'alternate',
+        loop: true,
+        easing: 'easeInOutSine',
+        endDelay: 600,
+      })
+    }, 1600)
+  }, [])
+
+  return (
+    <svg ref={svgRef}
+      className="absolute pointer-events-none select-none"
+      style={{ width: 340, height: 340, top: '50%', left: '50%', transform: 'translate(-50%,-50%)', opacity: 0 }}
+      viewBox="0 0 200 200">
+      {/* Center dot */}
+      <circle className="ch-dot" cx="100" cy="100" r="2.2" fill="#00b4ff" style={{ transformOrigin: '100px 100px' }} />
+      {/* Inner ring */}
+      <circle cx="100" cy="100" r="11" fill="none" stroke="#00b4ff" strokeWidth="0.6" opacity="0.2" />
+      {/* Arms */}
+      <line className="ch-arm" x1="100" y1="14" x2="100" y2="87" stroke="#00b4ff" strokeWidth="1.6" />
+      <line className="ch-arm" x1="100" y1="113" x2="100" y2="186" stroke="#00b4ff" strokeWidth="1.6" />
+      <line className="ch-arm" x1="14" y1="100" x2="87" y2="100" stroke="#00b4ff" strokeWidth="1.6" />
+      <line className="ch-arm" x1="113" y1="100" x2="186" y2="100" stroke="#00b4ff" strokeWidth="1.6" />
+      {/* Outer tick marks */}
+      <line x1="100" y1="8" x2="100" y2="12" stroke="#00b4ff" strokeWidth="1.2" opacity="0.15" />
+      <line x1="100" y1="188" x2="100" y2="192" stroke="#00b4ff" strokeWidth="1.2" opacity="0.15" />
+      <line x1="8" y1="100" x2="12" y2="100" stroke="#00b4ff" strokeWidth="1.2" opacity="0.15" />
+      <line x1="188" y1="100" x2="192" y2="100" stroke="#00b4ff" strokeWidth="1.2" opacity="0.15" />
+    </svg>
+  )
+}
+
+// ─── HUD Stat counter (anime.js count-up on intersection) ────────────────────
+
+function HUDStat({ value, label, suffix = '' }: { value: number | null; label: string; suffix?: string }) {
+  const [display, setDisplay] = useState(0)
+  const hasFired = useRef(false)
+  const elRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (value === null) return
+    const el = elRef.current
+    if (!el) return
+
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting && !hasFired.current) {
+        hasFired.current = true
+        const obj = { n: 0 }
+        anime({
+          targets: obj,
+          n: value,
+          duration: 1800,
+          easing: 'easeOutQuart',
+          update: () => setDisplay(Math.round(obj.n)),
+        })
+        observer.disconnect()
+      }
+    }, { threshold: 0.4 })
+
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [value])
+
+  return (
+    <div ref={elRef} className="flex flex-col items-center gap-1.5">
+      {/* HUD-style top border */}
+      <div className="w-8 h-px bg-brand-500/50" />
       <div
-        className="text-2xl font-bold text-brand-600 dark:text-brand-400 leading-none"
-        style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif' }}
+        className="text-3xl sm:text-4xl font-black tabular-nums leading-none text-white"
+        style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif', letterSpacing: '-0.03em' }}
       >
-        {count === null ? (
-          <span className="inline-block w-10 h-5 rounded bg-gray-200 dark:bg-slate-700 animate-pulse align-middle" />
-        ) : formatStat(count)}
+        {value === null
+          ? <span className="inline-block w-16 h-7 rounded bg-slate-800 animate-pulse align-middle" />
+          : formatStat(display) + suffix}
       </div>
-      <div className="text-[10px] uppercase tracking-widest text-gray-400 dark:text-slate-500 mt-1">{label}</div>
+      <div className="text-[9px] uppercase tracking-[0.22em] text-slate-500 font-semibold">{label}</div>
     </div>
   )
 }
 
-// ── Featured tournament banner ────────────────────────────────────────────────
-// Change this ID to promote a different tournament. Set to null to hide.
-const FEATURED_TOURNAMENT_ID = 'cmoszlme400028923ldogebd7'
+// ─── Featured Tournament Banner ───────────────────────────────────────────────
 
 function FeaturedTournamentBanner() {
   const { data: t, isLoading } = useQuery({
@@ -89,117 +279,67 @@ function FeaturedTournamentBanner() {
     retry: false,
   })
 
-  // As soon as we have the banner URL, inject a <link rel="preload"> into <head>
-  // so the browser starts fetching it immediately — before React renders the <img>.
   const bannerUrl: string | undefined = t?.bannerImageUrl
-  if (bannerUrl) {
-    if (!document.querySelector(`link[rel="preload"][href="${bannerUrl}"]`)) {
-      const link = document.createElement('link')
-      link.rel = 'preload'
-      link.as = 'image'
-      link.href = bannerUrl
-      document.head.appendChild(link)
-    }
+  if (bannerUrl && !document.querySelector(`link[rel="preload"][href="${bannerUrl}"]`)) {
+    const link = document.createElement('link')
+    link.rel = 'preload'; link.as = 'image'; link.href = bannerUrl
+    document.head.appendChild(link)
   }
 
-  if (isLoading || !t) return null
-
-  // Don't show completed tournaments
-  if (t.status === 'COMPLETED') return null
+  if (isLoading || !t || t.status === 'COMPLETED') return null
 
   const spotsLeft = t.maxPlayers != null ? t.maxPlayers - (t.confirmedCount ?? 0) : null
-  const prizeDisplay = t.prizePool > 0
-    ? t.prizePool.toLocaleString()
-    : t.coinsWinner > 0
-    ? t.coinsWinner.toLocaleString()
-    : null
-
+  const prizeDisplay = t.prizePool > 0 ? t.prizePool.toLocaleString()
+    : t.coinsWinner > 0 ? t.coinsWinner.toLocaleString() : null
   const formatDate = (iso: string) =>
     new Date(iso).toLocaleDateString('es-AR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })
-
   const statusLabel =
-    t.status === 'REGISTRATION_OPEN'
-      ? 'Inscripciones abiertas'
-      : t.status === 'ONGOING'
-      ? 'En curso'
-      : t.registrationDeadline
-      ? `Cierra el ${formatDate(t.registrationDeadline)}`
-      : t.scheduledStartAt
-      ? `Inicia el ${formatDate(t.scheduledStartAt)}`
-      : 'Próximamente'
+    t.status === 'REGISTRATION_OPEN' ? 'Inscripciones abiertas'
+    : t.status === 'ONGOING' ? 'En curso'
+    : t.registrationDeadline ? `Cierra el ${formatDate(t.registrationDeadline)}`
+    : t.scheduledStartAt ? `Inicia el ${formatDate(t.scheduledStartAt)}`
+    : 'Próximamente'
 
   return (
-    <Link
-      to={`/tournaments/${t.id}`}
-      className="group relative block rounded-2xl overflow-hidden border border-white/10 hover:border-white/25 transition-all duration-300 hover:shadow-[0_8px_40px_rgba(0,0,0,0.55)] mb-2"
-    >
-      {/* Background image */}
-      {t.bannerImageUrl ? (
-        <img
-          src={t.bannerImageUrl}
-          alt={t.name}
-          className="absolute inset-0 w-full h-full object-cover object-[center_40%] transition-transform duration-700 group-hover:scale-[1.03]"
-          fetchPriority="high"
-          decoding="async"
-          draggable={false}
-        />
-      ) : (
-        <div className="absolute inset-0 bg-gradient-to-br from-brand-900 to-slate-900" />
-      )}
-
-      {/* Overlay gradient — stronger on bottom for readability */}
+    <Link to={`/tournaments/${t.id}`}
+      className="group relative block rounded-2xl overflow-hidden border border-white/10 hover:border-white/25 transition-all duration-300 hover:shadow-[0_8px_40px_rgba(0,0,0,0.55)]">
+      {t.bannerImageUrl
+        ? <img src={t.bannerImageUrl} alt={t.name}
+            className="absolute inset-0 w-full h-full object-cover object-[center_40%] transition-transform duration-700 group-hover:scale-[1.03]"
+            fetchPriority="high" decoding="async" draggable={false} />
+        : <div className="absolute inset-0 bg-gradient-to-br from-brand-900 to-slate-900" />}
       <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-black/20" />
-
-      {/* "TORNEO DESTACADO" pill top-left */}
       <div className="absolute top-3 left-3 flex items-center gap-1.5 bg-brand-500 text-white text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-full shadow-lg">
-        <FaTrophy className="w-2.5 h-2.5" />
-        Torneo destacado
+        <FaTrophy className="w-2.5 h-2.5" />Torneo destacado
       </div>
-
-      {/* Status pill top-right */}
       {statusLabel && (
         <div className={`absolute top-3 right-3 text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-full shadow-lg ${
-          t.status === 'REGISTRATION_OPEN' ? 'bg-green-500/90 text-white' :
-          t.status === 'ONGOING'           ? 'bg-orange-500/90 text-white' :
-                                             'bg-slate-700/80 text-slate-200'
-        }`}>
+          t.status === 'REGISTRATION_OPEN' ? 'bg-green-500/90 text-white'
+          : t.status === 'ONGOING' ? 'bg-orange-500/90 text-white'
+          : 'bg-slate-700/80 text-slate-200'}`}>
           {statusLabel}
         </div>
       )}
-
-      {/* Content */}
       <div className="relative z-10 flex flex-col sm:flex-row items-end sm:items-center justify-between gap-4 px-5 py-6 sm:px-8 sm:py-8 min-h-[200px]">
         <div className="space-y-1.5">
           <p className="text-xs text-brand-300 font-semibold uppercase tracking-widest">
             {t.format === 'SOLO' ? 'Solo' : t.format === 'PREMADE' ? 'Premade' : 'Draft'}
           </p>
-          <h3
-            className="text-2xl sm:text-3xl font-bold text-white leading-tight"
-            style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif' }}
-          >
-            {t.name}
-          </h3>
+          <h3 className="text-2xl sm:text-3xl font-bold text-white leading-tight"
+            style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif' }}>{t.name}</h3>
           <div className="flex flex-wrap items-center gap-3 text-sm">
             {prizeDisplay && (
               <span className="flex items-center gap-1 text-yellow-400 font-semibold">
-                <FaCoins className="w-3.5 h-3.5" />
-                {prizeDisplay} coins
+                <FaCoins className="w-3.5 h-3.5" />{prizeDisplay} coins
               </span>
             )}
             {spotsLeft !== null && spotsLeft > 0 && (
               <span className="flex items-center gap-1 text-slate-300">
-                <FaUsers className="w-3.5 h-3.5" />
-                {spotsLeft} cupos disponibles
-              </span>
-            )}
-            {t.entryFee > 0 && (
-              <span className="text-slate-400 text-xs">
-                Fee: {t.entryFee.toLocaleString()} coins
+                <FaUsers className="w-3.5 h-3.5" />{spotsLeft} cupos
               </span>
             )}
           </div>
         </div>
-
         <span className="shrink-0 inline-flex items-center gap-2 bg-brand-500 hover:bg-brand-400 text-white text-sm font-bold uppercase tracking-wider px-5 py-2.5 rounded-full transition-colors duration-200 group-hover:scale-105 transform">
           {t.status === 'REGISTRATION_OPEN' ? 'Inscribirme →' : 'Ver torneo →'}
         </span>
@@ -208,32 +348,261 @@ function FeaturedTournamentBanner() {
   )
 }
 
-// ── Landing page ──────────────────────────────────────────────────────────────
+// ─── Section reveal hook ──────────────────────────────────────────────────────
+
+function useReveal(threshold = 0.15) {
+  const ref = useRef<HTMLElement>(null)
+  const [visible, setVisible] = useState(false)
+
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const obs = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting) { setVisible(true); obs.disconnect() }
+    }, { threshold })
+    obs.observe(el)
+    return () => obs.disconnect()
+  }, [threshold])
+
+  return { ref, visible }
+}
+
+// ─── Feature card (scroll-animated) ──────────────────────────────────────────
+
+function FeatureCard({ n, icon, title, desc, delay = 0 }: {
+  n: string; icon: string; title: string; desc: string; delay?: number
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    anime.set(el, { opacity: 0, translateY: 28 })
+    const obs = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting) {
+        anime({ targets: el, opacity: 1, translateY: 0, duration: 700, delay, easing: 'easeOutQuart' })
+        obs.disconnect()
+      }
+    }, { threshold: 0.12 })
+    obs.observe(el)
+    return () => obs.disconnect()
+  }, [delay])
+
+  return (
+    <div ref={ref} className="group rounded-xl border border-slate-800 bg-slate-900/80 p-6 hover:border-slate-700 hover:bg-slate-900 transition-colors duration-200">
+      <div className="flex items-start gap-4">
+        <div className="shrink-0">
+          <span className="text-2xl font-black text-brand-500/20 dark:text-brand-500/15 select-none leading-none block"
+            style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif' }}>{n}</span>
+        </div>
+        <div className="space-y-2">
+          <div className="flex items-center gap-2">
+            <span className="text-xl">{icon}</span>
+            <h3 className="font-bold text-slate-100 text-sm">{title}</h3>
+          </div>
+          <p className="text-xs text-slate-400 leading-relaxed">{desc}</p>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ─── Landing Page ─────────────────────────────────────────────────────────────
 
 export function LandingPage() {
   const { user } = useAuth()
   const t = useT()
   const { data: stats } = useStats()
 
+  // Hero anime refs
+  const heroRef = useRef<HTMLElement>(null)
+  const badgeRef = useRef<HTMLDivElement>(null)
+  const titleRef = useRef<HTMLHeadingElement>(null)
+  const subtitleRef = useRef<HTMLParagraphElement>(null)
+  const ctaRef = useRef<HTMLDivElement>(null)
+  const statsBarRef = useRef<HTMLDivElement>(null)
+  const tlRef = useRef<HTMLDivElement>(null)
+  const trRef = useRef<HTMLDivElement>(null)
+  const blRef = useRef<HTMLDivElement>(null)
+  const brRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    // HUD corners draw in
+    const corners = [tlRef, trRef, blRef, brRef].map(r => r.current).filter(Boolean)
+    anime.set(corners, { opacity: 0, scale: 0.6 })
+    anime({
+      targets: corners,
+      opacity: [0, 1],
+      scale: [0.6, 1],
+      duration: 600,
+      delay: anime.stagger(80, { start: 200 }),
+      easing: 'easeOutExpo',
+    })
+
+    // Badge
+    anime.set(badgeRef.current, { opacity: 0, translateY: -10 })
+    anime({ targets: badgeRef.current, opacity: 1, translateY: 0, duration: 500, delay: 350, easing: 'easeOutQuart' })
+
+    // Title — letter by letter
+    if (titleRef.current) {
+      const chars = titleRef.current.querySelectorAll('.hero-char')
+      anime.set(chars, { opacity: 0, translateY: '0.9em' })
+      anime({
+        targets: chars,
+        translateY: ['0.9em', 0],
+        opacity: [0, 1],
+        duration: 650,
+        delay: anime.stagger(45, { start: 550 }),
+        easing: 'cubicBezier(0.22, 0.61, 0.36, 1)',
+      })
+    }
+
+    // Subtitle
+    anime.set(subtitleRef.current, { opacity: 0, translateY: 12 })
+    anime({ targets: subtitleRef.current, opacity: 1, translateY: 0, duration: 600, delay: 1050, easing: 'easeOutQuart' })
+
+    // CTA
+    anime.set(ctaRef.current, { opacity: 0, translateY: 16 })
+    anime({ targets: ctaRef.current, opacity: 1, translateY: 0, duration: 600, delay: 1200, easing: 'easeOutQuart' })
+
+    // Stats bar
+    if (statsBarRef.current) {
+      const items = statsBarRef.current.children
+      anime.set(items, { opacity: 0, translateY: 12 })
+      anime({
+        targets: items,
+        opacity: 1,
+        translateY: 0,
+        duration: 500,
+        delay: anime.stagger(90, { start: 1380 }),
+        easing: 'easeOutQuart',
+      })
+    }
+  }, [])
+
+  // Section reveals
+  const faceitReveal = useReveal()
+  const draftReveal = useReveal()
+  const prizesReveal = useReveal()
+  const closerReveal = useReveal()
+
   return (
-    <div className="flex flex-col">
+    <div className="flex flex-col gap-0">
 
-      {/* ── DISCORD BAR ── */}
-      <a
-        href="https://discord.gg/njeh9p6ne"
-        target="_blank"
-        rel="noopener noreferrer"
-        className="relative flex items-center justify-center gap-3 px-4 py-3.5 rounded-xl border border-[#5865F2]/35 bg-[#5865F2]/8 dark:bg-[#5865F2]/10 hover:bg-[#5865F2]/14 dark:hover:bg-[#5865F2]/20 hover:border-[#5865F2]/60 hover:shadow-[0_4px_24px_rgba(0,0,0,0.4)] hover:scale-[1.012] active:scale-[0.997] transition-all duration-300 group mb-2 overflow-hidden"
+      {/* ══ HERO ══════════════════════════════════════════════════════════════ */}
+      <section
+        ref={heroRef}
+        className="relative flex flex-col items-center justify-center min-h-[92vh] -mx-3 sm:-mx-4 px-4 overflow-hidden"
+        style={{ background: '#080c14' }}
       >
-        {/* shimmer sweep on hover */}
-        <span className="pointer-events-none absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-700 ease-in-out bg-gradient-to-r from-transparent via-[#5865F2]/10 to-transparent" />
+        {/* Animated bullet tracer canvas */}
+        <HeroCanvas />
 
-        {/* live green dot */}
+        {/* Tactical grid lines */}
+        <div className="absolute inset-0 pointer-events-none" style={{
+          backgroundImage: 'linear-gradient(rgba(0,180,255,0.028) 1px, transparent 1px), linear-gradient(90deg, rgba(0,180,255,0.028) 1px, transparent 1px)',
+          backgroundSize: '64px 64px',
+        }} />
+
+        {/* Radial glow */}
+        <div className="absolute inset-0 pointer-events-none" style={{
+          background: 'radial-gradient(ellipse 75% 55% at 50% 42%, rgba(0,180,255,0.055) 0%, transparent 70%)',
+        }} />
+
+        {/* Scanlines overlay */}
+        <div className="absolute inset-0 pointer-events-none opacity-[0.018]" style={{
+          backgroundImage: 'repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(255,255,255,1) 2px, rgba(255,255,255,1) 4px)',
+        }} />
+
+        {/* Bottom fade to page bg */}
+        <div className="absolute bottom-0 inset-x-0 h-32 pointer-events-none" style={{
+          background: 'linear-gradient(to bottom, transparent, #080c14)',
+        }} />
+
+        {/* Crosshair decoration */}
+        <CrosshairSVG />
+
+        {/* HUD corner brackets */}
+        <div ref={tlRef} className="absolute top-8 left-8 w-9 h-9 border-t-2 border-l-2 border-brand-500/35 pointer-events-none" />
+        <div ref={trRef} className="absolute top-8 right-8 w-9 h-9 border-t-2 border-r-2 border-brand-500/35 pointer-events-none" />
+        <div ref={blRef} className="absolute bottom-8 left-8 w-9 h-9 border-b-2 border-l-2 border-brand-500/35 pointer-events-none" />
+        <div ref={brRef} className="absolute bottom-8 right-8 w-9 h-9 border-b-2 border-r-2 border-brand-500/35 pointer-events-none" />
+
+        {/* ── Hero content ── */}
+        <div className="relative z-10 flex flex-col items-center text-center gap-7 max-w-5xl mx-auto w-full">
+
+          {/* Badge */}
+          <div ref={badgeRef}
+            className="inline-flex items-center gap-3 text-[10px] font-bold uppercase tracking-[0.25em] text-brand-400"
+            style={{ opacity: 0 }}>
+            <span className="w-8 h-px bg-brand-500/60" />
+            CS2 · LATAM · COMPETITIVO
+            <span className="w-8 h-px bg-brand-500/60" />
+          </div>
+
+          {/* Title */}
+          <h1 ref={titleRef}
+            className="text-[76px] sm:text-[108px] md:text-[148px] font-black uppercase leading-none select-none"
+            style={{
+              fontFamily: '"Barlow Condensed", system-ui, sans-serif',
+              letterSpacing: '-0.04em',
+              overflow: 'hidden',
+            }}>
+            {'STRAFE'.split('').map((c, i) => (
+              <span key={`s${i}`} className="hero-char inline-block text-white" style={{ opacity: 0 }}>{c}</span>
+            ))}
+            {'LAB'.split('').map((c, i) => (
+              <span key={`l${i}`} className="hero-char inline-block" style={{ opacity: 0, color: '#00b4ff' }}>{c}</span>
+            ))}
+          </h1>
+
+          {/* Subtitle */}
+          <p ref={subtitleRef}
+            className="text-sm sm:text-base font-semibold uppercase tracking-[0.2em] text-slate-400 max-w-md leading-relaxed"
+            style={{ opacity: 0 }}>
+            {t.hero.headline}
+          </p>
+
+          {/* CTA buttons */}
+          <div ref={ctaRef} className="flex flex-wrap gap-4 justify-center" style={{ opacity: 0 }}>
+            {user ? (
+              <Link to="/matchmaking"
+                className="inline-flex items-center gap-2 text-sm font-bold uppercase tracking-widest px-8 py-3 rounded-full transition-all duration-200 hover:scale-[1.04] active:scale-[0.97]"
+                style={{ background: '#00b4ff', color: '#fff' }}>
+                {t.hero.cta_play}
+              </Link>
+            ) : (
+              <SteamLoginButton
+                className="inline-flex items-center gap-2 text-sm font-bold uppercase tracking-widest px-8 py-3 rounded-full bg-brand-500 text-white hover:bg-brand-400 transition-all duration-200 hover:scale-[1.04] active:scale-[0.97]">
+                <SteamMark className="w-5 h-5" />
+                {t.hero.cta_steam}
+              </SteamLoginButton>
+            )}
+            <Link to="/tournaments"
+              className="inline-flex items-center gap-2 text-sm font-semibold uppercase tracking-widest px-7 py-3 rounded-full border border-slate-700 text-slate-300 hover:border-slate-600 hover:text-white transition-all duration-200">
+              {t.hero.cta_tournaments}
+            </Link>
+          </div>
+
+          {/* Stats HUD */}
+          <div ref={statsBarRef}
+            className="flex flex-wrap gap-8 sm:gap-12 justify-center pt-6 mt-2 border-t border-slate-800/80 w-full max-w-lg">
+            <HUDStat value={stats ? Math.max(stats.players, STAT_FLOORS.players) : null} label="Jugadores" />
+            <HUDStat value={stats ? Math.max(stats.mapsPlayed, STAT_FLOORS.mapsPlayed) : null} label="Partidas" />
+            <HUDStat value={stats ? Math.max(stats.totalKills, STAT_FLOORS.totalKills) : null} label="Kills" />
+            <HUDStat value={stats ? Math.max(stats.totalHeadshots, STAT_FLOORS.totalHeadshots) : null} label="Headshots" />
+          </div>
+        </div>
+      </section>
+
+      {/* ══ DISCORD BAR ════════════════════════════════════════════════════════ */}
+      <a href="https://discord.gg/njeh9p6ne" target="_blank" rel="noopener noreferrer"
+        className="relative flex items-center justify-center gap-3 px-4 py-3.5 rounded-xl border border-[#5865F2]/30 bg-[#5865F2]/8 dark:bg-[#5865F2]/10 hover:bg-[#5865F2]/14 hover:border-[#5865F2]/55 hover:shadow-[0_4px_24px_rgba(0,0,0,0.4)] hover:scale-[1.012] active:scale-[0.997] transition-all duration-300 group my-4 overflow-hidden">
+        <span className="pointer-events-none absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-700 ease-in-out bg-gradient-to-r from-transparent via-[#5865F2]/10 to-transparent" />
         <span className="relative flex h-2 w-2 shrink-0">
           <span className="absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-60 animate-ping" />
           <span className="relative inline-flex h-2 w-2 rounded-full bg-green-400" />
         </span>
-
         <DiscordIcon className="w-5 h-5 text-[#5865F2] shrink-0 group-hover:rotate-[-10deg] group-hover:scale-110 transition-transform duration-300" />
         <span className="text-sm font-semibold text-[#4752C4] dark:text-[#8b9cf4]">
           Unite a la comunidad · torneos, novedades y soporte en tiempo real
@@ -241,109 +610,23 @@ export function LandingPage() {
         <span className="text-sm font-bold text-[#5865F2] shrink-0 group-hover:translate-x-1.5 transition-transform duration-300">→</span>
       </a>
 
-      {/* ── FEATURED TOURNAMENT ── */}
-      {FEATURED_TOURNAMENT_ID && <FeaturedTournamentBanner />}
+      {/* ══ FEATURED TOURNAMENT ════════════════════════════════════════════════ */}
+      {FEATURED_TOURNAMENT_ID && <div className="mb-2"><FeaturedTournamentBanner /></div>}
 
-      {/* ── HERO ── */}
-      <section className="relative flex flex-col items-center text-center gap-8 pt-16 pb-24 overflow-hidden -mx-3 sm:-mx-4 px-3 sm:px-4">
-        {/* All content sits above the backgrounds */}
-        <div className="relative z-10 flex flex-col items-center gap-8 w-full">
-
-          {/* Accent label — line style */}
-          <div className="flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.2em] text-brand-600 dark:text-brand-400">
-            <span className="w-6 h-px bg-brand-500 inline-block" />
-            {t.hero.badge}
-            <span className="w-6 h-px bg-brand-500 inline-block" />
-          </div>
-
-          {/* Main heading */}
-          <div className="space-y-4 max-w-4xl">
-            <h1
-              className="text-5xl sm:text-7xl md:text-8xl font-bold uppercase tracking-tight leading-none text-gray-900 dark:text-white"
-              style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif' }}
-            >
-              Strafe<span className="text-brand-500">Lab</span>
-            </h1>
-            <p
-              className="text-lg sm:text-2xl md:text-3xl font-semibold uppercase tracking-widest text-gray-600 dark:text-slate-300"
-              style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif' }}
-            >
-              {t.hero.headline}
-            </p>
-            <p className="text-sm md:text-base text-gray-500 dark:text-slate-400 max-w-lg mx-auto leading-relaxed">
-              {t.hero.sub}
-            </p>
-          </div>
-
-          {/* CTA buttons */}
-          <div className="flex flex-wrap gap-4 justify-center">
-            {user ? (
-              <Link to="/matchmaking" className="btn-primary rounded-full text-sm font-bold uppercase tracking-widest px-8 py-3">
-                {t.hero.cta_play}
-              </Link>
-            ) : (
-              <SteamLoginButton className="btn-primary rounded-full text-sm font-bold uppercase tracking-widest px-8 py-3 flex items-center gap-2">
-                <SteamMark className="w-5 h-5" />
-                {t.hero.cta_steam}
-              </SteamLoginButton>
-            )}
-            <Link to="/tournaments" className="btn-secondary rounded-full text-sm font-semibold uppercase tracking-widest px-6 py-3">
-              {t.hero.cta_tournaments}
-            </Link>
-          </div>
-
-          {/* Stats strip */}
-          <div className="flex flex-wrap gap-8 justify-center pt-4 border-t border-gray-200 dark:border-slate-700/40 w-full max-w-sm">
-            <AnimatedStat
-              target={stats ? Math.max(stats.players, STAT_FLOORS.players) : null}
-              label="Jugadores"
-            />
-            <AnimatedStat
-              target={stats ? Math.max(stats.mapsPlayed, STAT_FLOORS.mapsPlayed) : null}
-              label="Partidas"
-            />
-            <AnimatedStat
-              target={stats ? Math.max(stats.totalKills, STAT_FLOORS.totalKills) : null}
-              label="Kills"
-            />
-            <AnimatedStat
-              target={stats ? Math.max(stats.totalHeadshots, STAT_FLOORS.totalHeadshots) : null}
-              label="Headshots"
-            />
-          </div>
-
-          {/* Trust signals */}
-          <div className="flex flex-wrap gap-x-5 gap-y-2 justify-center items-center text-[11px] text-gray-500 dark:text-slate-500">
-            <FaceitLogo height={16} />
-            <span className="text-gray-400 dark:text-slate-400">·</span>
-            <span>{t.hero.trust_2}</span>
-            <span className="text-gray-400 dark:text-slate-400">·</span>
-            <span>{t.hero.trust_3}</span>
-          </div>
-        </div>
-      </section>
-
-      {/* ── FACEIT INTEGRATION STRIP ── */}
-      <section className="py-10 border-t border-gray-200 dark:border-slate-700/40">
-        <div
-          className="rounded-2xl border border-[#FF5500]/25 dark:border-[#FF5500]/20 overflow-hidden"
-          style={{ background: 'linear-gradient(135deg, rgba(255,85,0,0.04) 0%, transparent 60%)' }}
-        >
-          <div className="flex flex-col md:flex-row items-center gap-6 px-6 py-6 md:px-10 md:py-8">
-            {/* Logo + headline */}
+      {/* ══ FACEIT INTEGRATION ═════════════════════════════════════════════════ */}
+      <section
+        ref={faceitReveal.ref as React.RefObject<HTMLElement>}
+        className={`py-14 border-t border-slate-800/50 transition-all duration-700 ${faceitReveal.visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6'}`}>
+        <div className="rounded-2xl border border-[#FF5500]/20 overflow-hidden"
+          style={{ background: 'linear-gradient(135deg, rgba(255,85,0,0.04) 0%, transparent 55%)' }}>
+          <div className="flex flex-col md:flex-row items-center gap-6 px-6 py-7 md:px-10 md:py-9">
             <div className="flex flex-col items-center md:items-start gap-3 md:min-w-[200px]">
-              <FaceitLogo height={40} />
-              <p className="text-[11px] uppercase tracking-[0.2em] text-gray-400 dark:text-slate-500 font-semibold">
-                Plataforma oficial integrada
-              </p>
+              <FaceitLogo height={38} />
+              <p className="text-[11px] uppercase tracking-[0.2em] text-slate-500 font-semibold">Plataforma oficial integrada</p>
             </div>
-
-            {/* Divider — vertical on md+ */}
-            <div className="hidden md:block w-px self-stretch bg-[#FF5500]/15" />
-            <div className="md:hidden w-full h-px bg-[#FF5500]/15" />
-
-            {/* Features grid */}
-            <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="hidden md:block w-px self-stretch bg-[#FF5500]/12" />
+            <div className="md:hidden w-full h-px bg-[#FF5500]/12" />
+            <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-5">
               {[
                 { icon: '🔗', title: 'Jugadores verificados', desc: 'Solo cuentas FACEIT reales. ELO, nivel y stats sincronizados.' },
                 { icon: '⚡', title: 'Resultados automáticos', desc: 'El marcador se importa directo de tu sala de FACEIT. Sin reportes manuales.' },
@@ -352,8 +635,8 @@ export function LandingPage() {
                 <div key={f.title} className="flex items-start gap-3">
                   <span className="text-xl shrink-0 mt-0.5">{f.icon}</span>
                   <div>
-                    <p className="text-sm font-bold text-gray-800 dark:text-slate-100 leading-snug">{f.title}</p>
-                    <p className="text-xs text-gray-500 dark:text-slate-400 mt-0.5 leading-snug">{f.desc}</p>
+                    <p className="text-sm font-bold text-slate-100 leading-snug">{f.title}</p>
+                    <p className="text-xs text-slate-400 mt-0.5 leading-snug">{f.desc}</p>
                   </div>
                 </div>
               ))}
@@ -362,43 +645,38 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* ── DRAFT ── */}
-      <section className="py-16 border-t border-gray-200 dark:border-slate-700/40">
+      {/* ══ DRAFT ══════════════════════════════════════════════════════════════ */}
+      <section ref={draftReveal.ref as React.RefObject<HTMLElement>}
+        className={`py-16 border-t border-slate-800/50 transition-all duration-700 ${draftReveal.visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6'}`}>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
           <div className="space-y-6">
-            <span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-brand-600 dark:text-brand-400">
+            <span className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.22em] text-brand-500">
               <span className="w-4 h-px bg-brand-500 inline-block" />{t.draft.label}
             </span>
-            <h2
-              className="text-3xl md:text-4xl font-bold text-gray-900 dark:text-white leading-[1.1] tracking-tight whitespace-pre-line"
-              style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif' }}
-            >
+            <h2 className="text-3xl md:text-4xl font-black text-slate-100 leading-[1.08] tracking-tight whitespace-pre-line"
+              style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif' }}>
               {t.draft.title}
             </h2>
-            <p className="text-gray-500 dark:text-slate-400 leading-relaxed">
-              {t.draft.sub}
-            </p>
+            <p className="text-slate-400 leading-relaxed text-sm">{t.draft.sub}</p>
             <ul className="space-y-3">
               {[t.draft.b1, t.draft.b2, t.draft.b3].map(text => (
-                <li key={text} className="flex items-start gap-3 text-sm text-gray-600 dark:text-slate-300">
-                  <span className="mt-1.5 w-1 h-1 rounded-full bg-brand-500 shrink-0 inline-block" />
-                  <span>{text}</span>
+                <li key={text} className="flex items-start gap-3 text-sm text-slate-300">
+                  <span className="mt-2 w-1 h-1 rounded-full bg-brand-500 shrink-0 inline-block" />{text}
                 </li>
               ))}
             </ul>
-            <Link to="/tournaments" className="btn-secondary rounded-full inline-flex px-6 py-2.5 text-sm">
+            <Link to="/tournaments"
+              className="inline-flex items-center gap-2 px-6 py-2.5 text-sm rounded-full border border-slate-700 text-slate-300 hover:border-slate-600 hover:text-white transition-colors">
               {t.draft.cta}
             </Link>
           </div>
 
-          {/* Draft preview visual */}
-          <div className="card dark:border-slate-700 dark:bg-slate-800/60 space-y-3 p-5">
+          {/* Draft preview */}
+          <div className="rounded-xl border border-slate-800 bg-slate-900/80 p-5 space-y-3">
             <div className="flex items-center justify-between mb-1">
-              <span className="text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wide">
-                {t.draft.preview_label}
-              </span>
-              <span className="flex items-center gap-1.5 text-xs text-green-600 dark:text-green-400">
-                <span className="w-1.5 h-1.5 rounded-full bg-green-500 dark:bg-green-400 animate-pulse inline-block" />
+              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-[0.18em]">{t.draft.preview_label}</span>
+              <span className="flex items-center gap-1.5 text-xs text-green-400">
+                <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse inline-block" />
                 {t.draft.preview_live}
               </span>
             </div>
@@ -407,198 +685,148 @@ export function LandingPage() {
               { team: 'Team clutchmaster', pick: 'awpOrNothing',  role: 'AWPer', elo: 2310, roleColor: 'text-red-400'    },
               { team: 'Team xX_headshotr', pick: 'rushB_cyka',    role: 'Entry', elo: 1980, roleColor: 'text-orange-400' },
             ].map((row, i) => (
-              <div key={i} className="flex items-center gap-3 text-sm py-2 border-b border-gray-100 dark:border-slate-700/50 last:border-0">
-                <span className="text-[11px] font-bold px-2 py-0.5 rounded border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-gray-500 dark:text-slate-400 shrink-0">
+              <div key={i} className="flex items-center gap-3 text-sm py-2 border-b border-slate-800/70 last:border-0">
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded border border-slate-700 bg-slate-800 text-slate-400 shrink-0">
                   Pick {i + 1}
                 </span>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="text-gray-800 dark:text-slate-200 font-medium truncate">{row.pick}</span>
+                    <span className="text-slate-200 font-medium truncate">{row.pick}</span>
                     <span className={`text-[10px] font-semibold shrink-0 ${row.roleColor}`}>{row.role}</span>
                   </div>
-                  <span className="text-xs text-gray-400 dark:text-slate-500">{row.team}</span>
+                  <span className="text-xs text-slate-500">{row.team}</span>
                 </div>
-                <div className="text-right shrink-0">
-                  <span className="text-xs text-gray-500 dark:text-slate-400 font-semibold tabular-nums">{row.elo} ELO</span>
-                </div>
+                <span className="text-xs text-slate-400 font-semibold tabular-nums shrink-0">{row.elo} ELO</span>
               </div>
             ))}
             <div className="flex items-center gap-2 pt-1 animate-pulse">
               <span className="w-2 h-2 rounded-full bg-yellow-400 inline-block" />
-              <span className="text-xs text-yellow-600 dark:text-yellow-300 font-semibold">
-                {t.draft.preview_turn} Team clutchmaster...
-              </span>
+              <span className="text-xs text-yellow-300 font-semibold">{t.draft.preview_turn} Team clutchmaster...</span>
             </div>
           </div>
         </div>
       </section>
 
-      {/* ── PREMIOS / ECONOMÍA ── */}
-      <section className="py-16 border-t border-gray-200 dark:border-slate-700/40">
+      {/* ══ FEATURES GRID ══════════════════════════════════════════════════════ */}
+      <section className="py-16 border-t border-slate-800/50">
         <div className="flex flex-col items-center text-center gap-2 mb-10">
-          <span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-brand-600 dark:text-brand-400">
-            <span className="w-4 h-px bg-brand-500 inline-block" />{t.prizes.label}<span className="w-4 h-px bg-brand-500 inline-block" />
-          </span>
-          <h2
-            className="text-3xl md:text-4xl font-bold text-gray-900 dark:text-white leading-[1.1] tracking-tight"
-            style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif' }}
-          >
-            {t.prizes.title}
-          </h2>
-          <p className="text-base text-gray-500 dark:text-slate-400 max-w-lg mt-2">
-            {t.prizes.sub}
-          </p>
-        </div>
-
-        {/* FACEIT integration callout */}
-        <div className="flex items-center justify-center gap-4 mb-8 px-4 py-3 rounded-xl border border-[#FF5500]/30 bg-[#FF5500]/5">
-          <FaceitLogo height={20} />
-          <span className="text-sm font-semibold text-gray-700 dark:text-slate-200">{t.prizes.no_commission}</span>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
-          {[
-            { title: t.prizes.c1_title, desc: t.prizes.c1_desc, highlight: false },
-            { title: t.prizes.c2_title, desc: t.prizes.c2_desc, highlight: true },
-            { title: t.prizes.c3_title, desc: t.prizes.c3_desc, highlight: false },
-          ].map(({ title, desc, highlight }) => (
-            <div
-              key={title}
-              className={`card space-y-3 py-6 px-5 ${highlight ? 'dark:bg-slate-800 dark:border-slate-600/50' : ''}`}
-            >
-              <div className="flex items-center gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-brand-500 shrink-0 inline-block" />
-                <span className="text-xs font-bold uppercase tracking-widest text-gray-500 dark:text-slate-400">{title}</span>
-              </div>
-              <p className="text-sm text-gray-600 dark:text-slate-300 leading-relaxed">{desc}</p>
-            </div>
-          ))}
-        </div>
-
-        {/* Tier strip — matching system for 1v1 & 5v5 */}
-        <div className="mb-8">
-          <p className="text-xs text-center text-gray-400 dark:text-slate-500 uppercase tracking-widest mb-3">{t.mm.tiers_title}</p>
-          <div className="grid grid-cols-3 gap-3">
-            {[
-              { range: t.mm.tier_low,  label: t.mm.tier_low_label,  textColor: 'text-green-600  dark:text-green-400'  },
-              { range: t.mm.tier_mid,  label: t.mm.tier_mid_label,  textColor: 'text-yellow-600 dark:text-yellow-400' },
-              { range: t.mm.tier_high, label: t.mm.tier_high_label, textColor: 'text-red-600    dark:text-red-400'    },
-            ].map(({ range, label, textColor }) => (
-              <div key={range} className="rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-3 text-center">
-                <div className={`text-sm font-bold ${textColor}`} style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif' }}>{range}</div>
-                <div className="text-[10px] uppercase tracking-widest text-gray-400 dark:text-slate-500 mt-0.5">{label}</div>
-              </div>
-            ))}
-          </div>
-          <p className="text-[11px] text-center text-gray-500 dark:text-slate-500 mt-2">{t.mm.tier_note}</p>
-        </div>
-
-        <div className="text-center">
-          <Link to="/matchmaking" className="btn-primary rounded-full px-8 py-3">
-            {t.prizes.cta}
-          </Link>
-        </div>
-      </section>
-
-      {/* ── TORNEOS ── */}
-      <section className="py-16 border-t border-gray-200 dark:border-slate-700/40">
-        <div className="flex flex-col items-center text-center gap-2 mb-10">
-          <span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-brand-600 dark:text-brand-400">
-            <span className="w-4 h-px bg-brand-500 inline-block" />{t.tournaments.label}<span className="w-4 h-px bg-brand-500 inline-block" />
-          </span>
-          <h2
-            className="text-3xl md:text-4xl font-bold text-gray-900 dark:text-white leading-[1.1] tracking-tight"
-            style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif' }}
-          >
+          <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-brand-500">{t.tournaments.label}</span>
+          <h2 className="text-3xl md:text-4xl font-black text-slate-100 tracking-tight"
+            style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif' }}>
             {t.tournaments.title}
           </h2>
-          <p className="text-gray-500 dark:text-slate-400 max-w-lg mt-2">
-            {t.tournaments.sub}
-          </p>
+          <p className="text-slate-400 text-sm max-w-lg mt-2">{t.tournaments.sub}</p>
         </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
-          {([
-            { n: '01', title: t.tournaments.f1_title, desc: t.tournaments.f1_desc },
-            { n: '02', title: t.tournaments.f2_title, desc: t.tournaments.f2_desc },
-            { n: '03', title: t.tournaments.f3_title, desc: t.tournaments.f3_desc },
-            { n: '04', title: t.tournaments.f4_title, desc: t.tournaments.f4_desc },
-          ] as const).map(({ n, title, desc }) => (
-            <div key={title} className="card flex gap-4 items-start dark:hover:bg-slate-800 dark:hover:border-slate-600/50 hover:shadow-[0_4px_16px_rgba(0,0,0,0.35)] transition-all duration-200">
-              <span
-                className="text-2xl font-bold text-brand-500/40 dark:text-brand-500/30 shrink-0 leading-none mt-0.5 select-none"
-                style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif' }}
-              >
-                {n}
-              </span>
-              <div>
-                <h3 className="font-semibold text-gray-800 dark:text-slate-100 mb-1">{title}</h3>
-                <p className="text-sm text-gray-500 dark:text-slate-400 leading-relaxed">{desc}</p>
-              </div>
-            </div>
-          ))}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <FeatureCard n="01" icon="🏆" title={t.tournaments.f1_title} desc={t.tournaments.f1_desc} delay={0} />
+          <FeatureCard n="02" icon="🎯" title={t.tournaments.f2_title} desc={t.tournaments.f2_desc} delay={80} />
+          <FeatureCard n="03" icon="⚡" title={t.tournaments.f3_title} desc={t.tournaments.f3_desc} delay={160} />
+          <FeatureCard n="04" icon="📊" title={t.tournaments.f4_title} desc={t.tournaments.f4_desc} delay={240} />
         </div>
-
-        <div className="text-center">
-          <Link to="/tournaments" className="btn-primary rounded-full px-8 py-3">
+        <div className="text-center mt-8">
+          <Link to="/tournaments"
+            className="inline-flex items-center gap-2 text-sm font-bold uppercase tracking-widest px-8 py-3 rounded-full transition-all duration-200 hover:scale-[1.04]"
+            style={{ background: '#00b4ff', color: '#fff' }}>
             {t.tournaments.cta}
           </Link>
         </div>
       </section>
 
-      {/* ── PERFIL ── */}
-      <section className="py-16 border-t border-gray-200 dark:border-slate-700/40">
-        <div className="flex flex-col items-center text-center gap-2 mb-10">
-          <span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-brand-600 dark:text-brand-400">
-            <span className="w-4 h-px bg-brand-500 inline-block" />{t.profile.label}<span className="w-4 h-px bg-brand-500 inline-block" />
-          </span>
-          <h2
-            className="text-3xl md:text-4xl font-bold text-gray-900 dark:text-white leading-[1.1] tracking-tight"
-            style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif' }}
-          >
-            {t.profile.title}
+      {/* ══ PRIZES / ECONOMY ═══════════════════════════════════════════════════ */}
+      <section ref={prizesReveal.ref as React.RefObject<HTMLElement>}
+        className={`py-16 border-t border-slate-800/50 transition-all duration-700 ${prizesReveal.visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6'}`}>
+        <div className="flex flex-col items-center text-center gap-2 mb-8">
+          <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-brand-500">{t.prizes.label}</span>
+          <h2 className="text-3xl md:text-4xl font-black text-slate-100 tracking-tight"
+            style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif' }}>
+            {t.prizes.title}
           </h2>
-          <p className="text-gray-500 dark:text-slate-400 max-w-lg mt-2">
-            {t.profile.sub}
-          </p>
+          <p className="text-slate-400 text-sm max-w-lg mt-2">{t.prizes.sub}</p>
+        </div>
+
+        <div className="flex items-center justify-center gap-4 mb-8 px-4 py-3 rounded-xl border border-[#FF5500]/25 bg-[#FF5500]/5">
+          <FaceitLogo height={20} />
+          <span className="text-sm font-semibold text-slate-200">{t.prizes.no_commission}</span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
           {[
-            {
-              title: t.profile.s1_title,
-              items: [t.profile.s1_i1, t.profile.s1_i2, t.profile.s1_i3],
-            },
-            {
-              title: t.profile.s2_title,
-              items: [t.profile.s2_i1, t.profile.s2_i2, t.profile.s2_i3],
-            },
-            {
-              title: t.profile.s3_title,
-              items: [t.profile.s3_i1, t.profile.s3_i2, t.profile.s3_i3],
-            },
+            { title: t.prizes.c1_title, desc: t.prizes.c1_desc, hi: false },
+            { title: t.prizes.c2_title, desc: t.prizes.c2_desc, hi: true },
+            { title: t.prizes.c3_title, desc: t.prizes.c3_desc, hi: false },
+          ].map(({ title, desc, hi }) => (
+            <div key={title}
+              className={`rounded-xl border p-6 space-y-3 ${hi ? 'border-slate-700 bg-slate-800/80' : 'border-slate-800 bg-slate-900/60'}`}>
+              <div className="flex items-center gap-2">
+                <span className="w-1.5 h-1.5 rounded-full bg-brand-500 inline-block" />
+                <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">{title}</span>
+              </div>
+              <p className="text-sm text-slate-300 leading-relaxed">{desc}</p>
+            </div>
+          ))}
+        </div>
+
+        {/* Tier strip */}
+        <p className="text-[10px] text-center text-slate-500 uppercase tracking-widest mb-3">{t.mm.tiers_title}</p>
+        <div className="grid grid-cols-3 gap-3 mb-8">
+          {[
+            { range: t.mm.tier_low,  label: t.mm.tier_low_label,  color: '#22c55e' },
+            { range: t.mm.tier_mid,  label: t.mm.tier_mid_label,  color: '#eab308' },
+            { range: t.mm.tier_high, label: t.mm.tier_high_label, color: '#ef4444' },
+          ].map(({ range, label, color }) => (
+            <div key={range} className="rounded-lg border border-slate-800 bg-slate-900 px-3 py-3 text-center">
+              <div className="text-sm font-black" style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif', color }}>{range}</div>
+              <div className="text-[9px] uppercase tracking-widest text-slate-500 mt-0.5">{label}</div>
+            </div>
+          ))}
+        </div>
+        <p className="text-[11px] text-center text-slate-500 mb-8">{t.mm.tier_note}</p>
+        <div className="text-center">
+          <Link to="/matchmaking"
+            className="inline-flex items-center gap-2 text-sm font-bold uppercase tracking-widest px-8 py-3 rounded-full transition-all duration-200 hover:scale-[1.04]"
+            style={{ background: '#00b4ff', color: '#fff' }}>
+            {t.prizes.cta}
+          </Link>
+        </div>
+      </section>
+
+      {/* ══ PROFILE ════════════════════════════════════════════════════════════ */}
+      <section className="py-16 border-t border-slate-800/50">
+        <div className="flex flex-col items-center text-center gap-2 mb-10">
+          <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-brand-500">{t.profile.label}</span>
+          <h2 className="text-3xl md:text-4xl font-black text-slate-100 tracking-tight"
+            style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif' }}>
+            {t.profile.title}
+          </h2>
+          <p className="text-slate-400 text-sm max-w-lg mt-2">{t.profile.sub}</p>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
+          {[
+            { title: t.profile.s1_title, items: [t.profile.s1_i1, t.profile.s1_i2, t.profile.s1_i3] },
+            { title: t.profile.s2_title, items: [t.profile.s2_i1, t.profile.s2_i2, t.profile.s2_i3] },
+            { title: t.profile.s3_title, items: [t.profile.s3_i1, t.profile.s3_i2, t.profile.s3_i3] },
           ].map(({ title, items }) => (
-            <div key={title} className="card space-y-3">
-              <h3 className="font-bold text-base text-gray-800 dark:text-slate-100 pb-2 border-b border-gray-100 dark:border-slate-700/50">{title}</h3>
+            <div key={title} className="rounded-xl border border-slate-800 bg-slate-900/60 p-5 space-y-3">
+              <h3 className="font-bold text-sm text-slate-100 pb-2 border-b border-slate-800">{title}</h3>
               <ul className="space-y-2">
                 {items.map(item => (
-                  <li key={item} className="flex items-start gap-2 text-sm text-gray-500 dark:text-slate-400">
-                    <span className="mt-1.5 w-1 h-1 rounded-full bg-brand-500/60 shrink-0 inline-block" />
-                    {item}
+                  <li key={item} className="flex items-start gap-2 text-xs text-slate-400">
+                    <span className="mt-1.5 w-1 h-1 rounded-full bg-brand-500/60 shrink-0 inline-block" />{item}
                   </li>
                 ))}
               </ul>
             </div>
           ))}
         </div>
-
         <div className="text-center">
           {user ? (
-            <Link to="/profile" className="btn-secondary rounded-full px-6 py-2.5 text-sm">
+            <Link to="/profile"
+              className="inline-flex px-6 py-2.5 text-sm rounded-full border border-slate-700 text-slate-300 hover:border-slate-600 hover:text-white transition-colors">
               {t.profile.cta}
             </Link>
           ) : (
-            <SteamLoginButton className="btn-secondary rounded-full px-6 py-2.5 text-sm flex items-center gap-2 mx-auto w-fit">
+            <SteamLoginButton
+              className="inline-flex items-center gap-2 px-6 py-2.5 text-sm rounded-full border border-slate-700 text-slate-300 hover:border-slate-600 hover:text-white transition-colors mx-auto">
               <SteamMark className="w-5 h-5" />
               {t.profile.cta}
             </SteamLoginButton>
@@ -606,65 +834,73 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* ── REQUISITOS ── */}
-      <section className="py-10 border-t border-gray-200 dark:border-slate-700/40">
-        <div className="card dark:border-slate-700 dark:bg-slate-800/40">
+      {/* ══ REQUIREMENTS ═══════════════════════════════════════════════════════ */}
+      <section className="py-10 border-t border-slate-800/50">
+        <div className="rounded-xl border border-slate-800 bg-slate-900/50 px-6 py-5">
           <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
-            <h3 className="font-semibold text-gray-700 dark:text-slate-200 text-sm uppercase tracking-wide">
-              {t.req.title}
-            </h3>
+            <h3 className="font-semibold text-slate-200 text-sm uppercase tracking-wide">{t.req.title}</h3>
             <FaceitLogo height={18} />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
             {[t.req.r1, t.req.r2, t.req.r3].map(req => (
               <div key={req} className="flex items-start gap-2.5">
                 <span className="mt-1.5 w-1 h-1 rounded-full bg-brand-500 shrink-0 inline-block" />
-                <span className="text-gray-500 dark:text-slate-400">{req}</span>
+                <span className="text-slate-400">{req}</span>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* ── CLOSER ── */}
-      <section className="relative py-20 border-t border-gray-200 dark:border-slate-700 flex flex-col items-center text-center gap-8 overflow-hidden -mx-3 sm:-mx-4 px-3 sm:px-4">
-        <div className="relative z-10 flex flex-col items-center gap-8 w-full">
-          <div className="space-y-4 max-w-2xl">
-            <h2
-              className="text-3xl sm:text-4xl md:text-5xl font-bold text-gray-900 dark:text-white leading-[1.1] tracking-tight"
-              style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif' }}
-            >
+      {/* ══ CTA CLOSER ═════════════════════════════════════════════════════════ */}
+      <section
+        ref={closerReveal.ref as React.RefObject<HTMLElement>}
+        className={`relative py-24 -mx-3 sm:-mx-4 px-4 overflow-hidden border-t border-slate-800/50 transition-all duration-700 ${closerReveal.visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6'}`}
+        style={{ background: 'linear-gradient(160deg, #080c14 0%, #0a101e 50%, #080c14 100%)' }}>
+        {/* Background grid */}
+        <div className="absolute inset-0 pointer-events-none" style={{
+          backgroundImage: 'linear-gradient(rgba(0,180,255,0.022) 1px, transparent 1px), linear-gradient(90deg, rgba(0,180,255,0.022) 1px, transparent 1px)',
+          backgroundSize: '64px 64px',
+        }} />
+        <div className="absolute inset-0 pointer-events-none" style={{
+          background: 'radial-gradient(ellipse 70% 60% at 50% 50%, rgba(0,180,255,0.04) 0%, transparent 70%)',
+        }} />
+
+        <div className="relative z-10 flex flex-col items-center text-center gap-8 max-w-2xl mx-auto">
+          <div className="space-y-4">
+            <h2 className="text-3xl sm:text-5xl md:text-6xl font-black text-white tracking-tight leading-[1.05]"
+              style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif', letterSpacing: '-0.03em' }}>
               {t.closer.title_1}<br />
-              <span className="text-brand-600 dark:text-brand-400">{t.closer.title_2}</span>
+              <span style={{ color: '#00b4ff' }}>{t.closer.title_2}</span>
             </h2>
-            <p className="text-gray-500 dark:text-slate-400 text-lg">
-              {t.closer.sub}
-            </p>
+            <p className="text-slate-400 text-base">{t.closer.sub}</p>
           </div>
 
           <div className="flex flex-wrap gap-6 justify-center text-sm">
             {[t.closer.b1, t.closer.b2, t.closer.b3].map(item => (
-              <div key={item} className="flex items-center gap-2 text-gray-600 dark:text-slate-300">
-                <span className="w-1.5 h-1.5 rounded-full bg-brand-500 dark:bg-brand-400 inline-block" />
-                {item}
+              <div key={item} className="flex items-center gap-2 text-slate-300">
+                <span className="w-1.5 h-1.5 rounded-full bg-brand-500 inline-block" />{item}
               </div>
             ))}
           </div>
 
           <div className="flex flex-wrap gap-4 justify-center">
             {user ? (
-              <Link to="/matchmaking" className="btn-primary rounded-full text-sm font-bold uppercase tracking-widest px-10 py-4">
+              <Link to="/matchmaking"
+                className="inline-flex items-center gap-2 text-sm font-bold uppercase tracking-widest px-10 py-4 rounded-full transition-all duration-200 hover:scale-[1.04] hover:brightness-110"
+                style={{ background: '#00b4ff', color: '#fff' }}>
                 {t.closer.cta}
               </Link>
             ) : (
-              <SteamLoginButton className="btn-primary rounded-full text-sm font-bold uppercase tracking-widest px-10 py-4 flex items-center gap-3">
+              <SteamLoginButton
+                className="inline-flex items-center gap-3 text-sm font-bold uppercase tracking-widest px-10 py-4 rounded-full bg-brand-500 text-white hover:bg-brand-400 transition-all duration-200 hover:scale-[1.04] hover:brightness-110">
                 <SteamMark className="w-5 h-5" />
                 {t.closer.cta_steam}
               </SteamLoginButton>
             )}
           </div>
 
-          <p className="text-xs text-gray-500 dark:text-slate-500">{t.closer.tagline}</p>
+          <p className="text-xs text-slate-600">{t.closer.tagline}</p>
         </div>
       </section>
 
@@ -679,4 +915,3 @@ function DiscordIcon({ className }: { className?: string }) {
     </svg>
   )
 }
-
