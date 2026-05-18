@@ -114,6 +114,7 @@ export function TournamentDetailPage() {
   const [statsTab, setStatsTab]     = useState<'players' | 'teams'>('players')
   const [checkInListModal, setCheckInListModal] = useState<'confirmed' | 'pending' | null>(null)
   const [activeTab, setActiveTab] = useState<'info' | 'participants' | 'rewards' | 'rules' | 'format' | null>(null)
+  const tabDefaultSet = useRef(false)
   const [trophyModalOpen, setTrophyModalOpen] = useState(false)
 
   // Tracks whether the hero banner image has finished loading (for skeleton fade)
@@ -275,6 +276,16 @@ export function TournamentDetailPage() {
     socket.on('tournament:closed', handleClosed)
     return () => { socket.off('tournament:closed', handleClosed) }
   }, [id, user, queryClient])
+
+  // Set the default open tab once — participants for active tournaments, none for completed
+  useEffect(() => {
+    if (tournament && !tabDefaultSet.current) {
+      tabDefaultSet.current = true
+      if (tournament.status !== 'COMPLETED') {
+        setActiveTab('participants')
+      }
+    }
+  }, [tournament])
 
   // Tick every second so the countdown animates live and check-in window updates
   useEffect(() => {
@@ -837,8 +848,8 @@ export function TournamentDetailPage() {
         </div>
       )}
 
-      {/* ── TABS (non-completed) ─────────────────────────────────────── */}
-      {!isCompleted && (() => {
+      {/* ── TABS ─────────────────────────────────────────────────────── */}
+      {(() => {
         const hasMatchFormat = !!(tournament.formatGroupStage || tournament.formatElimination || tournament.formatSemiFinal || tournament.formatFinal)
         const tabs = [
           { key: 'participants', label: `Participantes${tournament.confirmedCount > 0 ? ` (${tournament.confirmedCount + (tournament.waitlistedCount ?? 0)})` : ''}` },
