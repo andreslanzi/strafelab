@@ -1,6 +1,6 @@
 import { Router, Response } from 'express'
 import { prisma } from '../lib/prisma'
-import { requireAuth, requireAdmin, AuthRequest } from '../middleware/auth'
+import { requireAuth, requireAdmin, optionalAuth, AuthRequest } from '../middleware/auth'
 import { faceitService } from '../services/faceit.service'
 
 export const usersRouter = Router()
@@ -53,7 +53,7 @@ usersRouter.put('/me', requireAuth, async (req: AuthRequest, res: Response) => {
   res.json(user)
 })
 
-usersRouter.get('/:steamId', async (req: AuthRequest, res: Response) => {
+usersRouter.get('/:steamId', optionalAuth, async (req: AuthRequest, res: Response) => {
   const user = await prisma.user.findUnique({
     where: { steamId: req.params.steamId },
     include: { medals: true },
