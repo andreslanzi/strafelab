@@ -113,8 +113,11 @@ export function TournamentDetailPage() {
   const [statsOpen, setStatsOpen]   = useState(false)
   const [statsTab, setStatsTab]     = useState<'players' | 'teams'>('players')
   const [checkInListModal, setCheckInListModal] = useState<'confirmed' | 'pending' | null>(null)
-  const [activeTab, setActiveTab] = useState<'info' | 'participants' | 'rewards' | 'rules' | 'format'>('participants')
+  const [activeTab, setActiveTab] = useState<'info' | 'participants' | 'rewards' | 'rules' | 'format' | null>(null)
   const [trophyModalOpen, setTrophyModalOpen] = useState(false)
+
+  // Tracks whether the hero banner image has finished loading (for skeleton fade)
+  const [bannerLoaded, setBannerLoaded] = useState(false)
 
   // Live clock so check-in window opens/closes automatically without requiring a page reload
   const [now, setNow] = useState(() => new Date())
@@ -159,7 +162,7 @@ export function TournamentDetailPage() {
 
   // Ceremony data (player stats for completed tournament spotlight)
   // staleTime: Infinity — prevents background refetches that would reset the modal's phase animation
-  const { data: ceremonyData } = useQuery({
+  const { data: ceremonyData, isLoading: isCeremonyLoading } = useQuery({
     queryKey: ['ceremony', id],
     queryFn: () => api.get(`/tournaments/${id}/ceremony`).then(r => r.data),
     enabled: !!id && tournament?.status === 'COMPLETED',
@@ -376,15 +379,21 @@ export function TournamentDetailPage() {
       <div className={`group relative rounded-2xl overflow-hidden border border-white/[0.06] ${tournament.bannerImageUrl ? 'min-h-[220px]' : 'min-h-[160px]'}`}>
 
         {/* Background — desaturated + darkened so it reads as atmosphere, not poster */}
-        {tournament.bannerImageUrl
-          ? <img src={tournament.bannerImageUrl} alt=""
-              className="absolute inset-0 w-full h-full object-cover scale-[1.02]"
+        {tournament.bannerImageUrl ? (
+          <>
+            {/* Skeleton placeholder — visible until the real image loads */}
+            <div className={`absolute inset-0 bg-gradient-to-br from-slate-900 via-slate-800/80 to-slate-950 transition-opacity duration-500 ${bannerLoaded ? 'opacity-0 pointer-events-none' : 'opacity-100'}`} />
+            <img src={tournament.bannerImageUrl} alt=""
+              className={`absolute inset-0 w-full h-full object-cover scale-[1.02] transition-opacity duration-700 ${bannerLoaded ? 'opacity-100' : 'opacity-0'}`}
               style={{ filter: 'saturate(0.45) brightness(0.42)' }}
               fetchPriority="high"
               decoding="async"
-              onError={e => { (e.target as HTMLImageElement).style.opacity = '0' }} />
-          : <div className="absolute inset-0 bg-gradient-to-br from-slate-900 via-brand-950/30 to-slate-950" />
-        }
+              onLoad={() => setBannerLoaded(true)}
+              onError={e => { (e.target as HTMLImageElement).style.opacity = '0'; setBannerLoaded(true) }} />
+          </>
+        ) : (
+          <div className="absolute inset-0 bg-gradient-to-br from-slate-900 via-brand-950/30 to-slate-950" />
+        )}
 
         {/* Cinematic overlay — three layered gradients for depth without muddiness */}
         {/* 1. Directional: dark left (content lives here) → transparent right (artwork breathes) */}
@@ -840,10 +849,11 @@ export function TournamentDetailPage() {
         ].filter(t => t.show !== false)
         return (
           <div>
-            {/* Tab bar */}
-            <div className="flex border-b border-slate-800/45 mb-6">
+            {/* Tab bar — clicking the active tab collapses the panel */}
+            <div className="flex border-b border-slate-800/45">
               {tabs.map(tab => (
-                <button key={tab.key} onClick={() => setActiveTab(tab.key as any)}
+                <button key={tab.key}
+                  onClick={() => setActiveTab(prev => prev === tab.key ? null : tab.key as any)}
                   className={`relative px-4 py-3.5 text-[10px] font-bold uppercase tracking-[0.14em] transition-colors whitespace-nowrap
                     ${activeTab === tab.key ? 'text-white' : 'text-slate-500 hover:text-slate-300'}`}>
                   {tab.label}
@@ -853,6 +863,11 @@ export function TournamentDetailPage() {
                 </button>
               ))}
             </div>
+
+            {/* ── Tab content — CSS grid-rows trick for smooth collapse/expand ── */}
+            <div style={{ display:'grid', gridTemplateRows: activeTab ? '1fr' : '0fr', transition:'grid-template-rows 0.28s cubic-bezier(0.4,0,0.2,1)' }}>
+            <div className="overflow-hidden">
+            <div className="pt-5">
 
             {/* ── Tab: Info ────────────────────────────────────────────── */}
             {activeTab === 'info' && (() => {
@@ -1177,6 +1192,10 @@ export function TournamentDetailPage() {
                 )}
               </div>
             )}
+
+            </div>{/* /pt-5 */}
+            </div>{/* /overflow-hidden */}
+            </div>{/* /grid collapse */}
           </div>
         )
       })()}
@@ -1349,8 +1368,20 @@ export function TournamentDetailPage() {
                                 </div>
                               ))}
                             </div>
+                          ) : isCeremonyLoading ? (
+                            /* Stats loading skeleton — prevents "Sin estadísticas" flash while ceremony query is in-flight */
+                            <div className="w-full grid grid-cols-4 gap-1 rounded-xl overflow-hidden"
+                              style={{ border:'1px solid rgba(212,175,55,0.07)' }}>
+                              {[0,1,2,3].map(i => (
+                                <div key={i} className="flex flex-col items-center gap-1.5 py-3 px-1 animate-pulse"
+                                  style={{ background: i < 2 ? 'rgba(212,175,55,0.05)' : 'rgba(0,0,0,0.20)', borderLeft: i > 0 ? '1px solid rgba(212,175,55,0.05)' : 'none' }}>
+                                  <div className="w-8 h-6 rounded" style={{ background:'rgba(212,175,55,0.10)' }} />
+                                  <div className="w-5 h-1.5 rounded" style={{ background:'rgba(212,175,55,0.06)' }} />
+                                </div>
+                              ))}
+                            </div>
                           ) : (
-                            <p className="text-[11px] text-slate-700">Sin estadísticas importadas</p>
+                            <p className="text-[11px] text-slate-600">Sin estadísticas importadas</p>
                           )}
                         </>
                       )}
