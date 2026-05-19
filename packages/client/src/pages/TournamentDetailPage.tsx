@@ -1226,16 +1226,14 @@ export function TournamentDetailPage() {
                           </div>
                           {/* Prize chip */}
                           {prize > 0 && isCompleted && (
-                            <div className="shrink-0 flex items-center gap-1.5 px-2.5 py-1 rounded-full"
+                            <div className="shrink-0 px-2.5 py-1 rounded-full"
                               style={{
                                 background: team.placement === 1 ? 'rgba(212,175,55,0.10)' : 'rgba(148,163,184,0.08)',
                                 border: team.placement === 1 ? '1px solid rgba(212,175,55,0.25)' : '1px solid rgba(148,163,184,0.20)',
                               }}>
-                              <FaCoins className="w-2.5 h-2.5"
-                                style={{ color: team.placement === 1 ? 'rgba(212,175,55,0.70)' : 'rgba(148,163,184,0.55)' }} />
                               <span className="text-[11px] font-black tabular-nums"
                                 style={{ color: team.placement === 1 ? '#f5d060' : '#cbd5e1' }}>
-                                {prize.toLocaleString()}
+                                {prize.toLocaleString()} coins
                               </span>
                             </div>
                           )}
@@ -1295,11 +1293,6 @@ export function TournamentDetailPage() {
                                     <span className="absolute -bottom-1.5 -right-1.5 z-20">
                                       <FaceitLevelBadge level={level} size="xs" />
                                     </span>
-                                  )}
-                                  {member.isCaptain && (
-                                    <div className="absolute -top-1 -left-1 z-20 w-4 h-4 rounded-full bg-yellow-500/90 flex items-center justify-center shadow" title="Capitán">
-                                      <span className="text-[7px] font-black text-yellow-900 leading-none">C</span>
-                                    </div>
                                   )}
                                 </div>
 
