@@ -1263,7 +1263,7 @@ export function TournamentDetailPage() {
                                   const LBL = 'text-[8px] font-bold uppercase tracking-wider text-slate-400'
                                   const NUM = 'text-[10px] font-black tabular-nums leading-none'
                                   const stats = [
-                                    { val: avgK.toFixed(1),           color: sc(avgK, 18, 13),          label: 'K'   },
+                                    { val: Math.round(avgK).toString(), color: sc(avgK, 18, 13),          label: 'K'   },
                                     { val: stat.kd.toFixed(2),        color: sc(stat.kd, 1.30, 1.00),   label: 'KD'  },
                                     { val: stat.avgAdr.toFixed(0),    color: sc(stat.avgAdr, 90, 72),   label: 'ADR' },
                                     { val: `${stat.avgHs.toFixed(0)}%`, color: sc(stat.avgHs, 58, 42), label: 'HS'  },
