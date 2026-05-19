@@ -141,7 +141,7 @@ export function DepositBankTransferPage() {
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500 mb-1">Código de referencia</p>
                 <p className="text-xl font-black tracking-widest text-yellow-400">{bankInfo.reference}</p>
-                <p className="text-[11px] text-slate-500 mt-1">Incluilo en la descripción de la transferencia</p>
+                <p className="text-[11px] text-slate-500 mt-1">Incluilo en la descripción de la transferencia de ser posible</p>
               </div>
               <button
                 onClick={() => copy(bankInfo.reference, 'ref')}
