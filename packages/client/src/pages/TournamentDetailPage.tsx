@@ -17,6 +17,7 @@ import { PlayerStatsTable } from './BracketPage'
 import type { TournamentPlayerStat, TournamentTeamStat } from '@drxft/shared'
 import { ROLE_COLORS } from '@drxft/shared'
 import { ShareModal } from '../components/ShareModal'
+import html2canvas from 'html2canvas'
 
 // ── Countdown — isolated clock so only this node re-renders every second ──────
 // Parent clock ticks at 30s (enough for boolean transitions). The Countdown
@@ -1123,6 +1124,26 @@ export function TournamentDetailPage() {
                 return a.losses - b.losses
               })
 
+              // Export team card as PNG
+              const exportTeamCard = async (e: React.MouseEvent, teamName: string | null) => {
+                e.preventDefault(); e.stopPropagation()
+                const card = (e.currentTarget as HTMLElement).closest('[data-team-card]') as HTMLElement | null
+                if (!card) return
+                const btn = e.currentTarget as HTMLButtonElement
+                btn.disabled = true
+                try {
+                  await document.fonts.ready
+                  const canvas = await html2canvas(card, {
+                    scale: 2, useCORS: true, allowTaint: false,
+                    backgroundColor: null, logging: false,
+                  })
+                  const a = document.createElement('a')
+                  a.download = `${(teamName ?? 'equipo').replace(/\s+/g, '_')}.png`
+                  a.href = canvas.toDataURL('image/png')
+                  a.click()
+                } finally { btn.disabled = false }
+              }
+
               // Placement badge — uses placementRange ("3-4", "5-8") when available
               const placementBadge = (p: number | null, range: string | null, teamNumber: number) => {
                 const isRange  = range?.includes('-') ?? false
@@ -1159,7 +1180,7 @@ export function TournamentDetailPage() {
                       : 'border-slate-800/40'
 
                     return (
-                      <div key={team.id} className={`rounded-xl border bg-slate-900/20 overflow-hidden ${placementBorder}`}>
+                      <div key={team.id} data-team-card className={`rounded-xl border bg-slate-900/20 overflow-hidden ${placementBorder}`}>
                         {/* Team header */}
                         <div className="flex items-center gap-3 px-4 py-3 border-b border-slate-800/30">
                           {placementBadge(team.placement, team.placementRange ?? null, team.teamNumber)}
@@ -1196,6 +1217,16 @@ export function TournamentDetailPage() {
                               </span>
                             </div>
                           )}
+                          {/* Share / export button */}
+                          <button
+                            onClick={e => exportTeamCard(e, team.name)}
+                            className="shrink-0 flex items-center justify-center w-8 h-8 rounded-full transition-all hover:bg-slate-700/60 text-slate-500 hover:text-slate-200"
+                            title="Exportar como PNG"
+                          >
+                            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                            </svg>
+                          </button>
                         </div>
 
                         {/* Members row — cards stretch to fill available space */}
