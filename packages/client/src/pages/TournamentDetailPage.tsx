@@ -1254,24 +1254,33 @@ export function TournamentDetailPage() {
                                 </span>
 
                                 {/* Stats */}
-                                {stat && (
-                                  <div className="flex gap-2 justify-center w-full pt-0.5">
-                                    <div className="flex flex-col items-center gap-0.5">
-                                      <span className="text-[11px] font-black tabular-nums leading-none"
-                                        style={{ color: lColor ? `rgba(${lr},${lg},${lb},0.90)` : '#94a3b8' }}>
-                                        {stat.kd.toFixed(2)}
-                                      </span>
-                                      <span className="text-[8px] font-bold uppercase tracking-wider text-slate-600">KD</span>
+                                {stat && (() => {
+                                  const sc = (v: number, hi: number, lo: number) =>
+                                    v >= hi ? 'rgba(52,211,153,0.90)' : v >= lo ? 'rgba(251,191,36,0.80)' : '#64748b'
+                                  const avgK = stat.matchesPlayed > 0 ? stat.kills / stat.matchesPlayed : 0
+                                  const LBL = 'text-[8px] font-bold uppercase tracking-wider text-slate-400'
+                                  const NUM = 'text-[10px] font-black tabular-nums leading-none'
+                                  return (
+                                    <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 w-full pt-1 px-0.5">
+                                      <div className="flex flex-col items-center">
+                                        <span className={NUM} style={{ color: sc(avgK, 18, 13) }}>{avgK.toFixed(1)}</span>
+                                        <span className={LBL}>K</span>
+                                      </div>
+                                      <div className="flex flex-col items-center">
+                                        <span className={NUM} style={{ color: sc(stat.kd, 1.30, 1.00) }}>{stat.kd.toFixed(2)}</span>
+                                        <span className={LBL}>KD</span>
+                                      </div>
+                                      <div className="flex flex-col items-center">
+                                        <span className={NUM} style={{ color: sc(stat.avgAdr, 90, 72) }}>{stat.avgAdr.toFixed(0)}</span>
+                                        <span className={LBL}>ADR</span>
+                                      </div>
+                                      <div className="flex flex-col items-center">
+                                        <span className={NUM} style={{ color: sc(stat.avgHs, 58, 42) }}>{stat.avgHs.toFixed(0)}%</span>
+                                        <span className={LBL}>HS</span>
+                                      </div>
                                     </div>
-                                    <div className="w-px bg-slate-800 self-stretch" />
-                                    <div className="flex flex-col items-center gap-0.5">
-                                      <span className="text-[11px] font-black tabular-nums leading-none text-slate-300">
-                                        {stat.avgHs.toFixed(0)}%
-                                      </span>
-                                      <span className="text-[8px] font-bold uppercase tracking-wider text-slate-600">HS</span>
-                                    </div>
-                                  </div>
-                                )}
+                                  )
+                                })()}
                               </Link>
                             )
                           })}

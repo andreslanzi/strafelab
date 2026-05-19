@@ -103,40 +103,45 @@ function ShareCard({
   const nameFontSize = teamName && teamName.length > 16 ? 36 : teamName && teamName.length > 11 ? 44 : 54
 
   return (
-    <div style={{ width: 540, background: bg, position: 'relative', overflow: 'hidden',
+    <div style={{ width: 540, height: 675, background: bg, position: 'relative', overflow: 'hidden',
       fontFamily: 'Inter, sans-serif', display: 'flex', flexDirection: 'column' }}>
 
       {/* Top accent line */}
-      <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 2,
-        background: `linear-gradient(90deg, transparent 0%, rgba(${acc.r},0.85) 50%, transparent 100%)` }} />
+      <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 3,
+        background: `linear-gradient(90deg, transparent 0%, rgba(${acc.r},0.90) 50%, transparent 100%)` }} />
 
-      {/* Atmosphere radial */}
+      {/* Atmosphere radials */}
       <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none',
         background: `radial-gradient(ellipse 75% 55% at 78% 18%, rgba(${acc.r},0.17) 0%, transparent 60%)` }} />
       <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none',
         background: `radial-gradient(ellipse 45% 50% at 10% 85%, rgba(${acc.r},0.07) 0%, transparent 55%)` }} />
 
-      {/* ── HEADER — tournament name only, centered ── */}
-      <div style={{ textAlign: 'center', padding: '22px 28px 18px', position: 'relative',
-        borderBottom: `1px solid rgba(${acc.r},0.10)` }}>
-        <span style={{
-          fontFamily: 'Barlow Condensed, sans-serif',
-          fontWeight: 900, fontSize: 18,
-          letterSpacing: '0.12em', textTransform: 'uppercase',
-          color: 'rgba(255,255,255,0.45)',
-        }}>
-          {tournamentName}
-        </span>
+      {/* ── HEADER — tournament name with decorative lines ── */}
+      <div style={{ padding: '18px 28px 14px', position: 'relative', flexShrink: 0,
+        borderBottom: `1px solid rgba(${acc.r},0.14)` }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <div style={{ flex: 1, height: 1,
+            background: `linear-gradient(90deg, transparent, rgba(${acc.r},0.35))` }} />
+          <span style={{
+            fontFamily: 'Barlow Condensed, sans-serif',
+            fontWeight: 900, fontSize: 20,
+            letterSpacing: '0.14em', textTransform: 'uppercase',
+            color: `rgba(${acc.r},0.70)`,
+            textShadow: `0 0 24px rgba(${acc.r},0.40)`,
+          }}>
+            {tournamentName}
+          </span>
+          <div style={{ flex: 1, height: 1,
+            background: `linear-gradient(90deg, rgba(${acc.r},0.35), transparent)` }} />
+        </div>
       </div>
 
       {/* ── TITLE BLOCK — champion label + team name ── */}
-      <div style={{ textAlign: 'center', padding: '22px 28px 10px', position: 'relative' }}>
+      <div style={{ textAlign: 'center', padding: '14px 28px 6px', position: 'relative', flexShrink: 0 }}>
         <div style={{ fontSize: 10, fontWeight: 900, letterSpacing: '0.45em',
-          textTransform: 'uppercase', color: `rgba(${acc.r},0.55)`, marginBottom: 14 }}>
+          textTransform: 'uppercase', color: `rgba(${acc.r},0.55)`, marginBottom: 10 }}>
           {isChamp ? 'Campeón' : 'Subcampeón'}
         </div>
-
-        {/* Glow behind name */}
         <div style={{ position: 'relative', display: 'inline-block' }}>
           <div style={{ position: 'absolute', inset: '-20px -40px',
             background: `radial-gradient(ellipse at center, rgba(${acc.r},0.22) 0%, transparent 65%)`,
@@ -154,44 +159,62 @@ function ShareCard({
         </div>
       </div>
 
-      {/* ── TROPHY (if available) ── */}
-      {trophyUrl && isChamp && (
-        <div style={{ display: 'flex', justifyContent: 'center', padding: '4px 28px 8px', position: 'relative' }}>
-          <div style={{ position: 'absolute', inset: 0,
-            background: `radial-gradient(ellipse 60% 90% at 50% 50%, rgba(${acc.r},0.12) 0%, transparent 65%)`,
-            pointerEvents: 'none' }} />
+      {/* ── TROPHY + PRIZE BLOCK (fixed height — same for both cards) ── */}
+      <div style={{ height: 220, display: 'flex', flexDirection: 'column', alignItems: 'center',
+        justifyContent: 'center', padding: '4px 28px 8px', position: 'relative', flexShrink: 0 }}>
+        {/* Atmosphere glow */}
+        <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none',
+          background: `radial-gradient(ellipse 70% 85% at 50% 50%, rgba(${acc.r},0.14) 0%, transparent 65%)` }} />
+
+        {/* Trophy (champion only) */}
+        {trophyUrl && isChamp && (
           <img src={trophyUrl} alt="Trofeo"
             style={{
-              width: 110, height: 110, objectFit: 'contain', position: 'relative', zIndex: 1,
-              filter: isChamp
-                ? 'drop-shadow(0 0 40px rgba(180,130,0,0.65)) drop-shadow(0 0 18px rgba(150,100,0,0.50)) drop-shadow(0 6px 12px rgba(0,0,0,0.90))'
-                : 'drop-shadow(0 0 20px rgba(71,85,105,0.40)) drop-shadow(0 6px 12px rgba(0,0,0,0.90))',
+              width: 168, height: 168, objectFit: 'contain', position: 'relative', zIndex: 1,
+              filter: 'drop-shadow(0 0 60px rgba(212,175,55,0.90)) drop-shadow(0 0 30px rgba(180,130,0,0.70)) drop-shadow(0 8px 20px rgba(0,0,0,0.95))',
             }} />
-        </div>
-      )}
+        )}
+
+        {/* Prize coins */}
+        {coinsActive > 0 && (
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 7,
+            marginTop: trophyUrl && isChamp ? 8 : 0, position: 'relative', zIndex: 1 }}>
+            <span style={{ fontSize: 18, lineHeight: '1',
+              filter: `drop-shadow(0 0 8px rgba(${acc.r},0.60))` }}>🪙</span>
+            <span style={{ fontSize: isChamp ? 34 : 44, fontWeight: 900,
+              letterSpacing: '-0.035em', lineHeight: '1', color: acc.hi,
+              textShadow: `0 0 50px rgba(${acc.r},0.70), 0 0 22px rgba(${acc.r},0.45), 0 3px 0 rgba(0,0,0,0.95)` }}>
+              {coinsActive.toLocaleString()}
+            </span>
+            <span style={{ fontSize: 14, fontWeight: 600, color: `rgba(${acc.r},0.40)`,
+              marginBottom: 5, alignSelf: 'flex-end' }}>
+              coins
+            </span>
+          </div>
+        )}
+      </div>
 
       {/* ── PLAYER ROW ── */}
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'center',
-        gap: 14, padding: trophyUrl && isChamp ? '8px 24px 24px' : '10px 24px 28px',
-        flexWrap: 'wrap', position: 'relative' }}>
+        gap: 12, padding: '4px 20px 6px', flexWrap: 'wrap', position: 'relative', flex: 1 }}>
         {/* Floor glow */}
-        <div style={{ position: 'absolute', bottom: 18, left: '15%', right: '15%', height: 40,
+        <div style={{ position: 'absolute', bottom: 10, left: '15%', right: '15%', height: 36,
           background: `radial-gradient(ellipse at center, rgba(${acc.r},0.12) 0%, transparent 70%)`,
-          filter: 'blur(18px)', pointerEvents: 'none' }} />
+          filter: 'blur(16px)', pointerEvents: 'none' }} />
 
         {players.map(p => {
-          const isMVP    = mvpId === p.steamId
+          const isMVP     = mvpId === p.steamId
           const avatarSrc = playerAvatars[p.steamId] ?? ''
-          const level    = p.faceitLevel
-          const lvlColor = level ? (FACEIT_COLORS[level] ?? '#CCCCCC') : null
+          const level     = p.faceitLevel
+          const lvlColor  = level ? (FACEIT_COLORS[level] ?? '#CCCCCC') : null
 
           return (
-            <div key={p.steamId} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5 }}>
+            <div key={p.steamId} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
               {/* MVP badge */}
-              <div style={{ height: 18, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <div style={{ height: 16, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 {isMVP && (
-                  <span style={{ fontSize: 8, fontWeight: 900, letterSpacing: '0.16em',
-                    padding: '2px 7px', borderRadius: 9999,
+                  <span style={{ fontSize: 7, fontWeight: 900, letterSpacing: '0.16em',
+                    padding: '2px 6px', borderRadius: 9999,
                     background: `rgba(${acc.r},0.18)`, border: `1px solid rgba(${acc.r},0.36)`,
                     color: acc.hi, textTransform: 'uppercase' as const }}>
                     ★ MVP
@@ -200,7 +223,7 @@ function ShareCard({
               </div>
 
               {/* Avatar */}
-              <div style={{ position: 'relative', width: 76, height: 76 }}>
+              <div style={{ position: 'relative', width: 68, height: 68 }}>
                 <div style={{ position: 'absolute', inset: -10, borderRadius: '50%',
                   background: `radial-gradient(circle, rgba(${acc.r},${isMVP ? '0.28' : '0.12'}) 0%, transparent 58%)`,
                   filter: 'blur(10px)' }} />
@@ -208,27 +231,27 @@ function ShareCard({
                   border: `1.5px solid rgba(${acc.r},${isMVP ? '0.55' : '0.22'})` }} />
                 {avatarSrc ? (
                   <img src={avatarSrc} alt={p.steamUsername}
-                    style={{ width: 76, height: 76, borderRadius: '50%', objectFit: 'cover',
+                    style={{ width: 68, height: 68, borderRadius: '50%', objectFit: 'cover',
                       border: `2px solid rgba(${acc.r},${isMVP ? '0.70' : '0.32'})`,
                       position: 'relative', zIndex: 1 }} />
                 ) : (
-                  <div style={{ width: 76, height: 76, borderRadius: '50%',
+                  <div style={{ width: 68, height: 68, borderRadius: '50%',
                     background: `rgba(${acc.r},0.15)`, display: 'flex', alignItems: 'center',
-                    justifyContent: 'center', fontSize: 26, fontWeight: 900, color: acc.hi,
+                    justifyContent: 'center', fontSize: 24, fontWeight: 900, color: acc.hi,
                     border: `2px solid rgba(${acc.r},0.32)`, position: 'relative', zIndex: 1 }}>
                     {(p.steamUsername ?? '?').charAt(0).toUpperCase()}
                   </div>
                 )}
                 {/* Floor shadow */}
                 <div style={{ position: 'absolute', bottom: -6, left: '50%', transform: 'translateX(-50%)',
-                  width: 46, height: 12,
+                  width: 40, height: 10,
                   background: `radial-gradient(ellipse at center, rgba(${acc.r},${isMVP ? '0.38' : '0.16'}) 0%, transparent 70%)`,
                   filter: 'blur(5px)' }} />
-                {/* Faceit level gauge — positioned bottom-right of avatar */}
+                {/* Faceit level gauge */}
                 {level && (
                   <div style={{ position: 'absolute', bottom: -4, right: -6, zIndex: 10,
                     background: 'rgba(8,10,16,0.85)', borderRadius: '50%', padding: 1,
-                    border: `1px solid rgba(${lvlColor ? lvlColor : '255,255,255'},0.20)` }}>
+                    border: `1px solid rgba(${lvlColor ?? '255,255,255'},0.20)` }}>
                     <FaceitGauge level={level} size={22} />
                   </div>
                 )}
@@ -237,7 +260,7 @@ function ShareCard({
               {/* Name */}
               <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: '-0.01em',
                 color: isMVP ? acc.hi : 'rgba(255,255,255,0.60)',
-                maxWidth: 82, textAlign: 'center',
+                maxWidth: 80, textAlign: 'center',
                 overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' as const,
                 textShadow: isMVP ? `0 0 10px rgba(${acc.r},0.35)` : 'none' }}>
                 {p.steamUsername}
@@ -248,91 +271,61 @@ function ShareCard({
       </div>
 
       {/* ── DIVIDER ── */}
-      <div style={{ margin: '0 28px', height: 1,
+      <div style={{ margin: '0 28px', height: 1, flexShrink: 0,
         background: `linear-gradient(90deg, transparent, rgba(${acc.r},0.22) 50%, transparent)` }} />
 
-      {/* ── CHAMPION PATH ── */}
-      {isChamp && championPath.length > 0 && (
-        <div style={{ padding: '16px 24px 12px' }}>
-          <div style={{ fontSize: 8, fontWeight: 900, letterSpacing: '0.38em',
-            textTransform: 'uppercase', color: `rgba(${acc.r},0.38)`,
-            textAlign: 'center', marginBottom: 10 }}>
-            Camino al Título
-          </div>
-          <div style={{ display: 'flex', alignItems: 'stretch', justifyContent: 'center', gap: 5, flexWrap: 'wrap' as const }}>
-            {championPath.map((step, i) => {
-              const isFinal = i === championPath.length - 1
-              const mapScores = step.score ? step.score.split(' · ') : []
-              return (
-                <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                  <div style={{ width: 96, minHeight: 58, display: 'flex', flexDirection: 'column',
-                    alignItems: 'center', justifyContent: 'center', gap: 3, padding: '7px 9px',
-                    borderRadius: 10,
-                    background: isFinal ? `rgba(${acc.r},0.13)` : 'rgba(255,255,255,0.04)',
-                    border: isFinal ? `1px solid rgba(${acc.r},0.30)` : '1px solid rgba(255,255,255,0.08)' }}>
-                    <span style={{ fontSize: 7, fontWeight: 900, letterSpacing: '0.20em',
-                      textTransform: 'uppercase' as const,
-                      color: isFinal ? `rgba(${acc.r},0.88)` : 'rgba(255,255,255,0.28)' }}>
-                      {abbrPhase(step.phase)}
+      {/* ── CHAMPION PATH (fixed height — invisible for runner-up, preserves card dimensions) ── */}
+      <div style={{ height: 80, padding: '8px 24px 0', flexShrink: 0,
+        visibility: isChamp && championPath.length > 0 ? 'visible' : 'hidden' }}>
+        <div style={{ fontSize: 8, fontWeight: 900, letterSpacing: '0.38em',
+          textTransform: 'uppercase', color: `rgba(${acc.r},0.38)`,
+          textAlign: 'center', marginBottom: 8 }}>
+          Camino al Título
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4, flexWrap: 'wrap' as const }}>
+          {championPath.map((step, i) => {
+            const isFinal   = i === championPath.length - 1
+            const mapScores = step.score ? step.score.split(' · ') : []
+            return (
+              <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                <div style={{ minWidth: 80, minHeight: 46, display: 'flex', flexDirection: 'column',
+                  alignItems: 'center', justifyContent: 'center', gap: 2, padding: '5px 8px',
+                  borderRadius: 8,
+                  background: isFinal ? `rgba(${acc.r},0.13)` : 'rgba(255,255,255,0.04)',
+                  border: isFinal ? `1px solid rgba(${acc.r},0.30)` : '1px solid rgba(255,255,255,0.08)' }}>
+                  <span style={{ fontSize: 7, fontWeight: 900, letterSpacing: '0.20em',
+                    textTransform: 'uppercase' as const,
+                    color: isFinal ? `rgba(${acc.r},0.88)` : 'rgba(255,255,255,0.28)' }}>
+                    {abbrPhase(step.phase)}
+                  </span>
+                  {step.opponent && (
+                    <span style={{ fontSize: 9, fontWeight: 700, textAlign: 'center',
+                      maxWidth: 76, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' as const,
+                      color: isFinal ? 'rgba(255,255,255,0.92)' : 'rgba(255,255,255,0.52)' }}>
+                      vs {step.opponent}
                     </span>
-                    {step.opponent && (
-                      <span style={{ fontSize: 10, fontWeight: 700, textAlign: 'center',
-                        maxWidth: 88, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' as const,
-                        color: isFinal ? 'rgba(255,255,255,0.92)' : 'rgba(255,255,255,0.52)' }}>
-                        vs {step.opponent}
-                      </span>
-                    )}
-                    {mapScores.length > 0 && (
-                      <span style={{ fontSize: 11, fontWeight: 900, letterSpacing: '-0.02em',
-                        color: isFinal ? acc.hi : 'rgba(255,255,255,0.42)',
-                        textShadow: isFinal ? `0 0 16px rgba(${acc.r},0.65), 0 0 8px rgba(${acc.r},0.35)` : 'none' }}>
-                        {mapScores.join(' · ')}
-                      </span>
-                    )}
-                  </div>
-                  {i < championPath.length - 1 && (
-                    <span style={{ color: 'rgba(255,255,255,0.22)', fontSize: 11, fontWeight: 900, flexShrink: 0 }}>›</span>
+                  )}
+                  {mapScores.length > 0 && (
+                    <span style={{ fontSize: 10, fontWeight: 900, letterSpacing: '-0.02em',
+                      color: isFinal ? acc.hi : 'rgba(255,255,255,0.42)',
+                      textShadow: isFinal ? `0 0 16px rgba(${acc.r},0.65), 0 0 8px rgba(${acc.r},0.35)` : 'none' }}>
+                      {mapScores.join(' · ')}
+                    </span>
                   )}
                 </div>
-              )
-            })}
-          </div>
+                {i < championPath.length - 1 && (
+                  <span style={{ color: 'rgba(255,255,255,0.22)', fontSize: 10, fontWeight: 900, flexShrink: 0 }}>›</span>
+                )}
+              </div>
+            )
+          })}
         </div>
-      )}
-
-      {/* ── DIVIDER 2 ── */}
-      <div style={{ margin: '0 28px', height: 1,
-        background: `linear-gradient(90deg, transparent, rgba(${acc.r},0.15) 50%, transparent)` }} />
-
-      {/* ── PRIZE ── */}
-      {coinsActive > 0 && (
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center',
-          padding: '18px 24px 20px', gap: 3, position: 'relative' }}>
-          <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none',
-            background: `radial-gradient(ellipse 60% 80% at 50% 50%, rgba(${acc.r},0.08) 0%, transparent 65%)` }} />
-          <span style={{ fontSize: 8, fontWeight: 900, letterSpacing: '0.32em',
-            textTransform: 'uppercase', color: `rgba(${acc.r},0.45)`, position: 'relative' }}>
-            Premio del {isChamp ? 'Campeón' : 'Subcampeón'}
-          </span>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: 7, marginTop: 5, position: 'relative' }}>
-            <span style={{ fontSize: 20, lineHeight: '1', filter: `drop-shadow(0 0 8px rgba(${acc.r},0.60))` }}>🪙</span>
-            <span style={{ fontSize: 44, fontWeight: 900, letterSpacing: '-0.035em', lineHeight: '1',
-              color: acc.hi,
-              textShadow: `0 0 50px rgba(${acc.r},0.70), 0 0 22px rgba(${acc.r},0.45), 0 3px 0 rgba(0,0,0,0.95)` }}>
-              {coinsActive.toLocaleString()}
-            </span>
-            <span style={{ fontSize: 14, fontWeight: 600, color: `rgba(${acc.r},0.40)`,
-              marginBottom: 6, alignSelf: 'flex-end' }}>
-              coins
-            </span>
-          </div>
-        </div>
-      )}
+      </div>
 
       {/* ── FOOTER ── */}
-      <div style={{ padding: '12px 28px 16px', display: 'flex', alignItems: 'center',
-        justifyContent: 'space-between', borderTop: `1px solid rgba(${acc.r},0.08)`, marginTop: 'auto' }}>
-        <span style={{ fontSize: 12, fontWeight: 700, color: `rgba(${acc.r},0.45)`, letterSpacing: '0.02em' }}>
+      <div style={{ padding: '10px 28px 14px', display: 'flex', alignItems: 'center', flexShrink: 0,
+        justifyContent: 'space-between', borderTop: `1px solid rgba(${acc.r},0.08)` }}>
+        <span style={{ fontSize: 12, fontWeight: 700, color: `rgba(${acc.r},0.48)`, letterSpacing: '0.02em' }}>
           strafe-lab.com
         </span>
         <span style={{ fontSize: 12, fontWeight: 700, color: 'rgba(255,255,255,0.20)', letterSpacing: '0.02em' }}>
