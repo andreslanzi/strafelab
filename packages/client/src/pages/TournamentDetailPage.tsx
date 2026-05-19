@@ -1078,19 +1078,19 @@ export function TournamentDetailPage() {
             {activeTab === 'teams' && (() => {
               if (isTeamsLoading) {
                 return (
-                  <div className="space-y-3">
+                  <div className="space-y-4">
                     {[0,1,2,3].map(i => (
-                      <div key={i} className="animate-pulse rounded-xl border border-slate-800/40 bg-slate-900/15 p-4 space-y-3">
+                      <div key={i} className="animate-pulse rounded-xl border border-slate-800/40 bg-slate-900/15 p-4 space-y-4">
                         <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-lg bg-slate-800/60" />
-                          <div className="flex-1 space-y-1.5">
-                            <div className="h-3.5 bg-slate-800/60 rounded w-32" />
-                            <div className="h-2.5 bg-slate-800/40 rounded w-20" />
+                          <div className="w-12 h-12 rounded-lg bg-slate-800/60" />
+                          <div className="flex-1 space-y-2">
+                            <div className="h-4 bg-slate-800/60 rounded w-36" />
+                            <div className="h-2.5 bg-slate-800/40 rounded w-24" />
                           </div>
                         </div>
-                        <div className="grid grid-cols-5 gap-1.5">
+                        <div className="flex gap-3 flex-wrap">
                           {[0,1,2,3,4].map(j => (
-                            <div key={j} className="h-12 rounded-lg bg-slate-800/40" />
+                            <div key={j} className="w-24 h-28 rounded-xl bg-slate-800/40" />
                           ))}
                         </div>
                       </div>
@@ -1103,120 +1103,176 @@ export function TournamentDetailPage() {
                 return <p className="text-sm text-slate-400 py-8 text-center">Todavía no hay equipos formados.</p>
               }
 
+              // Prize per placement
+              const isPaidT    = tournament.entryFee > 0
+              const coins1st   = isPaidT ? Math.floor(tournament.prizePool * tournament.championPct / 100) : tournament.coinsWinner
+              const coins2nd   = isPaidT ? Math.floor(tournament.prizePool * tournament.runnerUpPct / 100) : tournament.coinsRunnerUp
+
+              // Player stats lookup by steamId
+              const statsBySteam = new Map<string, typeof playerStats[0]>()
+              for (const s of playerStats) {
+                const sid = s.user?.steamId
+                if (sid) statsBySteam.set(sid, s)
+              }
+
               const sortedTeams = [...teamsData].sort((a, b) => {
                 if (a.placement !== null && b.placement !== null) return a.placement - b.placement
                 if (a.placement !== null) return -1
                 if (b.placement !== null) return 1
-                // both null: sort by wins desc, then losses asc
                 if (b.wins !== a.wins) return b.wins - a.wins
                 return a.losses - b.losses
               })
 
+              // Placement badge — styled number, no emojis
               const placementBadge = (p: number | null, teamNumber: number) => {
-                if (p === 1) return (
-                  <div className="shrink-0 flex flex-col items-center justify-center w-10 text-center">
-                    <span className="text-2xl leading-none">🥇</span>
-                    <span className="text-[9px] font-black uppercase tracking-wider text-yellow-500/70 mt-0.5">1°</span>
-                  </div>
-                )
-                if (p === 2) return (
-                  <div className="shrink-0 flex flex-col items-center justify-center w-10 text-center">
-                    <span className="text-2xl leading-none">🥈</span>
-                    <span className="text-[9px] font-black uppercase tracking-wider text-slate-400/70 mt-0.5">2°</span>
-                  </div>
-                )
-                if (p === 3) return (
-                  <div className="shrink-0 flex flex-col items-center justify-center w-10 text-center">
-                    <span className="text-2xl leading-none">🥉</span>
-                    <span className="text-[9px] font-black uppercase tracking-wider text-orange-400/70 mt-0.5">3°</span>
-                  </div>
-                )
-                if (p !== null && p > 3) return (
-                  <div className="shrink-0 flex flex-col items-center justify-center w-10 text-center">
-                    <span className="text-lg font-black text-slate-500 leading-none">{p}°</span>
-                    <span className="text-[9px] text-slate-600 mt-0.5">pos.</span>
-                  </div>
-                )
+                const cfg =
+                  p === 1 ? { num: '1°', color: '#f5d060', border: 'rgba(212,175,55,0.35)', bg: 'rgba(212,175,55,0.10)' }
+                  : p === 2 ? { num: '2°', color: '#e2e8f0', border: 'rgba(148,163,184,0.35)', bg: 'rgba(148,163,184,0.08)' }
+                  : p === 3 ? { num: '3°', color: '#fb923c', border: 'rgba(249,115,22,0.30)', bg: 'rgba(249,115,22,0.08)' }
+                  : p !== null ? { num: `${p}°`, color: '#64748b', border: 'rgba(100,116,139,0.20)', bg: 'transparent' }
+                  : { num: `#${teamNumber}`, color: '#475569', border: 'rgba(71,85,105,0.15)', bg: 'transparent' }
                 return (
-                  <div className="shrink-0 flex flex-col items-center justify-center w-10 text-center">
-                    <span className="text-xs font-black text-slate-600 leading-none">#{teamNumber}</span>
+                  <div className="shrink-0 flex items-center justify-center rounded-lg"
+                    style={{ minWidth: 40, height: 40, border: `1px solid ${cfg.border}`, background: cfg.bg }}>
+                    <span className="text-sm font-black tabular-nums leading-none" style={{ color: cfg.color }}>{cfg.num}</span>
                   </div>
                 )
               }
 
               return (
-                <div className="space-y-3">
+                <div className="space-y-4">
                   {sortedTeams.map(team => {
                     const membersSorted = [...team.members].sort((a: any, b: any) => {
                       if (a.isCaptain && !b.isCaptain) return -1
                       if (!a.isCaptain && b.isCaptain) return 1
                       return a.pickOrder - b.pickOrder
                     })
-                    const placementColor =
-                      team.placement === 1 ? 'border-yellow-500/25 bg-yellow-950/10'
-                      : team.placement === 2 ? 'border-slate-500/25 bg-slate-800/10'
-                      : team.placement === 3 ? 'border-orange-500/20 bg-orange-950/10'
-                      : 'border-slate-800/40 bg-slate-900/15'
+                    const prize = team.placement === 1 ? coins1st : team.placement === 2 ? coins2nd : 0
+                    const placementBorder =
+                      team.placement === 1 ? 'border-yellow-500/20'
+                      : team.placement === 2 ? 'border-slate-500/20'
+                      : team.placement === 3 ? 'border-orange-500/15'
+                      : 'border-slate-800/40'
 
                     return (
-                      <div key={team.id} className={`rounded-xl border overflow-hidden ${placementColor}`}>
+                      <div key={team.id} className={`rounded-xl border bg-slate-900/20 overflow-hidden ${placementBorder}`}>
                         {/* Team header */}
-                        <div className="flex items-center gap-3 px-4 py-3">
+                        <div className="flex items-center gap-3 px-4 py-3 border-b border-slate-800/30">
                           {placementBadge(team.placement, team.teamNumber)}
                           {team.avatar ? (
                             <img src={team.avatar} alt={team.name ?? `Equipo ${team.teamNumber}`}
                               className="w-9 h-9 rounded-lg object-cover shrink-0" />
                           ) : (
-                            <div className="w-9 h-9 rounded-lg bg-slate-700/50 shrink-0 flex items-center justify-center text-slate-400 text-xs font-bold">
+                            <div className="w-9 h-9 rounded-lg bg-slate-800/60 shrink-0 flex items-center justify-center text-slate-400 text-xs font-black">
                               {(team.name ?? `E${team.teamNumber}`).charAt(0).toUpperCase()}
                             </div>
                           )}
                           <div className="flex-1 min-w-0">
-                            <p className="text-sm font-bold text-slate-100 truncate uppercase leading-tight">
+                            <p className="text-sm font-black text-slate-100 truncate uppercase leading-tight tracking-wide">
                               {team.name ?? `Equipo ${team.teamNumber}`}
                             </p>
-                            <div className="flex items-center gap-2 mt-0.5">
+                            <div className="flex items-center gap-2.5 mt-0.5">
                               <span className="text-[11px] text-green-500/80 font-semibold tabular-nums">{team.wins}V</span>
-                              <span className="text-[10px] text-slate-600">·</span>
+                              <span className="text-[10px] text-slate-700">·</span>
                               <span className="text-[11px] text-red-500/70 font-semibold tabular-nums">{team.losses}D</span>
                             </div>
                           </div>
+                          {/* Prize chip */}
+                          {prize > 0 && isCompleted && (
+                            <div className="shrink-0 flex items-center gap-1.5 px-2.5 py-1 rounded-full"
+                              style={{
+                                background: team.placement === 1 ? 'rgba(212,175,55,0.10)' : 'rgba(148,163,184,0.08)',
+                                border: team.placement === 1 ? '1px solid rgba(212,175,55,0.25)' : '1px solid rgba(148,163,184,0.20)',
+                              }}>
+                              <FaCoins className="w-2.5 h-2.5"
+                                style={{ color: team.placement === 1 ? 'rgba(212,175,55,0.70)' : 'rgba(148,163,184,0.55)' }} />
+                              <span className="text-[11px] font-black tabular-nums"
+                                style={{ color: team.placement === 1 ? '#f5d060' : '#cbd5e1' }}>
+                                {prize.toLocaleString()}
+                              </span>
+                            </div>
+                          )}
                         </div>
 
-                        {/* Members */}
-                        <div className={`grid gap-px px-3 pb-3 ${membersSorted.length <= 3 ? 'grid-cols-3' : membersSorted.length === 4 ? 'grid-cols-4' : 'grid-cols-5'}`}>
-                          {membersSorted.map((member: any) => (
-                            <Link
-                              key={member.id}
-                              to={`/profile/${member.steamId}`}
-                              className="group flex flex-col items-center gap-1.5 p-2 rounded-lg bg-slate-900/40 hover:bg-slate-800/60 transition-colors"
-                            >
-                              <div className="relative">
-                                {member.steamAvatar ? (
-                                  <img src={member.steamAvatar} alt={member.steamUsername}
-                                    className="w-9 h-9 rounded-full object-cover" />
-                                ) : (
-                                  <div className="w-9 h-9 rounded-full bg-slate-700/60 flex items-center justify-center text-slate-400 text-xs font-bold">
-                                    {(member.steamUsername ?? '?').charAt(0).toUpperCase()}
+                        {/* Members row */}
+                        <div className="flex flex-wrap gap-3 p-4">
+                          {membersSorted.map((member: any) => {
+                            const stat    = statsBySteam.get(member.steamId)
+                            const level   = member.faceitLevel
+                            const lColor  = level ? (CARD_LEVEL_COLORS[level] ?? null) : null
+                            const [lr, lg, lb] = lColor ? hexToRgb(lColor) : [51, 65, 85]
+
+                            return (
+                              <Link
+                                key={member.steamId ?? member.id}
+                                to={`/profile/${member.steamId}`}
+                                className="group flex flex-col items-center gap-2 p-3 rounded-xl transition-all duration-200"
+                                style={{
+                                  background: lColor
+                                    ? `linear-gradient(145deg, rgba(${lr},${lg},${lb},0.10) 0%, rgba(10,14,22,0.95) 60%)`
+                                    : 'rgba(15,20,30,0.90)',
+                                  border: lColor
+                                    ? `1px solid rgba(${lr},${lg},${lb},0.22)`
+                                    : '1px solid rgba(51,65,85,0.40)',
+                                  minWidth: 80,
+                                }}
+                              >
+                                {/* Avatar with glow */}
+                                <div className="relative" style={{ width: 52, height: 52 }}>
+                                  {lColor && (
+                                    <div className="absolute inset-0 rounded-full pointer-events-none"
+                                      style={{ inset: '-8px', background: `radial-gradient(circle, rgba(${lr},${lg},${lb},0.22) 0%, transparent 65%)`, filter: 'blur(8px)' }} />
+                                  )}
+                                  <div className="absolute inset-0 rounded-full pointer-events-none"
+                                    style={{ inset: '-2px', border: `1.5px solid rgba(${lr},${lg},${lb},${lColor ? '0.38' : '0.15'})`, borderRadius: '50%' }} />
+                                  {member.steamAvatar ? (
+                                    <img src={member.steamAvatar} alt={member.steamUsername}
+                                      className="w-full h-full rounded-full object-cover relative z-10 transition-transform duration-200 group-hover:scale-105"
+                                      style={{ border: `1.5px solid rgba(${lr},${lg},${lb},${lColor ? '0.45' : '0.15'})` }} />
+                                  ) : (
+                                    <div className="w-full h-full rounded-full bg-slate-800 flex items-center justify-center text-slate-300 font-black text-base relative z-10">
+                                      {(member.steamUsername ?? '?').charAt(0).toUpperCase()}
+                                    </div>
+                                  )}
+                                  {level && (
+                                    <span className="absolute -bottom-1.5 -right-1.5 z-20">
+                                      <FaceitLevelBadge level={level} size="xs" />
+                                    </span>
+                                  )}
+                                  {member.isCaptain && (
+                                    <div className="absolute -top-1 -left-1 z-20 w-4 h-4 rounded-full bg-yellow-500/90 flex items-center justify-center shadow" title="Capitán">
+                                      <span className="text-[7px] font-black text-yellow-900 leading-none">C</span>
+                                    </div>
+                                  )}
+                                </div>
+
+                                {/* Name */}
+                                <span className="text-[10px] font-semibold text-slate-400 group-hover:text-slate-100 transition-colors text-center leading-tight"
+                                  style={{ maxWidth: 72 }}
+                                  title={member.faceitNickname ?? member.steamUsername}>
+                                  {member.faceitNickname ?? member.steamUsername}
+                                </span>
+
+                                {/* Stats */}
+                                {stat && (
+                                  <div className="flex flex-col items-center gap-0.5 w-full">
+                                    <div className="flex items-center gap-2 justify-center">
+                                      <span className="text-[9px] font-black tabular-nums"
+                                        style={{ color: lColor ? `rgba(${lr},${lg},${lb},0.85)` : '#64748b' }}>
+                                        {stat.kd.toFixed(2)}
+                                      </span>
+                                      <span className="text-[8px] text-slate-700 font-medium">KD</span>
+                                    </div>
+                                    <div className="flex items-center gap-1.5 justify-center">
+                                      <span className="text-[9px] text-slate-500 tabular-nums font-semibold">
+                                        {stat.avgHs.toFixed(0)}% HS
+                                      </span>
+                                    </div>
                                   </div>
                                 )}
-                                {member.faceitLevel && (
-                                  <div className="absolute -bottom-1 -right-1">
-                                    <FaceitLevelBadge level={member.faceitLevel} size="xs" />
-                                  </div>
-                                )}
-                                {member.isCaptain && (
-                                  <div className="absolute -top-1 -left-1 w-3.5 h-3.5 rounded-full bg-yellow-500/90 flex items-center justify-center" title="Capitán">
-                                    <span className="text-[7px] font-black text-yellow-900 leading-none">C</span>
-                                  </div>
-                                )}
-                              </div>
-                              <span className="text-[10px] font-medium text-slate-400 group-hover:text-slate-200 transition-colors truncate w-full text-center leading-tight"
-                                title={member.faceitNickname ?? member.steamUsername}>
-                                {member.faceitNickname ?? member.steamUsername}
-                              </span>
-                            </Link>
-                          ))}
+                              </Link>
+                            )
+                          })}
                         </div>
                       </div>
                     )

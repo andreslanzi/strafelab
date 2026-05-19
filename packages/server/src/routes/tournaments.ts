@@ -1542,6 +1542,7 @@ tournamentsRouter.get('/:id/teams', optionalAuth, async (req: AuthRequest, res: 
     prisma.draftTeam.findMany({
       where: { tournamentId },
       include: {
+        captain: { select: USER_SELECT },
         members: {
           orderBy: { pickOrder: 'asc' },
           include: { user: { select: USER_SELECT } },
@@ -1572,7 +1573,7 @@ tournamentsRouter.get('/:id/teams', optionalAuth, async (req: AuthRequest, res: 
   }
 
   const result = draftTeams.map(team => {
-    const mIds = team.members.map(m => m.user.id)
+    const mIds = [team.captainId, ...team.members.map(m => m.user.id)]
     const isW  = mIds.some(id => winnerIds.has(id))
     const isRU = mIds.some(id => runnerUpIds.has(id))
     return {
@@ -1581,7 +1582,13 @@ tournamentsRouter.get('/:id/teams', optionalAuth, async (req: AuthRequest, res: 
       name:       team.name,
       avatar:     regByUser.get(team.captainId) ?? null,
       placement:  isW ? 1 : isRU ? 2 : null as number | null,
-      members:    team.members.map(m => ({ ...m.user, pickOrder: m.pickOrder, isCaptain: m.user.id === team.captainId })),
+      members: (() => {
+        // Captain may not be a TeamMember record — always ensure they appear first
+        const captainInMembers = team.members.some(m => m.user.id === team.captainId)
+        const base = team.members.map(m => ({ ...m.user, pickOrder: m.pickOrder + 1, isCaptain: m.user.id === team.captainId }))
+        if (captainInMembers) return base
+        return [{ ...team.captain, pickOrder: 0, isCaptain: true }, ...base]
+      })(),
       wins:       winsMap.get(team.id) ?? 0,
       losses:     lossMap.get(team.id) ?? 0,
     }
