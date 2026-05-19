@@ -3306,6 +3306,7 @@ function WaitlistToggleButton({
 function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId: string; tournament: any; isGlobalAdmin: boolean }) {
   const queryClient = useQueryClient()
   const [editOpen, setEditOpen] = useState(false)
+  const [editTab, setEditTab] = useState<'info' | 'estructura' | 'calendario' | 'comunidad'>('info')
   const [showCloseConfirm, setShowCloseConfirm] = useState(false)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [addPlayerQuery, setAddPlayerQuery] = useState('')
@@ -3644,382 +3645,323 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
       </div>
 
       {editOpen && canEdit && (
-        <form onSubmit={handleEditSubmit} className="space-y-3 pt-2 border-t border-brand-700">
-          <p className="text-xs text-zinc-400">Editar configuración del torneo</p>
+        <form onSubmit={handleEditSubmit} className="pt-2 border-t border-brand-700 space-y-4">
 
-          {/* Nombre */}
-          <div>
-            <label className="block text-xs text-zinc-400 mb-1">Nombre</label>
-            <input
-              className="input w-full text-sm"
-              value={editForm.name}
-              onChange={e => setEditForm(f => ({ ...f, name: e.target.value }))}
-              required
-            />
-          </div>
-
-          {/* Banner */}
-          <div>
-            <label className="block text-xs text-zinc-400 mb-1">Banner (URL)</label>
-            <input
-              type="url"
-              className="input w-full text-sm"
-              placeholder="https://..."
-              value={editForm.bannerImageUrl}
-              onChange={e => setEditForm(f => ({ ...f, bannerImageUrl: e.target.value }))}
-            />
-            {editForm.bannerImageUrl && (
-              <img
-                src={editForm.bannerImageUrl}
-                alt="Preview banner"
-                className="mt-1 w-full h-20 object-cover rounded-lg border border-slate-700"
-                onError={e => { (e.target as HTMLImageElement).style.display = 'none' }}
-              />
-            )}
-          </div>
-
-          {/* Trofeo */}
-          <div>
-            <label className="block text-xs text-zinc-400 mb-1">Imagen del trofeo (URL)</label>
-            <input
-              type="url"
-              className="input w-full text-sm"
-              placeholder="https://..."
-              value={editForm.trophyImageUrl}
-              onChange={e => setEditForm(f => ({ ...f, trophyImageUrl: e.target.value }))}
-            />
-            {editForm.trophyImageUrl && (
-              <div className="mt-1 flex items-center gap-3 p-2 rounded-lg border border-slate-700 bg-slate-800/50">
-                <img
-                  src={editForm.trophyImageUrl}
-                  alt="Preview trofeo"
-                  className="w-12 h-12 object-contain drop-shadow-[0_0_8px_rgba(234,179,8,0.5)]"
-                  onError={e => { (e.target as HTMLImageElement).style.display = 'none' }}
-                />
-                <span className="text-xs text-slate-500">Preview del trofeo</span>
-              </div>
-            )}
-          </div>
-
-          {/* Descripción */}
-          <div>
-            <label className="block text-xs text-zinc-400 mb-1">Descripción</label>
-            <textarea
-              className="input w-full text-sm resize-none"
-              rows={3}
-              value={editForm.description}
-              onChange={e => setEditForm(f => ({ ...f, description: e.target.value }))}
-            />
-          </div>
-
-          {/* Reglas */}
-          <div>
-            <label className="block text-xs text-zinc-400 mb-1">Reglas</label>
-            <textarea
-              className="input w-full text-sm resize-none"
-              rows={5}
-              value={editForm.rules}
-              onChange={e => setEditForm(f => ({ ...f, rules: e.target.value }))}
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            {/* Formato */}
-            <div>
-              <label className="block text-xs text-zinc-400 mb-1">Formato</label>
-              <select
-                className="input w-full text-sm"
-                value={editForm.format}
-                onChange={e => setEditForm(f => ({
-                  ...f,
-                  format: e.target.value,
-                  type: e.target.value === 'SOLO' ? 'DIRECT_ELIMINATION' : f.type,
-                }))}
+          {/* ── Tab bar ─────────────────────────────────────────────────── */}
+          <div className="flex gap-1 bg-slate-800/60 rounded-xl p-1">
+            {([
+              { key: 'info',       label: 'Información' },
+              { key: 'estructura', label: 'Estructura'  },
+              { key: 'calendario', label: 'Calendario'  },
+              { key: 'comunidad',  label: 'Comunidad'   },
+            ] as const).map(t => (
+              <button
+                key={t.key}
+                type="button"
+                onClick={() => setEditTab(t.key)}
+                className={`flex-1 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                  editTab === t.key
+                    ? 'bg-slate-700 text-slate-100 shadow-sm'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
               >
-                <option value="DRAFT">Draft</option>
-                <option value="PREMADE">Premade</option>
-                <option value="SOLO">1v1 Solo</option>
-              </select>
-            </div>
-
-            {/* Tipo de bracket */}
-            <div>
-              <label className="block text-xs text-zinc-400 mb-1">Tipo de bracket</label>
-              {isEditSolo ? (
-                <p className="input w-full text-sm bg-slate-100 dark:bg-slate-800/50 text-slate-500 dark:text-slate-400 cursor-default">
-                  Eliminación directa (fijo)
-                </p>
-              ) : (
-                <select
-                  className="input w-full text-sm"
-                  value={editForm.type}
-                  onChange={e => setEditForm(f => ({ ...f, type: e.target.value }))}
-                >
-                  <option value="GROUP_STAGE">Fase de grupos + Playoff</option>
-                  <option value="DIRECT_ELIMINATION">Eliminación directa</option>
-                </select>
-              )}
-            </div>
-
-            {/* Min */}
-            <div>
-              <label className="block text-xs text-zinc-400 mb-1">
-                {isPremade ? 'Mín. equipos' : 'Mín. jugadores'}
-              </label>
-              <NumberInput
-                value={editForm.minPlayers}
-                min={2}
-                onChange={v => setEditForm(f => ({ ...f, minPlayers: Number(v) }))}
-              />
-            </div>
-
-            {/* Max */}
-            <div>
-              <label className="block text-xs text-zinc-400 mb-1">
-                {isPremade ? 'Máx. equipos' : 'Máx. jugadores'}
-                <span className="ml-1 text-[10px] text-slate-500 uppercase tracking-wide">Opcional</span>
-              </label>
-              <NumberInput
-                value={editForm.maxPlayers}
-                min={2}
-                allowEmpty
-                placeholder="Sin límite"
-                onChange={v => setEditForm(f => ({ ...f, maxPlayers: v }))}
-              />
-            </div>
-
-            {/* Coins winner */}
-            <div>
-              <label className="block text-xs text-zinc-400 mb-1">Coins ganador (total)</label>
-              <NumberInput
-                value={editForm.coinsWinner}
-                min={0}
-                step={100}
-                onChange={v => setEditForm(f => ({ ...f, coinsWinner: Number(v) }))}
-              />
-            </div>
-
-            {/* Coins runner-up */}
-            <div>
-              <label className="block text-xs text-zinc-400 mb-1">Coins runner-up (total)</label>
-              <NumberInput
-                value={editForm.coinsRunnerUp}
-                min={0}
-                step={100}
-                onChange={v => setEditForm(f => ({ ...f, coinsRunnerUp: Number(v) }))}
-              />
-            </div>
+                {t.label}
+              </button>
+            ))}
           </div>
 
-          {/* Fechas */}
-          <div className="space-y-2">
-            <p className="text-xs text-zinc-500 uppercase tracking-wider">Fechas</p>
-            <div className="grid grid-cols-2 gap-3">
+          {/* ── Tab: Información ────────────────────────────────────────── */}
+          {editTab === 'info' && (
+            <div className="space-y-3">
               <div>
-                <label className="block text-xs text-zinc-400 mb-1">
-                  Cierre de inscripción
-                  <span className="ml-1 text-[10px] text-slate-500 uppercase tracking-wide">Opcional</span>
-                </label>
+                <label className="block text-xs text-zinc-400 mb-1">Nombre</label>
                 <input
-                  type="datetime-local"
                   className="input w-full text-sm"
-                  value={editForm.registrationDeadline}
-                  onChange={e => setEditForm(f => ({ ...f, registrationDeadline: e.target.value }))}
+                  value={editForm.name}
+                  onChange={e => setEditForm(f => ({ ...f, name: e.target.value }))}
+                  required
                 />
               </div>
-              <div>
-                <label className="block text-xs text-zinc-400 mb-1">
-                  Inicio programado
-                  <span className="ml-1 text-[10px] text-slate-500 uppercase tracking-wide">Opcional</span>
-                </label>
-                <input
-                  type="datetime-local"
-                  className="input w-full text-sm"
-                  value={editForm.scheduledStartAt}
-                  onChange={e => setEditForm(f => ({ ...f, scheduledStartAt: e.target.value }))}
-                />
-              </div>
-            </div>
-            <div>
-              <label className="block text-xs text-zinc-400 mb-1">
-                Check-in
-                <span className="ml-1 text-[10px] text-slate-500 uppercase tracking-wide">Opcional</span>
-              </label>
-              <select
-                className="input w-full text-sm"
-                value={editForm.checkInMinutesBefore}
-                onChange={e => setEditForm(f => ({ ...f, checkInMinutesBefore: Number(e.target.value) }))}
-              >
-                <option value={0}>Sin check-in</option>
-                <option value={30}>30 min antes</option>
-                <option value={60}>60 min antes</option>
-                <option value={90}>90 min antes</option>
-                <option value={120}>120 min antes</option>
-              </select>
-              {editForm.checkInMinutesBefore > 0 && editForm.scheduledStartAt && (() => {
-                // editForm.scheduledStartAt is "YYYY-MM-DDTHH:mm" in ART → parse as ART
-                const start = new Date(editForm.scheduledStartAt + ':00-03:00')
-                const opensAt = new Date(start.getTime() - (editForm.checkInMinutesBefore + 15) * 60000)
-                const closesAt = new Date(start.getTime() - 15 * 60000)
-                const fmt = (d: Date) => d.toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
-                return (
-                  <p className="text-xs text-yellow-400 mt-1">
-                    ⏰ Abre {fmt(opensAt)} · Cierra {fmt(closesAt)}
-                  </p>
-                )
-              })()}
-            </div>
-          </div>
 
-          {/* Formatos de partidos */}
-          <div className="space-y-2">
-            <p className="text-xs text-zinc-500 uppercase tracking-wider">Formatos de partidos</p>
-            <div className="grid grid-cols-2 gap-3">
-              {editForm.type === 'GROUP_STAGE' && (
+              <div>
+                <label className="block text-xs text-zinc-400 mb-1">Descripción <span className="text-slate-600 text-[10px] uppercase tracking-wide">Opcional</span></label>
+                <textarea
+                  className="input w-full text-sm resize-none"
+                  rows={3}
+                  value={editForm.description}
+                  onChange={e => setEditForm(f => ({ ...f, description: e.target.value }))}
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs text-zinc-400 mb-1">Reglas <span className="text-slate-600 text-[10px] uppercase tracking-wide">Opcional</span></label>
+                <textarea
+                  className="input w-full text-sm resize-none"
+                  rows={5}
+                  value={editForm.rules}
+                  onChange={e => setEditForm(f => ({ ...f, rules: e.target.value }))}
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs text-zinc-400 mb-1">Banner (URL) <span className="text-slate-600 text-[10px] uppercase tracking-wide">Opcional</span></label>
+                <input
+                  type="url"
+                  className="input w-full text-sm"
+                  placeholder="https://..."
+                  value={editForm.bannerImageUrl}
+                  onChange={e => setEditForm(f => ({ ...f, bannerImageUrl: e.target.value }))}
+                />
+                {editForm.bannerImageUrl && (
+                  <img
+                    src={editForm.bannerImageUrl}
+                    alt="Preview banner"
+                    className="mt-1 w-full h-20 object-cover rounded-lg border border-slate-700"
+                    onError={e => { (e.target as HTMLImageElement).style.display = 'none' }}
+                  />
+                )}
+              </div>
+
+              <div>
+                <label className="block text-xs text-zinc-400 mb-1">Imagen del trofeo (URL) <span className="text-slate-600 text-[10px] uppercase tracking-wide">Opcional</span></label>
+                <input
+                  type="url"
+                  className="input w-full text-sm"
+                  placeholder="https://..."
+                  value={editForm.trophyImageUrl}
+                  onChange={e => setEditForm(f => ({ ...f, trophyImageUrl: e.target.value }))}
+                />
+                {editForm.trophyImageUrl && (
+                  <div className="mt-1 flex items-center gap-3 p-2 rounded-lg border border-slate-700 bg-slate-800/50">
+                    <img
+                      src={editForm.trophyImageUrl}
+                      alt="Preview trofeo"
+                      className="w-12 h-12 object-contain drop-shadow-[0_0_8px_rgba(234,179,8,0.5)]"
+                      onError={e => { (e.target as HTMLImageElement).style.display = 'none' }}
+                    />
+                    <span className="text-xs text-slate-500">Preview del trofeo</span>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* ── Tab: Estructura ─────────────────────────────────────────── */}
+          {editTab === 'estructura' && (
+            <div className="space-y-3">
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs text-zinc-400 mb-1">Fase de grupos</label>
+                  <label className="block text-xs text-zinc-400 mb-1">Formato</label>
                   <select
                     className="input w-full text-sm"
-                    value={editForm.formatGroupStage}
-                    onChange={e => setEditForm(f => ({ ...f, formatGroupStage: e.target.value }))}
+                    value={editForm.format}
+                    onChange={e => setEditForm(f => ({
+                      ...f,
+                      format: e.target.value,
+                      type: e.target.value === 'SOLO' ? 'DIRECT_ELIMINATION' : f.type,
+                    }))}
                   >
-                    <option value="">— sin cambio —</option>
-                    <option value="BO1">BO1</option>
-                    <option value="BO3">BO3</option>
+                    <option value="DRAFT">Draft</option>
+                    <option value="PREMADE">Premade</option>
+                    <option value="SOLO">1v1 Solo</option>
                   </select>
                 </div>
+
+                <div>
+                  <label className="block text-xs text-zinc-400 mb-1">Tipo de bracket</label>
+                  {isEditSolo ? (
+                    <p className="input w-full text-sm bg-slate-800/50 text-slate-500 cursor-default">
+                      Eliminación directa (fijo)
+                    </p>
+                  ) : (
+                    <select
+                      className="input w-full text-sm"
+                      value={editForm.type}
+                      onChange={e => setEditForm(f => ({ ...f, type: e.target.value }))}
+                    >
+                      <option value="GROUP_STAGE">Grupos + Playoff</option>
+                      <option value="DIRECT_ELIMINATION">Eliminación directa</option>
+                    </select>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-xs text-zinc-400 mb-1">{isPremade ? 'Mín. equipos' : 'Mín. jugadores'}</label>
+                  <NumberInput value={editForm.minPlayers} min={2} onChange={v => setEditForm(f => ({ ...f, minPlayers: Number(v) }))} />
+                </div>
+
+                <div>
+                  <label className="block text-xs text-zinc-400 mb-1">{isPremade ? 'Máx. equipos' : 'Máx. jugadores'} <span className="text-slate-600 text-[10px] uppercase tracking-wide">Opcional</span></label>
+                  <NumberInput value={editForm.maxPlayers} min={2} allowEmpty placeholder="Sin límite" onChange={v => setEditForm(f => ({ ...f, maxPlayers: v }))} />
+                </div>
+
+                <div>
+                  <label className="block text-xs text-zinc-400 mb-1">Coins ganador</label>
+                  <NumberInput value={editForm.coinsWinner} min={0} step={100} onChange={v => setEditForm(f => ({ ...f, coinsWinner: Number(v) }))} />
+                </div>
+
+                <div>
+                  <label className="block text-xs text-zinc-400 mb-1">Coins runner-up</label>
+                  <NumberInput value={editForm.coinsRunnerUp} min={0} step={100} onChange={v => setEditForm(f => ({ ...f, coinsRunnerUp: Number(v) }))} />
+                </div>
+              </div>
+
+              <div>
+                <p className="text-xs text-zinc-500 uppercase tracking-wider mb-2">Formatos de partidos</p>
+                <div className="grid grid-cols-2 gap-3">
+                  {editForm.type === 'GROUP_STAGE' && (
+                    <div>
+                      <label className="block text-xs text-zinc-400 mb-1">Fase de grupos</label>
+                      <select className="input w-full text-sm" value={editForm.formatGroupStage} onChange={e => setEditForm(f => ({ ...f, formatGroupStage: e.target.value }))}>
+                        <option value="">— sin cambio —</option>
+                        <option value="BO1">BO1</option>
+                        <option value="BO3">BO3</option>
+                      </select>
+                    </div>
+                  )}
+                  <div>
+                    <label className="block text-xs text-zinc-400 mb-1">Eliminación</label>
+                    <select className="input w-full text-sm" value={editForm.formatElimination} onChange={e => setEditForm(f => ({ ...f, formatElimination: e.target.value }))}>
+                      <option value="">— sin cambio —</option>
+                      <option value="BO1">BO1</option>
+                      <option value="BO3">BO3</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs text-zinc-400 mb-1">Semifinal</label>
+                    <select className="input w-full text-sm" value={editForm.formatSemiFinal} onChange={e => setEditForm(f => ({ ...f, formatSemiFinal: e.target.value }))}>
+                      <option value="BO1">BO1</option>
+                      <option value="BO3">BO3</option>
+                      <option value="BO5">BO5</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs text-zinc-400 mb-1">Final</label>
+                    <select className="input w-full text-sm" value={editForm.formatFinal} onChange={e => setEditForm(f => ({ ...f, formatFinal: e.target.value }))}>
+                      <option value="BO1">BO1</option>
+                      <option value="BO3">BO3</option>
+                      <option value="BO5">BO5</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ── Tab: Calendario ─────────────────────────────────────────── */}
+          {editTab === 'calendario' && (
+            <div className="space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs text-zinc-400 mb-1">Cierre de inscripción <span className="text-slate-600 text-[10px] uppercase tracking-wide">Opcional</span></label>
+                  <input
+                    type="datetime-local"
+                    className="input w-full text-sm"
+                    value={editForm.registrationDeadline}
+                    onChange={e => setEditForm(f => ({ ...f, registrationDeadline: e.target.value }))}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-zinc-400 mb-1">Inicio programado <span className="text-slate-600 text-[10px] uppercase tracking-wide">Opcional</span></label>
+                  <input
+                    type="datetime-local"
+                    className="input w-full text-sm"
+                    value={editForm.scheduledStartAt}
+                    onChange={e => setEditForm(f => ({ ...f, scheduledStartAt: e.target.value }))}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs text-zinc-400 mb-1">Check-in <span className="text-slate-600 text-[10px] uppercase tracking-wide">Opcional</span></label>
+                <select
+                  className="input w-full text-sm"
+                  value={editForm.checkInMinutesBefore}
+                  onChange={e => setEditForm(f => ({ ...f, checkInMinutesBefore: Number(e.target.value) }))}
+                >
+                  <option value={0}>Sin check-in</option>
+                  <option value={30}>30 min antes</option>
+                  <option value={60}>60 min antes</option>
+                  <option value={90}>90 min antes</option>
+                  <option value={120}>120 min antes</option>
+                </select>
+                {editForm.checkInMinutesBefore > 0 && editForm.scheduledStartAt && (() => {
+                  const start = new Date(editForm.scheduledStartAt + ':00-03:00')
+                  const opensAt = new Date(start.getTime() - (editForm.checkInMinutesBefore + 15) * 60000)
+                  const closesAt = new Date(start.getTime() - 15 * 60000)
+                  const fmt = (d: Date) => d.toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
+                  return <p className="text-xs text-yellow-400 mt-1">⏰ Abre {fmt(opensAt)} · Cierra {fmt(closesAt)}</p>
+                })()}
+              </div>
+            </div>
+          )}
+
+          {/* ── Tab: Comunidad ──────────────────────────────────────────── */}
+          {editTab === 'comunidad' && (
+            <div className="space-y-3">
+              <div>
+                <label className="block text-xs text-zinc-400 mb-1">Hub de FACEIT <span className="text-slate-600 text-[10px] uppercase tracking-wide">Opcional</span></label>
+                <input
+                  className="input w-full text-sm"
+                  placeholder="https://www.faceit.com/en/hub/..."
+                  value={editForm.faceitHubUrl}
+                  onChange={e => setEditForm(f => ({ ...f, faceitHubUrl: e.target.value }))}
+                />
+                <p className="text-xs text-slate-500 mt-1">Se mostrará en el modal de inscripción para que los jugadores se unan al hub.</p>
+              </div>
+
+              <div>
+                <label className="block text-xs text-zinc-400 mb-1">Discord del torneo <span className="text-slate-600 text-[10px] uppercase tracking-wide">Opcional</span></label>
+                <input
+                  className="input w-full text-sm"
+                  placeholder="https://discord.gg/..."
+                  value={editForm.discordUrl}
+                  onChange={e => setEditForm(f => ({ ...f, discordUrl: e.target.value }))}
+                />
+                <p className="text-xs text-slate-500 mt-1">Enlace de invitación al servidor de Discord del torneo.</p>
+              </div>
+
+              <div>
+                <label className="block text-xs text-zinc-400 mb-1">Filtro de nivel FACEIT <span className="text-slate-600 text-[10px] uppercase tracking-wide">Opcional</span></label>
+                <div className="flex items-center gap-2">
+                  <NumberInput value={editForm.minFaceitLevel} min={1} max={10} placeholder="Min" className="w-24 text-center" onChange={v => setEditForm(f => ({ ...f, minFaceitLevel: v }))} />
+                  <span className="text-slate-500">—</span>
+                  <NumberInput value={editForm.maxFaceitLevel} min={1} max={10} placeholder="Max" className="w-24 text-center" onChange={v => setEditForm(f => ({ ...f, maxFaceitLevel: v }))} />
+                  <span className="text-xs text-slate-500">Nivel 1–10</span>
+                </div>
+                <p className="text-xs text-slate-500 mt-1">Dejá vacío para no restringir por nivel FACEIT.</p>
+              </div>
+
+              <div>
+                <label className="block text-xs text-zinc-400 mb-1">Webhook de Discord <span className="text-slate-600 text-[10px] uppercase tracking-wide">Opcional</span></label>
+                <input
+                  className="input w-full text-sm font-mono"
+                  placeholder="https://discord.com/api/webhooks/..."
+                  value={editForm.discordWebhookUrl}
+                  onChange={e => setEditForm(f => ({ ...f, discordWebhookUrl: e.target.value }))}
+                />
+                <p className="text-xs text-slate-500 mt-1">Inscripciones, resultados y campeones se publican automáticamente en ese canal.</p>
+              </div>
+
+              {user?.isAdmin && (
+                <label className="flex items-center justify-between gap-3 p-3 rounded-lg border border-slate-700 bg-slate-800/50 cursor-pointer hover:border-slate-600 transition-colors">
+                  <div>
+                    <p className="text-sm font-semibold text-slate-200">Torneo oficial</p>
+                    <p className="text-xs text-slate-500 mt-0.5">Muestra el badge "Oficial" en la card y en el detalle del torneo</p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={editForm.isOfficial}
+                    onClick={() => setEditForm(f => ({ ...f, isOfficial: !f.isOfficial }))}
+                    className={`relative shrink-0 w-10 h-5 rounded-full transition-colors duration-200 focus:outline-none ${editForm.isOfficial ? 'bg-brand-500' : 'bg-slate-600'}`}
+                  >
+                    <span className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform duration-200 ${editForm.isOfficial ? 'translate-x-5' : 'translate-x-0'}`} />
+                  </button>
+                </label>
               )}
-              <div>
-                <label className="block text-xs text-zinc-400 mb-1">Eliminación</label>
-                <select
-                  className="input w-full text-sm"
-                  value={editForm.formatElimination}
-                  onChange={e => setEditForm(f => ({ ...f, formatElimination: e.target.value }))}
-                >
-                  <option value="">— sin cambio —</option>
-                  <option value="BO1">BO1</option>
-                  <option value="BO3">BO3</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs text-zinc-400 mb-1">Semifinal</label>
-                <select
-                  className="input w-full text-sm"
-                  value={editForm.formatSemiFinal}
-                  onChange={e => setEditForm(f => ({ ...f, formatSemiFinal: e.target.value }))}
-                >
-                  <option value="BO1">BO1</option>
-                  <option value="BO3">BO3</option>
-                  <option value="BO5">BO5</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs text-zinc-400 mb-1">Final</label>
-                <select
-                  className="input w-full text-sm"
-                  value={editForm.formatFinal}
-                  onChange={e => setEditForm(f => ({ ...f, formatFinal: e.target.value }))}
-                >
-                  <option value="BO1">BO1</option>
-                  <option value="BO3">BO3</option>
-                  <option value="BO5">BO5</option>
-                </select>
-              </div>
             </div>
-          </div>
-
-          {/* Nivel FACEIT mínimo */}
-          <div>
-            <label className="block text-xs text-zinc-400 mb-1">
-              Filtro de nivel FACEIT
-              <span className="ml-1 text-[10px] text-slate-500 uppercase tracking-wide">Opcional</span>
-            </label>
-            <div className="flex items-center gap-2">
-              <NumberInput
-                value={editForm.minFaceitLevel}
-                min={1} max={10} placeholder="Min"
-                className="w-24 text-center"
-                onChange={v => setEditForm(f => ({ ...f, minFaceitLevel: v }))}
-              />
-              <span className="text-slate-500">—</span>
-              <NumberInput
-                value={editForm.maxFaceitLevel}
-                min={1} max={10} placeholder="Max"
-                className="w-24 text-center"
-                onChange={v => setEditForm(f => ({ ...f, maxFaceitLevel: v }))}
-              />
-              <span className="text-xs text-slate-500">Nivel 1–10</span>
-            </div>
-            <p className="text-xs text-slate-500 mt-1">Dejá vacío para no restringir por nivel FACEIT.</p>
-          </div>
-
-          {/* Discord webhook */}
-          <div>
-            <label className="block text-xs text-zinc-400 mb-1">
-              Canal de Discord
-              <span className="ml-1 text-[10px] text-slate-500 uppercase tracking-wide">Opcional</span>
-            </label>
-            <input
-              className="input w-full text-sm font-mono"
-              placeholder="https://discord.com/api/webhooks/..."
-              value={editForm.discordWebhookUrl}
-              onChange={e => setEditForm(f => ({ ...f, discordWebhookUrl: e.target.value }))}
-            />
-            <p className="text-xs text-slate-500 mt-1">
-              Los eventos del torneo (inscripciones, resultados, campeones) se publicarán automáticamente en ese canal.
-            </p>
-          </div>
-
-          {/* Hub FACEIT */}
-          <div>
-            <label className="block text-xs text-zinc-400 mb-1">
-              Hub de FACEIT
-              <span className="ml-1 text-[10px] text-slate-500 uppercase tracking-wide">Opcional</span>
-            </label>
-            <input
-              className="input w-full text-sm"
-              placeholder="https://www.faceit.com/en/hub/..."
-              value={editForm.faceitHubUrl}
-              onChange={e => setEditForm(f => ({ ...f, faceitHubUrl: e.target.value }))}
-            />
-            <p className="text-xs text-slate-500 mt-1">
-              Se mostrará en el modal de inscripción para que los jugadores se unan al hub antes de jugar.
-            </p>
-          </div>
-
-          {/* Discord del torneo */}
-          <div>
-            <label className="block text-xs text-zinc-400 mb-1">
-              Discord del torneo
-              <span className="ml-1 text-[10px] text-slate-500 uppercase tracking-wide">Opcional</span>
-            </label>
-            <input
-              className="input w-full text-sm"
-              placeholder="https://discord.gg/..."
-              value={editForm.discordUrl}
-              onChange={e => setEditForm(f => ({ ...f, discordUrl: e.target.value }))}
-            />
-            <p className="text-xs text-slate-500 mt-1">
-              Enlace de invitación al servidor de Discord donde se coordina el torneo.
-            </p>
-          </div>
-
-          {/* Official toggle */}
-          <label className="flex items-center justify-between gap-3 p-3 rounded-lg border border-slate-700 bg-slate-800/50 cursor-pointer hover:border-slate-600 transition-colors">
-            <div>
-              <p className="text-sm font-semibold text-slate-200">Torneo oficial</p>
-              <p className="text-xs text-slate-500 mt-0.5">Muestra el badge "Oficial" en la card y en el detalle del torneo</p>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={editForm.isOfficial}
-              onClick={() => setEditForm(f => ({ ...f, isOfficial: !f.isOfficial }))}
-              className={`relative shrink-0 w-10 h-5 rounded-full transition-colors duration-200 focus:outline-none ${editForm.isOfficial ? 'bg-brand-500' : 'bg-slate-600'}`}
-            >
-              <span className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform duration-200 ${editForm.isOfficial ? 'translate-x-5' : 'translate-x-0'}`} />
-            </button>
-          </label>
+          )}
 
           <button
             type="submit"
