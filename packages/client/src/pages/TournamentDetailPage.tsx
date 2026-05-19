@@ -139,6 +139,7 @@ export function TournamentDetailPage() {
   const [showRegistrantsModal, setShowRegistrantsModal] = useState(false)
   const [showPremadeRegModal, setShowPremadeRegModal] = useState(false)
   const [showRegInfoModal, setShowRegInfoModal] = useState(false)
+  const [showInsufficientCoinsModal, setShowInsufficientCoinsModal] = useState(false)
   const [statsOpen, setStatsOpen]   = useState(false)
   const [statsTab, setStatsTab]     = useState<'players' | 'teams'>('players')
   const [checkInListModal, setCheckInListModal] = useState<'confirmed' | 'pending' | null>(null)
@@ -685,13 +686,25 @@ export function TournamentDetailPage() {
                   </div>
                 ) : isPremade ? (
                   <button
-                    onClick={() => setShowPremadeRegModal(true)}
+                    onClick={() => {
+                      if (isPaid && (user!.coins ?? 0) < tournament.entryFee) {
+                        setShowInsufficientCoinsModal(true)
+                        return
+                      }
+                      setShowPremadeRegModal(true)
+                    }}
                     className="font-bold text-base px-10 py-3.5 rounded-2xl bg-brand-500 border border-brand-400/60 text-white tracking-wide hover:bg-brand-400 hover:shadow-[0_0_48px_rgba(6,182,212,0.45)] active:scale-[0.97] transition-all duration-150">
                     Inscribir equipo →
                   </button>
                 ) : (
                   <button
-                    onClick={() => !(isFull && isPaid) && setShowRegInfoModal(true)}
+                    onClick={() => {
+                      if (isPaid && (user!.coins ?? 0) < tournament.entryFee) {
+                        setShowInsufficientCoinsModal(true)
+                        return
+                      }
+                      !(isFull && isPaid) && setShowRegInfoModal(true)
+                    }}
                     disabled={registerMutation.isPending || (isFull && isPaid)}
                     className={`font-bold text-base px-10 py-3.5 rounded-2xl border tracking-wide transition-all duration-150 active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed
                       ${isFull && isPaid
@@ -2252,6 +2265,80 @@ export function TournamentDetailPage() {
               </button>
               <button
                 onClick={() => setShowRegInfoModal(false)}
+                className="px-4 py-3 rounded-xl border border-slate-700/50 text-slate-400 hover:text-slate-200 hover:border-slate-600/60 transition-colors text-sm font-semibold"
+              >
+                Cancelar
+              </button>
+            </div>
+
+          </div>
+        </div>
+      )}
+
+      {/* Insufficient coins modal */}
+      {showInsufficientCoinsModal && user && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4" onClick={() => setShowInsufficientCoinsModal(false)}>
+          <div className="bg-slate-900 border border-slate-700/60 rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden" onClick={e => e.stopPropagation()}>
+
+            {/* Header */}
+            <div className="px-6 pt-6 pb-4 border-b border-slate-800/60">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-[10px] font-black uppercase tracking-[0.2em] text-red-400 mb-1">Saldo insuficiente</p>
+                  <h3 className="text-lg font-bold text-slate-100 leading-snug">No tenés suficientes coins</h3>
+                </div>
+                <button onClick={() => setShowInsufficientCoinsModal(false)} className="text-slate-400 hover:text-slate-300 text-xl leading-none mt-0.5 shrink-0">✕</button>
+              </div>
+            </div>
+
+            {/* Body */}
+            <div className="px-6 py-5 space-y-4">
+
+              {/* Balance vs required */}
+              <div className="grid grid-cols-2 gap-3">
+                <div className="text-center p-3.5 rounded-xl bg-slate-800/60 border border-slate-700/40">
+                  <p className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Tu balance</p>
+                  <p className="text-xl font-black tabular-nums text-red-400 flex items-center justify-center gap-1.5">
+                    {(user.coins ?? 0).toLocaleString()} <FaCoins className="w-4 h-4 text-yellow-500" />
+                  </p>
+                </div>
+                <div className="text-center p-3.5 rounded-xl bg-slate-800/60 border border-slate-700/40">
+                  <p className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Entry fee</p>
+                  <p className="text-xl font-black tabular-nums text-slate-100 flex items-center justify-center gap-1.5">
+                    {tournament.entryFee.toLocaleString()} <FaCoins className="w-4 h-4 text-yellow-500" />
+                  </p>
+                </div>
+              </div>
+
+              {/* Shortfall */}
+              <div className="flex items-center gap-3 p-3.5 rounded-xl border border-red-600/30 bg-red-950/25">
+                <span className="text-xl shrink-0">💰</span>
+                <p className="text-sm text-slate-300 leading-relaxed">
+                  Te faltan{' '}
+                  <strong className="text-red-300 tabular-nums">
+                    {(tournament.entryFee - (user.coins ?? 0)).toLocaleString()} coins
+                  </strong>{' '}
+                  para inscribirte a este torneo.
+                </p>
+              </div>
+
+              {/* Tip */}
+              <p className="text-xs text-slate-500 leading-relaxed text-center">
+                Podés recargar por transferencia bancaria sin comisión o con MercadoPago.
+              </p>
+            </div>
+
+            {/* Footer */}
+            <div className="px-6 pb-6 flex gap-3">
+              <Link
+                to="/wallet"
+                className="flex-1 font-bold text-sm py-3 rounded-xl bg-brand-500 border border-brand-400/60 text-white hover:bg-brand-400 hover:shadow-[0_0_32px_rgba(6,182,212,0.35)] active:scale-[0.98] transition-all duration-150 text-center"
+                onClick={() => setShowInsufficientCoinsModal(false)}
+              >
+                Recargar coins →
+              </Link>
+              <button
+                onClick={() => setShowInsufficientCoinsModal(false)}
                 className="px-4 py-3 rounded-xl border border-slate-700/50 text-slate-400 hover:text-slate-200 hover:border-slate-600/60 transition-colors text-sm font-semibold"
               >
                 Cancelar
