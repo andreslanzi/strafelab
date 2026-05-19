@@ -1131,17 +1131,20 @@ export function TournamentDetailPage() {
                 if (!card) return
                 const btn = e.currentTarget as HTMLButtonElement
                 btn.disabled = true
+
+                // Remove overflow-hidden from the live DOM BEFORE html2canvas reads it.
+                // onclone-based style overrides don't beat computed Tailwind stylesheet rules;
+                // modifying the actual element does. Restored in finally.
+                const overflowEls: HTMLElement[] = [card, ...Array.from(card.querySelectorAll('.overflow-hidden'))] as HTMLElement[]
+                overflowEls.forEach(el => el.classList.remove('overflow-hidden'))
+
                 try {
                   await document.fonts.ready
                   const canvas = await html2canvas(card, {
                     scale: 2, useCORS: true, allowTaint: false,
                     backgroundColor: null, logging: false,
                     onclone: (_doc, el) => {
-                      // 1. Lift overflow:hidden from the card so badge + coins chip aren't clipped.
-                      //    border-radius still renders correctly in html2canvas without it.
-                      el.style.overflow = 'visible'
-
-                      // 2. JS-truncate every .truncate element (html2canvas ignores text-overflow:ellipsis)
+                      // JS-truncate every .truncate element (html2canvas ignores text-overflow:ellipsis)
                       el.querySelectorAll('.truncate').forEach(node => {
                         const h = node as HTMLElement
                         const t = (h.textContent ?? '').trim()
@@ -1151,8 +1154,7 @@ export function TournamentDetailPage() {
                         h.style.whiteSpace   = 'nowrap'
                         h.style.textOverflow = 'clip'
                       })
-
-                      // 3. Hide elements that should not appear in the export
+                      // Hide elements that should not appear in the export
                       el.querySelectorAll('[data-export-hide]').forEach(node => {
                         (node as HTMLElement).style.display = 'none'
                       })
@@ -1162,7 +1164,10 @@ export function TournamentDetailPage() {
                   a.download = `${(teamName ?? 'equipo').replace(/\s+/g, '_')}.png`
                   a.href = canvas.toDataURL('image/png')
                   a.click()
-                } finally { btn.disabled = false }
+                } finally {
+                  overflowEls.forEach(el => el.classList.add('overflow-hidden'))
+                  btn.disabled = false
+                }
               }
 
               // Placement badge — uses placementRange ("3-4", "5-8") when available
