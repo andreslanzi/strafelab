@@ -6,7 +6,7 @@ import { useAuth } from '../hooks/useAuth'
 import { FaCoins } from 'react-icons/fa6'
 import { SteamLoginButton } from '../components/SteamLoginButton'
 
-const MP_FEE_RATE = 0.0799 // ~8%: MercadoPago 5.99% + IVA 21% sobre la comisión
+const MP_FEE_RATE = 0.0149 // 1.49%: MercadoPago acreditación en 35 días
 
 export function DepositMoneyPage() {
   const { user } = useAuth()

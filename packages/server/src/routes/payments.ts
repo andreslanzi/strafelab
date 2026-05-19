@@ -9,9 +9,8 @@ export const paymentsRouter = Router()
 
 const MIN_AMOUNT = 100
 const MAX_AMOUNT = 50000
-// MercadoPago commission: 5.99% base + 21% IVA over the commission ≈ 7.25%
-// We use 7.99% to have a small buffer and avoid rounding losses
-const MP_FEE_RATE = 0.0799
+// MercadoPago commission: 1.49% (acreditación en 35 días)
+const MP_FEE_RATE = 0.0149
 
 function getMpClient() {
   return new MercadoPagoConfig({
