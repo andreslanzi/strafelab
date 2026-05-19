@@ -1552,7 +1552,7 @@ tournamentsRouter.get('/:id/teams', optionalAuth, async (req: AuthRequest, res: 
     }),
     prisma.match.findMany({
       where: { tournamentId, status: 'COMPLETED' },
-      select: { team1Id: true, team2Id: true, winnerId: true },
+      select: { team1Id: true, team2Id: true, winnerId: true, phase: true },
     }),
     prisma.tournamentRegistration.findMany({
       where: { tournamentId },
@@ -1577,11 +1577,12 @@ tournamentsRouter.get('/:id/teams', optionalAuth, async (req: AuthRequest, res: 
     const isW  = mIds.some(id => winnerIds.has(id))
     const isRU = mIds.some(id => runnerUpIds.has(id))
     return {
-      id:         team.id,
-      teamNumber: team.teamNumber,
-      name:       team.name,
-      avatar:     regByUser.get(team.captainId) ?? null,
-      placement:  isW ? 1 : isRU ? 2 : null as number | null,
+      id:             team.id,
+      teamNumber:     team.teamNumber,
+      name:           team.name,
+      avatar:         regByUser.get(team.captainId) ?? null,
+      placement:      isW ? 1 : isRU ? 2 : null as number | null,
+      placementRange: isW ? '1' : isRU ? '2' : null as string | null,
       members: (() => {
         // Captain may not be a TeamMember record — always ensure they appear first
         const captainInMembers = team.members.some(m => m.user.id === team.captainId)
@@ -1589,8 +1590,8 @@ tournamentsRouter.get('/:id/teams', optionalAuth, async (req: AuthRequest, res: 
         if (captainInMembers) return base
         return [{ ...team.captain, pickOrder: 0, isCaptain: true }, ...base]
       })(),
-      wins:       winsMap.get(team.id) ?? 0,
-      losses:     lossMap.get(team.id) ?? 0,
+      wins:   winsMap.get(team.id) ?? 0,
+      losses: lossMap.get(team.id) ?? 0,
     }
   })
 
@@ -1600,7 +1601,59 @@ tournamentsRouter.get('/:id/teams', optionalAuth, async (req: AuthRequest, res: 
     if (b.placement !== null) return 1
     return b.wins - a.wins || a.losses - b.losses
   })
-  if (tournament.status === 'COMPLETED') { let p = 3; result.forEach(t => { if (t.placement === null) t.placement = p++ }) }
+
+  if (tournament.status === 'COMPLETED') {
+    // Phase priority — higher = eliminated later = better placement
+    const phaseRank: Record<string, number> = {
+      FINAL: 5, SEMI_FINAL: 4, ELIMINATION: 3, SWISS: 2, GROUP: 1,
+    }
+
+    // For each team, track the latest phase in which they were eliminated
+    const elimPhase = new Map<string, string>()
+    for (const m of matches) {
+      if (!m.winnerId) continue
+      const loserId = m.team1Id === m.winnerId ? m.team2Id : m.team1Id
+      const cur = elimPhase.get(loserId)
+      if (!cur || (phaseRank[m.phase] ?? 0) > (phaseRank[cur] ?? 0)) {
+        elimPhase.set(loserId, m.phase)
+      }
+    }
+
+    // Group unplaced teams by their elimination phase
+    const byPhase = new Map<string, (typeof result[number])[]>()
+    for (const t of result) {
+      if (t.placement !== null) continue
+      const ph = elimPhase.get(t.id) ?? 'UNKNOWN'
+      if (!byPhase.has(ph)) byPhase.set(ph, [])
+      byPhase.get(ph)!.push(t)
+    }
+
+    // Assign placement ranges, highest-phase teams get the best positions
+    const sortedPhases = [...byPhase.keys()].sort(
+      (a, b) => (phaseRank[b] ?? 0) - (phaseRank[a] ?? 0),
+    )
+    let nextP = 3
+    for (const ph of sortedPhases) {
+      const teams = byPhase.get(ph)!
+      const label = teams.length > 1
+        ? `${nextP}-${nextP + teams.length - 1}`
+        : String(nextP)
+      for (const t of teams) {
+        t.placement      = nextP
+        t.placementRange = label
+      }
+      nextP += teams.length
+    }
+
+    // Fallback: teams with no completed matches at all
+    for (const t of result) {
+      if (t.placement === null) {
+        t.placement      = nextP
+        t.placementRange = String(nextP)
+        nextP++
+      }
+    }
+  }
 
   res.json(result)
 })

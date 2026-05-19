@@ -1123,18 +1123,22 @@ export function TournamentDetailPage() {
                 return a.losses - b.losses
               })
 
-              // Placement badge — styled number, no emojis
-              const placementBadge = (p: number | null, teamNumber: number) => {
+              // Placement badge — uses placementRange ("3-4", "5-8") when available
+              const placementBadge = (p: number | null, range: string | null, teamNumber: number) => {
+                const isRange  = range?.includes('-') ?? false
+                const label    = range
+                  ? isRange ? range : `${range}°`
+                  : p !== null ? `${p}°` : `#${teamNumber}`
                 const cfg =
-                  p === 1 ? { num: '1°', color: '#f5d060', border: 'rgba(212,175,55,0.35)', bg: 'rgba(212,175,55,0.10)' }
-                  : p === 2 ? { num: '2°', color: '#e2e8f0', border: 'rgba(148,163,184,0.35)', bg: 'rgba(148,163,184,0.08)' }
-                  : p === 3 ? { num: '3°', color: '#fb923c', border: 'rgba(249,115,22,0.30)', bg: 'rgba(249,115,22,0.08)' }
-                  : p !== null ? { num: `${p}°`, color: '#64748b', border: 'rgba(100,116,139,0.20)', bg: 'transparent' }
-                  : { num: `#${teamNumber}`, color: '#475569', border: 'rgba(71,85,105,0.15)', bg: 'transparent' }
+                  p === 1 ? { color: '#f5d060', border: 'rgba(212,175,55,0.35)', bg: 'rgba(212,175,55,0.10)' }
+                  : p === 2 ? { color: '#e2e8f0', border: 'rgba(148,163,184,0.35)', bg: 'rgba(148,163,184,0.08)' }
+                  : p === 3 && !isRange ? { color: '#fb923c', border: 'rgba(249,115,22,0.30)', bg: 'rgba(249,115,22,0.08)' }
+                  : p !== null ? { color: '#64748b', border: 'rgba(100,116,139,0.20)', bg: 'transparent' }
+                  : { color: '#475569', border: 'rgba(71,85,105,0.15)', bg: 'transparent' }
                 return (
-                  <div className="shrink-0 flex items-center justify-center rounded-lg"
+                  <div className="shrink-0 flex items-center justify-center rounded-lg px-2"
                     style={{ minWidth: 40, height: 40, border: `1px solid ${cfg.border}`, background: cfg.bg }}>
-                    <span className="text-sm font-black tabular-nums leading-none" style={{ color: cfg.color }}>{cfg.num}</span>
+                    <span className="text-xs font-black tabular-nums leading-none" style={{ color: cfg.color }}>{label}</span>
                   </div>
                 )
               }
@@ -1151,14 +1155,14 @@ export function TournamentDetailPage() {
                     const placementBorder =
                       team.placement === 1 ? 'border-yellow-500/20'
                       : team.placement === 2 ? 'border-slate-500/20'
-                      : team.placement === 3 ? 'border-orange-500/15'
+                      : (team.placement === 3 && !team.placementRange?.includes('-')) ? 'border-orange-500/15'
                       : 'border-slate-800/40'
 
                     return (
                       <div key={team.id} className={`rounded-xl border bg-slate-900/20 overflow-hidden ${placementBorder}`}>
                         {/* Team header */}
                         <div className="flex items-center gap-3 px-4 py-3 border-b border-slate-800/30">
-                          {placementBadge(team.placement, team.teamNumber)}
+                          {placementBadge(team.placement, team.placementRange ?? null, team.teamNumber)}
                           {team.avatar ? (
                             <img src={team.avatar} alt={team.name ?? `Equipo ${team.teamNumber}`}
                               className="w-9 h-9 rounded-lg object-cover shrink-0" />
