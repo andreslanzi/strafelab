@@ -142,7 +142,7 @@ export function TournamentDetailPage() {
   const [statsOpen, setStatsOpen]   = useState(false)
   const [statsTab, setStatsTab]     = useState<'players' | 'teams'>('players')
   const [checkInListModal, setCheckInListModal] = useState<'confirmed' | 'pending' | null>(null)
-  const [activeTab, setActiveTab] = useState<'info' | 'participants' | 'rewards' | 'rules' | 'format' | null>(null)
+  const [activeTab, setActiveTab] = useState<'info' | 'participants' | 'teams' | 'rewards' | 'rules' | 'format' | null>(null)
   const tabDefaultSet = useRef(false)
   const [trophyModalOpen, setTrophyModalOpen] = useState(false)
 
@@ -197,6 +197,15 @@ export function TournamentDetailPage() {
     queryFn: () => api.get(`/tournaments/${id}/ceremony`).then(r => r.data),
     enabled: !!id && tournament?.status === 'COMPLETED',
     staleTime: Infinity,
+  })
+
+  // Teams tab — visible for DRAFT/PREMADE tournaments once draft has started
+  const showTeamsTab = (tournament?.format === 'DRAFT' || tournament?.format === 'PREMADE') &&
+    (tournament?.status === 'ONGOING' || tournament?.status === 'COMPLETED')
+  const { data: teamsData = [], isLoading: isTeamsLoading } = useQuery<any[]>({
+    queryKey: ['tournament-teams', id],
+    queryFn: () => api.get(`/tournaments/${id}/teams`).then(r => r.data),
+    enabled: !!id && showTeamsTab,
   })
   const [selectedWinnerId,   setSelectedWinnerId]   = useState<string | null>(null)
   const [selectedRunnerUpId, setSelectedRunnerUpId] = useState<string | null>(null)
@@ -892,6 +901,7 @@ export function TournamentDetailPage() {
         const hasMatchFormat = !!(tournament.formatGroupStage || tournament.formatElimination || tournament.formatSemiFinal || tournament.formatFinal)
         const tabs = [
           { key: 'participants', label: `Participantes${tournament.confirmedCount > 0 ? ` (${tournament.confirmedCount + (tournament.waitlistedCount ?? 0)})` : ''}` },
+          { key: 'teams',        label: `Equipos${teamsData.length > 0 ? ` (${teamsData.length})` : ''}`, show: showTeamsTab },
           { key: 'info',         label: 'Info' },
           { key: 'format',       label: 'Formato',      show: hasMatchFormat },
           { key: 'rewards',      label: 'Premios',      show: tournament.coinsWinner > 0 || tournament.prizePool > 0 },
@@ -1057,6 +1067,157 @@ export function TournamentDetailPage() {
                       <div className={`${gridCls} opacity-50`}>{withoutCheckIn.map(renderCard)}</div>
                     </div>
                   )}
+                </div>
+              )
+            })()}
+
+            {/* ── Tab: Equipos ─────────────────────────────────────────── */}
+            {activeTab === 'teams' && (() => {
+              if (isTeamsLoading) {
+                return (
+                  <div className="space-y-3">
+                    {[0,1,2,3].map(i => (
+                      <div key={i} className="animate-pulse rounded-xl border border-slate-800/40 bg-slate-900/15 p-4 space-y-3">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-lg bg-slate-800/60" />
+                          <div className="flex-1 space-y-1.5">
+                            <div className="h-3.5 bg-slate-800/60 rounded w-32" />
+                            <div className="h-2.5 bg-slate-800/40 rounded w-20" />
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-5 gap-1.5">
+                          {[0,1,2,3,4].map(j => (
+                            <div key={j} className="h-12 rounded-lg bg-slate-800/40" />
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )
+              }
+
+              if (teamsData.length === 0) {
+                return <p className="text-sm text-slate-400 py-8 text-center">Todavía no hay equipos formados.</p>
+              }
+
+              const sortedTeams = [...teamsData].sort((a, b) => {
+                if (a.placement !== null && b.placement !== null) return a.placement - b.placement
+                if (a.placement !== null) return -1
+                if (b.placement !== null) return 1
+                // both null: sort by wins desc, then losses asc
+                if (b.wins !== a.wins) return b.wins - a.wins
+                return a.losses - b.losses
+              })
+
+              const placementBadge = (p: number | null, teamNumber: number) => {
+                if (p === 1) return (
+                  <div className="shrink-0 flex flex-col items-center justify-center w-10 text-center">
+                    <span className="text-2xl leading-none">🥇</span>
+                    <span className="text-[9px] font-black uppercase tracking-wider text-yellow-500/70 mt-0.5">1°</span>
+                  </div>
+                )
+                if (p === 2) return (
+                  <div className="shrink-0 flex flex-col items-center justify-center w-10 text-center">
+                    <span className="text-2xl leading-none">🥈</span>
+                    <span className="text-[9px] font-black uppercase tracking-wider text-slate-400/70 mt-0.5">2°</span>
+                  </div>
+                )
+                if (p === 3) return (
+                  <div className="shrink-0 flex flex-col items-center justify-center w-10 text-center">
+                    <span className="text-2xl leading-none">🥉</span>
+                    <span className="text-[9px] font-black uppercase tracking-wider text-orange-400/70 mt-0.5">3°</span>
+                  </div>
+                )
+                if (p !== null && p > 3) return (
+                  <div className="shrink-0 flex flex-col items-center justify-center w-10 text-center">
+                    <span className="text-lg font-black text-slate-500 leading-none">{p}°</span>
+                    <span className="text-[9px] text-slate-600 mt-0.5">pos.</span>
+                  </div>
+                )
+                return (
+                  <div className="shrink-0 flex flex-col items-center justify-center w-10 text-center">
+                    <span className="text-xs font-black text-slate-600 leading-none">#{teamNumber}</span>
+                  </div>
+                )
+              }
+
+              return (
+                <div className="space-y-3">
+                  {sortedTeams.map(team => {
+                    const membersSorted = [...team.members].sort((a: any, b: any) => {
+                      if (a.isCaptain && !b.isCaptain) return -1
+                      if (!a.isCaptain && b.isCaptain) return 1
+                      return a.pickOrder - b.pickOrder
+                    })
+                    const placementColor =
+                      team.placement === 1 ? 'border-yellow-500/25 bg-yellow-950/10'
+                      : team.placement === 2 ? 'border-slate-500/25 bg-slate-800/10'
+                      : team.placement === 3 ? 'border-orange-500/20 bg-orange-950/10'
+                      : 'border-slate-800/40 bg-slate-900/15'
+
+                    return (
+                      <div key={team.id} className={`rounded-xl border overflow-hidden ${placementColor}`}>
+                        {/* Team header */}
+                        <div className="flex items-center gap-3 px-4 py-3">
+                          {placementBadge(team.placement, team.teamNumber)}
+                          {team.avatar ? (
+                            <img src={team.avatar} alt={team.name ?? `Equipo ${team.teamNumber}`}
+                              className="w-9 h-9 rounded-lg object-cover shrink-0" />
+                          ) : (
+                            <div className="w-9 h-9 rounded-lg bg-slate-700/50 shrink-0 flex items-center justify-center text-slate-400 text-xs font-bold">
+                              {(team.name ?? `E${team.teamNumber}`).charAt(0).toUpperCase()}
+                            </div>
+                          )}
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-bold text-slate-100 truncate uppercase leading-tight">
+                              {team.name ?? `Equipo ${team.teamNumber}`}
+                            </p>
+                            <div className="flex items-center gap-2 mt-0.5">
+                              <span className="text-[11px] text-green-500/80 font-semibold tabular-nums">{team.wins}V</span>
+                              <span className="text-[10px] text-slate-600">·</span>
+                              <span className="text-[11px] text-red-500/70 font-semibold tabular-nums">{team.losses}D</span>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Members */}
+                        <div className={`grid gap-px px-3 pb-3 ${membersSorted.length <= 3 ? 'grid-cols-3' : membersSorted.length === 4 ? 'grid-cols-4' : 'grid-cols-5'}`}>
+                          {membersSorted.map((member: any) => (
+                            <Link
+                              key={member.id}
+                              to={`/profile/${member.steamId}`}
+                              className="group flex flex-col items-center gap-1.5 p-2 rounded-lg bg-slate-900/40 hover:bg-slate-800/60 transition-colors"
+                            >
+                              <div className="relative">
+                                {member.steamAvatar ? (
+                                  <img src={member.steamAvatar} alt={member.steamUsername}
+                                    className="w-9 h-9 rounded-full object-cover" />
+                                ) : (
+                                  <div className="w-9 h-9 rounded-full bg-slate-700/60 flex items-center justify-center text-slate-400 text-xs font-bold">
+                                    {(member.steamUsername ?? '?').charAt(0).toUpperCase()}
+                                  </div>
+                                )}
+                                {member.faceitLevel && (
+                                  <div className="absolute -bottom-1 -right-1">
+                                    <FaceitLevelBadge level={member.faceitLevel} size="xs" />
+                                  </div>
+                                )}
+                                {member.isCaptain && (
+                                  <div className="absolute -top-1 -left-1 w-3.5 h-3.5 rounded-full bg-yellow-500/90 flex items-center justify-center" title="Capitán">
+                                    <span className="text-[7px] font-black text-yellow-900 leading-none">C</span>
+                                  </div>
+                                )}
+                              </div>
+                              <span className="text-[10px] font-medium text-slate-400 group-hover:text-slate-200 transition-colors truncate w-full text-center leading-tight"
+                                title={member.faceitNickname ?? member.steamUsername}>
+                                {member.faceitNickname ?? member.steamUsername}
+                              </span>
+                            </Link>
+                          ))}
+                        </div>
+                      </div>
+                    )
+                  })}
                 </div>
               )
             })()}

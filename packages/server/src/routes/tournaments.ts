@@ -1484,6 +1484,121 @@ tournamentsRouter.get('/:id/team-stats', optionalAuth, async (req: AuthRequest, 
   res.json(result)
 })
 
+// GET /api/tournaments/:id/teams — public, returns all teams with members and placement
+tournamentsRouter.get('/:id/teams', optionalAuth, async (req: AuthRequest, res: Response) => {
+  const tournamentId = req.params.id
+
+  const tournament = await prisma.tournament.findUnique({
+    where: { id: tournamentId },
+    select: {
+      id: true, format: true, status: true,
+      winners:  { select: { id: true } },
+      runnerUp: { select: { id: true } },
+    },
+  })
+  if (!tournament) return res.status(404).json({ error: 'Not found' })
+
+  const USER_SELECT = {
+    id: true, steamId: true, steamUsername: true, steamAvatar: true,
+    faceitLevel: true, faceitNickname: true,
+  }
+
+  // ── PREMADE: group registrations by faceitTeamId ──────────────────────────
+  if (tournament.format === 'PREMADE') {
+    const regs = await prisma.tournamentRegistration.findMany({
+      where: { tournamentId, status: { in: ['CONFIRMED', 'WAITLISTED'] } },
+      include: { user: { select: USER_SELECT } },
+      orderBy: { registeredAt: 'asc' },
+    })
+
+    const teamsMap = new Map<string, { name: string | null; avatar: string | null; members: typeof regs[0]['user'][] }>()
+    for (const r of regs) {
+      const key = (r as any).faceitTeamId ?? `solo_${r.userId}`
+      if (!teamsMap.has(key)) teamsMap.set(key, { name: (r as any).faceitTeamName ?? null, avatar: (r as any).faceitTeamAvatar ?? null, members: [] })
+      teamsMap.get(key)!.members.push(r.user)
+    }
+
+    const winnerIds  = new Set(tournament.winners.map(w => w.id))
+    const runnerUpIds = new Set(tournament.runnerUp.map(r => r.id))
+
+    const teams = [...teamsMap.entries()].map(([, t], idx) => {
+      const mIds = t.members.map(m => m.id)
+      const isW  = mIds.some(id => winnerIds.has(id))
+      const isRU = mIds.some(id => runnerUpIds.has(id))
+      return { id: `premade_${idx}`, teamNumber: idx + 1, name: t.name, avatar: t.avatar,
+        placement: isW ? 1 : isRU ? 2 : null as number | null,
+        members: t.members.map((m, i) => ({ ...m, pickOrder: i, isCaptain: i === 0 })),
+        wins: 0, losses: 0 }
+    })
+    teams.sort((a, b) => (a.placement ?? 99) - (b.placement ?? 99))
+    if (tournament.status === 'COMPLETED') { let p = 3; teams.forEach(t => { if (!t.placement) t.placement = p++ }) }
+    return res.json(teams)
+  }
+
+  // ── DRAFT / SOLO: use DraftTeam ───────────────────────────────────────────
+  const [draftTeams, matches, regAvatars] = await Promise.all([
+    prisma.draftTeam.findMany({
+      where: { tournamentId },
+      include: {
+        members: {
+          orderBy: { pickOrder: 'asc' },
+          include: { user: { select: USER_SELECT } },
+        },
+      },
+      orderBy: { teamNumber: 'asc' },
+    }),
+    prisma.match.findMany({
+      where: { tournamentId, status: 'COMPLETED' },
+      select: { team1Id: true, team2Id: true, winnerId: true },
+    }),
+    prisma.tournamentRegistration.findMany({
+      where: { tournamentId },
+      select: { userId: true, faceitTeamAvatar: true },
+    }),
+  ])
+
+  if (draftTeams.length === 0) return res.json([])
+
+  const regByUser = new Map(regAvatars.map(r => [r.userId, r.faceitTeamAvatar ?? null]))
+  const winsMap   = new Map<string, number>()
+  const lossMap   = new Map<string, number>()
+  for (const m of matches) {
+    if (!m.winnerId) continue
+    const loserId = m.team1Id === m.winnerId ? m.team2Id : m.team1Id
+    winsMap.set(m.winnerId, (winsMap.get(m.winnerId) ?? 0) + 1)
+    lossMap.set(loserId,    (lossMap.get(loserId)    ?? 0) + 1)
+  }
+
+  const winnerIds   = new Set(tournament.winners.map(w => w.id))
+  const runnerUpIds = new Set(tournament.runnerUp.map(r => r.id))
+
+  const result = draftTeams.map(team => {
+    const mIds = team.members.map(m => m.user.id)
+    const isW  = mIds.some(id => winnerIds.has(id))
+    const isRU = mIds.some(id => runnerUpIds.has(id))
+    return {
+      id:         team.id,
+      teamNumber: team.teamNumber,
+      name:       team.name,
+      avatar:     regByUser.get(team.captainId) ?? null,
+      placement:  isW ? 1 : isRU ? 2 : null as number | null,
+      members:    team.members.map(m => ({ ...m.user, pickOrder: m.pickOrder, isCaptain: m.user.id === team.captainId })),
+      wins:       winsMap.get(team.id) ?? 0,
+      losses:     lossMap.get(team.id) ?? 0,
+    }
+  })
+
+  result.sort((a, b) => {
+    if (a.placement !== null && b.placement !== null) return a.placement - b.placement
+    if (a.placement !== null) return -1
+    if (b.placement !== null) return 1
+    return b.wins - a.wins || a.losses - b.losses
+  })
+  if (tournament.status === 'COMPLETED') { let p = 3; result.forEach(t => { if (t.placement === null) t.placement = p++ }) }
+
+  res.json(result)
+})
+
 // GET /api/tournaments/:id/ceremony — public, returns all data needed for the closing ceremony modal
 tournamentsRouter.get('/:id/ceremony', optionalAuth, async (req: AuthRequest, res: Response) => {
   const tournamentId = req.params.id
