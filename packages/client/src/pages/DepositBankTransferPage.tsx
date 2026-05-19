@@ -36,12 +36,13 @@ const STATUS_LABEL: Record<string, { label: string; color: string }> = {
 export function DepositBankTransferPage() {
   const { user } = useAuth()
 
-  const [amountRaw, setAmountRaw]   = useState('1000')
-  const [payerCbu, setPayerCbu]     = useState('')
-  const [payerName, setPayerName]   = useState('')
-  const [bankInfo, setBankInfo]     = useState<BankInfo | null>(null)
+  const [amountRaw, setAmountRaw]     = useState('1000')
+  const [payerCbu, setPayerCbu]       = useState('')
+  const [payerName, setPayerName]     = useState('')
+  const [bankInfo, setBankInfo]       = useState<BankInfo | null>(null)
+  const [sentConfirmed, setSentConfirmed] = useState(false)
   const [showHistory, setShowHistory] = useState(false)
-  const [copied, setCopied]         = useState<string | null>(null)
+  const [copied, setCopied]           = useState<string | null>(null)
 
   const amountNum   = Number(amountRaw) || 0
   const amountValid = amountNum >= 100 && amountNum <= 500000
@@ -60,6 +61,11 @@ export function DepositBankTransferPage() {
       setBankInfo(data)
       if (showHistory) refetchHistory()
     },
+  })
+
+  const confirmSentMutation = useMutation({
+    mutationFn: (id: string) => api.post(`/bank-transfers/${id}/confirm-sent`),
+    onSuccess: () => setSentConfirmed(true),
   })
 
   const copy = (text: string, key: string) => {
@@ -98,23 +104,23 @@ export function DepositBankTransferPage() {
         </span>
       </div>
 
-      {/* ── After submission: show instructions ─────────────────────────── */}
-      {bankInfo ? (
+      {/* ── Step 2: bank details ────────────────────────────────────────── */}
+      {bankInfo && !sentConfirmed ? (
         <div className="space-y-4">
-          <div className="rounded-xl border border-green-500/30 bg-green-950/20 px-5 py-4 space-y-1">
-            <p className="text-sm font-semibold text-green-400">✓ Solicitud registrada</p>
+          <div className="rounded-xl border border-brand-500/25 bg-brand-950/20 px-5 py-4 space-y-1">
+            <p className="text-sm font-semibold text-brand-300">Paso 2 — Realizá la transferencia</p>
             <p className="text-xs text-slate-400">
-              Realizá la transferencia con los datos de abajo e incluí el código de referencia en la descripción.
+              Usá los datos de abajo para transferir desde tu banco. Incluí el código de referencia en la descripción.
             </p>
           </div>
 
           {/* Bank details */}
           <div className="rounded-xl border border-slate-700 bg-slate-800/60 divide-y divide-slate-700">
             {[
-              { label: 'Titular',      value: bankInfo.holder,                                    key: 'holder' },
-              { label: 'CBU',          value: bankInfo.cbu,                                       key: 'cbu'    },
-              { label: 'Alias',        value: bankInfo.alias,                                     key: 'alias'  },
-              { label: 'Monto exacto', value: `$${bankInfo.amountARS.toLocaleString()} ARS`,      key: 'amount' },
+              { label: 'Titular',      value: bankInfo.holder,                               key: 'holder' },
+              { label: 'CBU',          value: bankInfo.cbu,                                  key: 'cbu'    },
+              { label: 'Alias',        value: bankInfo.alias,                                key: 'alias'  },
+              { label: 'Monto exacto', value: `$${bankInfo.amountARS.toLocaleString()} ARS`, key: 'amount' },
             ].map(({ label, value, key }) => (
               <div key={key} className="flex items-center justify-between px-5 py-3 gap-3">
                 <span className="text-xs text-slate-500 shrink-0">{label}</span>
@@ -146,12 +152,42 @@ export function DepositBankTransferPage() {
             </div>
           </div>
 
-          <p className="text-xs text-slate-500 text-center">
-            Una vez que enviés la transferencia, la acreditamos en pocas horas (días hábiles).
-          </p>
+          {/* Step 3 CTA */}
+          <div className="rounded-xl border border-slate-700/60 bg-slate-800/40 px-5 py-4 space-y-3">
+            <p className="text-sm font-semibold text-slate-200">¿Ya enviaste la transferencia?</p>
+            <p className="text-xs text-slate-400 leading-relaxed">
+              Una vez que la realizaste, avisanos para que la revisemos y acreditemos tus coins.
+            </p>
+            {confirmSentMutation.isError && (
+              <p className="text-xs text-red-400">
+                {(confirmSentMutation.error as any)?.response?.data?.error ?? 'Error al confirmar. Intentá de nuevo.'}
+              </p>
+            )}
+            <button
+              onClick={() => confirmSentMutation.mutate(bankInfo.id)}
+              disabled={confirmSentMutation.isPending}
+              className="w-full btn-primary py-3 text-sm font-semibold disabled:opacity-50"
+            >
+              {confirmSentMutation.isPending ? 'Enviando aviso...' : '✓ Ya transferí, avisar al equipo'}
+            </button>
+          </div>
+        </div>
+
+      {/* ── Step 3: confirmed ────────────────────────────────────────────── */}
+      ) : bankInfo && sentConfirmed ? (
+        <div className="space-y-4">
+          <div className="rounded-xl border border-green-500/30 bg-green-950/20 px-5 py-5 space-y-3 text-center">
+            <p className="text-3xl">✅</p>
+            <p className="text-base font-bold text-green-300">¡Aviso enviado!</p>
+            <p className="text-xs text-slate-400 leading-relaxed">
+              Le avisamos al equipo que realizaste la transferencia.<br />
+              Revisaremos y acreditaremos tus coins en pocas horas.
+            </p>
+            <p className="text-xs font-mono text-slate-500">Ref: {bankInfo.reference}</p>
+          </div>
 
           <button
-            onClick={() => { setBankInfo(null); setShowHistory(true); refetchHistory() }}
+            onClick={() => { setBankInfo(null); setSentConfirmed(false); setShowHistory(true); refetchHistory() }}
             className="w-full btn-secondary py-2.5 text-sm"
           >
             Ver mis solicitudes

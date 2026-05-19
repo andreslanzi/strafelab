@@ -92,15 +92,8 @@ bankTransfersRouter.post('/request', requireAuth, async (req: AuthRequest, res: 
     },
   })
 
-  // Notify admin on Discord so they know to review
-  const user = await prisma.user.findUnique({ where: { id: req.userId! }, select: { steamUsername: true } })
-  sendAlert('info', '🏦 Nueva transferencia bancaria pendiente', 'Un usuario solicitó una recarga por transferencia bancaria. Revisá el panel de admin.', [
-    { name: 'Usuario', value: user?.steamUsername ?? req.userId!, inline: true },
-    { name: 'Monto', value: `$${amount.toLocaleString()} ARS`, inline: true },
-    { name: purpose === 'COINS' ? 'Coins' : 'Torneo', value: purpose === 'COINS' ? `${amount.toLocaleString()} coins` : (tournamentId ?? '-'), inline: true },
-    { name: 'Ref', value: bt.reference, inline: true },
-    { name: 'Pagador', value: `${payerName!.trim()} — CBU: ${cbuClean}`, inline: false },
-  ])
+  // Discord notification is deferred until the user confirms they sent the transfer
+  // (see POST /:id/confirm-sent below)
 
   res.json({
     id: bt.id,
@@ -110,6 +103,32 @@ bankTransfersRouter.post('/request', requireAuth, async (req: AuthRequest, res: 
     alias: process.env.BANK_ALIAS ?? '',
     holder: process.env.BANK_HOLDER ?? '',
   })
+})
+
+// POST /api/bank-transfers/:id/confirm-sent  (authenticated)
+// Called when the user confirms they've already sent the transfer.
+// This is the moment we notify the admin on Discord to review it.
+bankTransfersRouter.post('/:id/confirm-sent', requireAuth, async (req: AuthRequest, res: Response) => {
+  const bt = await prisma.bankTransfer.findUnique({
+    where: { id: req.params.id },
+    include: { user: { select: { steamUsername: true } } },
+  })
+  if (!bt) return res.status(404).json({ error: 'Transferencia no encontrada' })
+  if (bt.userId !== req.userId!) return res.status(403).json({ error: 'No autorizado' })
+  if (bt.status !== 'PENDING') return res.status(400).json({ error: 'Esta transferencia ya fue procesada' })
+
+  sendAlert('info', '🏦 Transferencia enviada — revisión pendiente',
+    'Un usuario confirmó que ya realizó la transferencia. Revisá el panel de admin para aprobarla.',
+    [
+      { name: 'Usuario', value: bt.user.steamUsername ?? bt.userId, inline: true },
+      { name: 'Monto',   value: `$${bt.amountARS.toLocaleString()} ARS`, inline: true },
+      { name: 'Coins',   value: `${bt.coinsAwarded.toLocaleString()} coins`, inline: true },
+      { name: 'Ref',     value: bt.reference, inline: true },
+      { name: 'Pagador', value: `${bt.payerName ?? '-'} — CBU: ${bt.payerCbu ?? '-'}`, inline: false },
+    ]
+  )
+
+  res.json({ ok: true })
 })
 
 // GET /api/bank-transfers/my-history  (authenticated)
