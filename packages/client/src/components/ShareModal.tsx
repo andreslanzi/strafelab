@@ -103,7 +103,7 @@ function ShareCard({
   const nameFontSize = teamName && teamName.length > 16 ? 36 : teamName && teamName.length > 11 ? 44 : 54
 
   return (
-    <div style={{ width: 540, height: 675, background: bg, position: 'relative', overflow: 'hidden',
+    <div style={{ width: 540, height: 636, background: bg, position: 'relative', overflow: 'hidden',
       fontFamily: 'Inter, sans-serif', display: 'flex', flexDirection: 'column' }}>
 
       {/* Top accent line */}
@@ -116,7 +116,7 @@ function ShareCard({
       <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none',
         background: `radial-gradient(ellipse 45% 50% at 10% 85%, rgba(${acc.r},0.07) 0%, transparent 55%)` }} />
 
-      {/* ── HEADER — tournament name with decorative lines ── */}
+      {/* ── HEADER — tournament name with decorative lines + url ── */}
       <div style={{ padding: '18px 28px 14px', position: 'relative', flexShrink: 0,
         borderBottom: `1px solid rgba(${acc.r},0.14)` }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -133,6 +133,12 @@ function ShareCard({
           </span>
           <div style={{ flex: 1, height: 1,
             background: `linear-gradient(90deg, rgba(${acc.r},0.35), transparent)` }} />
+        </div>
+        <div style={{ textAlign: 'center', marginTop: 5 }}>
+          <span style={{ fontSize: 9, fontWeight: 600, letterSpacing: '0.08em',
+            color: `rgba(${acc.r},0.35)` }}>
+            strafe-lab.com
+          </span>
         </div>
       </div>
 
@@ -322,16 +328,6 @@ function ShareCard({
         </div>
       </div>
 
-      {/* ── FOOTER ── */}
-      <div style={{ padding: '10px 28px 14px', display: 'flex', alignItems: 'center', flexShrink: 0,
-        justifyContent: 'space-between', borderTop: `1px solid rgba(${acc.r},0.08)` }}>
-        <span style={{ fontSize: 12, fontWeight: 700, color: `rgba(${acc.r},0.48)`, letterSpacing: '0.02em' }}>
-          strafe-lab.com
-        </span>
-        <span style={{ fontSize: 12, fontWeight: 700, color: 'rgba(255,255,255,0.20)', letterSpacing: '0.02em' }}>
-          twitch.tv/strafelab
-        </span>
-      </div>
     </div>
   )
 }
