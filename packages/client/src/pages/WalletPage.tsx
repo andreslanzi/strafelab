@@ -368,6 +368,35 @@ export function WalletPage() {
               </div>
             </Link>
 
+            {/* Transferencia bancaria */}
+            <Link
+              to="/wallet/deposit-bank-transfer"
+              className="relative overflow-hidden rounded-2xl border border-emerald-500/25 bg-gradient-to-br from-emerald-950/60 to-slate-900 hover:border-emerald-400/50 hover:from-emerald-900/40 transition-all duration-200 group shadow-lg hover:shadow-emerald-500/10 p-5 flex flex-col gap-4"
+            >
+              <div className="flex items-center justify-between">
+                <div className="w-12 h-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-2xl shadow-inner">
+                  🏦
+                </div>
+                <span className="text-emerald-400/60 group-hover:text-emerald-400 transition-colors text-lg font-light">→</span>
+              </div>
+
+              <div>
+                <p className="font-bold text-base text-slate-100 group-hover:text-emerald-200 transition-colors mb-1">
+                  Transferencia bancaria
+                </p>
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  Pagá por CBU o alias directamente.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2 pt-1 border-t border-slate-700/50">
+                <span className="text-[11px] font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 rounded-full px-2.5 py-0.5">
+                  Sin comisión
+                </span>
+                <span className="text-[11px] text-slate-500">Acreditación manual</span>
+              </div>
+            </Link>
+
           </div>
         </div>
       </div>

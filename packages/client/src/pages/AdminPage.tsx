@@ -636,7 +636,7 @@ function AdministrativasTab() {
 // ─── Main page ────────────────────────────────────────────────────────────────
 
 type Section = 'admin' | 'finanzas' | 'metricas'
-type FinanzasTab = 'deposits' | 'orders' | 'skin-active' | 'skin-history' | 'skin-inventory'
+type FinanzasTab = 'deposits' | 'orders' | 'skin-active' | 'skin-history' | 'skin-inventory' | 'bank-transfers'
 
 export function AdminPage() {
   const { user, isLoading: authLoading } = useAuth()
@@ -668,6 +668,7 @@ export function AdminPage() {
     { id: 'skin-active', label: 'Skin deposits — Activos', count: actionableSkinCount },
     { id: 'skin-history', label: 'Skin deposits — Histórico' },
     { id: 'skin-inventory', label: 'Skin Inventory & P&L' },
+    { id: 'bank-transfers', label: 'Transferencias bancarias' },
   ]
 
   const platformWalletBalance: number | null = (user as any)?.platformWalletBalance ?? null
@@ -764,6 +765,7 @@ export function AdminPage() {
           {finanzasTab === 'skin-active' && <SkinActiveTab deposits={skinActive} />}
           {finanzasTab === 'skin-history' && <SkinHistoryTab />}
           {finanzasTab === 'skin-inventory' && <SkinInventoryTab />}
+          {finanzasTab === 'bank-transfers' && <BankTransfersTab />}
         </div>
       )}
     </div>
@@ -1260,6 +1262,252 @@ function SkinInventoryTab() {
                 {liquidateMutation.isPending ? 'Guardando...' : 'Confirmar'}
               </button>
               <button onClick={() => setLiquidatingId(null)} className="btn-secondary text-sm">Cancelar</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ─── Bank Transfers Tab ───────────────────────────────────────────────────────
+
+interface BankTransferRow {
+  id: string
+  reference: string
+  amountARS: number
+  coinsAwarded: number
+  purpose: 'COINS' | 'TOURNAMENT_ENTRY'
+  status: 'PENDING' | 'APPROVED' | 'REJECTED'
+  adminNotes: string | null
+  createdAt: string
+  completedAt: string | null
+  user: { id: string; steamUsername: string; steamAvatar: string | null; email: string | null }
+  tournament: { id: string; name: string; entryFee: number } | null
+}
+
+function BankTransfersTab() {
+  const queryClient = useQueryClient()
+  const [statusFilter, setStatusFilter] = useState<string>('PENDING')
+  const [actionModal, setActionModal] = useState<{ bt: BankTransferRow; action: 'approve' | 'reject' } | null>(null)
+  const [notes, setNotes] = useState('')
+
+  const { data: transfers = [], isLoading, refetch } = useQuery<BankTransferRow[]>({
+    queryKey: ['admin-bank-transfers', statusFilter],
+    queryFn: () => api.get(`/bank-transfers/admin/all?status=${statusFilter}`).then(r => r.data),
+    staleTime: 15_000,
+  })
+
+  const actionMutation = useMutation({
+    mutationFn: ({ id, action, adminNotes }: { id: string; action: 'approve' | 'reject'; adminNotes?: string }) =>
+      api.post(`/bank-transfers/admin/${id}/${action}`, { adminNotes }).then(r => r.data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-bank-transfers'] })
+      setActionModal(null)
+      setNotes('')
+      refetch()
+    },
+  })
+
+  const pending = transfers.filter(t => t.status === 'PENDING').length
+
+  return (
+    <div className="space-y-4">
+      {/* KPIs */}
+      <div className="grid grid-cols-3 gap-3">
+        <div className="card py-3 text-center space-y-0.5">
+          <p className="text-[11px] text-slate-500 uppercase tracking-wide">Pendientes</p>
+          <p className="text-2xl font-black text-yellow-400 tabular-nums">{pending}</p>
+        </div>
+        <div className="card py-3 text-center space-y-0.5">
+          <p className="text-[11px] text-slate-500 uppercase tracking-wide">Aprobadas</p>
+          <p className="text-2xl font-black text-green-400 tabular-nums">
+            {transfers.filter(t => t.status === 'APPROVED').length}
+          </p>
+        </div>
+        <div className="card py-3 text-center space-y-0.5">
+          <p className="text-[11px] text-slate-500 uppercase tracking-wide">ARS aprobados</p>
+          <p className="text-2xl font-black text-slate-100 tabular-nums">
+            ${transfers.filter(t => t.status === 'APPROVED').reduce((s, t) => s + t.amountARS, 0).toLocaleString()}
+          </p>
+        </div>
+      </div>
+
+      {/* Filter */}
+      <div className="flex gap-1 bg-slate-800/50 rounded-xl p-1 w-fit">
+        {['PENDING', 'APPROVED', 'REJECTED'].map(s => (
+          <button
+            key={s}
+            onClick={() => setStatusFilter(s)}
+            className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+              statusFilter === s ? 'bg-slate-700 text-slate-100' : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            {s === 'PENDING' ? 'Pendientes' : s === 'APPROVED' ? 'Aprobadas' : 'Rechazadas'}
+          </button>
+        ))}
+      </div>
+
+      {isLoading && <div className="card text-center text-slate-500 py-8">Cargando...</div>}
+
+      {!isLoading && transfers.length === 0 && (
+        <div className="card text-center text-slate-500 py-8">No hay transferencias {statusFilter === 'PENDING' ? 'pendientes' : 'en esta categoría'}.</div>
+      )}
+
+      {transfers.length > 0 && (
+        <div className="rounded-xl border border-slate-700/60 overflow-hidden">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-slate-700/60 bg-slate-800/40">
+                <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Fecha</th>
+                <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Usuario</th>
+                <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Ref</th>
+                <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Monto</th>
+                <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Tipo</th>
+                <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Estado</th>
+                {statusFilter === 'PENDING' && (
+                  <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Acción</th>
+                )}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-700/40">
+              {transfers.map(bt => (
+                <tr key={bt.id} className="hover:bg-slate-800/30 transition-colors">
+                  <td className="px-4 py-3 text-xs text-slate-400 whitespace-nowrap">
+                    {new Date(bt.createdAt).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: '2-digit' })}
+                    <br />
+                    <span className="text-slate-600">{new Date(bt.createdAt).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}</span>
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-2">
+                      {bt.user.steamAvatar && (
+                        <img src={bt.user.steamAvatar} className="w-6 h-6 rounded-full" alt="" />
+                      )}
+                      <div>
+                        <p className="text-sm font-semibold text-slate-200">{bt.user.steamUsername}</p>
+                        {bt.user.email && <p className="text-[10px] text-slate-500">{bt.user.email}</p>}
+                      </div>
+                    </div>
+                  </td>
+                  <td className="px-4 py-3">
+                    <span className="font-mono text-xs font-bold text-yellow-400 bg-yellow-500/10 px-2 py-0.5 rounded">
+                      {bt.reference}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 font-semibold text-slate-200 tabular-nums whitespace-nowrap">
+                    ${bt.amountARS.toLocaleString()} ARS
+                    <br />
+                    <span className="text-xs text-slate-500">{bt.coinsAwarded.toLocaleString()} coins</span>
+                  </td>
+                  <td className="px-4 py-3">
+                    {bt.purpose === 'COINS' ? (
+                      <span className="text-xs text-brand-400 bg-brand-500/10 border border-brand-500/20 px-2 py-0.5 rounded-full">
+                        Coins
+                      </span>
+                    ) : (
+                      <div>
+                        <span className="text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full">
+                          Torneo
+                        </span>
+                        {bt.tournament && (
+                          <p className="text-[10px] text-slate-500 mt-0.5 max-w-[120px] truncate">{bt.tournament.name}</p>
+                        )}
+                      </div>
+                    )}
+                  </td>
+                  <td className="px-4 py-3">
+                    {bt.status === 'PENDING' && (
+                      <span className="text-xs text-yellow-400 bg-yellow-500/10 border border-yellow-500/20 px-2 py-0.5 rounded-full">Pendiente</span>
+                    )}
+                    {bt.status === 'APPROVED' && (
+                      <span className="text-xs text-green-400 bg-green-500/10 border border-green-500/20 px-2 py-0.5 rounded-full">Aprobada</span>
+                    )}
+                    {bt.status === 'REJECTED' && (
+                      <div>
+                        <span className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 px-2 py-0.5 rounded-full">Rechazada</span>
+                        {bt.adminNotes && <p className="text-[10px] text-slate-500 mt-0.5">{bt.adminNotes}</p>}
+                      </div>
+                    )}
+                  </td>
+                  {statusFilter === 'PENDING' && (
+                    <td className="px-4 py-3">
+                      <div className="flex gap-1.5">
+                        <button
+                          onClick={() => { setActionModal({ bt, action: 'approve' }); setNotes('') }}
+                          className="text-xs px-2.5 py-1 rounded-lg bg-green-500/15 border border-green-500/30 text-green-400 hover:bg-green-500/25 transition-colors font-semibold"
+                        >
+                          ✓ Aprobar
+                        </button>
+                        <button
+                          onClick={() => { setActionModal({ bt, action: 'reject' }); setNotes('') }}
+                          className="text-xs px-2.5 py-1 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 hover:bg-red-500/20 transition-colors font-semibold"
+                        >
+                          ✗
+                        </button>
+                      </div>
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Action modal */}
+      {actionModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+          onClick={() => setActionModal(null)}>
+          <div className="bg-slate-900 border border-slate-700/60 rounded-2xl shadow-2xl w-full max-w-sm p-6 space-y-4"
+            onClick={e => e.stopPropagation()}>
+            <h3 className="font-bold text-slate-100 text-lg">
+              {actionModal.action === 'approve' ? '✓ Confirmar aprobación' : '✗ Confirmar rechazo'}
+            </h3>
+
+            <div className="rounded-xl bg-slate-800/50 px-4 py-3 space-y-1 text-sm">
+              <p className="text-slate-400">Usuario: <span className="text-slate-200 font-semibold">{actionModal.bt.user.steamUsername}</span></p>
+              <p className="text-slate-400">Ref: <span className="font-mono text-yellow-400 font-bold">{actionModal.bt.reference}</span></p>
+              <p className="text-slate-400">Monto: <span className="text-slate-200 font-semibold">${actionModal.bt.amountARS.toLocaleString()} ARS</span></p>
+              {actionModal.bt.purpose === 'TOURNAMENT_ENTRY' && actionModal.bt.tournament && (
+                <p className="text-slate-400">Torneo: <span className="text-slate-200">{actionModal.bt.tournament.name}</span></p>
+              )}
+            </div>
+
+            {actionModal.action === 'approve' && (
+              <p className="text-xs text-slate-500">
+                {actionModal.bt.purpose === 'COINS'
+                  ? `Se acreditarán ${actionModal.bt.coinsAwarded.toLocaleString()} coins al usuario.`
+                  : `El usuario quedará inscripto en el torneo.`}
+              </p>
+            )}
+
+            <textarea
+              value={notes}
+              onChange={e => setNotes(e.target.value)}
+              placeholder="Notas opcionales..."
+              className="input w-full text-sm resize-none"
+              rows={2}
+            />
+
+            {actionMutation.isError && (
+              <p className="text-xs text-red-400">{(actionMutation.error as any)?.response?.data?.error ?? 'Error al procesar'}</p>
+            )}
+
+            <div className="flex gap-2">
+              <button onClick={() => setActionModal(null)} className="flex-1 btn-secondary py-2 text-sm">
+                Cancelar
+              </button>
+              <button
+                onClick={() => actionMutation.mutate({ id: actionModal.bt.id, action: actionModal.action, adminNotes: notes || undefined })}
+                disabled={actionMutation.isPending}
+                className={`flex-1 py-2 text-sm font-semibold rounded-xl transition-colors disabled:opacity-50 ${
+                  actionModal.action === 'approve'
+                    ? 'bg-green-500/20 border border-green-500/40 text-green-300 hover:bg-green-500/30'
+                    : 'bg-red-500/15 border border-red-500/30 text-red-300 hover:bg-red-500/25'
+                }`}
+              >
+                {actionMutation.isPending ? 'Procesando...' : actionModal.action === 'approve' ? 'Aprobar' : 'Rechazar'}
+              </button>
             </div>
           </div>
         </div>

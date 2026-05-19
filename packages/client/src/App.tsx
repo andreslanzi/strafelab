@@ -14,6 +14,7 @@ import { WalletPage } from './pages/WalletPage'
 import { AdminPage } from './pages/AdminPage'
 import { SkinDepositPage } from './pages/SkinDepositPage'
 import { DepositMoneyPage } from './pages/DepositMoneyPage'
+import { DepositBankTransferPage } from './pages/DepositBankTransferPage'
 import { LeaderboardPage } from './pages/LeaderboardPage'
 
 export default function App() {
@@ -35,6 +36,7 @@ export default function App() {
         <Route path="/wallet" element={<WalletPage />} />
         <Route path="/wallet/deposit-skins" element={<SkinDepositPage />} />
         <Route path="/wallet/deposit-money" element={<DepositMoneyPage />} />
+        <Route path="/wallet/deposit-bank-transfer" element={<DepositBankTransferPage />} />
         <Route path="/payments/result" element={<PaymentResultPage />} />
         <Route path="/admin" element={<AdminPage />} />
         <Route path="/leaderboard" element={<LeaderboardPage />} />

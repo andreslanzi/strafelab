@@ -159,6 +159,7 @@ model User {
   lobbyMemberships    LobbyMember[]
   skinDeposits        SkinDeposit[]
   skinInventoryItems  SkinInventory[]
+  bankTransfers       BankTransfer[]
 }
 
 model Tournament {
@@ -215,6 +216,7 @@ model Tournament {
   zones            Zone[]
   matches          Match[]
   coinTransactions CoinTransaction[]
+  bankTransfers    BankTransfer[]
 }
 
 model TournamentRegistration {
@@ -613,4 +615,37 @@ model SkinInventory {
 
   @@index([liquidated])
   @@index([skinDepositId])
+}
+
+// ── Bank Transfers ────────────────────────────────────────────────────────────
+
+enum BankTransferStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum BankTransferPurpose {
+  COINS
+  TOURNAMENT_ENTRY
+}
+
+model BankTransfer {
+  id           String              @id @default(cuid())
+  userId       String
+  amountARS    Int
+  coinsAwarded Int
+  reference    String              @unique   // e.g. "BT-XK7P3Q"
+  purpose      BankTransferPurpose @default(COINS)
+  tournamentId String?
+  status       BankTransferStatus  @default(PENDING)
+  adminNotes   String?
+  createdAt    DateTime            @default(now())
+  completedAt  DateTime?
+
+  user       User        @relation(fields: [userId], references: [id])
+  tournament Tournament? @relation(fields: [tournamentId], references: [id])
+
+  @@index([status])
+  @@index([userId])
 }
