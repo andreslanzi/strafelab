@@ -88,6 +88,16 @@ bankTransfersRouter.post('/request', requireAuth, async (req: AuthRequest, res: 
     },
   })
 
+  // Notify admin on Discord so they know to review
+  const user = await prisma.user.findUnique({ where: { id: req.userId! }, select: { steamUsername: true } })
+  sendAlert('info', '🏦 Nueva transferencia bancaria pendiente', 'Un usuario solicitó una recarga por transferencia bancaria. Revisá el panel de admin.', [
+    { name: 'Usuario', value: user?.steamUsername ?? req.userId!, inline: true },
+    { name: 'Monto', value: `$${amount.toLocaleString()} ARS`, inline: true },
+    { name: purpose === 'COINS' ? 'Coins' : 'Torneo', value: purpose === 'COINS' ? `${amount.toLocaleString()} coins` : (tournamentId ?? '-'), inline: true },
+    { name: 'Ref', value: bt.reference, inline: true },
+    { name: 'Pagador', value: `${payerName!.trim()} — ${payerCbu!.trim()}`, inline: false },
+  ])
+
   res.json({
     id: bt.id,
     reference: bt.reference,
