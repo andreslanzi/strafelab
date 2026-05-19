@@ -331,7 +331,9 @@ export function DepositBankTransferPage() {
                         ${h.amountARS.toLocaleString()} ARS · {h.coinsAwarded.toLocaleString()} coins
                       </p>
                       <p className="text-[10px] text-slate-600 mt-0.5">
-                        {new Date(h.createdAt).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                        {new Date(h.createdAt).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: '2-digit' })}
+                        {' · '}
+                        {new Date(h.createdAt).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false })}
                       </p>
                     </div>
                     <span className={`shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded-full border ${s.color}`}>
