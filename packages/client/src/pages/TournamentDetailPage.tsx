@@ -16,8 +16,6 @@ import { Spinner } from '../components/Spinner'
 import { PlayerStatsTable } from './BracketPage'
 import type { TournamentPlayerStat, TournamentTeamStat } from '@drxft/shared'
 import { ROLE_COLORS } from '@drxft/shared'
-import { ShareModal } from '../components/ShareModal'
-import html2canvas from 'html2canvas'
 
 // ── Countdown — isolated clock so only this node re-renders every second ──────
 // Parent clock ticks at 30s (enough for boolean transitions). The Countdown
@@ -212,8 +210,6 @@ export function TournamentDetailPage() {
   const [selectedWinnerId,   setSelectedWinnerId]   = useState<string | null>(null)
   const [selectedRunnerUpId, setSelectedRunnerUpId] = useState<string | null>(null)
   const [ceremonyView,       setCeremonyView]       = useState<'champion' | 'runnerUp'>('champion')
-  const [shareModalOpen,     setShareModalOpen]     = useState(false)
-  const [shareInitialView,   setShareInitialView]   = useState<'champion' | 'runnerUp'>('champion')
 
   // Cargar equipos FACEIT del usuario solo para torneos premade
   const { data: faceitTeams = [], isLoading: loadingTeams } = useQuery({
@@ -1124,53 +1120,7 @@ export function TournamentDetailPage() {
                 return a.losses - b.losses
               })
 
-              // Export team card as PNG
-              const exportTeamCard = async (e: React.MouseEvent, teamName: string | null) => {
-                e.preventDefault(); e.stopPropagation()
-                const card = (e.currentTarget as HTMLElement).closest('[data-team-card]') as HTMLElement | null
-                if (!card) return
-                const btn = e.currentTarget as HTMLButtonElement
-                btn.disabled = true
-
-                // Remove overflow-hidden from the live DOM BEFORE html2canvas reads it.
-                // onclone-based style overrides don't beat computed Tailwind stylesheet rules;
-                // modifying the actual element does. Restored in finally.
-                const overflowEls: HTMLElement[] = [card, ...Array.from(card.querySelectorAll('.overflow-hidden'))] as HTMLElement[]
-                overflowEls.forEach(el => el.classList.remove('overflow-hidden'))
-
-                try {
-                  await document.fonts.ready
-                  const canvas = await html2canvas(card, {
-                    scale: 2, useCORS: true, allowTaint: false,
-                    backgroundColor: null, logging: false,
-                    onclone: (_doc, el) => {
-                      // JS-truncate every .truncate element (html2canvas ignores text-overflow:ellipsis)
-                      el.querySelectorAll('.truncate').forEach(node => {
-                        const h = node as HTMLElement
-                        const t = (h.textContent ?? '').trim()
-                        const max = h.tagName.toLowerCase() === 'p' ? 22 : 11
-                        h.textContent        = t.length > max ? t.slice(0, max) + '…' : t
-                        h.style.overflow     = 'visible'
-                        h.style.whiteSpace   = 'nowrap'
-                        h.style.textOverflow = 'clip'
-                      })
-                      // Hide elements that should not appear in the export
-                      el.querySelectorAll('[data-export-hide]').forEach(node => {
-                        (node as HTMLElement).style.display = 'none'
-                      })
-                    },
-                  })
-                  const a = document.createElement('a')
-                  a.download = `${(teamName ?? 'equipo').replace(/\s+/g, '_')}.png`
-                  a.href = canvas.toDataURL('image/png')
-                  a.click()
-                } finally {
-                  overflowEls.forEach(el => el.classList.add('overflow-hidden'))
-                  btn.disabled = false
-                }
-              }
-
-              // Placement badge — uses placementRange ("3-4", "5-8") when available
+// Placement badge — uses placementRange ("3-4", "5-8") when available
               const placementBadge = (p: number | null, range: string | null, teamNumber: number) => {
                 const isRange  = range?.includes('-') ?? false
                 const label    = range
@@ -1238,17 +1188,6 @@ export function TournamentDetailPage() {
                               </span>
                             </div>
                           )}
-                          {/* Share / export button — hidden in PNG export */}
-                          <button
-                            data-export-hide
-                            onClick={e => exportTeamCard(e, team.name)}
-                            className="shrink-0 flex items-center justify-center w-8 h-8 rounded-full transition-all hover:bg-slate-700/60 text-slate-500 hover:text-slate-200"
-                            title="Exportar como PNG"
-                          >
-                            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                            </svg>
-                          </button>
                         </div>
 
                         {/* Members row — cards stretch to fill available space */}
@@ -2103,42 +2042,7 @@ export function TournamentDetailPage() {
 
               </div>
 
-              {/* ── Compartir / share button ── */}
-              <div className="flex justify-end px-1">
-                <button
-                  onClick={() => { setShareInitialView(isChamp ? 'champion' : 'runnerUp'); setShareModalOpen(true) }}
-                  className="flex items-center gap-2 px-4 py-2 rounded-full text-[11px] font-bold uppercase tracking-wider transition-all"
-                  style={{ background:`rgba(${acc.r},0.09)`, border:`1px solid rgba(${acc.r},0.20)`, color:`rgba(${acc.r},0.60)` }}
-                  onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background=`rgba(${acc.r},0.16)`; (e.currentTarget as HTMLElement).style.color=`rgba(${acc.r},0.90)` }}
-                  onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background=`rgba(${acc.r},0.09)`; (e.currentTarget as HTMLElement).style.color=`rgba(${acc.r},0.60)` }}
-                >
-                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
-                    <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
-                    <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
-                  </svg>
-                  Compartir
-                </button>
               </div>
-
-              </div>
-              <ShareModal
-                open={shareModalOpen}
-                onClose={() => setShareModalOpen(false)}
-                tournamentName={tournament.name}
-                trophyImageUrl={tournament.trophyImageUrl}
-                initialView={shareInitialView}
-                winners={tournament.winners ?? []}
-                runnerUp={tournament.runnerUp ?? []}
-                winnerTeamName={winnerReg?.faceitTeamName ?? ceremonyData?.winner?.name ?? null}
-                winnerTeamAvatar={winnerReg?.faceitTeamAvatar ?? null}
-                runnerUpTeamName={runnerUpReg?.faceitTeamName ?? ceremonyData?.runnerUp?.name ?? null}
-                runnerUpTeamAvatar={runnerUpReg?.faceitTeamAvatar ?? null}
-                coinsWinner={coinsWinner}
-                coinsRunnerUp={coinsRunnerUp}
-                mvpWinnerId={mvpFromPlayers(cerWinnerPlayers)}
-                mvpRunnerUpId={mvpFromPlayers(cerRunnerUpPlayers)}
-                championPath={ceremonyData?.championPath ?? null}
-              />
               </Fragment>
             )
           })()}
