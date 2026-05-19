@@ -1488,15 +1488,20 @@ tournamentsRouter.get('/:id/team-stats', optionalAuth, async (req: AuthRequest, 
 tournamentsRouter.get('/:id/teams', optionalAuth, async (req: AuthRequest, res: Response) => {
   const tournamentId = req.params.id
 
-  const tournament = await prisma.tournament.findUnique({
-    where: { id: tournamentId },
-    select: {
-      id: true, format: true, status: true,
-      winners:  { select: { id: true } },
-      runnerUp: { select: { id: true } },
-    },
-  })
+  const [tournament, medals] = await Promise.all([
+    prisma.tournament.findUnique({
+      where: { id: tournamentId },
+      select: { id: true, format: true, status: true },
+    }),
+    prisma.medal.findMany({
+      where: { tournamentId },
+      select: { userId: true, placement: true },
+    }),
+  ])
   if (!tournament) return res.status(404).json({ error: 'Not found' })
+
+  const winnerIds   = new Set(medals.filter(m => m.placement === 1).map(m => m.userId))
+  const runnerUpIds = new Set(medals.filter(m => m.placement === 2).map(m => m.userId))
 
   const USER_SELECT = {
     id: true, steamId: true, steamUsername: true, steamAvatar: true,
@@ -1517,9 +1522,6 @@ tournamentsRouter.get('/:id/teams', optionalAuth, async (req: AuthRequest, res: 
       if (!teamsMap.has(key)) teamsMap.set(key, { name: (r as any).faceitTeamName ?? null, avatar: (r as any).faceitTeamAvatar ?? null, members: [] })
       teamsMap.get(key)!.members.push(r.user)
     }
-
-    const winnerIds  = new Set(tournament.winners.map(w => w.id))
-    const runnerUpIds = new Set(tournament.runnerUp.map(r => r.id))
 
     const teams = [...teamsMap.entries()].map(([, t], idx) => {
       const mIds = t.members.map(m => m.id)
@@ -1568,9 +1570,6 @@ tournamentsRouter.get('/:id/teams', optionalAuth, async (req: AuthRequest, res: 
     winsMap.set(m.winnerId, (winsMap.get(m.winnerId) ?? 0) + 1)
     lossMap.set(loserId,    (lossMap.get(loserId)    ?? 0) + 1)
   }
-
-  const winnerIds   = new Set(tournament.winners.map(w => w.id))
-  const runnerUpIds = new Set(tournament.runnerUp.map(r => r.id))
 
   const result = draftTeams.map(team => {
     const mIds = team.members.map(m => m.user.id)
