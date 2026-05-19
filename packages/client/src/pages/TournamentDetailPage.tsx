@@ -521,31 +521,53 @@ export function TournamentDetailPage() {
             {tournament.name}
           </h1>
 
-          {/* Completed — info chips: players · format · prize */}
+          {/* Completed — info chips: players · format · prize 1st · prize 2nd */}
           {isCompleted && (() => {
             const prize1st = tournament.entryFee > 0
               ? ((tournament as any).actualPrizeWinner ?? Math.floor((tournament.prizePool ?? 0) * (tournament.championPct ?? 0) / 100))
               : (tournament.coinsWinner ?? 0)
+            const prize2nd = tournament.entryFee > 0
+              ? ((tournament as any).actualPrizeRunnerUp ?? Math.floor((tournament.prizePool ?? 0) * (tournament.runnerUpPct ?? 0) / 100))
+              : (tournament.coinsRunnerUp ?? 0)
+            const totalPlayers = tournament.confirmedCount + (tournament.waitlistedCount ?? 0)
+            // Short bracket label — avoid showing only the first word (e.g. "Fase")
+            const bracketShort = ({
+              GROUP_STAGE:        'Grupos + PO',
+              DIRECT_ELIMINATION: 'Elim. directa',
+            } as Record<string,string>)[tournament.type] ?? bracketLabel
             return (
               <div className="flex items-center gap-2 mt-5 flex-wrap">
+                {/* Participants */}
                 <button
                   type="button"
                   onClick={() => tournament.registrations?.length > 0 && setShowRegistrantsModal(true)}
                   className="bg-black/45 backdrop-blur-sm border border-white/[0.09] px-4 py-2.5 rounded-xl text-center hover:bg-black/60 hover:border-white/[0.15] transition-all"
                 >
-                  <div className="text-lg font-black text-white tabular-nums leading-none">{tournament.confirmedCount}</div>
+                  <div className="text-lg font-black text-white tabular-nums leading-none">{totalPlayers}</div>
                   <div className="text-[9px] font-bold uppercase tracking-[0.20em] text-slate-400 mt-1">{isPremade ? 'Equipos' : 'Jugadores'}</div>
                 </button>
+                {/* Bracket format */}
                 <div className="bg-black/45 backdrop-blur-sm border border-white/[0.09] px-4 py-2.5 rounded-xl text-center">
-                  <div className="text-lg font-black text-white leading-none">{bracketLabel.split(' ')[0]}</div>
+                  <div className="text-base font-black text-white leading-none">{bracketShort}</div>
                   <div className="text-[9px] font-bold uppercase tracking-[0.20em] text-slate-400 mt-1">Formato</div>
                 </div>
+                {/* 1st place prize */}
                 {prize1st > 0 && (
                   <div className="bg-black/45 backdrop-blur-sm border border-white/[0.09] px-4 py-2.5 rounded-xl text-center">
                     <div className="text-lg font-black text-yellow-400 tabular-nums leading-none flex items-center justify-center gap-1.5">
                       {prize1st.toLocaleString()} <FaCoins className="w-3 h-3 shrink-0" />
                     </div>
                     <div className="text-[9px] font-bold uppercase tracking-[0.20em] text-slate-400 mt-1">Premio 1°</div>
+                  </div>
+                )}
+                {/* 2nd place prize */}
+                {prize2nd > 0 && (
+                  <div className="bg-black/45 backdrop-blur-sm border border-white/[0.09] px-4 py-2.5 rounded-xl text-center">
+                    <div className="text-lg font-black tabular-nums leading-none flex items-center justify-center gap-1.5"
+                      style={{ color:'#94a3b8' }}>
+                      {prize2nd.toLocaleString()} <FaCoins className="w-3 h-3 shrink-0" />
+                    </div>
+                    <div className="text-[9px] font-bold uppercase tracking-[0.20em] text-slate-400 mt-1">Premio 2°</div>
                   </div>
                 )}
               </div>
