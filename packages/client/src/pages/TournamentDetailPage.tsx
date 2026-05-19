@@ -1194,8 +1194,8 @@ export function TournamentDetailPage() {
                           )}
                         </div>
 
-                        {/* Members row */}
-                        <div className="flex flex-wrap gap-3 p-4">
+                        {/* Members row — cards stretch to fill available space */}
+                        <div className="flex gap-2 p-4">
                           {membersSorted.map((member: any) => {
                             const stat    = statsBySteam.get(member.steamId)
                             const level   = member.faceitLevel
@@ -1206,7 +1206,7 @@ export function TournamentDetailPage() {
                               <Link
                                 key={member.steamId ?? member.id}
                                 to={`/profile/${member.steamId}`}
-                                className="group flex flex-col items-center gap-2 p-3 rounded-xl transition-all duration-200"
+                                className="group flex flex-col items-center gap-2 p-3 rounded-xl transition-all duration-200 flex-1 min-w-0"
                                 style={{
                                   background: lColor
                                     ? `linear-gradient(145deg, rgba(${lr},${lg},${lb},0.10) 0%, rgba(10,14,22,0.95) 60%)`
@@ -1214,11 +1214,10 @@ export function TournamentDetailPage() {
                                   border: lColor
                                     ? `1px solid rgba(${lr},${lg},${lb},0.22)`
                                     : '1px solid rgba(51,65,85,0.40)',
-                                  minWidth: 80,
                                 }}
                               >
                                 {/* Avatar with glow */}
-                                <div className="relative" style={{ width: 52, height: 52 }}>
+                                <div className="relative" style={{ width: 52, height: 52, flexShrink: 0 }}>
                                   {lColor && (
                                     <div className="absolute inset-0 rounded-full pointer-events-none"
                                       style={{ inset: '-8px', background: `radial-gradient(circle, rgba(${lr},${lg},${lb},0.22) 0%, transparent 65%)`, filter: 'blur(8px)' }} />
@@ -1247,37 +1246,35 @@ export function TournamentDetailPage() {
                                 </div>
 
                                 {/* Name */}
-                                <span className="text-[10px] font-semibold text-slate-400 group-hover:text-slate-100 transition-colors text-center leading-tight"
-                                  style={{ maxWidth: 72 }}
+                                <span className="text-[10px] font-semibold text-slate-400 group-hover:text-slate-100 transition-colors text-center leading-tight w-full truncate"
                                   title={member.faceitNickname ?? member.steamUsername}>
                                   {member.faceitNickname ?? member.steamUsername}
                                 </span>
 
-                                {/* Stats */}
+                                {/* Stats — all 4 in one row */}
                                 {stat && (() => {
                                   const sc = (v: number, hi: number, lo: number) =>
                                     v >= hi ? 'rgba(52,211,153,0.90)' : v >= lo ? 'rgba(251,191,36,0.80)' : '#64748b'
                                   const avgK = stat.matchesPlayed > 0 ? stat.kills / stat.matchesPlayed : 0
                                   const LBL = 'text-[8px] font-bold uppercase tracking-wider text-slate-400'
                                   const NUM = 'text-[10px] font-black tabular-nums leading-none'
+                                  const stats = [
+                                    { val: avgK.toFixed(1),           color: sc(avgK, 18, 13),          label: 'K'   },
+                                    { val: stat.kd.toFixed(2),        color: sc(stat.kd, 1.30, 1.00),   label: 'KD'  },
+                                    { val: stat.avgAdr.toFixed(0),    color: sc(stat.avgAdr, 90, 72),   label: 'ADR' },
+                                    { val: `${stat.avgHs.toFixed(0)}%`, color: sc(stat.avgHs, 58, 42), label: 'HS'  },
+                                  ]
                                   return (
-                                    <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 w-full pt-1 px-0.5">
-                                      <div className="flex flex-col items-center">
-                                        <span className={NUM} style={{ color: sc(avgK, 18, 13) }}>{avgK.toFixed(1)}</span>
-                                        <span className={LBL}>K</span>
-                                      </div>
-                                      <div className="flex flex-col items-center">
-                                        <span className={NUM} style={{ color: sc(stat.kd, 1.30, 1.00) }}>{stat.kd.toFixed(2)}</span>
-                                        <span className={LBL}>KD</span>
-                                      </div>
-                                      <div className="flex flex-col items-center">
-                                        <span className={NUM} style={{ color: sc(stat.avgAdr, 90, 72) }}>{stat.avgAdr.toFixed(0)}</span>
-                                        <span className={LBL}>ADR</span>
-                                      </div>
-                                      <div className="flex flex-col items-center">
-                                        <span className={NUM} style={{ color: sc(stat.avgHs, 58, 42) }}>{stat.avgHs.toFixed(0)}%</span>
-                                        <span className={LBL}>HS</span>
-                                      </div>
+                                    <div className="flex items-start justify-between w-full pt-0.5 gap-1">
+                                      {stats.map(({ val, color, label }, i) => (
+                                        <>
+                                          {i > 0 && <div key={`div-${i}`} className="w-px self-stretch bg-slate-800/80 shrink-0" />}
+                                          <div key={label} className="flex flex-col items-center gap-0.5 flex-1 min-w-0">
+                                            <span className={NUM} style={{ color }}>{val}</span>
+                                            <span className={LBL}>{label}</span>
+                                          </div>
+                                        </>
+                                      ))}
                                     </div>
                                   )
                                 })()}
