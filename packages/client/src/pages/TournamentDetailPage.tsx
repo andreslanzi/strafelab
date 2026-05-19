@@ -17,6 +17,35 @@ import { PlayerStatsTable } from './BracketPage'
 import type { TournamentPlayerStat, TournamentTeamStat } from '@drxft/shared'
 import { ROLE_COLORS } from '@drxft/shared'
 
+// ── Countdown — isolated clock so only this node re-renders every second ──────
+// Parent clock ticks at 30s (enough for boolean transitions). The Countdown
+// component carries its own 1-second interval and never causes the parent
+// to re-render.
+function Countdown({ to, format = 'auto' }: { to: Date; format?: 'seconds' | 'minutes' | 'auto' }) {
+  const [, tick] = useState(0)
+  useEffect(() => {
+    const ms = format === 'minutes' ? 30_000 : 1_000
+    const id = setInterval(() => tick(n => n + 1), ms)
+    return () => clearInterval(id)
+  }, [format])
+  const totalMs = to.getTime() - Date.now()
+  if (totalMs <= 0) return null
+  if (format === 'minutes') {
+    const totalMin = Math.ceil(totalMs / 60_000)
+    if (totalMin <= 120) return <>{totalMin} min.</>
+    const d = Math.floor(totalMin / 1440), h = Math.floor((totalMin % 1440) / 60), m = totalMin % 60
+    return <>{[d > 0 && `${d}d`, `${String(h).padStart(2,'0')}h`, `${String(m).padStart(2,'0')}m`].filter(Boolean).join(' ')}</>
+  }
+  const totalSec = Math.ceil(totalMs / 1000)
+  const m = Math.floor(totalSec / 60), s = totalSec % 60
+  if (format === 'seconds') return <>{m > 0 ? `${m}m ${String(s).padStart(2,'0')}s` : `${s}s`}</>
+  // 'auto' — full d/h/m/s for registration countdown
+  const d = Math.floor(totalSec / 86400), h = Math.floor((totalSec % 86400) / 3600)
+  const min = Math.floor((totalSec % 3600) / 60), sec = totalSec % 60
+  if (d > 0) return <>{`${d}d ${String(h).padStart(2,'0')}h ${String(min).padStart(2,'0')}m ${String(sec).padStart(2,'0')}s`}</>
+  return <>{`${String(h).padStart(2,'0')}h ${String(min).padStart(2,'0')}m ${String(sec).padStart(2,'0')}s`}</>
+}
+
 const FORMAT_LABELS: Record<string, string> = { BO1: 'BO1', BO3: 'BO3', BO5: 'BO5' }
 
 const BRACKET_LABELS: Record<string, string> = {
@@ -288,15 +317,13 @@ export function TournamentDetailPage() {
     }
   }, [tournament])
 
-  // Tick every second so the countdown animates live and check-in window updates.
-  // For COMPLETED tournaments none of the now-dependent UI is visible (no check-in,
-  // no registration countdown), so we skip the interval entirely to avoid re-rendering
-  // the ceremony banner every second.
+  // Tick every 30s — just enough to flip the check-in open/close booleans on time.
+  // Second-precise countdowns are handled by the isolated <Countdown> component
+  // so only that node re-renders every second, not the whole page.
   useEffect(() => {
-    if (tournament?.status === 'COMPLETED') return
-    const interval = setInterval(() => setNow(new Date()), 1_000)
+    const interval = setInterval(() => setNow(new Date()), 30_000)
     return () => clearInterval(interval)
-  }, [tournament?.status])
+  }, [])
 
   if (isLoading) return <div className="animate-pulse card h-64" />
   if (!tournament) return <div className="text-slate-400">Torneo no encontrado.</div>
@@ -338,16 +365,10 @@ export function TournamentDetailPage() {
   const slotsLeft = tournament.maxPlayers !== null ? Math.max(0, tournament.maxPlayers - tournament.confirmedCount) : null
 
   // Countdown — shown when start is within 7 days and tournament is open
-  const msLeft = (scheduledStartAt && canRegister) ? scheduledStartAt.getTime() - now.getTime() : null
-  const countdown = (msLeft && msLeft > 0 && msLeft < 7 * 24 * 3600 * 1000) ? (() => {
-    const s = Math.floor(msLeft / 1000)
-    const d = Math.floor(s / 86400)
-    const h = Math.floor((s % 86400) / 3600)
-    const m = Math.floor((s % 3600) / 60)
-    const sec = s % 60
-    if (d > 0) return `${d}d ${String(h).padStart(2,'0')}h ${String(m).padStart(2,'0')}m ${String(sec).padStart(2,'0')}s`
-    return `${String(h).padStart(2,'0')}h ${String(m).padStart(2,'0')}m ${String(sec).padStart(2,'0')}s`
-  })() : null
+  // Show countdown only when start is within 7 days and registration is open.
+  // Checked against Date.now() so the decision doesn't depend on the 30s parent tick.
+  const msLeftSnapshot = (scheduledStartAt && canRegister) ? scheduledStartAt.getTime() - Date.now() : null
+  const showCountdown  = !!(msLeftSnapshot && msLeftSnapshot > 0 && msLeftSnapshot < 7 * 24 * 3600 * 1000)
 
   return (
     <div className="space-y-5 max-w-5xl">
@@ -550,14 +571,14 @@ export function TournamentDetailPage() {
           })()}
 
           {/* Countdown — broadcast style, its own dedicated block */}
-          {countdown && (
+          {showCountdown && scheduledStartAt && (
             <div className="mt-5 relative">
               <div className="absolute -inset-x-4 -inset-y-2 bg-[radial-gradient(ellipse,rgba(0,0,0,0.3),transparent_70%)] pointer-events-none" />
               <p className="text-[9px] font-semibold uppercase tracking-[0.42em] text-white/65 mb-2 select-none">
                 Inicia en
               </p>
               <p className="text-[3rem] sm:text-[3.5rem] font-black text-white tabular-nums tracking-[-0.02em] leading-none drop-shadow-[0_2px_24px_rgba(0,0,0,1)]">
-                {countdown}
+                <Countdown to={scheduledStartAt} format="auto" />
               </p>
             </div>
           )}
@@ -752,11 +773,7 @@ export function TournamentDetailPage() {
                   <p className="text-xs text-amber-400/80 leading-snug">
                     Tu ventana de check-in abre en{' '}
                     <strong className="text-amber-300">
-                      {(() => {
-                        const totalSec = Math.ceil((checkInMidAt!.getTime() - now.getTime()) / 1000)
-                        const m = Math.floor(totalSec / 60), s = totalSec % 60
-                        return m > 0 ? `${m}m ${String(s).padStart(2,'0')}s` : `${s}s`
-                      })()}
+                      <Countdown to={checkInMidAt!} format="seconds" />
                     </strong>
                     {' '}— Los inscriptos tienen prioridad durante la primera mitad.
                   </p>
@@ -787,12 +804,7 @@ export function TournamentDetailPage() {
                 <div className="flex items-center gap-3">
                   <span className="w-2 h-2 rounded-full bg-green-600 shrink-0" />
                   <p className="text-sm font-semibold text-green-400/80">
-                  Abre en {(() => {
-                    const totalMin = Math.ceil((checkInOpenAt!.getTime() - now.getTime()) / 60000)
-                    if (totalMin <= 120) return `${totalMin} min.`
-                    const d = Math.floor(totalMin / 1440), h = Math.floor((totalMin % 1440) / 60), m = totalMin % 60
-                    return [d > 0 && `${d}d`, `${String(h).padStart(2,'0')}h`, `${String(m).padStart(2,'0')}m`].filter(Boolean).join(' ')
-                  })()}
+                    Abre en <Countdown to={checkInOpenAt!} format="minutes" />
                   </p>
                 </div>
               ) : null
