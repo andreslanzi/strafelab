@@ -173,7 +173,6 @@ export function DepositBankTransferPage() {
           </div>
         </div>
 
-      {/* ── Step 3: confirmed ────────────────────────────────────────────── */}
       ) : bankInfo && sentConfirmed ? (
         <div className="space-y-4">
           <div className="rounded-xl border border-green-500/30 bg-green-950/20 px-5 py-5 space-y-3 text-center">
