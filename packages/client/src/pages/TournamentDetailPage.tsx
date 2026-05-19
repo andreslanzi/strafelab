@@ -1207,34 +1207,33 @@ export function TournamentDetailPage() {
 
                     return (
                       <div key={team.id} data-team-card className={`border bg-slate-900/20 overflow-hidden ${placementBorder}`} style={{ borderRadius: 12 }}>
-                        {/* Team header */}
-                        <div className="flex items-center gap-3 px-4 py-3 border-b border-slate-800/30">
+                        {/* Team header — all layout via inline styles for html2canvas compatibility */}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', borderBottom: '1px solid rgba(51,65,85,0.30)' }}>
                           {placementBadge(team.placement, team.placementRange ?? null, team.teamNumber)}
                           {team.avatar && (
                             <img src={team.avatar} alt={team.name ?? `Equipo ${team.teamNumber}`}
-                              className="w-9 h-9 rounded-lg object-cover shrink-0" />
+                              style={{ width: 36, height: 36, borderRadius: 8, objectFit: 'cover', flexShrink: 0 }} />
                           )}
-                          <div className="flex-1 min-w-0">
-                            <p className="text-sm font-black text-slate-100 truncate uppercase leading-tight tracking-wide">
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <p className="truncate" style={{ fontSize: 13, fontWeight: 900, color: '#f1f5f9', textTransform: 'uppercase', letterSpacing: '0.05em', lineHeight: 1.2 }}>
                               {team.name ?? `Equipo ${team.teamNumber}`}
                             </p>
-                            <div className="flex items-center gap-2.5 mt-0.5">
-                              <span className="text-[11px] text-green-500/80 font-semibold tabular-nums">{team.wins}V</span>
-                              <span className="text-[10px] text-slate-700">·</span>
-                              <span className="text-[11px] text-red-500/70 font-semibold tabular-nums">{team.losses}D</span>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 2 }}>
+                              <span style={{ fontSize: 11, color: 'rgba(74,222,128,0.8)', fontWeight: 600 }}>{team.wins}V</span>
+                              <span style={{ fontSize: 10, color: '#334155' }}>·</span>
+                              <span style={{ fontSize: 11, color: 'rgba(239,68,68,0.7)', fontWeight: 600 }}>{team.losses}D</span>
                             </div>
                           </div>
                           {/* Prize chip */}
                           {prize > 0 && isCompleted && (
-                            <div className="shrink-0"
-                              style={{
-                                padding: '4px 10px',
-                                borderRadius: 9999,
-                                background: team.placement === 1 ? 'rgba(212,175,55,0.10)' : 'rgba(148,163,184,0.08)',
-                                border: team.placement === 1 ? '1px solid rgba(212,175,55,0.25)' : '1px solid rgba(148,163,184,0.20)',
-                              }}>
-                              <span className="text-[11px] font-black tabular-nums"
-                                style={{ color: team.placement === 1 ? '#f5d060' : '#cbd5e1' }}>
+                            <div style={{
+                              flexShrink: 0,
+                              padding: '4px 10px',
+                              borderRadius: 9999,
+                              background: team.placement === 1 ? 'rgba(212,175,55,0.10)' : 'rgba(148,163,184,0.08)',
+                              border: team.placement === 1 ? '1px solid rgba(212,175,55,0.25)' : '1px solid rgba(148,163,184,0.20)',
+                            }}>
+                              <span style={{ fontSize: 11, fontWeight: 900, color: team.placement === 1 ? '#f5d060' : '#cbd5e1', fontVariantNumeric: 'tabular-nums' }}>
                                 {prize.toLocaleString()} coins
                               </span>
                             </div>
