@@ -26,8 +26,12 @@ bankTransfersRouter.post('/request', requireAuth, async (req: AuthRequest, res: 
     payerName?: string
   }
 
-  if (!payerCbu?.trim() || !payerName?.trim()) {
-    return res.status(400).json({ error: 'Ingresá tu CBU/alias y el nombre del titular de tu cuenta' })
+  const cbuClean = payerCbu?.trim().replace(/\D/g, '') ?? ''
+  if (cbuClean.length !== 22) {
+    return res.status(400).json({ error: 'El CBU debe tener exactamente 22 dígitos' })
+  }
+  if (!payerName?.trim()) {
+    return res.status(400).json({ error: 'Ingresá el nombre del titular de tu cuenta' })
   }
 
   if (!amountARS || isNaN(amountARS) || amountARS < MIN_AMOUNT || amountARS > MAX_AMOUNT) {
@@ -83,7 +87,7 @@ bankTransfersRouter.post('/request', requireAuth, async (req: AuthRequest, res: 
       reference,
       purpose,
       tournamentId: purpose === 'TOURNAMENT_ENTRY' ? tournamentId : null,
-      payerCbu: payerCbu!.trim(),
+      payerCbu: cbuClean,
       payerName: payerName!.trim(),
     },
   })
@@ -95,7 +99,7 @@ bankTransfersRouter.post('/request', requireAuth, async (req: AuthRequest, res: 
     { name: 'Monto', value: `$${amount.toLocaleString()} ARS`, inline: true },
     { name: purpose === 'COINS' ? 'Coins' : 'Torneo', value: purpose === 'COINS' ? `${amount.toLocaleString()} coins` : (tournamentId ?? '-'), inline: true },
     { name: 'Ref', value: bt.reference, inline: true },
-    { name: 'Pagador', value: `${payerName!.trim()} — ${payerCbu!.trim()}`, inline: false },
+    { name: 'Pagador', value: `${payerName!.trim()} — CBU: ${cbuClean}`, inline: false },
   ])
 
   res.json({

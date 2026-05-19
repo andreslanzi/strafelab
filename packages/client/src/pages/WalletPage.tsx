@@ -332,7 +332,7 @@ export function WalletPage() {
                 <span className="text-[11px] font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 rounded-full px-2.5 py-0.5">
                   Sin comisión · 1 ARS = 1 coin
                 </span>
-                <span className="text-[11px] text-slate-500">Acreditación manual</span>
+                <span className="text-[11px] text-slate-500">Suele acreditarse en pocas horas</span>
               </div>
             </Link>
 
@@ -368,7 +368,7 @@ export function WalletPage() {
             {/* MercadoPago — último, con aclaración de comisión */}
             <Link
               to="/wallet/deposit-money"
-              className="relative overflow-hidden rounded-2xl border border-brand-500/25 bg-gradient-to-br from-brand-950/60 to-slate-900 hover:border-brand-400/50 hover:from-brand-900/50 transition-all duration-200 group shadow-lg hover:shadow-brand-500/10 p-5 flex flex-col gap-4 sm:col-span-2"
+              className="relative overflow-hidden rounded-2xl border border-brand-500/25 bg-gradient-to-br from-brand-950/60 to-slate-900 hover:border-brand-400/50 hover:from-brand-900/50 transition-all duration-200 group shadow-lg hover:shadow-brand-500/10 p-5 flex flex-col gap-4"
             >
               {/* Decorative depth corner */}
               <div className="pointer-events-none absolute inset-0 rounded-2xl" style={{ boxShadow: 'inset 0 0.5px 0 rgba(255,255,255,0.06)' }} />
@@ -380,26 +380,24 @@ export function WalletPage() {
                 <span className="text-brand-400/60 group-hover:text-brand-400 transition-colors text-lg font-light">→</span>
               </div>
 
-              <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2">
-                <div>
-                  <p className="font-bold text-base text-slate-100 group-hover:text-brand-200 transition-colors mb-1">
-                    MercadoPago
-                  </p>
-                  <p className="text-xs text-slate-400 leading-relaxed">
-                    Pagá con tarjeta de crédito/débito o billetera virtual. Acreditación inmediata.
-                  </p>
-                </div>
-                <p className="text-[11px] text-amber-400/70 bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-1.5 leading-snug whitespace-nowrap shrink-0">
-                  ⚠️ MercadoPago cobra ~8% de comisión<br />
-                  <span className="text-slate-500">Ej: 1.000 coins → pagás ~$1.087 ARS</span>
+              <div>
+                <p className="font-bold text-base text-slate-100 group-hover:text-brand-200 transition-colors mb-1">
+                  MercadoPago
+                </p>
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  Tarjeta de crédito/débito o billetera virtual. Acreditación inmediata.
                 </p>
               </div>
 
-              <div className="flex items-center gap-2 pt-1 border-t border-slate-700/50">
-                <span className="text-[11px] font-semibold text-brand-400 bg-brand-500/10 border border-brand-500/20 rounded-full px-2.5 py-0.5">
-                  1 ARS neto = 1 coin
-                </span>
-                <span className="text-[11px] text-slate-500">La comisión la cobra MercadoPago, no la plataforma</span>
+              <div className="flex flex-col gap-1.5 pt-1 border-t border-slate-700/50">
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] font-semibold text-brand-400 bg-brand-500/10 border border-brand-500/20 rounded-full px-2.5 py-0.5">
+                    1 ARS neto = 1 coin
+                  </span>
+                </div>
+                <p className="text-[11px] text-amber-400/60 leading-snug">
+                  ⚠️ MercadoPago aplica ~8% de comisión · Ej: 1.000 coins → ~$1.087 ARS
+                </p>
               </div>
             </Link>
 
