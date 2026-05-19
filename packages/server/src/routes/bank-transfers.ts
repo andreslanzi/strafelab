@@ -125,7 +125,7 @@ bankTransfersRouter.get('/admin/pending', requireAuth, requireAdmin, async (_req
     where: { status: 'PENDING' },
     orderBy: { createdAt: 'asc' },
     include: {
-      user: { select: { id: true, steamUsername: true, steamAvatar: true, email: true } },
+      user: { select: { id: true, steamId: true, steamUsername: true, steamAvatar: true, email: true } },
       tournament: { select: { id: true, name: true, entryFee: true } },
     },
   })
@@ -140,7 +140,7 @@ bankTransfersRouter.get('/admin/all', requireAuth, requireAdmin, async (req: Aut
     orderBy: { createdAt: 'desc' },
     take: 200,
     include: {
-      user: { select: { id: true, steamUsername: true, steamAvatar: true, email: true } },
+      user: { select: { id: true, steamId: true, steamUsername: true, steamAvatar: true, email: true } },
       tournament: { select: { id: true, name: true, entryFee: true } },
     },
   })

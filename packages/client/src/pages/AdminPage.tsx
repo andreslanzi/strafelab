@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Navigate } from 'react-router-dom'
+import { Navigate, Link } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { api } from '../lib/api'
 import { FaCoins } from 'react-icons/fa6'
@@ -85,9 +85,10 @@ function UserInfo({ user }: { user: BillingUser }) {
   const fullName = [user.firstName, user.lastName].filter(Boolean).join(' ')
   const inner = (
     <div className="flex items-center gap-2 min-w-0">
-      {user.steamAvatar && (
-        <img src={user.steamAvatar} alt="" className="w-7 h-7 rounded-full shrink-0" />
-      )}
+      {user.steamAvatar
+        ? <img src={user.steamAvatar} alt="" className="w-7 h-7 rounded-full shrink-0" />
+        : <div className="w-7 h-7 rounded-full bg-slate-700 shrink-0" />
+      }
       <div className="min-w-0">
         <p className="text-sm font-medium text-slate-200 truncate hover:text-brand-400 transition-colors">{user.steamUsername}</p>
         {hasName && <p className="text-xs text-slate-500 truncate">{fullName}</p>}
@@ -98,7 +99,9 @@ function UserInfo({ user }: { user: BillingUser }) {
   if (!user.steamId) return inner
   return (
     <UserPopover steamId={user.steamId} steamUsername={user.steamUsername} steamAvatar={user.steamAvatar}>
-      {inner}
+      <Link to={`/profile/${user.steamId}`} className="hover:opacity-80 transition-opacity" onClick={e => e.stopPropagation()}>
+        {inner}
+      </Link>
     </UserPopover>
   )
 }
@@ -774,7 +777,7 @@ export function AdminPage() {
 
 // ─── Skin deposits — types ────────────────────────────────────────────────────
 
-interface SkinUser { id: string; steamUsername: string; steamAvatar: string | null; tradeUrl?: string | null }
+interface SkinUser { id: string; steamId: string; steamUsername: string; steamAvatar: string | null; tradeUrl?: string | null }
 interface SkinItem {
   id: string
   marketHashName: string
@@ -865,11 +868,13 @@ function SkinActiveTab({ deposits }: { deposits: SkinDepositRow[] }) {
         <div key={d.id} className="card space-y-3">
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <div className="flex items-center gap-3">
-              {d.user.steamAvatar && <img src={d.user.steamAvatar} alt="" className="w-9 h-9 rounded-full" />}
-              <div>
-                <p className="text-sm font-semibold text-slate-100">{d.user.steamUsername}</p>
-                <p className="text-xs text-slate-500">Edad: {skinAge(d.createdAt)}</p>
-              </div>
+              <Link to={`/profile/${d.user.steamId}`} className="flex items-center gap-3 hover:opacity-80 transition-opacity">
+                {d.user.steamAvatar && <img src={d.user.steamAvatar} alt="" className="w-9 h-9 rounded-full" />}
+                <div>
+                  <p className="text-sm font-semibold text-slate-100">{d.user.steamUsername}</p>
+                  <p className="text-xs text-slate-500">Edad: {skinAge(d.createdAt)}</p>
+                </div>
+              </Link>
               {skinStatusBadge(d.status)}
             </div>
             <div className="text-right">
@@ -1084,10 +1089,10 @@ function SkinHistoryTab() {
                   {new Date(d.createdAt).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })}
                 </td>
                 <td className="px-3 py-2">
-                  <div className="flex items-center gap-2">
+                  <Link to={`/profile/${d.user.steamId}`} className="flex items-center gap-2 hover:opacity-80 transition-opacity">
                     {d.user.steamAvatar && <img src={d.user.steamAvatar} alt="" className="w-6 h-6 rounded-full shrink-0" />}
                     <span className="text-xs text-slate-200 truncate max-w-32">{d.user.steamUsername}</span>
-                  </div>
+                  </Link>
                 </td>
                 <td className="px-3 py-2 text-center text-xs text-slate-400">{d.items.length}</td>
                 <td className="px-3 py-2 text-right text-sm text-slate-200">${d.totalValueUSD.toFixed(2)}</td>
@@ -1133,7 +1138,7 @@ interface InventoryRow {
   liquidationPlatform: string | null
   liquidationUSD: number | null
   liquidatedAt: string | null
-  acquiredFrom: { id: string; steamUsername: string; steamAvatar: string | null }
+  acquiredFrom: { id: string; steamId: string; steamUsername: string; steamAvatar: string | null }
   deposit: { id: string; exchangeRate: number } | null
 }
 
@@ -1205,7 +1210,12 @@ function SkinInventoryTab() {
                   {new Date(row.acquiredAt).toLocaleDateString('es-AR')}
                 </td>
                 <td className="px-3 py-2 text-xs text-slate-200">{row.marketHashName}</td>
-                <td className="px-3 py-2 text-xs text-slate-400">{row.acquiredFrom.steamUsername}</td>
+                <td className="px-3 py-2">
+                  <Link to={`/profile/${row.acquiredFrom.steamId}`} className="flex items-center gap-1.5 hover:opacity-80 transition-opacity">
+                    {row.acquiredFrom.steamAvatar && <img src={row.acquiredFrom.steamAvatar} alt="" className="w-5 h-5 rounded-full shrink-0" />}
+                    <span className="text-xs text-slate-400">{row.acquiredFrom.steamUsername}</span>
+                  </Link>
+                </td>
                 <td className="px-3 py-2 text-right text-xs text-slate-300">${row.costBasisARS.toLocaleString('es-AR')}</td>
                 <td className="px-3 py-2 text-right text-xs text-slate-300">${row.steamMarketUSDAtAcquisition.toFixed(2)}</td>
                 <td className="px-3 py-2 text-center">
@@ -1284,7 +1294,7 @@ interface BankTransferRow {
   adminNotes: string | null
   createdAt: string
   completedAt: string | null
-  user: { id: string; steamUsername: string; steamAvatar: string | null; email: string | null }
+  user: { id: string; steamId: string; steamUsername: string; steamAvatar: string | null; email: string | null }
   tournament: { id: string; name: string; entryFee: number } | null
 }
 
@@ -1381,16 +1391,16 @@ function BankTransfersTab() {
                     <span className="text-slate-600">{new Date(bt.createdAt).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}</span>
                   </td>
                   <td className="px-4 py-3">
-                    <div className="flex items-center gap-2">
+                    <Link to={`/profile/${bt.user.steamId}`} className="flex items-center gap-2 group w-fit">
                       {bt.user.steamAvatar && (
                         <img src={bt.user.steamAvatar} className="w-6 h-6 rounded-full" alt="" />
                       )}
                       <div>
-                        <p className="text-sm font-semibold text-slate-200">{bt.user.steamUsername}</p>
+                        <p className="text-sm font-semibold text-slate-200 group-hover:text-brand-400 transition-colors">{bt.user.steamUsername}</p>
                         {bt.user.email && <p className="text-[10px] text-slate-500">{bt.user.email}</p>}
                         <span className="font-mono text-[10px] text-slate-600">{bt.reference}</span>
                       </div>
-                    </div>
+                    </Link>
                   </td>
                   <td className="px-4 py-3">
                     {bt.payerName

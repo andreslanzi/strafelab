@@ -301,7 +301,7 @@ skinDepositsRouter.get('/admin', requireAuth, requireAdmin, async (_req: AuthReq
     orderBy: { createdAt: 'asc' }, // oldest first — actionable
     include: {
       items: true,
-      user: { select: { id: true, steamUsername: true, steamAvatar: true, tradeUrl: true } },
+      user: { select: { id: true, steamId: true, steamUsername: true, steamAvatar: true, tradeUrl: true } },
     },
   })
 
@@ -350,7 +350,7 @@ skinDepositsRouter.get('/admin/history', requireAuth, requireAdmin, async (req: 
       orderBy: { createdAt: 'desc' },
       include: {
         items: true,
-        user: { select: { id: true, steamUsername: true, steamAvatar: true } },
+        user: { select: { id: true, steamId: true, steamUsername: true, steamAvatar: true } },
         inventoryRows: { select: { id: true, liquidated: true, liquidationUSD: true, liquidationPlatform: true } },
         coinTransactions: { select: { id: true, amount: true, createdAt: true } },
       },
@@ -430,7 +430,7 @@ skinDepositsRouter.get('/admin/:id', requireAuth, requireAdmin, async (req: Auth
     where: { id: req.params.id },
     include: {
       items: true,
-      user: { select: { id: true, steamUsername: true, steamAvatar: true, tradeUrl: true } },
+      user: { select: { id: true, steamId: true, steamUsername: true, steamAvatar: true, tradeUrl: true } },
       inventoryRows: true,
       coinTransactions: true,
     },
@@ -555,7 +555,7 @@ skinDepositsRouter.get('/admin/inventory', requireAuth, requireAdmin, async (_re
   const inventory = await prisma.skinInventory.findMany({
     orderBy: { acquiredAt: 'desc' },
     include: {
-      acquiredFrom: { select: { id: true, steamUsername: true, steamAvatar: true } },
+      acquiredFrom: { select: { id: true, steamId: true, steamUsername: true, steamAvatar: true } },
       deposit: { select: { id: true, exchangeRate: true } },
     },
   })
