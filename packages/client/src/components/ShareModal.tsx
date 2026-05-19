@@ -166,8 +166,9 @@ function ShareCard({
       </div>
 
       {/* ── TROPHY + PRIZE BLOCK (fixed height — same for both cards) ── */}
-      <div style={{ height: 220, display: 'flex', flexDirection: 'column', alignItems: 'center',
-        justifyContent: 'center', padding: '4px 28px 8px', position: 'relative', flexShrink: 0 }}>
+      <div style={{ height: 180, display: 'flex', flexDirection: 'row', alignItems: 'center',
+        justifyContent: 'center', padding: '4px 32px 4px', position: 'relative', flexShrink: 0,
+        gap: 20 }}>
         {/* Atmosphere glow */}
         <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none',
           background: `radial-gradient(ellipse 70% 85% at 50% 50%, rgba(${acc.r},0.14) 0%, transparent 65%)` }} />
@@ -176,24 +177,24 @@ function ShareCard({
         {trophyUrl && isChamp && (
           <img src={trophyUrl} alt="Trofeo"
             style={{
-              width: 168, height: 168, objectFit: 'contain', position: 'relative', zIndex: 1,
+              width: 162, height: 162, objectFit: 'contain', position: 'relative', zIndex: 1, flexShrink: 0,
               filter: 'drop-shadow(0 0 60px rgba(212,175,55,0.90)) drop-shadow(0 0 30px rgba(180,130,0,0.70)) drop-shadow(0 8px 20px rgba(0,0,0,0.95))',
             }} />
         )}
 
-        {/* Prize coins */}
+        {/* Prize coins — vertical stack, centred next to trophy */}
         {coinsActive > 0 && (
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: 7,
-            marginTop: trophyUrl && isChamp ? 8 : 0, position: 'relative', zIndex: 1 }}>
-            <span style={{ fontSize: 18, lineHeight: '1',
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center',
+            gap: 4, position: 'relative', zIndex: 1 }}>
+            <span style={{ fontSize: 22, lineHeight: '1',
               filter: `drop-shadow(0 0 8px rgba(${acc.r},0.60))` }}>🪙</span>
-            <span style={{ fontSize: isChamp ? 34 : 44, fontWeight: 900,
+            <span style={{ fontSize: isChamp ? 38 : 44, fontWeight: 900,
               letterSpacing: '-0.035em', lineHeight: '1', color: acc.hi,
               textShadow: `0 0 50px rgba(${acc.r},0.70), 0 0 22px rgba(${acc.r},0.45), 0 3px 0 rgba(0,0,0,0.95)` }}>
               {coinsActive.toLocaleString()}
             </span>
-            <span style={{ fontSize: 14, fontWeight: 600, color: `rgba(${acc.r},0.40)`,
-              marginBottom: 5, alignSelf: 'flex-end' }}>
+            <span style={{ fontSize: 12, fontWeight: 700, color: `rgba(${acc.r},0.45)`,
+              letterSpacing: '0.06em', textTransform: 'uppercase' as const }}>
               coins
             </span>
           </div>
@@ -281,7 +282,7 @@ function ShareCard({
         background: `linear-gradient(90deg, transparent, rgba(${acc.r},0.22) 50%, transparent)` }} />
 
       {/* ── CHAMPION PATH (fixed height — invisible for runner-up, preserves card dimensions) ── */}
-      <div style={{ height: 80, padding: '8px 24px 0', flexShrink: 0,
+      <div style={{ height: 120, padding: '8px 24px 0', flexShrink: 0,
         visibility: isChamp && championPath.length > 0 ? 'visible' : 'hidden' }}>
         <div style={{ fontSize: 8, fontWeight: 900, letterSpacing: '0.38em',
           textTransform: 'uppercase', color: `rgba(${acc.r},0.38)`,
