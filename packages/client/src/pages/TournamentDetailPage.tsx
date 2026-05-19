@@ -1137,21 +1137,24 @@ export function TournamentDetailPage() {
                     scale: 2, useCORS: true, allowTaint: false,
                     backgroundColor: null, logging: false,
                     onclone: (_doc, el) => {
-                      // html2canvas ignores text-overflow:ellipsis — hard-clips text at boundary.
-                      // Fix: JS-truncate every .truncate element so text never reaches the edge.
+                      // 1. Lift overflow:hidden from the card so badge + coins chip aren't clipped.
+                      //    border-radius still renders correctly in html2canvas without it.
+                      el.style.overflow = 'visible'
+
+                      // 2. JS-truncate every .truncate element (html2canvas ignores text-overflow:ellipsis)
                       el.querySelectorAll('.truncate').forEach(node => {
                         const h = node as HTMLElement
                         const t = (h.textContent ?? '').trim()
-                        // p tags = team/section names (longer), spans = player names (shorter)
                         const max = h.tagName.toLowerCase() === 'p' ? 22 : 11
-                        h.textContent     = t.length > max ? t.slice(0, max) + '…' : t
-                        h.style.overflow  = 'visible'
-                        h.style.whiteSpace = 'nowrap'
+                        h.textContent        = t.length > max ? t.slice(0, max) + '…' : t
+                        h.style.overflow     = 'visible'
+                        h.style.whiteSpace   = 'nowrap'
                         h.style.textOverflow = 'clip'
                       })
-                      // Also ensure the header flex row doesn't clip the prize chip
-                      el.querySelectorAll('[data-team-card] > div:first-child').forEach(node => {
-                        (node as HTMLElement).style.overflow = 'visible'
+
+                      // 3. Hide elements that should not appear in the export
+                      el.querySelectorAll('[data-export-hide]').forEach(node => {
+                        (node as HTMLElement).style.display = 'none'
                       })
                     },
                   })
@@ -1202,13 +1205,9 @@ export function TournamentDetailPage() {
                         {/* Team header */}
                         <div className="flex items-center gap-3 px-4 py-3 border-b border-slate-800/30">
                           {placementBadge(team.placement, team.placementRange ?? null, team.teamNumber)}
-                          {team.avatar ? (
+                          {team.avatar && (
                             <img src={team.avatar} alt={team.name ?? `Equipo ${team.teamNumber}`}
                               className="w-9 h-9 rounded-lg object-cover shrink-0" />
-                          ) : (
-                            <div className="w-9 h-9 rounded-lg bg-slate-800/60 shrink-0 flex items-center justify-center text-slate-400 text-xs font-black">
-                              {(team.name ?? `E${team.teamNumber}`).charAt(0).toUpperCase()}
-                            </div>
                           )}
                           <div className="flex-1 min-w-0">
                             <p className="text-sm font-black text-slate-100 truncate uppercase leading-tight tracking-wide">
@@ -1235,8 +1234,9 @@ export function TournamentDetailPage() {
                               </span>
                             </div>
                           )}
-                          {/* Share / export button */}
+                          {/* Share / export button — hidden in PNG export */}
                           <button
+                            data-export-hide
                             onClick={e => exportTeamCard(e, team.name)}
                             className="shrink-0 flex items-center justify-center w-8 h-8 rounded-full transition-all hover:bg-slate-700/60 text-slate-500 hover:text-slate-200"
                             title="Exportar como PNG"
