@@ -213,11 +213,11 @@ function ShareCard({
               {/* MVP badge */}
               <div style={{ height: 16, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 {isMVP && (
-                  <span style={{ fontSize: 7, fontWeight: 900, letterSpacing: '0.16em',
-                    padding: '2px 6px', borderRadius: 9999,
-                    background: `rgba(${acc.r},0.18)`, border: `1px solid rgba(${acc.r},0.36)`,
-                    color: acc.hi, textTransform: 'uppercase' as const }}>
-                    ★ MVP
+                  <span style={{ fontSize: 7, fontWeight: 900, letterSpacing: '0.18em',
+                    padding: '2px 8px', borderRadius: 9999,
+                    background: `rgba(${acc.r},0.20)`, border: `1px solid rgba(${acc.r},0.40)`,
+                    color: acc.hi, textTransform: 'uppercase' as const, lineHeight: '1.4' }}>
+                    MVP
                   </span>
                 )}
               </div>
@@ -257,13 +257,13 @@ function ShareCard({
                 )}
               </div>
 
-              {/* Name */}
+              {/* Name — JS truncation avoids css ellipsis bugs in html2canvas */}
               <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: '-0.01em',
                 color: isMVP ? acc.hi : 'rgba(255,255,255,0.60)',
-                maxWidth: 80, textAlign: 'center',
-                overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' as const,
-                textShadow: isMVP ? `0 0 10px rgba(${acc.r},0.35)` : 'none' }}>
-                {p.steamUsername}
+                width: 82, textAlign: 'center', wordBreak: 'break-word' as const,
+                textShadow: isMVP ? `0 0 10px rgba(${acc.r},0.35)` : 'none',
+                lineHeight: 1.25 }}>
+                {p.steamUsername.length > 12 ? p.steamUsername.slice(0, 12) + '…' : p.steamUsername}
               </span>
             </div>
           )
@@ -300,9 +300,9 @@ function ShareCard({
                   </span>
                   {step.opponent && (
                     <span style={{ fontSize: 9, fontWeight: 700, textAlign: 'center',
-                      maxWidth: 76, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' as const,
+                      width: 78, wordBreak: 'break-word' as const, lineHeight: 1.2,
                       color: isFinal ? 'rgba(255,255,255,0.92)' : 'rgba(255,255,255,0.52)' }}>
-                      vs {step.opponent}
+                      vs {step.opponent.length > 10 ? step.opponent.slice(0, 10) + '…' : step.opponent}
                     </span>
                   )}
                   {mapScores.length > 0 && (
