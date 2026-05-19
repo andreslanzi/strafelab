@@ -1255,18 +1255,20 @@ export function TournamentDetailPage() {
 
                                 {/* Stats */}
                                 {stat && (
-                                  <div className="flex flex-col items-center gap-0.5 w-full">
-                                    <div className="flex items-center gap-2 justify-center">
-                                      <span className="text-[9px] font-black tabular-nums"
-                                        style={{ color: lColor ? `rgba(${lr},${lg},${lb},0.85)` : '#64748b' }}>
+                                  <div className="flex gap-2 justify-center w-full pt-0.5">
+                                    <div className="flex flex-col items-center gap-0.5">
+                                      <span className="text-[11px] font-black tabular-nums leading-none"
+                                        style={{ color: lColor ? `rgba(${lr},${lg},${lb},0.90)` : '#94a3b8' }}>
                                         {stat.kd.toFixed(2)}
                                       </span>
-                                      <span className="text-[8px] text-slate-700 font-medium">KD</span>
+                                      <span className="text-[8px] font-bold uppercase tracking-wider text-slate-600">KD</span>
                                     </div>
-                                    <div className="flex items-center gap-1.5 justify-center">
-                                      <span className="text-[9px] text-slate-500 tabular-nums font-semibold">
-                                        {stat.avgHs.toFixed(0)}% HS
+                                    <div className="w-px bg-slate-800 self-stretch" />
+                                    <div className="flex flex-col items-center gap-0.5">
+                                      <span className="text-[11px] font-black tabular-nums leading-none text-slate-300">
+                                        {stat.avgHs.toFixed(0)}%
                                       </span>
+                                      <span className="text-[8px] font-bold uppercase tracking-wider text-slate-600">HS</span>
                                     </div>
                                   </div>
                                 )}
@@ -2056,7 +2058,7 @@ export function TournamentDetailPage() {
                     <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
                     <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
                   </svg>
-                  Compartir resultado
+                  Compartir
                 </button>
               </div>
 
