@@ -1183,8 +1183,8 @@ export function TournamentDetailPage() {
                   : p !== null ? { color: '#64748b', border: 'rgba(100,116,139,0.20)', bg: 'transparent' }
                   : { color: '#475569', border: 'rgba(71,85,105,0.15)', bg: 'transparent' }
                 return (
-                  <div className="shrink-0 flex items-center justify-center rounded-lg px-2"
-                    style={{ minWidth: 40, height: 40, border: `1px solid ${cfg.border}`, background: cfg.bg }}>
+                  <div className="shrink-0 flex items-center justify-center"
+                    style={{ minWidth: 40, height: 40, borderRadius: 10, border: `1px solid ${cfg.border}`, background: cfg.bg, padding: '0 8px' }}>
                     <span className="text-xs font-black tabular-nums leading-none" style={{ color: cfg.color }}>{label}</span>
                   </div>
                 )
@@ -1206,7 +1206,7 @@ export function TournamentDetailPage() {
                       : 'border-slate-800/40'
 
                     return (
-                      <div key={team.id} data-team-card className={`rounded-xl border bg-slate-900/20 overflow-hidden ${placementBorder}`}>
+                      <div key={team.id} data-team-card className={`border bg-slate-900/20 overflow-hidden ${placementBorder}`} style={{ borderRadius: 12 }}>
                         {/* Team header */}
                         <div className="flex items-center gap-3 px-4 py-3 border-b border-slate-800/30">
                           {placementBadge(team.placement, team.placementRange ?? null, team.teamNumber)}
@@ -1226,8 +1226,10 @@ export function TournamentDetailPage() {
                           </div>
                           {/* Prize chip */}
                           {prize > 0 && isCompleted && (
-                            <div className="shrink-0 px-2.5 py-1 rounded-full"
+                            <div className="shrink-0"
                               style={{
+                                padding: '4px 10px',
+                                borderRadius: 9999,
                                 background: team.placement === 1 ? 'rgba(212,175,55,0.10)' : 'rgba(148,163,184,0.08)',
                                 border: team.placement === 1 ? '1px solid rgba(212,175,55,0.25)' : '1px solid rgba(148,163,184,0.20)',
                               }}>
