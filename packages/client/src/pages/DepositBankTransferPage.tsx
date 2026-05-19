@@ -42,12 +42,15 @@ export function DepositBankTransferPage() {
 
   const [purpose, setPurpose] = useState<Purpose>(tournamentIdParam ? 'TOURNAMENT_ENTRY' : 'COINS')
   const [amountRaw, setAmountRaw] = useState('1000')
+  const [payerCbu, setPayerCbu] = useState('')
+  const [payerName, setPayerName] = useState('')
   const [bankInfo, setBankInfo] = useState<BankInfo | null>(null)
   const [showHistory, setShowHistory] = useState(false)
   const [copied, setCopied] = useState<string | null>(null)
 
   const amountNum = Number(amountRaw) || 0
   const amountValid = amountNum >= 100 && amountNum <= 500000
+  const payerValid = payerCbu.trim().length > 0 && payerName.trim().length > 0
 
   // Fetch tournament info if purpose is TOURNAMENT_ENTRY
   const { data: tournament } = useQuery({
@@ -63,7 +66,7 @@ export function DepositBankTransferPage() {
   })
 
   const requestMutation = useMutation({
-    mutationFn: (body: { amountARS: number; purpose: Purpose; tournamentId?: string }) =>
+    mutationFn: (body: { amountARS: number; purpose: Purpose; tournamentId?: string; payerCbu: string; payerName: string }) =>
       api.post<BankInfo>('/bank-transfers/request', body).then(r => r.data),
     onSuccess: (data) => {
       setBankInfo(data)
@@ -255,6 +258,34 @@ export function DepositBankTransferPage() {
             </div>
           )}
 
+          {/* Payer identification */}
+          <div className="space-y-3 rounded-xl border border-slate-700 bg-slate-800/40 px-4 py-4">
+            <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Tu cuenta bancaria</p>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              Ingresá los datos de la cuenta desde la que vas a transferir. Esto permite identificar tu pago si el concepto no llega.
+            </p>
+            <div className="space-y-2">
+              <label className="text-xs text-slate-400">CBU o alias</label>
+              <input
+                type="text"
+                className="input w-full text-sm"
+                placeholder="0000003100012345678901 o mi.alias"
+                value={payerCbu}
+                onChange={e => setPayerCbu(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="text-xs text-slate-400">Nombre del titular</label>
+              <input
+                type="text"
+                className="input w-full text-sm"
+                placeholder="Juan Pérez"
+                value={payerName}
+                onChange={e => setPayerName(e.target.value)}
+              />
+            </div>
+          </div>
+
           {requestMutation.isError && (
             <p className="text-sm text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-4 py-2">
               {(requestMutation.error as any)?.response?.data?.error ?? 'Error al procesar la solicitud'}
@@ -266,9 +297,12 @@ export function DepositBankTransferPage() {
               amountARS: purpose === 'TOURNAMENT_ENTRY' ? entryFee : amountNum,
               purpose,
               tournamentId: purpose === 'TOURNAMENT_ENTRY' ? (tournamentIdParam ?? undefined) : undefined,
+              payerCbu: payerCbu.trim(),
+              payerName: payerName.trim(),
             })}
             disabled={
               requestMutation.isPending ||
+              !payerValid ||
               (purpose === 'COINS' && !amountValid) ||
               (purpose === 'TOURNAMENT_ENTRY' && (!tournament || entryFee === 0))
             }

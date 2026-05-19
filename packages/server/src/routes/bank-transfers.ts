@@ -18,10 +18,16 @@ function generateReference(): string {
 
 // POST /api/bank-transfers/request  (authenticated)
 bankTransfersRouter.post('/request', requireAuth, async (req: AuthRequest, res: Response) => {
-  const { amountARS, purpose = 'COINS', tournamentId } = req.body as {
+  const { amountARS, purpose = 'COINS', tournamentId, payerCbu, payerName } = req.body as {
     amountARS: number
     purpose?: 'COINS' | 'TOURNAMENT_ENTRY'
     tournamentId?: string
+    payerCbu?: string
+    payerName?: string
+  }
+
+  if (!payerCbu?.trim() || !payerName?.trim()) {
+    return res.status(400).json({ error: 'Ingresá tu CBU/alias y el nombre del titular de tu cuenta' })
   }
 
   if (!amountARS || isNaN(amountARS) || amountARS < MIN_AMOUNT || amountARS > MAX_AMOUNT) {
@@ -77,6 +83,8 @@ bankTransfersRouter.post('/request', requireAuth, async (req: AuthRequest, res: 
       reference,
       purpose,
       tournamentId: purpose === 'TOURNAMENT_ENTRY' ? tournamentId : null,
+      payerCbu: payerCbu!.trim(),
+      payerName: payerName!.trim(),
     },
   })
 

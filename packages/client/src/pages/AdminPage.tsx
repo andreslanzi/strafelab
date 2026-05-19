@@ -1279,6 +1279,8 @@ interface BankTransferRow {
   coinsAwarded: number
   purpose: 'COINS' | 'TOURNAMENT_ENTRY'
   status: 'PENDING' | 'APPROVED' | 'REJECTED'
+  payerCbu: string | null
+  payerName: string | null
   adminNotes: string | null
   createdAt: string
   completedAt: string | null
@@ -1361,7 +1363,7 @@ function BankTransfersTab() {
               <tr className="border-b border-slate-700/60 bg-slate-800/40">
                 <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Fecha</th>
                 <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Usuario</th>
-                <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Ref</th>
+                <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Cuenta pagadora</th>
                 <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Monto</th>
                 <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Tipo</th>
                 <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Estado</th>
@@ -1386,13 +1388,18 @@ function BankTransfersTab() {
                       <div>
                         <p className="text-sm font-semibold text-slate-200">{bt.user.steamUsername}</p>
                         {bt.user.email && <p className="text-[10px] text-slate-500">{bt.user.email}</p>}
+                        <span className="font-mono text-[10px] text-slate-600">{bt.reference}</span>
                       </div>
                     </div>
                   </td>
                   <td className="px-4 py-3">
-                    <span className="font-mono text-xs font-bold text-yellow-400 bg-yellow-500/10 px-2 py-0.5 rounded">
-                      {bt.reference}
-                    </span>
+                    {bt.payerName
+                      ? <p className="text-sm font-semibold text-slate-200">{bt.payerName}</p>
+                      : <p className="text-xs text-slate-600 italic">sin datos</p>
+                    }
+                    {bt.payerCbu && (
+                      <p className="text-xs font-mono text-brand-400 mt-0.5">{bt.payerCbu}</p>
+                    )}
                   </td>
                   <td className="px-4 py-3 font-semibold text-slate-200 tabular-nums whitespace-nowrap">
                     ${bt.amountARS.toLocaleString()} ARS
@@ -1468,6 +1475,8 @@ function BankTransfersTab() {
               <p className="text-slate-400">Usuario: <span className="text-slate-200 font-semibold">{actionModal.bt.user.steamUsername}</span></p>
               <p className="text-slate-400">Ref: <span className="font-mono text-yellow-400 font-bold">{actionModal.bt.reference}</span></p>
               <p className="text-slate-400">Monto: <span className="text-slate-200 font-semibold">${actionModal.bt.amountARS.toLocaleString()} ARS</span></p>
+              {actionModal.bt.payerName && <p className="text-slate-400">Pagador: <span className="text-slate-200 font-semibold">{actionModal.bt.payerName}</span></p>}
+              {actionModal.bt.payerCbu && <p className="text-slate-400">CBU/alias: <span className="font-mono text-brand-400">{actionModal.bt.payerCbu}</span></p>}
               {actionModal.bt.purpose === 'TOURNAMENT_ENTRY' && actionModal.bt.tournament && (
                 <p className="text-slate-400">Torneo: <span className="text-slate-200">{actionModal.bt.tournament.name}</span></p>
               )}

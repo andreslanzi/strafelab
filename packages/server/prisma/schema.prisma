@@ -639,6 +639,8 @@ model BankTransfer {
   purpose      BankTransferPurpose @default(COINS)
   tournamentId String?
   status       BankTransferStatus  @default(PENDING)
+  payerCbu     String?             // CBU o alias del pagador (declarado por el usuario)
+  payerName    String?             // Nombre del titular de la cuenta pagadora
   adminNotes   String?
   createdAt    DateTime            @default(now())
   completedAt  DateTime?
