@@ -217,7 +217,7 @@ export function DepositBankTransferPage() {
             </p>
 
             <div className="space-y-2">
-              <label className="text-xs text-slate-400">CBU <span className="text-slate-600">(22 dígitos)</span></label>
+              <label className="text-xs text-slate-400">CBU</label>
               <input
                 type="text"
                 inputMode="numeric"
