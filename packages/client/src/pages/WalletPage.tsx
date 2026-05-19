@@ -307,35 +307,32 @@ export function WalletPage() {
           <p className="text-xs font-semibold text-gray-400 dark:text-slate-500 uppercase tracking-wider mb-3">Cargar coins</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
 
-            {/* MercadoPago */}
+            {/* Transferencia bancaria — primero, sin comisión */}
             <Link
-              to="/wallet/deposit-money"
-              className="relative overflow-hidden rounded-2xl border border-brand-500/25 bg-gradient-to-br from-brand-950/60 to-slate-900 hover:border-brand-400/50 hover:from-brand-900/50 transition-all duration-200 group shadow-lg hover:shadow-brand-500/10 p-5 flex flex-col gap-4"
+              to="/wallet/deposit-bank-transfer"
+              className="relative overflow-hidden rounded-2xl border border-emerald-500/25 bg-gradient-to-br from-emerald-950/60 to-slate-900 hover:border-emerald-400/50 hover:from-emerald-900/40 transition-all duration-200 group shadow-lg hover:shadow-emerald-500/10 p-5 flex flex-col gap-4"
             >
-              {/* Decorative depth corner */}
-              <div className="pointer-events-none absolute inset-0 rounded-2xl" style={{ boxShadow: 'inset 0 0.5px 0 rgba(255,255,255,0.06)' }} />
-
               <div className="flex items-center justify-between">
-                <div className="w-12 h-12 rounded-2xl bg-brand-500/15 border border-brand-500/25 flex items-center justify-center text-2xl shadow-inner">
-                  💳
+                <div className="w-12 h-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-2xl shadow-inner">
+                  🏦
                 </div>
-                <span className="text-brand-400/60 group-hover:text-brand-400 transition-colors text-lg font-light">→</span>
+                <span className="text-emerald-400/60 group-hover:text-emerald-400 transition-colors text-lg font-light">→</span>
               </div>
 
               <div>
-                <p className="font-bold text-base text-slate-100 group-hover:text-brand-200 transition-colors mb-1">
-                  MercadoPago
+                <p className="font-bold text-base text-slate-100 group-hover:text-emerald-200 transition-colors mb-1">
+                  Transferencia bancaria
                 </p>
                 <p className="text-xs text-slate-400 leading-relaxed">
-                  Pagá con tarjeta o billetera virtual.
+                  Pagá por CBU o alias directamente desde tu banco.
                 </p>
               </div>
 
               <div className="flex items-center gap-2 pt-1 border-t border-slate-700/50">
-                <span className="text-[11px] font-semibold text-brand-400 bg-brand-500/10 border border-brand-500/20 rounded-full px-2.5 py-0.5">
-                  1 ARS = 1 coin
+                <span className="text-[11px] font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 rounded-full px-2.5 py-0.5">
+                  Sin comisión · 1 ARS = 1 coin
                 </span>
-                <span className="text-[11px] text-slate-500">Acreditación inmediata</span>
+                <span className="text-[11px] text-slate-500">Acreditación manual</span>
               </div>
             </Link>
 
@@ -368,32 +365,41 @@ export function WalletPage() {
               </div>
             </Link>
 
-            {/* Transferencia bancaria */}
+            {/* MercadoPago — último, con aclaración de comisión */}
             <Link
-              to="/wallet/deposit-bank-transfer"
-              className="relative overflow-hidden rounded-2xl border border-emerald-500/25 bg-gradient-to-br from-emerald-950/60 to-slate-900 hover:border-emerald-400/50 hover:from-emerald-900/40 transition-all duration-200 group shadow-lg hover:shadow-emerald-500/10 p-5 flex flex-col gap-4"
+              to="/wallet/deposit-money"
+              className="relative overflow-hidden rounded-2xl border border-brand-500/25 bg-gradient-to-br from-brand-950/60 to-slate-900 hover:border-brand-400/50 hover:from-brand-900/50 transition-all duration-200 group shadow-lg hover:shadow-brand-500/10 p-5 flex flex-col gap-4 sm:col-span-2"
             >
+              {/* Decorative depth corner */}
+              <div className="pointer-events-none absolute inset-0 rounded-2xl" style={{ boxShadow: 'inset 0 0.5px 0 rgba(255,255,255,0.06)' }} />
+
               <div className="flex items-center justify-between">
-                <div className="w-12 h-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-2xl shadow-inner">
-                  🏦
+                <div className="w-12 h-12 rounded-2xl bg-brand-500/15 border border-brand-500/25 flex items-center justify-center text-2xl shadow-inner">
+                  💳
                 </div>
-                <span className="text-emerald-400/60 group-hover:text-emerald-400 transition-colors text-lg font-light">→</span>
+                <span className="text-brand-400/60 group-hover:text-brand-400 transition-colors text-lg font-light">→</span>
               </div>
 
-              <div>
-                <p className="font-bold text-base text-slate-100 group-hover:text-emerald-200 transition-colors mb-1">
-                  Transferencia bancaria
-                </p>
-                <p className="text-xs text-slate-400 leading-relaxed">
-                  Pagá por CBU o alias directamente.
+              <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2">
+                <div>
+                  <p className="font-bold text-base text-slate-100 group-hover:text-brand-200 transition-colors mb-1">
+                    MercadoPago
+                  </p>
+                  <p className="text-xs text-slate-400 leading-relaxed">
+                    Pagá con tarjeta de crédito/débito o billetera virtual. Acreditación inmediata.
+                  </p>
+                </div>
+                <p className="text-[11px] text-amber-400/70 bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-1.5 leading-snug whitespace-nowrap shrink-0">
+                  ⚠️ MercadoPago cobra ~8% de comisión<br />
+                  <span className="text-slate-500">Ej: 1.000 coins → pagás ~$1.087 ARS</span>
                 </p>
               </div>
 
               <div className="flex items-center gap-2 pt-1 border-t border-slate-700/50">
-                <span className="text-[11px] font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 rounded-full px-2.5 py-0.5">
-                  Sin comisión
+                <span className="text-[11px] font-semibold text-brand-400 bg-brand-500/10 border border-brand-500/20 rounded-full px-2.5 py-0.5">
+                  1 ARS neto = 1 coin
                 </span>
-                <span className="text-[11px] text-slate-500">Acreditación manual</span>
+                <span className="text-[11px] text-slate-500">La comisión la cobra MercadoPago, no la plataforma</span>
               </div>
             </Link>
 
