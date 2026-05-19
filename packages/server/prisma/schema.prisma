@@ -203,6 +203,8 @@ model Tournament {
   isOfficial                 Boolean          @default(false)
   testMode                   Boolean          @default(false) // hidden from all users except admin
   faceitChampionshipId       String?          // FACEIT Championship UUID for hybrid auto-sync (Path A)
+  faceitHubUrl               String?          // URL del hub de FACEIT para este torneo
+  discordUrl                 String?          // URL de invitación al Discord del torneo
   status                     TournamentStatus @default(UPCOMING)
   creatorId             String?
   draftStartedAt        DateTime?

@@ -3348,6 +3348,8 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
     formatSemiFinal: tournament.formatSemiFinal ?? 'BO3',
     formatFinal: tournament.formatFinal ?? 'BO3',
     discordWebhookUrl: tournament.discordWebhookUrl ?? '',
+    faceitHubUrl: tournament.faceitHubUrl ?? '',
+    discordUrl: tournament.discordUrl ?? '',
     minFaceitLevel: tournament.minFaceitLevel ?? '',
     maxFaceitLevel: tournament.maxFaceitLevel ?? '',
     isOfficial: tournament.isOfficial ?? false,
@@ -3546,6 +3548,8 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
                 formatSemiFinal: tournament.formatSemiFinal ?? 'BO3',
                 formatFinal: tournament.formatFinal ?? 'BO3',
                 discordWebhookUrl: tournament.discordWebhookUrl ?? '',
+                faceitHubUrl: tournament.faceitHubUrl ?? '',
+                discordUrl: tournament.discordUrl ?? '',
                 minFaceitLevel: tournament.minFaceitLevel ?? '',
                 maxFaceitLevel: tournament.maxFaceitLevel ?? '',
                 isOfficial: tournament.isOfficial ?? false,
@@ -3963,6 +3967,40 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
             />
             <p className="text-xs text-slate-500 mt-1">
               Los eventos del torneo (inscripciones, resultados, campeones) se publicarán automáticamente en ese canal.
+            </p>
+          </div>
+
+          {/* Hub FACEIT */}
+          <div>
+            <label className="block text-xs text-zinc-400 mb-1">
+              Hub de FACEIT
+              <span className="ml-1 text-[10px] text-slate-500 uppercase tracking-wide">Opcional</span>
+            </label>
+            <input
+              className="input w-full text-sm"
+              placeholder="https://www.faceit.com/en/hub/..."
+              value={editForm.faceitHubUrl}
+              onChange={e => setEditForm(f => ({ ...f, faceitHubUrl: e.target.value }))}
+            />
+            <p className="text-xs text-slate-500 mt-1">
+              Se mostrará en el modal de inscripción para que los jugadores se unan al hub antes de jugar.
+            </p>
+          </div>
+
+          {/* Discord del torneo */}
+          <div>
+            <label className="block text-xs text-zinc-400 mb-1">
+              Discord del torneo
+              <span className="ml-1 text-[10px] text-slate-500 uppercase tracking-wide">Opcional</span>
+            </label>
+            <input
+              className="input w-full text-sm"
+              placeholder="https://discord.gg/..."
+              value={editForm.discordUrl}
+              onChange={e => setEditForm(f => ({ ...f, discordUrl: e.target.value }))}
+            />
+            <p className="text-xs text-slate-500 mt-1">
+              Enlace de invitación al servidor de Discord donde se coordina el torneo.
             </p>
           </div>
 

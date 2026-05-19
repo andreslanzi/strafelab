@@ -78,6 +78,8 @@ export function TournamentNewPage() {
     rules:                  '',
     trophyImageUrl:         '',
     discordWebhookUrl:      '',
+    faceitHubUrl:           '',
+    discordUrl:             '',
     format:                 'DRAFT' as TournamentFormat,
     type:                   'GROUP_STAGE' as TournamentType,
     minPlayers:             '10',
@@ -587,6 +589,32 @@ export function TournamentNewPage() {
                 </a>
               </p>
             </Field>
+
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Hub de FACEIT" optional>
+                <input
+                  className="input text-sm"
+                  placeholder="https://www.faceit.com/en/hub/..."
+                  value={form.faceitHubUrl}
+                  onChange={e => set('faceitHubUrl', e.target.value)}
+                />
+                <p className="text-xs text-slate-500 mt-1">
+                  Se mostrará en el modal de inscripción para que los jugadores se unan.
+                </p>
+              </Field>
+
+              <Field label="Discord del torneo" optional>
+                <input
+                  className="input text-sm"
+                  placeholder="https://discord.gg/..."
+                  value={form.discordUrl}
+                  onChange={e => set('discordUrl', e.target.value)}
+                />
+                <p className="text-xs text-slate-500 mt-1">
+                  Enlace de invitación al servidor de Discord del torneo.
+                </p>
+              </Field>
+            </div>
 
           </div>
         )}

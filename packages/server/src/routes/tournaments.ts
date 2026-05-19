@@ -344,6 +344,8 @@ tournamentsRouter.post('/', requireAuth, async (req: AuthRequest, res: Response)
         checkInMinutesBefore: checkInMinutesBefore ? Number(checkInMinutesBefore) : null,
         checkInOpenAt,
         discordWebhookUrl: (req.body.discordWebhookUrl as string)?.trim() || null,
+        faceitHubUrl: (req.body.faceitHubUrl as string)?.trim() || null,
+        discordUrl: (req.body.discordUrl as string)?.trim() || null,
         minFaceitLevel: req.body.minFaceitLevel != null ? Number(req.body.minFaceitLevel) || null : null,
         maxFaceitLevel: req.body.maxFaceitLevel != null ? Number(req.body.maxFaceitLevel) || null : null,
         isOfficial: req.isAdmin ? Boolean(req.body.isOfficial) : false,
