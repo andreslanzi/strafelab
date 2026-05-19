@@ -1136,6 +1136,24 @@ export function TournamentDetailPage() {
                   const canvas = await html2canvas(card, {
                     scale: 2, useCORS: true, allowTaint: false,
                     backgroundColor: null, logging: false,
+                    onclone: (_doc, el) => {
+                      // html2canvas ignores text-overflow:ellipsis — hard-clips text at boundary.
+                      // Fix: JS-truncate every .truncate element so text never reaches the edge.
+                      el.querySelectorAll('.truncate').forEach(node => {
+                        const h = node as HTMLElement
+                        const t = (h.textContent ?? '').trim()
+                        // p tags = team/section names (longer), spans = player names (shorter)
+                        const max = h.tagName.toLowerCase() === 'p' ? 22 : 11
+                        h.textContent     = t.length > max ? t.slice(0, max) + '…' : t
+                        h.style.overflow  = 'visible'
+                        h.style.whiteSpace = 'nowrap'
+                        h.style.textOverflow = 'clip'
+                      })
+                      // Also ensure the header flex row doesn't clip the prize chip
+                      el.querySelectorAll('[data-team-card] > div:first-child').forEach(node => {
+                        (node as HTMLElement).style.overflow = 'visible'
+                      })
+                    },
                   })
                   const a = document.createElement('a')
                   a.download = `${(teamName ?? 'equipo').replace(/\s+/g, '_')}.png`
