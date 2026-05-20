@@ -773,7 +773,7 @@ const navLinks = [
           </span>
           <div className="flex items-center gap-4">
             <a
-              href="https://discord.gg/njeh9p6ne"
+              href="https://discord.gg/gYgMAJtWwn"
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center gap-1.5 text-xs text-gray-400 dark:text-slate-500 hover:text-[#5865F2] dark:hover:text-[#8b9cf4] transition-colors font-medium"

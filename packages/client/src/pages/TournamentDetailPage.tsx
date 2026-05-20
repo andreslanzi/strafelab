@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, Fragment } from 'react'
 import { createPortal } from 'react-dom'
 import { useParams, Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { FaCoins, FaChevronRight } from 'react-icons/fa6'
+import { FaCoins, FaChevronRight, FaDiscord } from 'react-icons/fa6'
 import { api } from '../lib/api'
 import { useAuth } from '../hooks/useAuth'
 import { FaceitLevelBadge } from '../components/FaceitBadge'
@@ -385,7 +385,7 @@ export function TournamentDetailPage() {
 
       {/* ── Discord requirement banner ── */}
       <a
-        href="https://discord.gg/njeh9p6ne"
+        href="https://discord.gg/gYgMAJtWwn"
         target="_blank"
         rel="noopener noreferrer"
         className="relative flex items-center gap-3 px-4 py-3.5 rounded-xl border border-[#5865F2]/40 bg-[#5865F2]/10 hover:bg-[#5865F2]/18 hover:border-[#5865F2]/65 hover:shadow-[0_4px_24px_rgba(88,101,242,0.18)] hover:scale-[1.005] active:scale-[0.998] transition-all duration-300 group/disc overflow-hidden"
@@ -452,13 +452,13 @@ export function TournamentDetailPage() {
         {/* 4. Ambient brand glow — barely-there hint of warmth in the content zone */}
         <div className="absolute bottom-0 left-0 w-3/5 h-1/2 bg-[radial-gradient(ellipse_at_bottom_left,rgba(6,182,212,0.045),transparent_65%)] pointer-events-none" />
 
-        {/* Trophy — only while tournament isn't completed yet (moves to champion card on completion) */}
+        {/* Trophy — top-right, large, always glowing */}
         {tournament.trophyImageUrl && !isCompleted && (
           <a href={tournament.trophyImageUrl} target="_blank" rel="noopener noreferrer"
-            className="hidden md:block absolute top-1/2 right-6 -translate-y-1/2 z-[5] pointer-events-auto">
+            className="hidden md:block absolute top-4 right-4 z-[5] pointer-events-auto">
             <img
               src={tournament.trophyImageUrl} alt=""
-              className="w-28 h-28 lg:w-40 lg:h-40 object-contain transition-all duration-500 group-hover:scale-105 group-hover:[filter:drop-shadow(0_0_60px_rgba(234,179,8,0.9))]"
+              className="w-44 h-44 lg:w-56 lg:h-56 object-contain transition-all duration-500 hover:scale-105 [filter:drop-shadow(0_0_28px_rgba(234,179,8,0.55))] hover:[filter:drop-shadow(0_0_60px_rgba(234,179,8,0.9))]"
               fetchPriority="high"
               decoding="async"
             />
@@ -503,7 +503,7 @@ export function TournamentDetailPage() {
         </div>
 
         {/* ── Hero content — full-width, stacks on mobile, breathes on desktop ── */}
-        <div className={`relative z-10 flex flex-col justify-end px-8 pb-8 pt-8 ${tournament.trophyImageUrl && !isCompleted ? 'md:pr-40 lg:pr-52' : ''}`}>
+        <div className={`relative z-10 flex flex-col justify-end px-8 pb-8 pt-8 ${tournament.trophyImageUrl && !isCompleted ? 'md:pr-52 lg:pr-64' : (!isCompleted ? 'md:pr-52' : '')}`}>
 
           {/* Status badge */}
           <div className="mb-4">
@@ -662,7 +662,7 @@ export function TournamentDetailPage() {
             <div className="w-10 h-px bg-white/[0.1] mt-7 mb-5" />
           )}
 
-          {/* Action row — pills + CTA */}
+          {/* Action row — pills only (CTA moved to absolute bottom-right) */}
           {!isCompleted && (
             <div className="flex items-center gap-3 flex-wrap">
 
@@ -693,79 +693,6 @@ export function TournamentDetailPage() {
                   {isPaid ? 'LLENO' : 'LLENO — lista de espera'}
                 </span>
               )}
-
-              {/* Push CTA to the right */}
-              <div className="flex-1" />
-
-              {/* CTA — breathes, feels intentional */}
-              {canRegister && user ? (
-                isRegistered ? (
-                  <div className="flex items-center gap-3">
-                    {isWaitlisted ? (
-                      <span className="inline-flex items-center gap-2 text-sm font-bold px-4 py-2 rounded-xl border border-yellow-500/30 bg-yellow-500/10 text-yellow-300">
-                        <span className="w-2 h-2 rounded-full bg-yellow-400 animate-pulse shrink-0" />
-                        En espera
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-2 text-sm font-bold px-4 py-2 rounded-xl border border-green-500/30 bg-green-500/10 text-green-300">
-                        <span className="w-2 h-2 rounded-full bg-green-400 shrink-0" />
-                        Inscripto
-                        {isPremade && tournament.myRegistration?.faceitTeamName && (
-                          <span className="font-normal text-green-400/60 text-xs">— {tournament.myRegistration.faceitTeamName}</span>
-                        )}
-                      </span>
-                    )}
-                    {alreadyCheckedIn ? (
-                      <span className="text-xs text-green-400/80 font-medium">✓ Check-in realizado</span>
-                    ) : (
-                      <button
-                        onClick={() => unregisterMutation.mutate()}
-                        disabled={unregisterMutation.isPending}
-                        className="text-sm font-semibold px-4 py-2 rounded-xl border border-red-700/40 text-red-400/80 hover:bg-red-900/20 hover:border-red-600/60 hover:text-red-300 transition-all duration-150 disabled:opacity-40">
-                        {unregisterMutation.isPending ? '...' : 'Desinscribirse'}
-                      </button>
-                    )}
-                  </div>
-                ) : isPremade ? (
-                  <button
-                    onClick={() => {
-                      if (isPaid && (user!.coins ?? 0) < tournament.entryFee) {
-                        setShowInsufficientCoinsModal(true)
-                        return
-                      }
-                      setShowPremadeRegModal(true)
-                    }}
-                    className="font-bold text-base px-10 py-3.5 rounded-2xl bg-brand-500 border border-brand-400/60 text-white tracking-wide hover:bg-brand-400 hover:shadow-[0_0_48px_rgba(6,182,212,0.45)] active:scale-[0.97] transition-all duration-150">
-                    Inscribir equipo →
-                  </button>
-                ) : (
-                  <button
-                    onClick={() => {
-                      if (isPaid && (user!.coins ?? 0) < tournament.entryFee) {
-                        setShowInsufficientCoinsModal(true)
-                        return
-                      }
-                      !(isFull && isPaid) && setShowRegInfoModal(true)
-                    }}
-                    disabled={registerMutation.isPending || (isFull && isPaid)}
-                    className={`font-bold text-base px-10 py-3.5 rounded-2xl border tracking-wide transition-all duration-150 active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed
-                      ${isFull && isPaid
-                        ? 'border-white/[0.07] text-white/22 bg-white/[0.02]'
-                        : 'bg-brand-500 border-brand-400/60 text-white hover:bg-brand-400 hover:shadow-[0_0_48px_rgba(6,182,212,0.45)]'
-                      }`}
-                  >
-                    {registerMutation.isPending ? '...'
-                      : isPaid
-                        ? <span className="flex items-center gap-2.5">Inscribirme <span className="opacity-35">·</span> {tournament.entryFee.toLocaleString()} <FaCoins className="w-3.5 h-3.5 text-yellow-300" /></span>
-                        : 'Inscribirme →'}
-                  </button>
-                )
-              ) : canRegister && !user ? (
-                <SteamLoginButton
-                  className="font-bold text-base px-10 py-3.5 rounded-2xl bg-brand-500 border border-brand-400/60 text-white tracking-wide hover:bg-brand-400 hover:shadow-[0_0_48px_rgba(6,182,212,0.45)] transition-all duration-150">
-                  Iniciar sesión →
-                </SteamLoginButton>
-              ) : null}
             </div>
           )}
 
@@ -792,10 +719,13 @@ export function TournamentDetailPage() {
                   href={tournament.faceitHubUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 text-xs font-bold px-3.5 py-1.5 rounded-full border border-orange-500/35 bg-orange-500/10 text-orange-300 hover:bg-orange-500/20 hover:border-orange-400/55 transition-all backdrop-blur-sm"
+                  className="inline-flex items-center gap-2 text-sm font-bold px-4 py-2 rounded-full border border-orange-500/40 bg-orange-500/15 text-orange-300 hover:bg-orange-500/25 hover:border-orange-400/60 hover:text-orange-200 transition-all backdrop-blur-sm"
                 >
-                  <svg className="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M4.5 6.375a4.125 4.125 0 1 1 8.25 0 4.125 4.125 0 0 1-8.25 0ZM14.25 8.625a3.375 3.375 0 1 1 6.75 0 3.375 3.375 0 0 1-6.75 0ZM1.5 19.125a7.125 7.125 0 0 1 14.25 0v.003l-.001.119a.75.75 0 0 1-.363.63 13.067 13.067 0 0 1-6.761 1.873c-2.472 0-4.786-.684-6.76-1.873a.75.75 0 0 1-.364-.63l-.001-.122ZM17.25 19.128l-.001.144a2.25 2.25 0 0 1-.233.96 10.088 10.088 0 0 0 5.06-1.01.75.75 0 0 0 .42-.643 4.875 4.875 0 0 0-6.957-4.611 8.586 8.586 0 0 1 1.71 5.157v.003Z" /></svg>
-                  Hub de FACEIT ↗
+                  {/* FACEIT logo */}
+                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M3 3h8.5v3.5H6.5V9H11v3H6.5v6H3V3zm9.5 0H21l-5 9 5 9h-8.5l-5-9 5-9z"/>
+                  </svg>
+                  Hub FACEIT
                 </a>
               )}
               {tournament.discordUrl && (
@@ -803,16 +733,86 @@ export function TournamentDetailPage() {
                   href={tournament.discordUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 text-xs font-bold px-3.5 py-1.5 rounded-full border border-indigo-500/35 bg-indigo-500/10 text-indigo-300 hover:bg-indigo-500/20 hover:border-indigo-400/55 transition-all backdrop-blur-sm"
+                  className="inline-flex items-center gap-2 text-sm font-bold px-4 py-2 rounded-full border border-[#5865F2]/45 bg-[#5865F2]/15 text-[#8b9cf4] hover:bg-[#5865F2]/25 hover:border-[#5865F2]/65 hover:text-[#a5b4fc] transition-all backdrop-blur-sm"
                 >
-                  <svg className="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057c.002.022.015.043.03.052a19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03Z"/></svg>
-                  Discord ↗
+                  <FaDiscord className="w-4 h-4 shrink-0" />
+                  Discord
                 </a>
               )}
             </div>
           )}
 
         </div>
+
+        {/* ── CTA — absolute bottom-right corner of the banner ── */}
+        {!isCompleted && canRegister && (
+          <div className="absolute bottom-6 right-6 z-20">
+            {user ? (
+              isRegistered ? (
+                <div className="flex items-center gap-2.5">
+                  {isWaitlisted ? (
+                    <span className="inline-flex items-center gap-2 text-sm font-bold px-4 py-2.5 rounded-xl border border-yellow-500/35 bg-yellow-500/12 text-yellow-300 backdrop-blur-sm">
+                      <span className="w-2 h-2 rounded-full bg-yellow-400 animate-pulse shrink-0" />
+                      En espera
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-2 text-sm font-bold px-4 py-2.5 rounded-xl border border-green-500/35 bg-green-500/12 text-green-300 backdrop-blur-sm">
+                      <span className="w-2 h-2 rounded-full bg-green-400 shrink-0" />
+                      Inscripto
+                      {isPremade && tournament.myRegistration?.faceitTeamName && (
+                        <span className="font-normal text-green-400/60 text-xs">— {tournament.myRegistration.faceitTeamName}</span>
+                      )}
+                    </span>
+                  )}
+                  {!alreadyCheckedIn && (
+                    <button
+                      onClick={() => unregisterMutation.mutate()}
+                      disabled={unregisterMutation.isPending}
+                      className="text-sm font-semibold px-4 py-2.5 rounded-xl border border-red-700/40 text-red-400/80 bg-black/40 hover:bg-red-900/25 hover:border-red-600/60 hover:text-red-300 transition-all backdrop-blur-sm disabled:opacity-40">
+                      {unregisterMutation.isPending ? '...' : 'Desinscribirse'}
+                    </button>
+                  )}
+                  {alreadyCheckedIn && (
+                    <span className="text-xs text-green-400/80 font-medium backdrop-blur-sm">✓ Check-in realizado</span>
+                  )}
+                </div>
+              ) : isPremade ? (
+                <button
+                  onClick={() => {
+                    if (isPaid && (user!.coins ?? 0) < tournament.entryFee) { setShowInsufficientCoinsModal(true); return }
+                    setShowPremadeRegModal(true)
+                  }}
+                  className="font-bold text-base px-10 py-3.5 rounded-2xl bg-brand-500 border border-brand-400/60 text-white tracking-wide hover:bg-brand-400 hover:shadow-[0_0_48px_rgba(6,182,212,0.45)] active:scale-[0.97] transition-all duration-150 backdrop-blur-sm">
+                  Inscribir equipo →
+                </button>
+              ) : (
+                <button
+                  onClick={() => {
+                    if (isPaid && (user!.coins ?? 0) < tournament.entryFee) { setShowInsufficientCoinsModal(true); return }
+                    !(isFull && isPaid) && setShowRegInfoModal(true)
+                  }}
+                  disabled={registerMutation.isPending || (isFull && isPaid)}
+                  className={`font-bold text-base px-10 py-3.5 rounded-2xl border tracking-wide transition-all duration-150 active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed backdrop-blur-sm
+                    ${isFull && isPaid
+                      ? 'border-white/[0.07] text-white/22 bg-white/[0.02]'
+                      : 'bg-brand-500 border-brand-400/60 text-white hover:bg-brand-400 hover:shadow-[0_0_48px_rgba(6,182,212,0.45)]'
+                    }`}
+                >
+                  {registerMutation.isPending ? '...'
+                    : isPaid
+                      ? <span className="flex items-center gap-2.5">Inscribirme <span className="opacity-35">·</span> {tournament.entryFee.toLocaleString()} <FaCoins className="w-3.5 h-3.5 text-yellow-300" /></span>
+                      : 'Inscribirme →'}
+                </button>
+              )
+            ) : (
+              <SteamLoginButton
+                className="font-bold text-base px-10 py-3.5 rounded-2xl bg-brand-500 border border-brand-400/60 text-white tracking-wide hover:bg-brand-400 hover:shadow-[0_0_48px_rgba(6,182,212,0.45)] transition-all duration-150 backdrop-blur-sm">
+                Iniciar sesión →
+              </SteamLoginButton>
+            )}
+          </div>
+        )}
+
       </div>
 
       {/* Start-bracket error banner */}
@@ -1058,11 +1058,16 @@ export function TournamentDetailPage() {
                           href={tournament.faceitHubUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="flex items-center justify-between px-4 py-2.5 gap-4 hover:bg-slate-800/30 transition-colors group"
+                          className="flex items-center justify-between px-4 py-3 gap-4 hover:bg-slate-800/30 transition-colors group"
                         >
-                          <span className="text-xs text-slate-500">Hub de FACEIT</span>
-                          <span className="flex items-center gap-1.5 text-xs font-semibold text-orange-400 group-hover:text-orange-300 transition-colors">
-                            Unirte ↗
+                          <span className="flex items-center gap-2.5 text-sm text-slate-400">
+                            <svg className="w-4 h-4 shrink-0 text-orange-400" viewBox="0 0 24 24" fill="currentColor">
+                              <path d="M3 3h8.5v3.5H6.5V9H11v3H6.5v6H3V3zm9.5 0H21l-5 9 5 9h-8.5l-5-9 5-9z"/>
+                            </svg>
+                            Hub de FACEIT
+                          </span>
+                          <span className="text-xs font-semibold text-orange-400 group-hover:text-orange-300 transition-colors">
+                            Unirte →
                           </span>
                         </a>
                       )}
@@ -1071,11 +1076,14 @@ export function TournamentDetailPage() {
                           href={tournament.discordUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="flex items-center justify-between px-4 py-2.5 gap-4 hover:bg-slate-800/30 transition-colors group"
+                          className="flex items-center justify-between px-4 py-3 gap-4 hover:bg-slate-800/30 transition-colors group"
                         >
-                          <span className="text-xs text-slate-500">Discord del torneo</span>
-                          <span className="flex items-center gap-1.5 text-xs font-semibold text-indigo-400 group-hover:text-indigo-300 transition-colors">
-                            Unirte ↗
+                          <span className="flex items-center gap-2.5 text-sm text-slate-400">
+                            <FaDiscord className="w-4 h-4 shrink-0 text-[#5865F2]" />
+                            Discord del torneo
+                          </span>
+                          <span className="text-xs font-semibold text-[#8b9cf4] group-hover:text-[#a5b4fc] transition-colors">
+                            Unirte →
                           </span>
                         </a>
                       )}
@@ -2392,7 +2400,7 @@ export function TournamentDetailPage() {
                     Toda la coordinación del torneo se hace por Discord. Es <strong className="text-slate-200">obligatorio estar presente</strong> en el servidor durante el evento.
                   </p>
                   <a
-                    href="https://discord.gg/njeh9p6ne"
+                    href="https://discord.gg/gYgMAJtWwn"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white transition-colors"

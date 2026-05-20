@@ -220,7 +220,7 @@ export function LandingPage() {
 
       {/* ── DISCORD BAR ── */}
       <a
-        href="https://discord.gg/njeh9p6ne"
+        href="https://discord.gg/gYgMAJtWwn"
         target="_blank"
         rel="noopener noreferrer"
         className="relative flex items-center justify-center gap-3 px-4 py-3.5 rounded-xl border border-[#5865F2]/35 bg-[#5865F2]/8 dark:bg-[#5865F2]/10 hover:bg-[#5865F2]/14 dark:hover:bg-[#5865F2]/20 hover:border-[#5865F2]/60 hover:shadow-[0_4px_24px_rgba(0,0,0,0.4)] hover:scale-[1.012] active:scale-[0.997] transition-all duration-300 group mb-2 overflow-hidden"

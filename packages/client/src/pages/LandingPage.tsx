@@ -712,7 +712,7 @@ export function LandingPage() {
           </div>
 
           {/* Discord CTA — bottom of hero */}
-          <a href="https://discord.gg/njeh9p6ne" target="_blank" rel="noopener noreferrer"
+          <a href="https://discord.gg/gYgMAJtWwn" target="_blank" rel="noopener noreferrer"
             className="group flex items-center gap-3 px-5 py-2.5 rounded-full border border-[#5865F2]/25 bg-[#5865F2]/8 hover:bg-[#5865F2]/16 hover:border-[#5865F2]/50 transition-all duration-300 overflow-hidden relative">
             <span className="pointer-events-none absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-600 ease-in-out bg-gradient-to-r from-transparent via-[#5865F2]/10 to-transparent" />
             {/* Live dot */}
