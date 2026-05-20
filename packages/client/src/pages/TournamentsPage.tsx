@@ -1,9 +1,74 @@
+import { useState, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { FaCoins } from 'react-icons/fa6'
 import { api } from '../lib/api'
 import { useAuth } from '../hooks/useAuth'
 import type { Tournament, TournamentStatus } from '@drxft/shared'
+
+// ─── useDominantColor — extracts dominant vibrant RGB from an image via canvas ─
+function useDominantColor(imageUrl: string | null | undefined): string | null {
+  const [rgb, setRgb] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!imageUrl) { setRgb(null); return }
+    let cancelled = false
+
+    const img = new Image()
+    img.crossOrigin = 'anonymous'
+
+    img.onload = () => {
+      if (cancelled) return
+      try {
+        const SIZE = 60
+        const canvas = document.createElement('canvas')
+        canvas.width  = SIZE
+        canvas.height = SIZE
+        const ctx = canvas.getContext('2d')
+        if (!ctx) return
+        ctx.drawImage(img, 0, 0, SIZE, SIZE)
+        const { data } = ctx.getImageData(0, 0, SIZE, SIZE)
+
+        // Collect pixels — skip near-black, near-white and transparent
+        let rSum = 0, gSum = 0, bSum = 0, count = 0
+        let bestSat = -1, bestR = 0, bestG = 0, bestB = 0
+
+        for (let i = 0; i < data.length; i += 4 * 3) {
+          const r = data[i], g = data[i + 1], b = data[i + 2], a = data[i + 3]
+          if (a < 100) continue
+          const brightness = (r + g + b) / 3
+          if (brightness < 25 || brightness > 230) continue
+
+          // Saturation (simple HSL approximation)
+          const max = Math.max(r, g, b), min = Math.min(r, g, b)
+          const sat = max === 0 ? 0 : (max - min) / max
+
+          rSum += r; gSum += g; bSum += b; count++
+
+          // Track most saturated pixel for the accent colour
+          if (sat > bestSat) { bestSat = sat; bestR = r; bestG = g; bestB = b }
+        }
+
+        if (count === 0) return
+
+        // Blend: 60% most-saturated pixel + 40% average → vivid but not garish
+        const avgR = rSum / count, avgG = gSum / count, avgB = bSum / count
+        const finalR = Math.round(bestR * 0.6 + avgR * 0.4)
+        const finalG = Math.round(bestG * 0.6 + avgG * 0.4)
+        const finalB = Math.round(bestB * 0.6 + avgB * 0.4)
+        setRgb(`${finalR},${finalG},${finalB}`)
+      } catch {
+        // CORS blocked — fail silently
+      }
+    }
+
+    img.onerror = () => { if (!cancelled) setRgb(null) }
+    img.src = imageUrl
+    return () => { cancelled = true }
+  }, [imageUrl])
+
+  return rgb
+}
 
 const TYPE_LABELS: Record<string, string> = {
   GROUP_STAGE:        'Grupos + Playoff',
@@ -299,6 +364,9 @@ function TournamentCard({ tournament: t, highlight = false }: { tournament: Tour
 
   const theme = STATUS_THEME[t.status] ?? STATUS_THEME.COMPLETED
 
+  // Trophy dominant color — used for card gradient when trophy is present
+  const trophyColor = useDominantColor(t.trophyImageUrl)
+
   // Bar color — override on fill threshold
   const barFill    = isFull                          ? 'bg-gradient-to-r from-red-500 to-red-400'    :
                      fillPct !== null && fillPct > 80 ? 'bg-gradient-to-r from-orange-500 to-amber-400' :
@@ -343,10 +411,18 @@ function TournamentCard({ tournament: t, highlight = false }: { tournament: Tour
         }`} />
       )}
 
+      {/* ── Trophy dominant-color wash — subtle atmospheric gradient ── */}
+      {trophyColor && (
+        <div
+          className="absolute inset-0 pointer-events-none transition-opacity duration-700"
+          style={{ background: `radial-gradient(ellipse 70% 120% at 100% 50%, rgba(${trophyColor},0.13), transparent 65%)` }}
+        />
+      )}
+
       {/* ── Ambient corner glow on hover ── */}
       <div
         className="absolute inset-0 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-        style={{ background: `radial-gradient(ellipse 280px 150px at 0% 0%, rgba(${theme.glowRgb},0.09), transparent 65%)` }}
+        style={{ background: `radial-gradient(ellipse 280px 150px at 0% 0%, rgba(${trophyColor ?? theme.glowRgb},0.11), transparent 65%)` }}
       />
 
       {/* ── Status stripe ── */}
