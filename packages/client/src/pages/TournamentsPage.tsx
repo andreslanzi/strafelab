@@ -34,6 +34,8 @@ type WinnerEntry = {
 type ParticipantPreview = {
   steamAvatar: string | null
   steamUsername: string
+  faceitTeamAvatar: string | null
+  faceitTeamName: string | null
 }
 
 type TournamentWithCounts = Tournament & {
@@ -535,27 +537,30 @@ function TournamentCard({ tournament: t, highlight = false }: { tournament: Tour
                     ))
                   ) : (
                     <>
-                      {t.participants.slice(0, 8).map((p, i) =>
-                        p.steamAvatar ? (
+                      {t.participants.slice(0, 8).map((p, i) => {
+                        const isPremadeCard = t.format === 'PREMADE'
+                        const avatarSrc  = isPremadeCard ? p.faceitTeamAvatar : p.steamAvatar
+                        const label      = isPremadeCard ? (p.faceitTeamName ?? p.steamUsername) : p.steamUsername
+                        const initials   = label.slice(0, 2).toUpperCase()
+                        const shape      = isPremadeCard ? 'rounded-[4px]' : 'rounded-full'
+                        return avatarSrc ? (
                           <img
                             key={i}
-                            src={p.steamAvatar}
-                            alt={p.steamUsername}
-                            title={p.steamUsername}
-                            className={`w-[20px] h-[20px] rounded-full border-[1.5px] border-slate-900 object-cover shrink-0 ${i > 0 ? '-ml-1.5' : ''}`}
+                            src={avatarSrc}
+                            alt={label}
+                            title={label}
+                            className={`w-[20px] h-[20px] ${shape} border-[1.5px] border-slate-900 object-cover shrink-0 ${i > 0 ? '-ml-1.5' : ''}`}
                           />
                         ) : (
                           <div
                             key={i}
-                            title={p.steamUsername}
-                            className={`w-[20px] h-[20px] rounded-full border-[1.5px] border-slate-900 bg-slate-700 flex items-center justify-center shrink-0 ${i > 0 ? '-ml-1.5' : ''}`}
+                            title={label}
+                            className={`w-[20px] h-[20px] ${shape} border-[1.5px] border-slate-900 bg-slate-700 flex items-center justify-center shrink-0 ${i > 0 ? '-ml-1.5' : ''}`}
                           >
-                            <span className="text-[7px] font-bold text-slate-300 leading-none">
-                              {p.steamUsername.slice(0, 2).toUpperCase()}
-                            </span>
+                            <span className="text-[7px] font-bold text-slate-300 leading-none">{initials}</span>
                           </div>
                         )
-                      )}
+                      })}
                       {t.confirmedCount > 8 && (
                         <div className="-ml-1.5 w-[20px] h-[20px] rounded-full border-[1.5px] border-slate-900 bg-slate-700 flex items-center justify-center shrink-0">
                           <span className="text-[7px] font-bold text-slate-400 leading-none">+{t.confirmedCount - 8}</span>

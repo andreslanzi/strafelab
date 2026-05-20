@@ -118,6 +118,8 @@ tournamentsRouter.get('/', optionalAuth, async (req: AuthRequest, res: Response)
           select: {
             tournamentId: true,
             registeredAt: true,
+            faceitTeamAvatar: true,
+            faceitTeamName: true,
             user: { select: { steamAvatar: true, steamUsername: true } },
           },
           orderBy: { registeredAt: 'asc' },
@@ -129,11 +131,11 @@ tournamentsRouter.get('/', optionalAuth, async (req: AuthRequest, res: Response)
   const waitlistedCountMap = new Map(allWaitlistedCounts.map(r => [r.tournamentId, r._count]))
 
   // Keep only first 10 participants per tournament for avatar display
-  const participantsMap = new Map<string, { steamAvatar: string | null; steamUsername: string }[]>()
+  const participantsMap = new Map<string, { steamAvatar: string | null; steamUsername: string; faceitTeamAvatar: string | null; faceitTeamName: string | null }[]>()
   for (const reg of allParticipantRegs) {
     const arr = participantsMap.get(reg.tournamentId) ?? []
     if (arr.length < 10) {
-      arr.push(reg.user)
+      arr.push({ ...reg.user, faceitTeamAvatar: reg.faceitTeamAvatar, faceitTeamName: reg.faceitTeamName })
       participantsMap.set(reg.tournamentId, arr)
     }
   }
