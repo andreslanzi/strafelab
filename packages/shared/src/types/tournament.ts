@@ -49,6 +49,7 @@ export interface Tournament {
   trophyImageUrl: string | null
   bannerImageUrl: string | null
   isOfficial: boolean
+  useFixedPrizes: boolean
   scheduledStartAt: string | null
   checkInOpenAt: string | null
   confirmedCount: number

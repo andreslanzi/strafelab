@@ -278,7 +278,15 @@ function TournamentCard({ tournament: t, highlight = false }: { tournament: Tour
       ? `Cierra ${formatEventDate(t.registrationDeadline)}`
       : null
 
-  const totalPrize = isPaid ? t.prizePool : (t.coinsWinner + (t.coinsRunnerUp ?? 0))
+  const isFixedPrize = t.useFixedPrizes ?? false
+  // Fixed prizes: show sum of 1st + 2nd place (not the accumulated pool)
+  // Paid pool: show prizePool (grows with entry fees)
+  // Free: show coinsWinner + coinsRunnerUp
+  const totalPrize = isFixedPrize
+    ? (t.coinsWinner + (t.coinsRunnerUp ?? 0))
+    : isPaid
+      ? t.prizePool
+      : (t.coinsWinner + (t.coinsRunnerUp ?? 0))
 
   const faceitReq = (t.minFaceitLevel !== null || t.maxFaceitLevel !== null)
     ? `Lv ${t.minFaceitLevel ?? 1}–${t.maxFaceitLevel ?? 10}`
@@ -431,10 +439,17 @@ function TournamentCard({ tournament: t, highlight = false }: { tournament: Tour
               {totalPrize > 0 && (
                 <div className="flex flex-col gap-[3px]">
                   <span className="text-[9px] font-semibold text-slate-500 uppercase tracking-widest leading-none">Premio</span>
-                  <span className="text-[13px] font-extrabold tabular-nums leading-none text-yellow-400 flex items-center gap-0.5">
-                    <FaCoins className="w-2.5 h-2.5 shrink-0" />
-                    {totalPrize.toLocaleString()}
-                  </span>
+                  {isFixedPrize ? (
+                    <span className="text-[13px] font-extrabold tabular-nums leading-none text-green-400 flex items-center gap-0.5">
+                      <span className="text-[11px] font-black leading-none">$</span>
+                      {totalPrize.toLocaleString()}
+                    </span>
+                  ) : (
+                    <span className="text-[13px] font-extrabold tabular-nums leading-none text-yellow-400 flex items-center gap-0.5">
+                      <FaCoins className="w-2.5 h-2.5 shrink-0" />
+                      {totalPrize.toLocaleString()}
+                    </span>
+                  )}
                 </div>
               )}
 
