@@ -126,8 +126,8 @@ export function TournamentNewPage() {
       ...form,
       minPlayers:             num(form.minPlayers),
       maxPlayers:             form.maxPlayers !== '' ? num(form.maxPlayers) : null,
-      coinsWinner:            (isPaid || form.useFixedPrizes) ? 0 : num(form.coinsWinner),
-      coinsRunnerUp:          (isPaid || form.useFixedPrizes) ? 0 : num(form.coinsRunnerUp),
+      coinsWinner:            isPaid && !form.useFixedPrizes ? 0 : num(form.coinsWinner),
+      coinsRunnerUp:          isPaid && !form.useFixedPrizes ? 0 : num(form.coinsRunnerUp),
       entryFee:               num(form.entryFee),
       creatorPct:             num(form.creatorPct),
       championPct:            num(form.championPct),
@@ -521,6 +521,17 @@ export function TournamentNewPage() {
                   </div>
                 )}
               </>
+            )}
+
+            {form.useFixedPrizes && (
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="🏆 Premio Campeón (ARS $)">
+                  <NumberInput value={form.coinsWinner} min={0} step={100} onChange={v => set('coinsWinner', v)} />
+                </Field>
+                <Field label="🥈 Premio Subcampeón (ARS $)">
+                  <NumberInput value={form.coinsRunnerUp} min={0} step={100} onChange={v => set('coinsRunnerUp', v)} />
+                </Field>
+              </div>
             )}
 
             {isPaid && !form.useFixedPrizes && (

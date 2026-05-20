@@ -563,10 +563,29 @@ export function TournamentDetailPage() {
                 </div>
                 {/* 1st place prize */}
                 {tournament.useFixedPrizes ? (
-                  <div className="bg-black/45 backdrop-blur-sm border border-green-500/30 px-4 py-2.5 rounded-xl text-center">
-                    <div className="text-base font-black text-green-300 leading-none">💵 Efectivo</div>
-                    <div className="text-[9px] font-bold uppercase tracking-[0.20em] text-slate-400 mt-1">Premio</div>
-                  </div>
+                  tournament.coinsWinner > 0 ? (
+                    <>
+                      <div className="bg-black/45 backdrop-blur-sm border border-green-500/30 px-4 py-2.5 rounded-xl text-center">
+                        <div className="text-lg font-black text-green-300 tabular-nums leading-none">
+                          ${tournament.coinsWinner.toLocaleString()}
+                        </div>
+                        <div className="text-[9px] font-bold uppercase tracking-[0.20em] text-slate-400 mt-1">Premio 1° ARS</div>
+                      </div>
+                      {(tournament.coinsRunnerUp ?? 0) > 0 && (
+                        <div className="bg-black/45 backdrop-blur-sm border border-green-500/20 px-4 py-2.5 rounded-xl text-center">
+                          <div className="text-lg font-black text-green-400/70 tabular-nums leading-none">
+                            ${(tournament.coinsRunnerUp ?? 0).toLocaleString()}
+                          </div>
+                          <div className="text-[9px] font-bold uppercase tracking-[0.20em] text-slate-400 mt-1">Premio 2° ARS</div>
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <div className="bg-black/45 backdrop-blur-sm border border-green-500/30 px-4 py-2.5 rounded-xl text-center">
+                      <div className="text-base font-black text-green-300 leading-none">💵 Efectivo</div>
+                      <div className="text-[9px] font-bold uppercase tracking-[0.20em] text-slate-400 mt-1">Premio</div>
+                    </div>
+                  )
                 ) : prize1st > 0 && (
                   <div className="bg-black/45 backdrop-blur-sm border border-white/[0.09] px-4 py-2.5 rounded-xl text-center">
                     <div className="text-lg font-black text-yellow-400 tabular-nums leading-none flex items-center justify-center gap-1.5">
@@ -590,12 +609,24 @@ export function TournamentDetailPage() {
           })()}
 
           {/* Prize pool — total (winner + runner-up) */}
-          {!isCompleted && tournament.useFixedPrizes && (
-            <div className="flex items-center gap-2 mt-4">
-              <span className="text-lg font-black text-green-300 drop-shadow-[0_0_14px_rgba(74,222,128,0.4)]">💵</span>
-              <span className="text-sm font-bold text-green-300">Premio en efectivo</span>
-            </div>
-          )}
+          {!isCompleted && tournament.useFixedPrizes && (() => {
+            const totalARS = (tournament.coinsWinner ?? 0) + (tournament.coinsRunnerUp ?? 0)
+            return totalARS > 0 ? (
+              <div className="flex items-baseline gap-3 mt-4">
+                <span className="text-[1.65rem] sm:text-[2rem] font-black text-green-300 tabular-nums leading-none drop-shadow-[0_0_22px_rgba(74,222,128,0.4)]">
+                  ${totalARS.toLocaleString('es-AR')}
+                </span>
+                <span className="flex items-center gap-1.5 text-sm font-semibold text-green-500/55">
+                  ARS en premios 💵
+                </span>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2 mt-4">
+                <span className="text-lg font-black text-green-300 drop-shadow-[0_0_14px_rgba(74,222,128,0.4)]">💵</span>
+                <span className="text-sm font-bold text-green-300">Premio en efectivo</span>
+              </div>
+            )
+          })()}
           {!isCompleted && !tournament.useFixedPrizes && (tournament.coinsWinner > 0 || tournament.prizePool > 0) && (() => {
             const totalCoins = tournament.entryFee > 0
               ? tournament.prizePool
@@ -1367,19 +1398,54 @@ export function TournamentDetailPage() {
             {activeTab === 'rewards' && (
               <div className="space-y-3">
 
-                {/* Real-money prize banner */}
+                {/* Real-money prize banner + amounts */}
                 {tournament.useFixedPrizes && (
-                  <div className="relative overflow-hidden rounded-xl border border-green-500/25 bg-gradient-to-br from-green-950/50 via-green-900/10 to-transparent px-5 py-5">
-                    <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(74,222,128,0.07),transparent_60%)] pointer-events-none" />
-                    <div className="relative flex items-center gap-4">
-                      <span className="text-4xl leading-none shrink-0">💵</span>
-                      <div>
-                        <p className="text-[10px] font-black uppercase tracking-[0.2em] text-green-600/70 mb-1">Premio en efectivo</p>
-                        <p className="text-base font-bold text-green-200 leading-snug">El premio será entregado en dinero real</p>
-                        <p className="text-xs text-slate-400 mt-1">No se acreditan coins. El organizador entrega el premio manualmente al finalizar.</p>
+                  <>
+                    <div className="relative overflow-hidden rounded-xl border border-green-500/25 bg-gradient-to-br from-green-950/50 via-green-900/10 to-transparent px-5 py-5">
+                      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(74,222,128,0.07),transparent_60%)] pointer-events-none" />
+                      <div className="relative flex items-center gap-4">
+                        <span className="text-4xl leading-none shrink-0">💵</span>
+                        <div>
+                          <p className="text-[10px] font-black uppercase tracking-[0.2em] text-green-600/70 mb-1">Premio en efectivo</p>
+                          <p className="text-base font-bold text-green-200 leading-snug">El premio será entregado en dinero real</p>
+                          <p className="text-xs text-slate-400 mt-1">No se acreditan coins. El organizador entrega el premio manualmente al finalizar.</p>
+                        </div>
                       </div>
                     </div>
-                  </div>
+
+                    {/* ARS prize amounts — shown when configured */}
+                    {tournament.coinsWinner > 0 && (
+                      <div className="relative overflow-hidden rounded-xl border border-green-500/20 bg-gradient-to-br from-green-950/50 via-green-900/10 to-transparent px-5 py-5">
+                        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(74,222,128,0.07),transparent_60%)] pointer-events-none" />
+                        <div className="relative flex items-center justify-between gap-4">
+                          <div>
+                            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-green-600/70 mb-2">Premio 1° Lugar</p>
+                            <div className="flex items-baseline gap-2">
+                              <span className="text-4xl font-black text-green-300 tabular-nums leading-none drop-shadow-[0_0_16px_rgba(74,222,128,0.35)]">
+                                ${tournament.coinsWinner.toLocaleString()}
+                              </span>
+                              <span className="text-sm font-semibold text-green-600/70">ARS 💵</span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                    {(tournament.coinsRunnerUp ?? 0) > 0 && (
+                      <div className="relative overflow-hidden rounded-xl border border-green-500/15 bg-gradient-to-br from-green-950/30 via-green-900/5 to-transparent px-5 py-5">
+                        <div className="relative flex items-center justify-between gap-4">
+                          <div>
+                            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-green-700/70 mb-2">Premio 2° Lugar</p>
+                            <div className="flex items-baseline gap-2">
+                              <span className="text-3xl font-black text-green-400/70 tabular-nums leading-none">
+                                ${(tournament.coinsRunnerUp ?? 0).toLocaleString()}
+                              </span>
+                              <span className="text-sm font-semibold text-green-700/60">ARS 💵</span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </>
                 )}
 
                 {/* 1st place — only for coin-based tournaments */}
@@ -3887,19 +3953,19 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
                   <NumberInput value={editForm.maxPlayers} min={2} allowEmpty placeholder="Sin límite" onChange={v => setEditForm(f => ({ ...f, maxPlayers: v }))} />
                 </div>
 
-                {!editForm.useFixedPrizes && (
-                  <div>
-                    <label className="block text-xs text-zinc-400 mb-1">Coins ganador</label>
-                    <NumberInput value={editForm.coinsWinner} min={0} step={100} onChange={v => setEditForm(f => ({ ...f, coinsWinner: Number(v) }))} />
-                  </div>
-                )}
+                <div>
+                  <label className="block text-xs text-zinc-400 mb-1">
+                    {editForm.useFixedPrizes ? 'Premio 1° (ARS $)' : 'Coins ganador'}
+                  </label>
+                  <NumberInput value={editForm.coinsWinner} min={0} step={100} onChange={v => setEditForm(f => ({ ...f, coinsWinner: Number(v) }))} />
+                </div>
 
-                {!editForm.useFixedPrizes && (
-                  <div>
-                    <label className="block text-xs text-zinc-400 mb-1">Coins runner-up</label>
-                    <NumberInput value={editForm.coinsRunnerUp} min={0} step={100} onChange={v => setEditForm(f => ({ ...f, coinsRunnerUp: Number(v) }))} />
-                  </div>
-                )}
+                <div>
+                  <label className="block text-xs text-zinc-400 mb-1">
+                    {editForm.useFixedPrizes ? 'Premio 2° (ARS $)' : 'Coins runner-up'}
+                  </label>
+                  <NumberInput value={editForm.coinsRunnerUp} min={0} step={100} onChange={v => setEditForm(f => ({ ...f, coinsRunnerUp: Number(v) }))} />
+                </div>
               </div>
 
               {/* Real-money prize toggle */}
