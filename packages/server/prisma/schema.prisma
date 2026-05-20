@@ -17,6 +17,7 @@ enum TournamentType {
   GROUP_STAGE
   DIRECT_ELIMINATION
   SWISS
+  DOUBLE_ELIMINATION
 }
 
 enum TournamentStatus {
@@ -285,27 +286,29 @@ model Zone {
 }
 
 model Match {
-  id            String      @id @default(cuid())
-  tournamentId  String
-  zoneId        String?
-  phase         MatchPhase
-  team1Id       String
-  team2Id       String
-  format        MatchFormat
-  winnerId      String?
-  matchOrder    Int
-  swissRound    Int?
-  bracketRound  Int?  // for double elimination: round number within upper/lower bracket
-  status        MatchStatus @default(PENDING)
-  scheduledAt   DateTime?
-  completedAt   DateTime?
-  faceitMatchId String?
-  demoUrls      String[]
+  id                String      @id @default(cuid())
+  tournamentId      String
+  zoneId            String?
+  phase             MatchPhase
+  team1Id           String?
+  team2Id           String?
+  format            MatchFormat
+  winnerId          String?
+  matchOrder        Int
+  swissRound        Int?
+  bracketRound      Int?  // for double elimination: round number within upper/lower bracket
+  winnerNextMatchId String?   // DE: ID of match the winner advances to
+  loserNextMatchId  String?   // DE: ID of match the loser drops to (UB→LB routing)
+  status            MatchStatus @default(PENDING)
+  scheduledAt       DateTime?
+  completedAt       DateTime?
+  faceitMatchId     String?
+  demoUrls          String[]
 
   tournament  Tournament        @relation(fields: [tournamentId], references: [id])
   zone        Zone?             @relation(fields: [zoneId], references: [id])
-  team1       DraftTeam         @relation("MatchTeam1", fields: [team1Id], references: [id])
-  team2       DraftTeam         @relation("MatchTeam2", fields: [team2Id], references: [id])
+  team1       DraftTeam?        @relation("MatchTeam1", fields: [team1Id], references: [id])
+  team2       DraftTeam?        @relation("MatchTeam2", fields: [team2Id], references: [id])
   winner      DraftTeam?        @relation("MatchWinner", fields: [winnerId], references: [id])
   mapResults  MapResult[]
   playerStats PlayerMatchStat[]

@@ -1,5 +1,5 @@
 export type TournamentFormat = 'DRAFT' | 'PREMADE' | 'SOLO'
-export type TournamentType = 'GROUP_STAGE' | 'DIRECT_ELIMINATION' | 'SWISS'
+export type TournamentType = 'GROUP_STAGE' | 'DIRECT_ELIMINATION' | 'SWISS' | 'DOUBLE_ELIMINATION'
 export type TournamentStatus = 'UPCOMING' | 'REGISTRATION_OPEN' | 'DRAFT' | 'ONGOING' | 'COMPLETED'
 export type RegistrationStatus = 'CONFIRMED' | 'WAITLISTED'
 export type MatchFormat = 'BO1' | 'BO3' | 'BO5'

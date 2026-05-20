@@ -205,8 +205,8 @@ const FIRST_SLOT = CARD_H + 36  // slot height in round 0: card + gap
 export function BracketMatchCard({ match, isAdmin, onSaved }: { match: Match; isAdmin: boolean; onSaved: () => void }) {
   const team1Won = match.winnerId === match.team1Id
   const team2Won = match.winnerId === match.team2Id
-  const t1 = match.team1.name ?? `Team ${match.team1.teamNumber}`
-  const t2 = match.team2.name ?? `Team ${match.team2.teamNumber}`
+  const t1 = match.team1 ? (match.team1.name ?? `Team ${match.team1.teamNumber}`) : 'TBD'
+  const t2 = match.team2 ? (match.team2.name ?? `Team ${match.team2.teamNumber}`) : 'TBD'
   const mapsWon1 = match.mapResults.filter(r => r.rounds1 > r.rounds2).length
   const mapsWon2 = match.mapResults.filter(r => r.rounds2 > r.rounds1).length
   const isBO1 = match.format === 'BO1'
@@ -313,7 +313,7 @@ function ByeBracketCard({ match }: { match: Match }) {
 }
 
 export function BracketTree({ matches, isAdmin, onSaved }: { matches: Match[]; isAdmin: boolean; onSaved: () => void }) {
-  const isBye = (m: Match) => m.team1Id === m.team2Id
+  const isBye = (m: Match) => m.team1Id !== null && m.team1Id === m.team2Id
 
   if (matches.length === 0) return null
 
@@ -515,8 +515,8 @@ export function MatchCard({
   const isCompleted = match.status === 'COMPLETED'
   const team1Won = match.winnerId === match.team1Id
   const team2Won = match.winnerId === match.team2Id
-  const team1Label = match.team1.name ?? `Team ${match.team1.teamNumber}`
-  const team2Label = match.team2.name ?? `Team ${match.team2.teamNumber}`
+  const team1Label = match.team1 ? (match.team1.name ?? `Team ${match.team1.teamNumber}`) : 'TBD'
+  const team2Label = match.team2 ? (match.team2.name ?? `Team ${match.team2.teamNumber}`) : 'TBD'
   const hasResults = match.mapResults.length > 0
   const mapsWon1 = match.mapResults.filter(r => r.rounds1 > r.rounds2).length
   const mapsWon2 = match.mapResults.filter(r => r.rounds2 > r.rounds1).length
@@ -703,7 +703,7 @@ export function MatchCard({
             <div style={{ borderTop: '1px solid rgba(255,255,255,0.05)' }}>
               <DraftMatchStatsTable
                 stats={match.playerStats!}
-                team1Id={match.team1Id} team2Id={match.team2Id}
+                team1Id={match.team1Id ?? ''} team2Id={match.team2Id ?? ''}
                 team1Label={team1Label} team2Label={team2Label}
               />
             </div>

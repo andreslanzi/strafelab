@@ -2,7 +2,7 @@ import { Router, Response } from 'express'
 import { prisma } from '../lib/prisma'
 import { requireAuth, requireAdmin, optionalAuth, AuthRequest } from '../middleware/auth'
 import { getSocketServer } from '../socket'
-import { generatePlayoffMatches, tryGenerateNextSwissRound } from '../services/bracket.service'
+import { generatePlayoffMatches, tryGenerateNextSwissRound, assignTeamToDeMatch } from '../services/bracket.service'
 import { assertCanManage } from './tournaments'
 import { notifyMatchResult, type TournamentForNotify } from '../services/discord.service'
 
@@ -120,7 +120,11 @@ matchesRouter.put('/:id/result', requireAuth, async (req: AuthRequest, res: Resp
       // First time setting a winner — create downstream matches
       if (match.phase === 'SWISS')  await tryGenerateNextSwissRound(match.tournamentId)
       if (!['GROUP', 'SWISS'].includes(match.phase)) {
-        await tryAdvanceBracket(match.tournamentId, match.matchOrder)
+        if (['UPPER', 'LOWER', 'GRAND_FINAL'].includes(match.phase)) {
+          await tryAdvanceDoubleElimination(match.id, winnerId, match.tournamentId)
+        } else {
+          await tryAdvanceBracket(match.tournamentId, match.matchOrder)
+        }
       }
     }
     // prevWinnerId === winnerId → same winner, nothing to do
@@ -535,7 +539,11 @@ matchesRouter.post('/:id/faceit-result', requireAuth, async (req: AuthRequest, r
       // First time setting a winner — create downstream matches
       if (match.phase === 'SWISS')  await tryGenerateNextSwissRound(match.tournamentId)
       if (!['GROUP', 'SWISS'].includes(match.phase)) {
-        await tryAdvanceBracket(match.tournamentId, match.matchOrder)
+        if (['UPPER', 'LOWER', 'GRAND_FINAL'].includes(match.phase)) {
+          await tryAdvanceDoubleElimination(match.id, winnerId, match.tournamentId)
+        } else {
+          await tryAdvanceBracket(match.tournamentId, match.matchOrder)
+        }
       }
     }
     // prevWinnerId === winnerId → same winner, nothing to do
@@ -700,6 +708,37 @@ async function propagateWinnerChange(
   if (cascadeWinner) {
     await propagateWinnerChange(tournamentId, oldWinnerId, newWinnerId, visited)
   }
+}
+
+// ── Double Elimination advancement ───────────────────────────────────────────
+
+export async function tryAdvanceDoubleElimination(
+  matchId: string,
+  winnerId: string,
+  tournamentId: string,
+): Promise<void> {
+  // Fetch match with DE routing fields via raw query
+  const rows = await prisma.$queryRawUnsafe<any[]>(
+    `SELECT "id","phase","team1Id","team2Id","status","winnerNextMatchId","loserNextMatchId"
+     FROM "Match" WHERE "id" = $1`,
+    matchId,
+  )
+  const match = rows[0]
+  if (!match) return
+
+  const isBye = match.team1Id !== null && match.team1Id === match.team2Id
+  const loserId = match.team1Id === winnerId ? match.team2Id : match.team1Id
+
+  // Route winner to next match
+  if (match.winnerNextMatchId) {
+    await assignTeamToDeMatch(match.winnerNextMatchId, winnerId, tournamentId)
+  }
+
+  // Route loser to lower bracket (only for UPPER bracket, non-bye matches)
+  if (match.phase === 'UPPER' && !isBye && match.loserNextMatchId && loserId) {
+    await assignTeamToDeMatch(match.loserNextMatchId, loserId, tournamentId)
+  }
+  // LOWER bracket losers are eliminated — no routing needed
 }
 
 // ── Generic bracket advancement ──────────────────────────────────────────────

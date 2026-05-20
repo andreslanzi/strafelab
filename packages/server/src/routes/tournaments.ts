@@ -1012,7 +1012,7 @@ tournamentsRouter.post('/:id/close', requireAuth, async (req: AuthRequest, res: 
   if (!tournament) return res.status(404).json({ error: 'Tournament not found' })
 
   const finalMatch = await prisma.match.findFirst({
-    where: { tournamentId: req.params.id, phase: 'FINAL', status: 'COMPLETED' },
+    where: { tournamentId: req.params.id, phase: { in: ['FINAL', 'GRAND_FINAL'] }, status: 'COMPLETED' },
     include: {
       team1: { include: { members: true, captain: true } },
       team2: { include: { members: true, captain: true } },
@@ -1685,9 +1685,9 @@ tournamentsRouter.get('/:id/ceremony', optionalAuth, async (req: AuthRequest, re
   if (!tournament) return res.status(404).json({ error: 'Tournament not found' })
   if (tournament.status !== 'COMPLETED') return res.status(400).json({ error: 'Tournament not completed yet' })
 
-  // Find final match to get winner and runner-up teams
+  // Find final match to get winner and runner-up teams (handles both SE and DE tournaments)
   const finalMatch = await prisma.match.findFirst({
-    where: { tournamentId, phase: 'FINAL', status: 'COMPLETED' },
+    where: { tournamentId, phase: { in: ['FINAL', 'GRAND_FINAL'] }, status: 'COMPLETED' },
     include: {
       winner: true,
       team1: true,

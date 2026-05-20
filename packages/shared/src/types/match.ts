@@ -1,6 +1,6 @@
 import type { MatchFormat } from './tournament'
 
-export type MatchPhase = 'GROUP' | 'SWISS' | 'SEMI_FINAL' | 'FINAL' | 'ELIMINATION'
+export type MatchPhase = 'GROUP' | 'SWISS' | 'SEMI_FINAL' | 'FINAL' | 'ELIMINATION' | 'UPPER' | 'LOWER' | 'GRAND_FINAL'
 export type MatchStatus = 'PENDING' | 'ONGOING' | 'COMPLETED'
 
 export interface MapResult {
@@ -65,21 +65,23 @@ export interface Match {
   tournamentId: string
   zoneId: string | null
   phase: MatchPhase
-  team1Id: string
-  team2Id: string
+  team1Id: string | null
+  team2Id: string | null
   format: MatchFormat
   winnerId: string | null
   matchOrder: number
   swissRound: number | null
   bracketRound: number | null
+  winnerNextMatchId: string | null
+  loserNextMatchId: string | null
   status: MatchStatus
   completedAt: string | null
   faceitMatchId: string | null
   demoUrls: string[]
   mapResults: MapResult[]
   playerStats?: PlayerMatchStat[]
-  team1: { id: string; teamNumber: number; name: string | null }
-  team2: { id: string; teamNumber: number; name: string | null }
+  team1: { id: string; teamNumber: number; name: string | null } | null
+  team2: { id: string; teamNumber: number; name: string | null } | null
 }
 
 export interface ZoneStanding {

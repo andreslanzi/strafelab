@@ -34,6 +34,8 @@ export async function generateBracket(tournament: Tournament, zoneConfigs?: Zone
       throw new Error(`La suma de equipos por zona (${totalConfigured}) no coincide con el total de equipos (${teams.length})`)
     }
     await generateGroupStageBracket(tournament, teams, zoneConfigs)
+  } else if ((tournament.type as string) === 'DOUBLE_ELIMINATION') {
+    await generateDoubleEliminationBracket(tournament, shuffle(teams))
   } else {
     await generateEliminationFromPool(tournament, shuffle(teams), 0)
   }
@@ -539,5 +541,335 @@ export async function tryGenerateNextSwissRound(tournamentId: string): Promise<v
   }
 
   await generateNextSwissRound(tournament)
+}
+
+// ── Double Elimination ────────────────────────────────────────────────────────
+
+// Helper: raw SQL update for DE routing fields (avoids Prisma type errors before regenerate)
+async function setDeRouting(matchId: string, winnerNextId: string | null, loserNextId: string | null): Promise<void> {
+  await prisma.$executeRawUnsafe(
+    `UPDATE "Match" SET "winnerNextMatchId" = $1, "loserNextMatchId" = $2 WHERE "id" = $3`,
+    winnerNextId,
+    loserNextId,
+    matchId,
+  )
+}
+
+// Helper: fetch a DE match including new routing fields via raw query
+async function getDeMatch(matchId: string): Promise<any | null> {
+  const rows = await prisma.$queryRawUnsafe<any[]>(
+    `SELECT "id", "tournamentId", "phase", "team1Id", "team2Id", "status", "winnerId",
+            "matchOrder", "bracketRound", "winnerNextMatchId", "loserNextMatchId"
+     FROM "Match" WHERE "id" = $1`,
+    matchId,
+  )
+  return rows[0] ?? null
+}
+
+// Helper: find source matches pointing to a given matchId
+async function getDeSourceMatches(tournamentId: string, matchId: string): Promise<any[]> {
+  return prisma.$queryRawUnsafe<any[]>(
+    `SELECT "id", "status", "winnerId", "team1Id", "team2Id", "phase", "winnerNextMatchId", "loserNextMatchId"
+     FROM "Match"
+     WHERE "tournamentId" = $1
+       AND ("winnerNextMatchId" = $2 OR "loserNextMatchId" = $2)`,
+    tournamentId,
+    matchId,
+  )
+}
+
+/**
+ * Generate a full Double Elimination bracket.
+ *
+ * matchOrder encoding:
+ *   UB round r (1-indexed), slot s:  10000 + r*100 + s
+ *   LB round r (1-indexed), slot s:  20000 + r*100 + s
+ *   Grand Final:                     90000
+ *
+ * bracketRound field = round number (1-indexed), same scheme for UB and LB.
+ */
+export async function generateDoubleEliminationBracket(
+  tournament: { id: string; formatSemiFinal: MatchFormat; formatFinal: MatchFormat; formatElimination: MatchFormat | null },
+  teams: any[],
+): Promise<void> {
+  const n = teams.length
+  if (n < 2) throw new Error('Need at least 2 teams')
+
+  // P = next power of 2 >= n
+  let P = 1
+  while (P < n) P *= 2
+  const R = Math.log2(P) // number of UB rounds
+
+  const format: MatchFormat = tournament.formatElimination ?? tournament.formatSemiFinal
+
+  // ── 1. Seed teams ─────────────────────────────────────────────────────────
+  const seedOrder = bracketSeedOrder(n) // 1-indexed, length = P (includes byes as indices > n)
+
+  // ── 2. Create UBR1 matches ────────────────────────────────────────────────
+  // ubMatches[r][s] = match at UB round r (1-indexed), slot s (0-indexed)
+  const ubMatches: any[][] = Array.from({ length: R + 1 }, () => [])
+  const ubR1Count = P / 2
+
+  // Prisma match.create doesn't accept null for team1Id/team2Id before migrate+generate.
+  // Use raw INSERT for DE matches to bypass generated type checks.
+  async function createDeMatch(opts: {
+    tournamentId: string
+    phase: string
+    team1Id: string | null
+    team2Id: string | null
+    format: string
+    status: string
+    winnerId?: string | null
+    completedAt?: Date | null
+    matchOrder: number
+    bracketRound: number
+  }): Promise<{ id: string; team1Id: string | null; team2Id: string | null; phase: string }> {
+    const id = require('crypto').randomUUID()
+    await prisma.$executeRawUnsafe(
+      `INSERT INTO "Match" ("id","tournamentId","phase","team1Id","team2Id","format","status","winnerId","completedAt","matchOrder","bracketRound","demoUrls")
+       VALUES ($1,$2,$3,$4,$5,$6::\"MatchFormat\",$7::\"MatchStatus\",$8,$9,$10,$11,$12::text[])`,
+      id,
+      opts.tournamentId,
+      opts.phase,
+      opts.team1Id ?? null,
+      opts.team2Id ?? null,
+      opts.format,
+      opts.status,
+      opts.winnerId ?? null,
+      opts.completedAt ?? null,
+      opts.matchOrder,
+      opts.bracketRound,
+      '{}',
+    )
+    return { id, team1Id: opts.team1Id, team2Id: opts.team2Id, phase: opts.phase }
+  }
+
+  for (let s = 0; s < ubR1Count; s++) {
+    const seed1 = seedOrder[s * 2]
+    const seed2 = seedOrder[s * 2 + 1]
+    const team1 = seed1 <= n ? teams[seed1 - 1] : null
+    const team2 = seed2 <= n ? teams[seed2 - 1] : null
+
+    const isByeMatch = !team1 || !team2
+    const advancingTeam = team1 ?? team2
+
+    let match: any
+    if (isByeMatch) {
+      match = await createDeMatch({
+        tournamentId: tournament.id,
+        phase: 'UPPER',
+        team1Id: advancingTeam!.id,
+        team2Id: advancingTeam!.id,
+        format,
+        status: 'COMPLETED',
+        winnerId: advancingTeam!.id,
+        completedAt: new Date(),
+        matchOrder: 10000 + 1 * 100 + s,
+        bracketRound: 1,
+      })
+    } else {
+      match = await createDeMatch({
+        tournamentId: tournament.id,
+        phase: 'UPPER',
+        team1Id: team1.id,
+        team2Id: team2.id,
+        format,
+        status: 'PENDING',
+        matchOrder: 10000 + 1 * 100 + s,
+        bracketRound: 1,
+      })
+    }
+    ubMatches[1].push(match)
+  }
+
+  // ── 3. Create UBR2 through UBF as shells ──────────────────────────────────
+  for (let r = 2; r <= R; r++) {
+    const count = P / Math.pow(2, r)
+    for (let s = 0; s < count; s++) {
+      const match = await createDeMatch({
+        tournamentId: tournament.id,
+        phase: 'UPPER',
+        team1Id: null,
+        team2Id: null,
+        format,
+        status: 'PENDING',
+        matchOrder: 10000 + r * 100 + s,
+        bracketRound: r,
+      })
+      ubMatches[r].push(match)
+    }
+  }
+
+  // ── 4. Create all LB rounds as shells ─────────────────────────────────────
+  // LB has 2*(R-1) rounds
+  // Slot count for LB round r:  floor(P / 2^(ceil(r/2) + 1))
+  const lbRounds = 2 * (R - 1)
+  const lbMatches: any[][] = Array.from({ length: lbRounds + 1 }, () => [])
+
+  for (let r = 1; r <= lbRounds; r++) {
+    const count = Math.floor(P / Math.pow(2, Math.ceil(r / 2) + 1))
+    for (let s = 0; s < count; s++) {
+      const match = await createDeMatch({
+        tournamentId: tournament.id,
+        phase: 'LOWER',
+        team1Id: null,
+        team2Id: null,
+        format,
+        status: 'PENDING',
+        matchOrder: 20000 + r * 100 + s,
+        bracketRound: r,
+      })
+      lbMatches[r].push(match)
+    }
+  }
+
+  // ── 5. Create Grand Final shell ───────────────────────────────────────────
+  const grandFinal = await createDeMatch({
+    tournamentId: tournament.id,
+    phase: 'GRAND_FINAL',
+    team1Id: null,
+    team2Id: null,
+    format: tournament.formatFinal,
+    status: 'PENDING',
+    matchOrder: 90000,
+    bracketRound: 1,
+  })
+
+  // ── 6. Link matches with routing fields ───────────────────────────────────
+
+  // UBR1 routing
+  for (let s = 0; s < ubMatches[1].length; s++) {
+    const match = ubMatches[1][s]
+    const winnerNext = R >= 2 ? ubMatches[2][Math.floor(s / 2)] : grandFinal
+    const isByeMatch = match.team1Id !== null && match.team1Id === match.team2Id
+    const loserNextId = isByeMatch ? null : (lbMatches[1].length > 0 ? (lbMatches[1][Math.floor(s / 2)]?.id ?? null) : null)
+
+    await setDeRouting(match.id, winnerNext.id, loserNextId)
+    // Store for auto-advance step
+    ubMatches[1][s] = { ...match, winnerNextMatchId: winnerNext.id }
+  }
+
+  // UBR2 through UB Final routing
+  for (let r = 2; r <= R; r++) {
+    for (let s = 0; s < ubMatches[r].length; s++) {
+      const match = ubMatches[r][s]
+      const winnerNext = r < R ? ubMatches[r + 1][Math.floor(s / 2)] : grandFinal
+
+      // UB round k losers → LB integration round 2*(k-1)
+      const lbIntegrationRound = 2 * (r - 1)
+      let loserNext: any = null
+      if (r < R && lbIntegrationRound <= lbRounds && lbMatches[lbIntegrationRound]?.length > s) {
+        loserNext = lbMatches[lbIntegrationRound][s]
+      } else if (r === R) {
+        // UB Final loser → LB Final
+        const lbf = lbMatches[lbRounds]
+        if (lbf && lbf.length > 0) loserNext = lbf[0]
+      }
+
+      await setDeRouting(match.id, winnerNext.id, loserNext?.id ?? null)
+    }
+  }
+
+  // LB rounds routing
+  for (let r = 1; r <= lbRounds; r++) {
+    for (let s = 0; s < lbMatches[r].length; s++) {
+      const match = lbMatches[r][s]
+      let winnerNextId: string | null
+
+      if (r === lbRounds) {
+        // LB Final winner goes to Grand Final
+        winnerNextId = grandFinal.id
+      } else if (r % 2 === 1) {
+        // Odd LB round (self-play): winner → same slot in next round (even round)
+        winnerNextId = lbMatches[r + 1][s]?.id ?? null
+      } else {
+        // Even LB round (integration): winner → next odd round, halved slot
+        winnerNextId = lbMatches[r + 1][Math.floor(s / 2)]?.id ?? null
+      }
+
+      await setDeRouting(match.id, winnerNextId, null)
+    }
+  }
+
+  // ── 7. Auto-advance UBR1 byes ─────────────────────────────────────────────
+  for (const match of ubMatches[1]) {
+    const isByeMatch = match.team1Id !== null && match.team1Id === match.team2Id
+    if (isByeMatch && match.winnerNextMatchId) {
+      await assignTeamToDeMatch(match.winnerNextMatchId, match.team1Id, tournament.id)
+    }
+  }
+}
+
+/**
+ * Assign a team to the next available slot in a DE match.
+ * Fills team1 first, then team2. Checks readiness after assignment.
+ */
+export async function assignTeamToDeMatch(
+  matchId: string,
+  teamId: string,
+  tournamentId: string,
+): Promise<void> {
+  const match = await getDeMatch(matchId)
+  if (!match) return
+  if (match.status === 'COMPLETED') return
+
+  if (match.team1Id === null) {
+    await prisma.$executeRawUnsafe(`UPDATE "Match" SET "team1Id" = $1 WHERE "id" = $2`, teamId, matchId)
+  } else if (match.team2Id === null) {
+    await prisma.$executeRawUnsafe(`UPDATE "Match" SET "team2Id" = $1 WHERE "id" = $2`, teamId, matchId)
+  } else {
+    // Both slots already filled
+    return
+  }
+
+  await checkDeMatchReadiness(matchId, tournamentId)
+}
+
+/**
+ * Check if a DE match is ready to play (both teams assigned).
+ * Auto-completes bye situations; emits socket event when match is ready.
+ */
+export async function checkDeMatchReadiness(matchId: string, tournamentId: string): Promise<void> {
+  const { getSocketServer } = await import('../socket')
+  const match = await getDeMatch(matchId)
+  if (!match || match.status === 'COMPLETED') return
+
+  if (match.team1Id !== null && match.team2Id !== null) {
+    if (match.team1Id === match.team2Id) {
+      // Both byes merged — auto-complete as bye
+      await prisma.match.update({
+        where: { id: matchId },
+        data: { status: 'COMPLETED', winnerId: match.team1Id, completedAt: new Date() },
+      })
+      if (match.winnerNextMatchId) {
+        await assignTeamToDeMatch(match.winnerNextMatchId, match.team1Id, tournamentId)
+      }
+    } else {
+      // Match is ready — notify via socket
+      const io = getSocketServer()
+      io.to(`tournament:${tournamentId}`).emit('match:result_updated', { matchId, winnerId: '' })
+    }
+    return
+  }
+
+  // Only 1 team is set — check if all source matches are done
+  const sourceMatches = await getDeSourceMatches(tournamentId, matchId)
+
+  if (sourceMatches.length === 0) return
+
+  const allCompleted = sourceMatches.every((m: any) => m.status === 'COMPLETED')
+  if (!allCompleted) return
+
+  // All source matches done but only 1 team → auto-complete as a bye advance
+  const teamId = match.team1Id ?? match.team2Id
+  if (!teamId) return
+
+  await prisma.match.update({
+    where: { id: matchId },
+    data: { status: 'COMPLETED', winnerId: teamId, completedAt: new Date() },
+  })
+  if (match.winnerNextMatchId) {
+    await assignTeamToDeMatch(match.winnerNextMatchId, teamId, tournamentId)
+  }
 }
 

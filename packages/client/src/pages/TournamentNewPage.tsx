@@ -331,6 +331,7 @@ export function TournamentNewPage() {
                 : <select className="input" value={form.type} onChange={e => handleTypeChange(e.target.value as TournamentType)}>
                     <option value="GROUP_STAGE">Fase de grupos + Playoff</option>
                     <option value="DIRECT_ELIMINATION">Eliminación directa</option>
+                    <option value="DOUBLE_ELIMINATION">Doble Eliminación</option>
                     <option value="SWISS">Swiss System</option>
                   </select>
               }
@@ -349,6 +350,12 @@ export function TournamentNewPage() {
                   <div className="px-3.5 py-3 text-xs text-slate-400 space-y-0.5">
                     <p className="font-semibold text-slate-200">Eliminación directa</p>
                     <p>Bracket clásico. Perdés un partido y quedás afuera. Rápido e intenso — recomendado para 8 a 16 participantes.</p>
+                  </div>
+                )}
+                {form.type === 'DOUBLE_ELIMINATION' && (
+                  <div className="px-3.5 py-3 text-xs text-slate-400 space-y-0.5">
+                    <p className="font-semibold text-slate-200">Doble Eliminación</p>
+                    <p>Cada equipo tiene 2 vidas. Upper Bracket + Lower Bracket. Perdés en el UB y caés al LB; perdés en el LB y quedás eliminado. Los finalistas del UB y LB se enfrentan en la Gran Final. Requiere 4+ equipos.</p>
                   </div>
                 )}
                 {form.type === 'SWISS' && (
@@ -742,7 +749,7 @@ export function TournamentNewPage() {
                     <FormatSelect value={form.formatGroupStage} onChange={v => set('formatGroupStage', v)} />
                   </Field>
                 )}
-                {form.type === 'DIRECT_ELIMINATION' && (
+                {(form.type === 'DIRECT_ELIMINATION' || form.type === 'DOUBLE_ELIMINATION') && (
                   <Field label="Rondas elim." optional>
                     <FormatSelect value={form.formatElimination} onChange={v => set('formatElimination', v)} />
                   </Field>
