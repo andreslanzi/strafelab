@@ -17,10 +17,11 @@ function generateReference(): string {
 }
 
 // POST /api/bank-transfers/request  (authenticated)
+// Always purpose=COINS. Optional tournamentId: if provided, admin approval will
+// also auto-register the user to that tournament after crediting coins.
 bankTransfersRouter.post('/request', requireAuth, async (req: AuthRequest, res: Response) => {
-  const { amountARS, purpose = 'COINS', tournamentId, payerCbu, payerName } = req.body as {
+  const { amountARS, tournamentId, payerCbu, payerName } = req.body as {
     amountARS: number
-    purpose?: 'COINS' | 'TOURNAMENT_ENTRY'
     tournamentId?: string
     payerCbu?: string
     payerName?: string
@@ -40,35 +41,35 @@ bankTransfersRouter.post('/request', requireAuth, async (req: AuthRequest, res: 
 
   const amount = Math.floor(amountARS)
 
-  if (purpose === 'TOURNAMENT_ENTRY') {
-    if (!tournamentId) return res.status(400).json({ error: 'Falta el ID del torneo' })
-
+  // ── Optional tournament linking ─────────────────────────────────────────────
+  let linkedTournamentId: string | null = null
+  if (tournamentId) {
     const tournament = await prisma.tournament.findUnique({
       where: { id: tournamentId },
       select: { id: true, name: true, entryFee: true, status: true, maxPlayers: true },
     })
     if (!tournament) return res.status(404).json({ error: 'Torneo no encontrado' })
     if (!['UPCOMING', 'REGISTRATION_OPEN'].includes(tournament.status)) {
-      return res.status(400).json({ error: 'El torneo no está abierto para inscripciones' })
+      return res.status(400).json({ error: 'El torneo no está aceptando inscripciones' })
     }
     if (tournament.entryFee === 0) {
-      return res.status(400).json({ error: 'Este torneo es gratuito, no requiere transferencia' })
+      return res.status(400).json({ error: 'Este torneo es gratuito, inscribíte directamente sin transferencia' })
     }
-    if (amount !== tournament.entryFee) {
-      return res.status(400).json({ error: `El monto debe ser exactamente $${tournament.entryFee} ARS (entry fee del torneo)` })
+    if (amount < tournament.entryFee) {
+      return res.status(400).json({ error: `El monto mínimo para inscribirte a este torneo es $${tournament.entryFee.toLocaleString()} ARS` })
     }
-
     // Check not already registered
     const existing = await prisma.tournamentRegistration.findUnique({
       where: { userId_tournamentId: { userId: req.userId!, tournamentId } },
     })
-    if (existing) return res.status(400).json({ error: 'Ya estás registrado en este torneo' })
-
-    // Check pending bank transfer for this tournament
-    const existingBt = await prisma.bankTransfer.findFirst({
+    if (existing) return res.status(400).json({ error: 'Ya estás inscrito en este torneo' })
+    // Check no pending transfer for same tournament
+    const pendingBt = await prisma.bankTransfer.findFirst({
       where: { userId: req.userId!, tournamentId, status: 'PENDING' },
     })
-    if (existingBt) return res.status(400).json({ error: 'Ya tenés una transferencia pendiente para este torneo' })
+    if (pendingBt) return res.status(400).json({ error: 'Ya tenés una transferencia pendiente para este torneo' })
+
+    linkedTournamentId = tournamentId
   }
 
   // Generate unique reference
@@ -85,8 +86,8 @@ bankTransfersRouter.post('/request', requireAuth, async (req: AuthRequest, res: 
       amountARS: amount,
       coinsAwarded: amount,
       reference,
-      purpose,
-      tournamentId: purpose === 'TOURNAMENT_ENTRY' ? tournamentId : null,
+      purpose: 'COINS',
+      tournamentId: linkedTournamentId,
       payerCbu: cbuClean,
       payerName: payerName!.trim(),
     },
@@ -99,6 +100,7 @@ bankTransfersRouter.post('/request', requireAuth, async (req: AuthRequest, res: 
     id: bt.id,
     reference: bt.reference,
     amountARS: bt.amountARS,
+    tournamentId: bt.tournamentId,
     cbu: process.env.BANK_CBU ?? '',
     alias: process.env.BANK_ALIAS ?? '',
     holder: process.env.BANK_HOLDER ?? '',
@@ -111,21 +113,31 @@ bankTransfersRouter.post('/request', requireAuth, async (req: AuthRequest, res: 
 bankTransfersRouter.post('/:id/confirm-sent', requireAuth, async (req: AuthRequest, res: Response) => {
   const bt = await prisma.bankTransfer.findUnique({
     where: { id: req.params.id },
-    include: { user: { select: { steamUsername: true } } },
+    include: {
+      user: { select: { steamUsername: true } },
+      tournament: { select: { name: true, entryFee: true } },
+    },
   })
   if (!bt) return res.status(404).json({ error: 'Transferencia no encontrada' })
   if (bt.userId !== req.userId!) return res.status(403).json({ error: 'No autorizado' })
   if (bt.status !== 'PENDING') return res.status(400).json({ error: 'Esta transferencia ya fue procesada' })
 
+  const fields: { name: string; value: string; inline: boolean }[] = [
+    { name: 'Usuario', value: bt.user.steamUsername ?? bt.userId, inline: true },
+    { name: 'Monto',   value: `$${bt.amountARS.toLocaleString()} ARS`, inline: true },
+    { name: 'Coins',   value: `${bt.coinsAwarded.toLocaleString()} coins`, inline: true },
+    { name: 'Ref',     value: bt.reference, inline: true },
+    { name: 'Pagador', value: `${bt.payerName ?? '-'} — CBU: ${bt.payerCbu ?? '-'}`, inline: false },
+  ]
+  if (bt.tournament) {
+    fields.push({ name: 'Torneo vinculado', value: `${bt.tournament.name} (fee: ${bt.tournament.entryFee.toLocaleString()} coins)`, inline: false })
+  }
+
   sendAlert('info', '🏦 Transferencia enviada — revisión pendiente',
-    'Un usuario confirmó que ya realizó la transferencia. Revisá el panel de admin para aprobarla.',
-    [
-      { name: 'Usuario', value: bt.user.steamUsername ?? bt.userId, inline: true },
-      { name: 'Monto',   value: `$${bt.amountARS.toLocaleString()} ARS`, inline: true },
-      { name: 'Coins',   value: `${bt.coinsAwarded.toLocaleString()} coins`, inline: true },
-      { name: 'Ref',     value: bt.reference, inline: true },
-      { name: 'Pagador', value: `${bt.payerName ?? '-'} — CBU: ${bt.payerCbu ?? '-'}`, inline: false },
-    ]
+    bt.tournament
+      ? 'El usuario confirmó la transferencia e incluye inscripción a torneo.'
+      : 'Un usuario confirmó que ya realizó la transferencia. Revisá el panel de admin para aprobarla.',
+    fields,
   )
 
   res.json({ ok: true })
@@ -171,102 +183,117 @@ bankTransfersRouter.get('/admin/all', requireAuth, requireAdmin, async (req: Aut
 })
 
 // POST /api/bank-transfers/admin/:id/approve  (admin)
+// Flow: always credit coins, then optionally auto-register to linked tournament.
 bankTransfersRouter.post('/admin/:id/approve', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
   const { adminNotes } = req.body as { adminNotes?: string }
 
   const bt = await prisma.bankTransfer.findUnique({
     where: { id: req.params.id },
-    include: { user: { select: { steamUsername: true } }, tournament: { select: { name: true, status: true, entryFee: true } } },
+    include: {
+      user: { select: { steamUsername: true } },
+      tournament: { select: { id: true, name: true, status: true, entryFee: true, maxPlayers: true } },
+    },
   })
   if (!bt) return res.status(404).json({ error: 'Transferencia no encontrada' })
   if (bt.status !== 'PENDING') return res.status(400).json({ error: 'La transferencia ya fue procesada' })
 
-  if (bt.purpose === 'COINS') {
-    await prisma.$transaction(async (tx) => {
-      const updatedUser = await tx.user.update({
-        where: { id: bt.userId },
-        data: { coins: { increment: bt.coinsAwarded } },
-      })
-      await tx.coinTransaction.create({
-        data: {
-          userId: bt.userId,
-          type: 'PAYMENT',
-          amount: bt.coinsAwarded,
-          balance: updatedUser.coins,
-          description: `Recarga transferencia bancaria — $${bt.amountARS.toLocaleString()} ARS (ref: ${bt.reference})`,
-        },
-      })
-      await tx.bankTransfer.update({
-        where: { id: bt.id },
-        data: { status: 'APPROVED', completedAt: new Date(), adminNotes: adminNotes ?? null },
-      })
-    })
-
-    sendAlert('info', 'Transferencia bancaria aprobada', `Coins acreditados por transferencia manual.`, [
-      { name: 'Usuario', value: bt.user.steamUsername, inline: true },
-      { name: 'Monto', value: `$${bt.amountARS.toLocaleString()} ARS`, inline: true },
-      { name: 'Coins', value: bt.coinsAwarded.toLocaleString(), inline: true },
-      { name: 'Ref', value: bt.reference, inline: true },
-    ])
-    return res.json({ ok: true })
-  }
-
-  // TOURNAMENT_ENTRY
-  if (!bt.tournamentId) return res.status(400).json({ error: 'Falta tournamentId en la transferencia' })
-
-  const tournament = await prisma.tournament.findUnique({
-    where: { id: bt.tournamentId },
-    select: { status: true, entryFee: true, name: true },
-  })
-  if (!tournament) return res.status(404).json({ error: 'Torneo no encontrado' })
-  if (!['UPCOMING', 'REGISTRATION_OPEN'].includes(tournament.status)) {
-    return res.status(400).json({ error: 'El torneo ya no acepta inscripciones' })
-  }
-
-  const alreadyReg = await prisma.tournamentRegistration.findUnique({
-    where: { userId_tournamentId: { userId: bt.userId, tournamentId: bt.tournamentId } },
-  })
-  if (alreadyReg) {
-    // Mark approved anyway (idempotent) but don't double-register
-    await prisma.bankTransfer.update({
-      where: { id: bt.id },
-      data: { status: 'APPROVED', completedAt: new Date(), adminNotes: (adminNotes ?? '') + ' [ya registrado]' },
-    })
-    return res.json({ ok: true, warning: 'Usuario ya estaba registrado' })
-  }
+  let autoRegistered = false
+  let registrationSkipReason: string | null = null
 
   await prisma.$transaction(async (tx) => {
-    await tx.tournamentRegistration.create({
-      data: { userId: bt.userId, tournamentId: bt.tournamentId!, status: 'CONFIRMED' },
+    // ── 1. Always credit coins ──────────────────────────────────────────────
+    const updatedUser = await tx.user.update({
+      where: { id: bt.userId },
+      data: { coins: { increment: bt.coinsAwarded } },
+      select: { coins: true },
     })
-    // Accounting entry: entry fee paid via bank transfer (no coin balance change)
-    const user = await tx.user.findUnique({ where: { id: bt.userId }, select: { coins: true } })
     await tx.coinTransaction.create({
       data: {
         userId: bt.userId,
-        type: 'TOURNAMENT_ENTRY_FEE',
-        amount: 0, // no coin deduction — paid via bank transfer
-        balance: user?.coins ?? 0,
-        description: `Inscripción — ${tournament.name} (pagado por transferencia ${bt.reference})`,
-        tournamentId: bt.tournamentId!,
+        type: 'PAYMENT',
+        amount: bt.coinsAwarded,
+        balance: updatedUser.coins,
+        description: `Recarga transferencia bancaria — $${bt.amountARS.toLocaleString()} ARS (ref: ${bt.reference})`,
       },
     })
-    await tx.tournament.update({
-      where: { id: bt.tournamentId! },
-      data: { prizePool: { increment: bt.coinsAwarded } },
-    })
+
+    // ── 2. Optional: auto-register to linked tournament ─────────────────────
+    if (bt.tournamentId && bt.tournament) {
+      const confirmedCount = await tx.tournamentRegistration.count({
+        where: { tournamentId: bt.tournamentId, status: 'CONFIRMED' },
+      })
+      const alreadyReg = await tx.tournamentRegistration.findUnique({
+        where: { userId_tournamentId: { userId: bt.userId, tournamentId: bt.tournamentId } },
+      })
+
+      const tournamentOpen = ['UPCOMING', 'REGISTRATION_OPEN'].includes(bt.tournament.status)
+      const notFull = bt.tournament.maxPlayers === null || confirmedCount < bt.tournament.maxPlayers
+      const canAfford = updatedUser.coins >= bt.tournament.entryFee
+
+      if (!tournamentOpen) {
+        registrationSkipReason = 'torneo cerrado'
+      } else if (alreadyReg) {
+        registrationSkipReason = 'ya inscripto'
+      } else if (!notFull) {
+        registrationSkipReason = 'torneo lleno'
+      } else if (!canAfford) {
+        registrationSkipReason = 'saldo insuficiente post-crédito'
+      } else {
+        // Deduct entry fee and register
+        const userAfterFee = await tx.user.update({
+          where: { id: bt.userId },
+          data: { coins: { decrement: bt.tournament.entryFee } },
+          select: { coins: true },
+        })
+        await tx.coinTransaction.create({
+          data: {
+            userId: bt.userId,
+            type: 'TOURNAMENT_ENTRY_FEE',
+            amount: -bt.tournament.entryFee,
+            balance: userAfterFee.coins,
+            description: `Inscripción — ${bt.tournament.name} (via transferencia ${bt.reference})`,
+            tournamentId: bt.tournamentId,
+          },
+        })
+        await tx.tournamentRegistration.create({
+          data: { userId: bt.userId, tournamentId: bt.tournamentId, status: 'CONFIRMED' },
+        })
+        await tx.tournament.update({
+          where: { id: bt.tournamentId },
+          data: { prizePool: { increment: bt.tournament.entryFee } },
+        })
+        autoRegistered = true
+      }
+    }
+
+    // ── 3. Close the bank transfer ──────────────────────────────────────────
+    const notes = [adminNotes, registrationSkipReason ? `[inscripción omitida: ${registrationSkipReason}]` : null]
+      .filter(Boolean).join(' ') || null
     await tx.bankTransfer.update({
       where: { id: bt.id },
-      data: { status: 'APPROVED', completedAt: new Date(), adminNotes: adminNotes ?? null },
+      data: { status: 'APPROVED', completedAt: new Date(), adminNotes: notes },
     })
   })
 
-  sendAlert('info', 'Inscripción por transferencia aprobada', `Usuario inscripto a torneo por transferencia bancaria.`, [
+  // Discord alert
+  const alertFields: { name: string; value: string; inline: boolean }[] = [
     { name: 'Usuario', value: bt.user.steamUsername, inline: true },
-    { name: 'Torneo', value: tournament.name, inline: true },
-    { name: 'Ref', value: bt.reference, inline: true },
-  ])
-  res.json({ ok: true })
+    { name: 'Monto',   value: `$${bt.amountARS.toLocaleString()} ARS`, inline: true },
+    { name: 'Coins',   value: bt.coinsAwarded.toLocaleString(), inline: true },
+    { name: 'Ref',     value: bt.reference, inline: true },
+  ]
+  if (bt.tournament) {
+    alertFields.push({
+      name: 'Torneo',
+      value: autoRegistered
+        ? `✅ Inscripto a ${bt.tournament.name}`
+        : `⚠️ ${bt.tournament.name} — omitido (${registrationSkipReason})`,
+      inline: false,
+    })
+  }
+  sendAlert('info', 'Transferencia bancaria aprobada', 'Coins acreditados por transferencia manual.', alertFields)
+
+  return res.json({ ok: true, autoRegistered, registrationSkipReason })
 })
 
 // POST /api/bank-transfers/admin/:id/reject  (admin)
