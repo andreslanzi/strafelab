@@ -76,8 +76,9 @@ function DEBracketTree({
   const totalRounds = rounds[rounds.length - 1].roundNum
   const firstRoundSize = rounds[0].slots.length
 
-  // Canvas sizing: each round column is at fixed width, height is based on slot count of first round
-  const slotH = (ri: number) => FIRST_SLOT * Math.pow(2, ri)
+  // Canvas sizing: slot height is based on actual slot count per round, not assumed halving.
+  // This handles LB integration rounds (same count as previous) correctly.
+  const slotH = (ri: number) => FIRST_SLOT * firstRoundSize / rounds[ri].slots.length
   const cardY = (ri: number, si: number) => slotH(ri) * si + (slotH(ri) - CARD_H) / 2
   const cardX = (ri: number) => ri * (CARD_W + COL_GAP)
   const midY = (ri: number, si: number) => cardY(ri, si) + CARD_H / 2
@@ -109,12 +110,29 @@ function DEBracketTree({
         >
           {rounds.slice(0, -1).map(({ slots: currentSlots }, ri) => {
             const nextSlots = rounds[ri + 1].slots
+            const x1   = cardX(ri) + CARD_W
+            const x2   = cardX(ri + 1)
+            const xMid = x1 + COL_GAP / 2
+
+            // 1:1 transition (LB integration round — same slot count as previous)
+            if (currentSlots.length === nextSlots.length) {
+              return currentSlots.map((slot, idx) => {
+                const y = midY(ri, idx)
+                const yNext = midY(ri + 1, idx)
+                const isTBD = !slot?.team1 && !slot?.team2
+                const lineColor = isTBD ? '#1e293b' : '#334155'
+                return (
+                  <g key={`conn-${ri}-${idx}`}>
+                    <path d={`M ${x1} ${y} H ${xMid} V ${yNext} H ${x2}`} fill="none" stroke={lineColor} strokeWidth="1.5" strokeLinejoin="round" />
+                  </g>
+                )
+              })
+            }
+
+            // 2:1 transition (standard elimination — two feed into one)
             return Array.from({ length: nextSlots.length }, (_, nextIdx) => {
               const topIdx = nextIdx * 2
               const botIdx = nextIdx * 2 + 1
-              const x1   = cardX(ri) + CARD_W
-              const x2   = cardX(ri + 1)
-              const xMid = x1 + COL_GAP / 2
               const yTop  = midY(ri, topIdx)
               const yBot  = midY(ri, botIdx)
               const yNext = midY(ri + 1, nextIdx)
