@@ -12,6 +12,7 @@ import { socket } from '../lib/socket'
 import { ConfirmModal } from '../components/ConfirmModal'
 import { UserPopover } from '../components/UserPopover'
 import { NumberInput } from '../components/NumberInput'
+import { RangeSlider } from '../components/RangeSlider'
 import { Spinner } from '../components/Spinner'
 import { PlayerStatsTable } from './BracketPage'
 import type { TournamentPlayerStat, TournamentTeamStat } from '@drxft/shared'
@@ -3514,6 +3515,15 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
     maxFaceitLevel: tournament.maxFaceitLevel ?? '',
     isOfficial: tournament.isOfficial ?? false,
     useFixedPrizes: tournament.useFixedPrizes ?? false,
+    entryFee: String(tournament.entryFee ?? 0),
+    creatorPct: String(tournament.creatorPct ?? 10),
+    championPct: String(tournament.championPct ?? 60),
+    runnerUpPct: String(tournament.runnerUpPct ?? 20),
+    swissWinsToAdvance: String(tournament.swissWinsToAdvance ?? 3),
+    swissLossesToEliminate: String(tournament.swissLossesToEliminate ?? 3),
+    swissFormatRegular: (tournament.swissFormatRegular ?? 'BO1') as 'BO1' | 'BO3' | 'BO5',
+    swissFormatDeciding: (tournament.swissFormatDeciding ?? 'BO3') as 'BO1' | 'BO3' | 'BO5',
+    testMode: tournament.testMode ?? false,
     registrationDeadline: toDatetimeLocal(tournament.registrationDeadline),
     scheduledStartAt: toDatetimeLocal(tournament.scheduledStartAt),
     checkInMinutesBefore: tournament.checkInMinutesBefore ?? 0,
@@ -3580,6 +3590,9 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
   const canEdit = tournament.status === 'UPCOMING' || tournament.status === 'REGISTRATION_OPEN'
   const isPremade = editForm.format === 'PREMADE'
   const isEditSolo = editForm.format === 'SOLO'
+  const isEditSwiss = editForm.type === 'SWISS'
+  const isEditPaid = Number(editForm.entryFee) > 0
+  const editPctSum = Number(editForm.creatorPct) + Number(editForm.championPct) + Number(editForm.runnerUpPct)
 
   function handleEditSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -3600,10 +3613,21 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
       formatGroupStage: editForm.formatGroupStage || null,
       formatElimination: editForm.formatElimination || null,
       discordWebhookUrl: editForm.discordWebhookUrl.trim() || null,
+      faceitHubUrl: editForm.faceitHubUrl.trim() || null,
+      discordUrl: editForm.discordUrl.trim() || null,
       minFaceitLevel: editForm.minFaceitLevel !== '' ? Number(editForm.minFaceitLevel) : null,
       maxFaceitLevel: editForm.maxFaceitLevel !== '' ? Number(editForm.maxFaceitLevel) : null,
       isOfficial: editForm.isOfficial,
       useFixedPrizes: editForm.useFixedPrizes,
+      entryFee: Number(editForm.entryFee),
+      creatorPct: Number(editForm.creatorPct),
+      championPct: Number(editForm.championPct),
+      runnerUpPct: Number(editForm.runnerUpPct),
+      swissWinsToAdvance: Number(editForm.swissWinsToAdvance),
+      swissLossesToEliminate: Number(editForm.swissLossesToEliminate),
+      swissFormatRegular: editForm.swissFormatRegular,
+      swissFormatDeciding: editForm.swissFormatDeciding,
+      testMode: editForm.testMode,
       registrationDeadline: toUTC(editForm.registrationDeadline),
       scheduledStartAt: toUTC(editForm.scheduledStartAt),
       checkInMinutesBefore: Number(editForm.checkInMinutesBefore) || null,
@@ -3715,6 +3739,16 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
                 minFaceitLevel: tournament.minFaceitLevel ?? '',
                 maxFaceitLevel: tournament.maxFaceitLevel ?? '',
                 isOfficial: tournament.isOfficial ?? false,
+                useFixedPrizes: tournament.useFixedPrizes ?? false,
+                entryFee: String(tournament.entryFee ?? 0),
+                creatorPct: String(tournament.creatorPct ?? 10),
+                championPct: String(tournament.championPct ?? 60),
+                runnerUpPct: String(tournament.runnerUpPct ?? 20),
+                swissWinsToAdvance: String(tournament.swissWinsToAdvance ?? 3),
+                swissLossesToEliminate: String(tournament.swissLossesToEliminate ?? 3),
+                swissFormatRegular: (tournament.swissFormatRegular ?? 'BO1') as 'BO1' | 'BO3' | 'BO5',
+                swissFormatDeciding: (tournament.swissFormatDeciding ?? 'BO3') as 'BO1' | 'BO3' | 'BO5',
+                testMode: tournament.testMode ?? false,
                 registrationDeadline: toDatetimeLocal(tournament.registrationDeadline),
                 scheduledStartAt: toDatetimeLocal(tournament.scheduledStartAt),
                 checkInMinutesBefore: tournament.checkInMinutesBefore ?? 0,
@@ -3903,6 +3937,41 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
                   </div>
                 )}
               </div>
+
+              <div>
+                <label className="block text-xs text-zinc-400 mb-1">Canal de Discord (Webhook) <span className="text-slate-600 text-[10px] uppercase tracking-wide">Opcional</span></label>
+                <input
+                  type="url"
+                  className="input w-full text-sm font-mono"
+                  placeholder="https://discord.com/api/webhooks/..."
+                  value={editForm.discordWebhookUrl}
+                  onChange={e => setEditForm(f => ({ ...f, discordWebhookUrl: e.target.value }))}
+                />
+                <p className="text-xs text-slate-500 mt-1">
+                  Los eventos del torneo se publicarán automáticamente en ese canal.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs text-zinc-400 mb-1">Hub de FACEIT <span className="text-slate-600 text-[10px] uppercase tracking-wide">Opcional</span></label>
+                  <input
+                    className="input w-full text-sm"
+                    placeholder="https://www.faceit.com/en/hub/..."
+                    value={editForm.faceitHubUrl}
+                    onChange={e => setEditForm(f => ({ ...f, faceitHubUrl: e.target.value }))}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-zinc-400 mb-1">Discord del torneo <span className="text-slate-600 text-[10px] uppercase tracking-wide">Opcional</span></label>
+                  <input
+                    className="input w-full text-sm"
+                    placeholder="https://discord.gg/..."
+                    value={editForm.discordUrl}
+                    onChange={e => setEditForm(f => ({ ...f, discordUrl: e.target.value }))}
+                  />
+                </div>
+              </div>
             </div>
           )}
 
@@ -3941,6 +4010,8 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
                     >
                       <option value="GROUP_STAGE">Grupos + Playoff</option>
                       <option value="DIRECT_ELIMINATION">Eliminación directa</option>
+                      <option value="DOUBLE_ELIMINATION">Doble Eliminación</option>
+                      <option value="SWISS">Swiss System</option>
                     </select>
                   )}
                 </div>
@@ -3968,6 +4039,19 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
                   </label>
                   <NumberInput value={editForm.coinsRunnerUp} min={0} step={100} onChange={v => setEditForm(f => ({ ...f, coinsRunnerUp: Number(v) }))} />
                 </div>
+              </div>
+
+              {/* Entry fee */}
+              <div>
+                <label className="block text-xs text-zinc-400 mb-1">Fee de entrada (coins)</label>
+                <NumberInput
+                  value={editForm.entryFee} min={0} step={100}
+                  placeholder="0 = torneo gratis"
+                  onChange={v => setEditForm(f => ({ ...f, entryFee: v }))}
+                />
+                <p className="text-xs text-slate-500 mt-1">
+                  {isEditPaid ? 'Torneo de pago — el prize pool crece con cada inscripción.' : 'Torneo gratis. Podés definir un prize pool fijo abajo.'}
+                </p>
               </div>
 
               {/* Real-money prize toggle */}
@@ -4004,45 +4088,218 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
                 </div>
               </button>
 
-              <div>
-                <p className="text-xs text-zinc-500 uppercase tracking-wider mb-2">Formatos de partidos</p>
+              {/* Prize amounts */}
+              {(!isEditPaid || editForm.useFixedPrizes) && (
                 <div className="grid grid-cols-2 gap-3">
-                  {editForm.type === 'GROUP_STAGE' && (
-                    <div>
-                      <label className="block text-xs text-zinc-400 mb-1">Fase de grupos</label>
-                      <select className="input w-full text-sm" value={editForm.formatGroupStage} onChange={e => setEditForm(f => ({ ...f, formatGroupStage: e.target.value }))}>
-                        <option value="">— sin cambio —</option>
-                        <option value="BO1">BO1</option>
-                        <option value="BO3">BO3</option>
-                      </select>
-                    </div>
-                  )}
                   <div>
-                    <label className="block text-xs text-zinc-400 mb-1">Eliminación</label>
-                    <select className="input w-full text-sm" value={editForm.formatElimination} onChange={e => setEditForm(f => ({ ...f, formatElimination: e.target.value }))}>
-                      <option value="">— sin cambio —</option>
-                      <option value="BO1">BO1</option>
-                      <option value="BO3">BO3</option>
-                    </select>
+                    <label className="block text-xs text-zinc-400 mb-1">
+                      {editForm.useFixedPrizes ? 'Premio 1° (ARS $)' : 'Coins ganador'}
+                    </label>
+                    <NumberInput value={editForm.coinsWinner} min={0} step={100} onChange={v => setEditForm(f => ({ ...f, coinsWinner: Number(v) }))} />
                   </div>
                   <div>
-                    <label className="block text-xs text-zinc-400 mb-1">Semifinal</label>
-                    <select className="input w-full text-sm" value={editForm.formatSemiFinal} onChange={e => setEditForm(f => ({ ...f, formatSemiFinal: e.target.value }))}>
-                      <option value="BO1">BO1</option>
-                      <option value="BO3">BO3</option>
-                      <option value="BO5">BO5</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs text-zinc-400 mb-1">Final</label>
-                    <select className="input w-full text-sm" value={editForm.formatFinal} onChange={e => setEditForm(f => ({ ...f, formatFinal: e.target.value }))}>
-                      <option value="BO1">BO1</option>
-                      <option value="BO3">BO3</option>
-                      <option value="BO5">BO5</option>
-                    </select>
+                    <label className="block text-xs text-zinc-400 mb-1">
+                      {editForm.useFixedPrizes ? 'Premio 2° (ARS $)' : 'Coins runner-up'}
+                    </label>
+                    <NumberInput value={editForm.coinsRunnerUp} min={0} step={100} onChange={v => setEditForm(f => ({ ...f, coinsRunnerUp: Number(v) }))} />
                   </div>
                 </div>
+              )}
+
+              {/* Percentage distribution for paid tournaments */}
+              {isEditPaid && !editForm.useFixedPrizes && (
+                <div className={`space-y-2 rounded-xl border p-3 ${editPctSum !== 90 ? 'border-amber-500/40 bg-amber-500/5' : 'border-brand-500/30 bg-brand-500/5'}`}>
+                  <div className="flex items-center justify-between">
+                    <p className="text-xs font-semibold text-slate-300">Distribución del prize pool</p>
+                    <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${editPctSum === 90 ? 'bg-green-500/20 text-green-400' : 'bg-amber-500/20 text-amber-400'}`}>
+                      {editPctSum} / 90%
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    {([
+                      { key: 'creatorPct'  as const, label: '🎯 Organizador', color: 'text-blue-400'   },
+                      { key: 'championPct' as const, label: '🏆 Campeón',     color: 'text-yellow-400' },
+                      { key: 'runnerUpPct' as const, label: '🥈 Subcampeón',  color: 'text-slate-300'  },
+                    ] as const).map(({ key, label, color }) => (
+                      <div key={key} className="space-y-1">
+                        <label className="block text-[10px] text-zinc-400">{label}</label>
+                        <div className="flex items-baseline gap-0.5">
+                          <input
+                            type="number" inputMode="numeric"
+                            className={`input w-full text-sm font-bold text-center ${color}`}
+                            value={editForm[key]} min={0} max={90}
+                            onChange={e => setEditForm(f => ({ ...f, [key]: e.target.value }))}
+                          />
+                          <span className={`text-xs font-semibold ${color} opacity-70 ml-0.5`}>%</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  {editPctSum !== 90 && (
+                    <p className="text-xs text-amber-400">Los % deben sumar exactamente 90.</p>
+                  )}
+                </div>
+              )}
+
+              {/* FACEIT level filter */}
+              {editForm.format !== 'PREMADE' && (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs text-zinc-400">Filtro de nivel FACEIT <span className="text-slate-600 text-[10px] uppercase tracking-wide">Opcional</span></label>
+                    {(Number(editForm.minFaceitLevel) !== 1 || Number(editForm.maxFaceitLevel || 10) !== 10) && (
+                      <button
+                        type="button"
+                        onClick={() => setEditForm(f => ({ ...f, minFaceitLevel: '1', maxFaceitLevel: '10' }))}
+                        className="text-xs text-slate-400 hover:text-slate-200 transition-colors"
+                      >
+                        Restablecer
+                      </button>
+                    )}
+                  </div>
+                  <RangeSlider
+                    min={1} max={10}
+                    value={[Number(editForm.minFaceitLevel) || 1, Number(editForm.maxFaceitLevel || 10) || 10]}
+                    onChange={([lo, hi]) => setEditForm(f => ({ ...f, minFaceitLevel: String(lo), maxFaceitLevel: String(hi) }))}
+                  />
+                  <p className="text-xs text-slate-500">
+                    {Number(editForm.minFaceitLevel) <= 1 && Number(editForm.maxFaceitLevel || 10) >= 10
+                      ? 'Sin restricción de nivel.'
+                      : `Solo jugadores de nivel ${editForm.minFaceitLevel} al ${editForm.maxFaceitLevel}.`}
+                  </p>
+                </div>
+              )}
+
+              {/* Match formats */}
+              <div>
+                <p className="text-xs text-zinc-500 uppercase tracking-wider mb-2">Formatos de partidos</p>
+                {isEditSwiss ? (
+                  <>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs text-zinc-400 mb-1">Victorias para avanzar</label>
+                        <NumberInput value={editForm.swissWinsToAdvance} min={1} max={5} onChange={v => setEditForm(f => ({ ...f, swissWinsToAdvance: v }))} />
+                      </div>
+                      <div>
+                        <label className="block text-xs text-zinc-400 mb-1">Derrotas para eliminar</label>
+                        <NumberInput value={editForm.swissLossesToEliminate} min={1} max={5} onChange={v => setEditForm(f => ({ ...f, swissLossesToEliminate: v }))} />
+                      </div>
+                      <div>
+                        <label className="block text-xs text-zinc-400 mb-1">Partidos normales</label>
+                        <select className="input w-full text-sm" value={editForm.swissFormatRegular} onChange={e => setEditForm(f => ({ ...f, swissFormatRegular: e.target.value as 'BO1' | 'BO3' | 'BO5' }))}>
+                          <option value="BO1">BO1</option><option value="BO3">BO3</option><option value="BO5">BO5</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-xs text-zinc-400 mb-1">Partidos decisivos</label>
+                        <select className="input w-full text-sm" value={editForm.swissFormatDeciding} onChange={e => setEditForm(f => ({ ...f, swissFormatDeciding: e.target.value as 'BO1' | 'BO3' | 'BO5' }))}>
+                          <option value="BO1">BO1</option><option value="BO3">BO3</option><option value="BO5">BO5</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-xs text-zinc-400 mb-1">Playoffs — Semis</label>
+                        <select className="input w-full text-sm" value={editForm.formatSemiFinal} onChange={e => setEditForm(f => ({ ...f, formatSemiFinal: e.target.value }))}>
+                          <option value="BO1">BO1</option><option value="BO3">BO3</option><option value="BO5">BO5</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-xs text-zinc-400 mb-1">Playoffs — Final</label>
+                        <select className="input w-full text-sm" value={editForm.formatFinal} onChange={e => setEditForm(f => ({ ...f, formatFinal: e.target.value }))}>
+                          <option value="BO1">BO1</option><option value="BO3">BO3</option><option value="BO5">BO5</option>
+                        </select>
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <div className="grid grid-cols-2 gap-3">
+                    {editForm.type === 'GROUP_STAGE' && (
+                      <div>
+                        <label className="block text-xs text-zinc-400 mb-1">Fase de grupos</label>
+                        <select className="input w-full text-sm" value={editForm.formatGroupStage} onChange={e => setEditForm(f => ({ ...f, formatGroupStage: e.target.value }))}>
+                          <option value="">— sin cambio —</option>
+                          <option value="BO1">BO1</option><option value="BO3">BO3</option><option value="BO5">BO5</option>
+                        </select>
+                      </div>
+                    )}
+                    {(editForm.type === 'DIRECT_ELIMINATION' || editForm.type === 'DOUBLE_ELIMINATION') && (
+                      <div>
+                        <label className="block text-xs text-zinc-400 mb-1">Rondas elim.</label>
+                        <select className="input w-full text-sm" value={editForm.formatElimination} onChange={e => setEditForm(f => ({ ...f, formatElimination: e.target.value }))}>
+                          <option value="">— sin cambio —</option>
+                          <option value="BO1">BO1</option><option value="BO3">BO3</option><option value="BO5">BO5</option>
+                        </select>
+                      </div>
+                    )}
+                    <div>
+                      <label className="block text-xs text-zinc-400 mb-1">Semifinal</label>
+                      <select className="input w-full text-sm" value={editForm.formatSemiFinal} onChange={e => setEditForm(f => ({ ...f, formatSemiFinal: e.target.value }))}>
+                        <option value="BO1">BO1</option><option value="BO3">BO3</option><option value="BO5">BO5</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs text-zinc-400 mb-1">Final</label>
+                      <select className="input w-full text-sm" value={editForm.formatFinal} onChange={e => setEditForm(f => ({ ...f, formatFinal: e.target.value }))}>
+                        <option value="BO1">BO1</option><option value="BO3">BO3</option><option value="BO5">BO5</option>
+                      </select>
+                    </div>
+                  </div>
+                )}
               </div>
+
+              {/* isOfficial toggle — admin only */}
+              {isGlobalAdmin && (
+                <button
+                  type="button"
+                  onClick={() => setEditForm(f => ({ ...f, isOfficial: !f.isOfficial }))}
+                  className={`w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl border-2 transition-all ${
+                    editForm.isOfficial
+                      ? 'border-yellow-500/60 bg-yellow-500/8 text-yellow-300'
+                      : 'border-slate-700/60 bg-slate-800/40 text-slate-400 hover:border-slate-600'
+                  }`}
+                >
+                  <div className="flex items-center gap-3 text-left">
+                    <span className="text-xl shrink-0">🏅</span>
+                    <div>
+                      <p className={`text-sm font-semibold ${editForm.isOfficial ? 'text-yellow-300' : 'text-slate-300'}`}>
+                        Torneo Oficial de la Plataforma
+                      </p>
+                      <p className="text-[11px] text-slate-500 mt-0.5">
+                        Las estadísticas se acumulan en el Leaderboard global.
+                      </p>
+                    </div>
+                  </div>
+                  <div className={`shrink-0 w-5 h-5 rounded border-2 flex items-center justify-center transition-all ${editForm.isOfficial ? 'bg-yellow-500 border-yellow-500 text-white' : 'border-slate-600 bg-slate-800'}`}>
+                    {editForm.isOfficial && <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>}
+                  </div>
+                </button>
+              )}
+
+              {/* testMode toggle — admin only */}
+              {isGlobalAdmin && (
+                <button
+                  type="button"
+                  onClick={() => setEditForm(f => ({ ...f, testMode: !f.testMode }))}
+                  className={`w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl border-2 transition-all ${
+                    editForm.testMode
+                      ? 'border-orange-500/60 bg-orange-500/8 text-orange-300'
+                      : 'border-slate-700/60 bg-slate-800/40 text-slate-400 hover:border-slate-600'
+                  }`}
+                >
+                  <div className="flex items-center gap-3 text-left">
+                    <span className="text-xl shrink-0">🧪</span>
+                    <div>
+                      <p className={`text-sm font-semibold ${editForm.testMode ? 'text-orange-300' : 'text-slate-300'}`}>
+                        Modo Test
+                      </p>
+                      <p className="text-[11px] text-slate-500 mt-0.5">
+                        El torneo solo es visible para el admin.
+                      </p>
+                    </div>
+                  </div>
+                  <div className={`shrink-0 w-5 h-5 rounded border-2 flex items-center justify-center transition-all ${editForm.testMode ? 'bg-orange-500 border-orange-500 text-white' : 'border-slate-600 bg-slate-800'}`}>
+                    {editForm.testMode && <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>}
+                  </div>
+                </button>
+              )}
             </div>
           )}
 
@@ -4078,6 +4335,7 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
                   onChange={e => setEditForm(f => ({ ...f, checkInMinutesBefore: Number(e.target.value) }))}
                 >
                   <option value={0}>Sin check-in</option>
+                  <option value={10}>10 min antes</option>
                   <option value={30}>30 min antes</option>
                   <option value={60}>60 min antes</option>
                   <option value={90}>90 min antes</option>
