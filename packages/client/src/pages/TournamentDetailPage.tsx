@@ -467,7 +467,7 @@ export function TournamentDetailPage() {
         </div>
 
         {/* ── Hero content — full-width, stacks on mobile, breathes on desktop ── */}
-        <div className={`relative z-10 flex flex-col justify-end px-8 pb-8 pt-8 ${tournament.trophyImageUrl && !isCompleted ? 'md:pr-52 lg:pr-64' : (!isCompleted ? 'md:pr-52' : '')}`}>
+        <div className={`relative z-10 flex flex-col justify-end px-5 sm:px-8 pt-6 sm:pt-8 ${!isCompleted && canRegister ? 'pb-24 sm:pb-8' : 'pb-6 sm:pb-8'} ${tournament.trophyImageUrl && !isCompleted ? 'md:pr-52 lg:pr-64' : (!isCompleted ? 'sm:pr-52' : '')}`}>
 
           {/* Status badge */}
           <div className="mb-4">
@@ -615,7 +615,7 @@ export function TournamentDetailPage() {
               <p className="text-[9px] font-semibold uppercase tracking-[0.42em] text-white/65 mb-2 select-none">
                 Inicia en
               </p>
-              <p className="text-[3rem] sm:text-[3.5rem] font-black text-white tabular-nums tracking-[-0.02em] leading-none drop-shadow-[0_2px_24px_rgba(0,0,0,1)]">
+              <p className="text-[2.25rem] sm:text-[3.5rem] font-black text-white tabular-nums tracking-[-0.02em] leading-none drop-shadow-[0_2px_24px_rgba(0,0,0,1)]">
                 <Countdown to={scheduledStartAt} format="auto" />
               </p>
             </div>
@@ -705,9 +705,9 @@ export function TournamentDetailPage() {
 
         </div>
 
-        {/* ── CTA — absolute bottom-right corner of the banner ── */}
+        {/* ── CTA — full-width bottom strip on mobile, absolute bottom-right on sm+ ── */}
         {!isCompleted && canRegister && (
-          <div className="absolute bottom-6 right-6 z-20">
+          <div className="absolute bottom-0 left-0 right-0 px-5 pb-4 z-20 sm:bottom-6 sm:left-auto sm:right-6 sm:px-0 sm:pb-0">
             {user ? (
               isRegistered ? (
                 <div className="flex items-center gap-2.5">
@@ -743,7 +743,7 @@ export function TournamentDetailPage() {
                     if (isPaid && (user!.coins ?? 0) < tournament.entryFee) { setShowInsufficientCoinsModal(true); return }
                     setShowPremadeRegModal(true)
                   }}
-                  className="font-bold text-base px-10 py-3.5 rounded-2xl bg-brand-500 border border-brand-400/60 text-white tracking-wide hover:bg-brand-400 hover:shadow-[0_0_48px_rgba(6,182,212,0.45)] active:scale-[0.97] transition-all duration-150 backdrop-blur-sm">
+                  className="w-full sm:w-auto font-bold text-base px-10 py-3.5 rounded-2xl bg-brand-500 border border-brand-400/60 text-white tracking-wide hover:bg-brand-400 hover:shadow-[0_0_48px_rgba(6,182,212,0.45)] active:scale-[0.97] transition-all duration-150 backdrop-blur-sm">
                   Inscribir equipo →
                 </button>
               ) : (
@@ -753,7 +753,7 @@ export function TournamentDetailPage() {
                     !(isFull && isPaid) && setShowRegInfoModal(true)
                   }}
                   disabled={registerMutation.isPending || (isFull && isPaid)}
-                  className={`font-bold text-base px-10 py-3.5 rounded-2xl border tracking-wide transition-all duration-150 active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed backdrop-blur-sm
+                  className={`w-full sm:w-auto font-bold text-base px-10 py-3.5 rounded-2xl border tracking-wide transition-all duration-150 active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed backdrop-blur-sm
                     ${isFull && isPaid
                       ? 'border-white/[0.07] text-white/22 bg-white/[0.02]'
                       : 'bg-brand-500 border-brand-400/60 text-white hover:bg-brand-400 hover:shadow-[0_0_48px_rgba(6,182,212,0.45)]'
@@ -767,7 +767,7 @@ export function TournamentDetailPage() {
               )
             ) : (
               <SteamLoginButton
-                className="font-bold text-base px-10 py-3.5 rounded-2xl bg-brand-500 border border-brand-400/60 text-white tracking-wide hover:bg-brand-400 hover:shadow-[0_0_48px_rgba(6,182,212,0.45)] transition-all duration-150 backdrop-blur-sm">
+                className="w-full sm:w-auto font-bold text-base px-10 py-3.5 rounded-2xl bg-brand-500 border border-brand-400/60 text-white tracking-wide hover:bg-brand-400 hover:shadow-[0_0_48px_rgba(6,182,212,0.45)] transition-all duration-150 backdrop-blur-sm">
                 Iniciar sesión →
               </SteamLoginButton>
             )}
@@ -953,18 +953,20 @@ export function TournamentDetailPage() {
         return (
           <div>
             {/* Tab bar — clicking the active tab collapses the panel */}
-            <div className="flex border-b border-slate-800/45">
-              {tabs.map(tab => (
-                <button key={tab.key}
-                  onClick={() => setActiveTab(prev => prev === tab.key ? null : tab.key as any)}
-                  className={`relative px-4 py-3.5 text-[10px] font-bold uppercase tracking-[0.14em] transition-colors whitespace-nowrap
-                    ${activeTab === tab.key ? 'text-white' : 'text-slate-500 hover:text-slate-300'}`}>
-                  {tab.label}
-                  {activeTab === tab.key && (
-                    <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-brand-400 rounded-t-sm" />
-                  )}
-                </button>
-              ))}
+            <div className="overflow-x-auto scrollbar-none border-b border-slate-800/45">
+              <div className="flex min-w-max">
+                {tabs.map(tab => (
+                  <button key={tab.key}
+                    onClick={() => setActiveTab(prev => prev === tab.key ? null : tab.key as any)}
+                    className={`relative px-4 py-3.5 text-[10px] font-bold uppercase tracking-[0.14em] transition-colors whitespace-nowrap
+                      ${activeTab === tab.key ? 'text-white' : 'text-slate-500 hover:text-slate-300'}`}>
+                    {tab.label}
+                    {activeTab === tab.key && (
+                      <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-brand-400 rounded-t-sm" />
+                    )}
+                  </button>
+                ))}
+              </div>
             </div>
 
             {/* ── Tab content — CSS grid-rows trick for smooth collapse/expand ── */}

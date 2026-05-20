@@ -222,6 +222,15 @@ input[type="number"].input {
   scrollbar-width: thin;
 }
 
+/* ── scrollbar-none utility ── */
+.scrollbar-none {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
 /* ── Role card hover animations ───────────────────────────────────────────────
    Used in RoleOnboardingModal role cards.
 ────────────────────────────────────────────────────────────────────────────── */
