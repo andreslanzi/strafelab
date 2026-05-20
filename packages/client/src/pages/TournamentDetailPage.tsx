@@ -4025,20 +4025,6 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
                   <label className="block text-xs text-zinc-400 mb-1">{isPremade ? 'Máx. equipos' : 'Máx. jugadores'} <span className="text-slate-600 text-[10px] uppercase tracking-wide">Opcional</span></label>
                   <NumberInput value={editForm.maxPlayers} min={2} allowEmpty placeholder="Sin límite" onChange={v => setEditForm(f => ({ ...f, maxPlayers: v }))} />
                 </div>
-
-                <div>
-                  <label className="block text-xs text-zinc-400 mb-1">
-                    {editForm.useFixedPrizes ? 'Premio 1° (ARS $)' : 'Coins ganador'}
-                  </label>
-                  <NumberInput value={editForm.coinsWinner} min={0} step={100} onChange={v => setEditForm(f => ({ ...f, coinsWinner: Number(v) }))} />
-                </div>
-
-                <div>
-                  <label className="block text-xs text-zinc-400 mb-1">
-                    {editForm.useFixedPrizes ? 'Premio 2° (ARS $)' : 'Coins runner-up'}
-                  </label>
-                  <NumberInput value={editForm.coinsRunnerUp} min={0} step={100} onChange={v => setEditForm(f => ({ ...f, coinsRunnerUp: Number(v) }))} />
-                </div>
               </div>
 
               {/* Entry fee */}
