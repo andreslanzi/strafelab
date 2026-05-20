@@ -721,10 +721,7 @@ export function TournamentDetailPage() {
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-2 text-sm font-bold px-4 py-2 rounded-full border border-orange-500/40 bg-orange-500/15 text-orange-300 hover:bg-orange-500/25 hover:border-orange-400/60 hover:text-orange-200 transition-all backdrop-blur-sm"
                 >
-                  {/* FACEIT logo */}
-                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M3 3h8.5v3.5H6.5V9H11v3H6.5v6H3V3zm9.5 0H21l-5 9 5 9h-8.5l-5-9 5-9z"/>
-                  </svg>
+                  <img src="/faceit-logo.png" alt="FACEIT" className="h-4 w-auto shrink-0 brightness-0 invert" />
                   Hub FACEIT
                 </a>
               )}
@@ -1061,9 +1058,7 @@ export function TournamentDetailPage() {
                           className="flex items-center justify-between px-4 py-3 gap-4 hover:bg-slate-800/30 transition-colors group"
                         >
                           <span className="flex items-center gap-2.5 text-sm text-slate-400">
-                            <svg className="w-4 h-4 shrink-0 text-orange-400" viewBox="0 0 24 24" fill="currentColor">
-                              <path d="M3 3h8.5v3.5H6.5V9H11v3H6.5v6H3V3zm9.5 0H21l-5 9 5 9h-8.5l-5-9 5-9z"/>
-                            </svg>
+                            <img src="/faceit-logo.png" alt="FACEIT" className="h-4 w-auto shrink-0 brightness-0 invert opacity-70" />
                             Hub de FACEIT
                           </span>
                           <span className="text-xs font-semibold text-orange-400 group-hover:text-orange-300 transition-colors">
