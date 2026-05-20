@@ -315,3 +315,40 @@ paymentsRouter.get('/admin/transactions', requireAuth, requireAdmin, async (_req
 
   res.json({ deposits, orders })
 })
+
+// GET /api/payments/admin/platform-stats [ADMIN]
+// KPIs: total coins issued via MP + BT, platform wallet balance
+paymentsRouter.get('/admin/platform-stats', requireAuth, requireAdmin, async (_req: AuthRequest, res: Response) => {
+  const [mpAgg, btAgg, wallet] = await Promise.all([
+    prisma.payment.aggregate({
+      _sum: { coinsAwarded: true },
+      where: { status: 'APPROVED' },
+    }),
+    prisma.bankTransfer.aggregate({
+      _sum: { coinsAwarded: true },
+      where: { status: 'APPROVED' },
+    }),
+    prisma.platformWallet.findUnique({ where: { id: 'main' } }),
+  ])
+  res.json({
+    mpCoinsIssued:     mpAgg._sum.coinsAwarded  ?? 0,
+    btCoinsIssued:     btAgg._sum.coinsAwarded  ?? 0,
+    platformBalance:   wallet?.balance           ?? 0,
+  })
+})
+
+// GET /api/payments/admin/coin-usage [ADMIN]
+// All CoinTransactions (last 500) with user info for the usage analytics tab
+paymentsRouter.get('/admin/coin-usage', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
+  const type = (req.query.type as string | undefined) || undefined
+  const txs = await prisma.coinTransaction.findMany({
+    where: type ? { type: type as any } : undefined,
+    orderBy: { createdAt: 'desc' },
+    take: 500,
+    include: {
+      user: { select: { id: true, steamUsername: true, steamAvatar: true } },
+      tournament: { select: { id: true, name: true } },
+    },
+  })
+  res.json(txs)
+})

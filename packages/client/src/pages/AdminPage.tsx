@@ -639,12 +639,12 @@ function AdministrativasTab() {
 // ─── Main page ────────────────────────────────────────────────────────────────
 
 type Section = 'admin' | 'finanzas' | 'metricas'
-type FinanzasTab = 'deposits' | 'orders' | 'skin-active' | 'skin-history' | 'skin-inventory' | 'bank-transfers'
+type FinanzasTab = 'bank-transfers' | 'deposits' | 'orders' | 'skin-active' | 'skin-history' | 'skin-inventory' | 'coin-usage'
 
 export function AdminPage() {
   const { user, isLoading: authLoading } = useAuth()
   const [section, setSection] = useState<Section>('finanzas')
-  const [finanzasTab, setFinanzasTab] = useState<FinanzasTab>('deposits')
+  const [finanzasTab, setFinanzasTab] = useState<FinanzasTab>('bank-transfers')
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['admin-transactions'],
@@ -660,21 +660,32 @@ export function AdminPage() {
     refetchInterval: 30_000,
   })
 
+  const { data: platformStats } = useQuery<{ mpCoinsIssued: number; btCoinsIssued: number; platformBalance: number }>({
+    queryKey: ['admin-platform-stats'],
+    queryFn: () => api.get('/payments/admin/platform-stats').then(r => r.data),
+    enabled: !!user?.isAdmin,
+    staleTime: 60_000,
+  })
+
   if (authLoading) return null
   if (!user?.isAdmin) return <Navigate to="/" replace />
 
   const actionableSkinCount = skinActive.length
 
   const finanzasTabs: { id: FinanzasTab; label: string; count?: number }[] = [
+    { id: 'bank-transfers', label: 'Transferencias bancarias' },
     { id: 'deposits', label: 'Depósitos MercadoPago', count: data?.deposits.length },
     { id: 'orders', label: 'Pedidos Marketplace', count: data?.orders.length },
     { id: 'skin-active', label: 'Skin deposits — Activos', count: actionableSkinCount },
     { id: 'skin-history', label: 'Skin deposits — Histórico' },
     { id: 'skin-inventory', label: 'Skin Inventory & P&L' },
-    { id: 'bank-transfers', label: 'Transferencias bancarias' },
+    { id: 'coin-usage', label: 'Uso de coins' },
   ]
 
   const platformWalletBalance: number | null = (user as any)?.platformWalletBalance ?? null
+  const totalCoinsInPlatform = (platformStats?.platformBalance ?? 0)
+    + (platformStats?.mpCoinsIssued ?? 0)
+    + (platformStats?.btCoinsIssued ?? 0)
 
   const sections: { id: Section; label: string }[] = [
     { id: 'finanzas', label: 'Finanzas' },
@@ -691,12 +702,21 @@ export function AdminPage() {
           <p className="text-sm text-slate-500 mt-0.5">Herramientas y configuración de la plataforma</p>
         </div>
         <div className="flex items-center gap-3">
-          {platformWalletBalance != null && (
-            <div className="flex items-center gap-2 px-4 py-2 rounded-xl border border-yellow-500/20 bg-yellow-500/5">
+          {platformStats != null && (
+            <div className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-yellow-500/20 bg-yellow-500/5">
               <span className="text-yellow-400 text-sm">⚙️</span>
               <div>
-                <p className="text-[11px] text-slate-500 leading-none mb-0.5">Wallet Plataforma</p>
-                <p className="text-sm font-bold text-yellow-400 tabular-nums">{platformWalletBalance.toLocaleString()} <span className="text-xs font-normal text-slate-500">coins</span></p>
+                <p className="text-[11px] text-slate-500 leading-none mb-1">Wallet Plataforma</p>
+                <p className="text-sm font-bold text-yellow-400 tabular-nums leading-none">
+                  {totalCoinsInPlatform.toLocaleString()} <span className="text-xs font-normal text-slate-500">coins</span>
+                </p>
+                <div className="flex items-center gap-2 mt-1">
+                  <span className="text-[10px] text-slate-600">MP: <span className="text-slate-400">{platformStats.mpCoinsIssued.toLocaleString()}</span></span>
+                  <span className="text-[10px] text-slate-700">·</span>
+                  <span className="text-[10px] text-slate-600">BT: <span className="text-slate-400">{platformStats.btCoinsIssued.toLocaleString()}</span></span>
+                  <span className="text-[10px] text-slate-700">·</span>
+                  <span className="text-[10px] text-slate-600">Plataforma: <span className="text-slate-400">{platformStats.platformBalance.toLocaleString()}</span></span>
+                </div>
               </div>
             </div>
           )}
@@ -763,12 +783,13 @@ export function AdminPage() {
           {isError && (
             <div className="card text-center text-red-400 py-8">Error al cargar los datos.</div>
           )}
+          {finanzasTab === 'bank-transfers' && <BankTransfersTab />}
           {data && finanzasTab === 'deposits' && <DepositsTab deposits={data.deposits} />}
           {data && finanzasTab === 'orders' && <OrdersTab orders={data.orders} />}
           {finanzasTab === 'skin-active' && <SkinActiveTab deposits={skinActive} />}
           {finanzasTab === 'skin-history' && <SkinHistoryTab />}
           {finanzasTab === 'skin-inventory' && <SkinInventoryTab />}
-          {finanzasTab === 'bank-transfers' && <BankTransfersTab />}
+          {finanzasTab === 'coin-usage' && <CoinUsageTab />}
         </div>
       )}
     </div>
@@ -1528,6 +1549,199 @@ function BankTransfersTab() {
                 {actionMutation.isPending ? 'Procesando...' : actionModal.action === 'approve' ? 'Aprobar' : 'Rechazar'}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ─── Coin Usage Tab ───────────────────────────────────────────────────────────
+
+const TX_TYPE_LABELS: Record<string, { label: string; color: string }> = {
+  MATCH_ENTRY:                { label: 'Quick Play — entrada',    color: 'text-orange-400'  },
+  MATCH_WIN:                  { label: 'Quick Play — premio',     color: 'text-green-400'   },
+  MATCH_REFUND:               { label: 'Quick Play — reembolso',  color: 'text-blue-400'    },
+  MATCH_ABANDON_PENALTY:      { label: 'Penalidad abandono',      color: 'text-red-400'     },
+  ADMIN_ADJUSTMENT:           { label: 'Ajuste admin',            color: 'text-purple-400'  },
+  PAYMENT:                    { label: 'Depósito MercadoPago',    color: 'text-emerald-400' },
+  MARKETPLACE_PURCHASE:       { label: 'Compra marketplace',      color: 'text-orange-400'  },
+  MARKETPLACE_REFUND:         { label: 'Reembolso marketplace',   color: 'text-blue-400'    },
+  TOURNAMENT_ESCROW_HOLD:     { label: 'Torneo — reserva',        color: 'text-yellow-500'  },
+  TOURNAMENT_ESCROW_RELEASE:  { label: 'Torneo — liberación',     color: 'text-yellow-400'  },
+  TOURNAMENT_ENTRY_FEE:       { label: 'Inscripción torneo',      color: 'text-orange-400'  },
+  TOURNAMENT_ENTRY_REFUND:    { label: 'Reembolso torneo',        color: 'text-blue-400'    },
+  TOURNAMENT_PRIZE_CHAMPION:  { label: 'Premio — campeón',        color: 'text-yellow-400'  },
+  TOURNAMENT_PRIZE_RUNNER_UP: { label: 'Premio — subcampeón',     color: 'text-yellow-300'  },
+  TOURNAMENT_PRIZE_CREATOR:   { label: 'Premio — organizador',    color: 'text-brand-400'   },
+  SKIN_DEPOSIT:               { label: 'Depósito de skin',        color: 'text-emerald-400' },
+}
+
+interface CoinTx {
+  id: string
+  type: string
+  amount: number
+  balance: number
+  description: string
+  createdAt: string
+  user: { id: string; steamUsername: string; steamAvatar: string | null }
+  tournament: { id: string; name: string } | null
+}
+
+function CoinUsageTab() {
+  const [typeFilter, setTypeFilter] = useState<string>('ALL')
+
+  const { data: txs = [], isLoading } = useQuery<CoinTx[]>({
+    queryKey: ['admin-coin-usage', typeFilter],
+    queryFn: () =>
+      api.get(`/payments/admin/coin-usage${typeFilter !== 'ALL' ? `?type=${typeFilter}` : ''}`).then(r => r.data),
+    staleTime: 30_000,
+  })
+
+  const typeOptions = [
+    { value: 'ALL',                       label: 'Todos' },
+    { value: 'TOURNAMENT_ENTRY_FEE',      label: 'Inscripción torneo' },
+    { value: 'MATCH_ENTRY',               label: 'Quick Play — entrada' },
+    { value: 'MATCH_WIN',                 label: 'Quick Play — premio' },
+    { value: 'MARKETPLACE_PURCHASE',      label: 'Compra marketplace' },
+    { value: 'PAYMENT',                   label: 'Depósito MercadoPago' },
+    { value: 'SKIN_DEPOSIT',              label: 'Depósito de skin' },
+    { value: 'TOURNAMENT_PRIZE_CHAMPION', label: 'Premio campeón' },
+    { value: 'ADMIN_ADJUSTMENT',          label: 'Ajuste admin' },
+  ]
+
+  const summary = txs.reduce<Record<string, number>>((acc, tx) => {
+    acc[tx.type] = (acc[tx.type] ?? 0) + 1
+    return acc
+  }, {})
+
+  const totalSpent  = txs.filter(t => t.amount < 0).reduce((s, t) => s + Math.abs(t.amount), 0)
+  const totalEarned = txs.filter(t => t.amount > 0).reduce((s, t) => s + t.amount, 0)
+
+  return (
+    <div className="space-y-4">
+      {/* KPIs */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="rounded-xl border border-slate-800/50 bg-slate-900/30 px-4 py-3 text-center">
+          <p className="text-[10px] font-semibold uppercase tracking-widest text-slate-500 mb-1">Transacciones</p>
+          <p className="text-xl font-bold text-slate-100">{txs.length.toLocaleString()}</p>
+        </div>
+        <div className="rounded-xl border border-slate-800/50 bg-slate-900/30 px-4 py-3 text-center">
+          <p className="text-[10px] font-semibold uppercase tracking-widest text-slate-500 mb-1">Coins gastados</p>
+          <p className="text-xl font-bold text-red-400">−{totalSpent.toLocaleString()}</p>
+        </div>
+        <div className="rounded-xl border border-slate-800/50 bg-slate-900/30 px-4 py-3 text-center">
+          <p className="text-[10px] font-semibold uppercase tracking-widest text-slate-500 mb-1">Coins ganados</p>
+          <p className="text-xl font-bold text-green-400">+{totalEarned.toLocaleString()}</p>
+        </div>
+        <div className="rounded-xl border border-slate-800/50 bg-slate-900/30 px-4 py-3 text-center">
+          <p className="text-[10px] font-semibold uppercase tracking-widest text-slate-500 mb-1">Tipos distintos</p>
+          <p className="text-xl font-bold text-slate-100">{Object.keys(summary).length}</p>
+        </div>
+      </div>
+
+      {/* Breakdown chips — click to filter */}
+      {typeFilter === 'ALL' && Object.keys(summary).length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {Object.entries(summary)
+            .sort(([, a], [, b]) => b - a)
+            .map(([type, count]) => {
+              const meta = TX_TYPE_LABELS[type]
+              return (
+                <button
+                  key={type}
+                  onClick={() => setTypeFilter(type)}
+                  className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-3 py-1.5 rounded-full border border-slate-700/60 bg-slate-800/40 hover:border-slate-600 transition-colors ${meta?.color ?? 'text-slate-400'}`}
+                >
+                  {meta?.label ?? type}
+                  <span className="bg-slate-700/60 text-slate-300 text-[10px] px-1.5 py-0.5 rounded-full">{count}</span>
+                </button>
+              )
+            })}
+        </div>
+      )}
+
+      {/* Filter row */}
+      <div className="flex items-center gap-2 flex-wrap">
+        <span className="text-xs text-slate-500 shrink-0">Filtrar:</span>
+        {typeOptions.map(o => (
+          <button
+            key={o.value}
+            onClick={() => setTypeFilter(o.value)}
+            className={`text-xs px-3 py-1.5 rounded-lg border transition-colors ${
+              typeFilter === o.value
+                ? 'bg-slate-700 border-slate-500 text-slate-100'
+                : 'border-slate-700/50 text-slate-500 hover:text-slate-300 hover:border-slate-600'
+            }`}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Table */}
+      {isLoading ? (
+        <div className="text-center py-12 text-slate-500">Cargando...</div>
+      ) : txs.length === 0 ? (
+        <div className="rounded-xl border border-slate-800/40 bg-slate-900/20 text-center py-10 text-slate-500 text-sm">
+          No hay transacciones para este filtro.
+        </div>
+      ) : (
+        <div className="rounded-xl border border-slate-800/40 overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-slate-800/60 bg-slate-900/40">
+                  <th className="text-left text-[10px] font-semibold uppercase tracking-widest text-slate-500 px-4 py-2.5">Fecha</th>
+                  <th className="text-left text-[10px] font-semibold uppercase tracking-widest text-slate-500 px-4 py-2.5">Usuario</th>
+                  <th className="text-left text-[10px] font-semibold uppercase tracking-widest text-slate-500 px-4 py-2.5">Tipo</th>
+                  <th className="text-left text-[10px] font-semibold uppercase tracking-widest text-slate-500 px-4 py-2.5">Descripción</th>
+                  <th className="text-right text-[10px] font-semibold uppercase tracking-widest text-slate-500 px-4 py-2.5">Coins</th>
+                  <th className="text-right text-[10px] font-semibold uppercase tracking-widest text-slate-500 px-4 py-2.5">Balance</th>
+                </tr>
+              </thead>
+              <tbody>
+                {txs.map((tx, i) => {
+                  const meta = TX_TYPE_LABELS[tx.type]
+                  const isPositive = tx.amount > 0
+                  return (
+                    <tr key={tx.id} className={`border-b border-slate-800/30 hover:bg-slate-800/20 transition-colors ${i % 2 !== 0 ? 'bg-slate-900/10' : ''}`}>
+                      <td className="px-4 py-2.5 text-xs text-slate-500 whitespace-nowrap">{fmt(tx.createdAt)}</td>
+                      <td className="px-4 py-2.5">
+                        <div className="flex items-center gap-2 min-w-0">
+                          {tx.user.steamAvatar && (
+                            <img src={tx.user.steamAvatar} alt="" className="w-6 h-6 rounded-full shrink-0 object-cover" />
+                          )}
+                          <span className="text-xs text-slate-300 truncate max-w-[120px]">{tx.user.steamUsername}</span>
+                        </div>
+                      </td>
+                      <td className="px-4 py-2.5 whitespace-nowrap">
+                        <span className={`text-xs font-semibold ${meta?.color ?? 'text-slate-400'}`}>
+                          {meta?.label ?? tx.type}
+                        </span>
+                        {tx.tournament && (
+                          <p className="text-[10px] text-slate-600 mt-0.5 truncate max-w-[140px]">{tx.tournament.name}</p>
+                        )}
+                      </td>
+                      <td className="px-4 py-2.5 text-xs text-slate-500 max-w-[200px]">
+                        <span className="truncate block">{tx.description}</span>
+                      </td>
+                      <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                        <span className={`text-sm font-bold tabular-nums ${isPositive ? 'text-green-400' : 'text-red-400'}`}>
+                          {isPositive ? '+' : ''}{tx.amount.toLocaleString()}
+                        </span>
+                      </td>
+                      <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                        <span className="text-xs text-slate-500 tabular-nums">{tx.balance.toLocaleString()}</span>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+          <div className="px-4 py-2 border-t border-slate-800/40 bg-slate-900/20 text-right text-[10px] text-slate-600">
+            Mostrando {txs.length} transacciones (máx. 500)
           </div>
         </div>
       )}
