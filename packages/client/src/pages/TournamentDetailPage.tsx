@@ -3462,7 +3462,7 @@ function WaitlistToggleButton({
 function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId: string; tournament: any; isGlobalAdmin: boolean }) {
   const queryClient = useQueryClient()
   const [editOpen, setEditOpen] = useState(false)
-  const [editTab, setEditTab] = useState<'info' | 'estructura' | 'calendario' | 'comunidad'>('info')
+  const [editTab, setEditTab] = useState<'info' | 'estructura' | 'calendario'>('info')
   const [showCloseConfirm, setShowCloseConfirm] = useState(false)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [addPlayerQuery, setAddPlayerQuery] = useState('')
@@ -3811,7 +3811,6 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
               { key: 'info',       label: 'Información' },
               { key: 'estructura', label: 'Estructura'  },
               { key: 'calendario', label: 'Calendario'  },
-              { key: 'comunidad',  label: 'Comunidad'   },
             ] as const).map(t => (
               <button
                 key={t.key}
@@ -4092,72 +4091,6 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
             </div>
           )}
 
-          {/* ── Tab: Comunidad ──────────────────────────────────────────── */}
-          {editTab === 'comunidad' && (
-            <div className="space-y-3">
-              <div>
-                <label className="block text-xs text-zinc-400 mb-1">Hub de FACEIT <span className="text-slate-600 text-[10px] uppercase tracking-wide">Opcional</span></label>
-                <input
-                  className="input w-full text-sm"
-                  placeholder="https://www.faceit.com/en/hub/..."
-                  value={editForm.faceitHubUrl}
-                  onChange={e => setEditForm(f => ({ ...f, faceitHubUrl: e.target.value }))}
-                />
-                <p className="text-xs text-slate-500 mt-1">Se mostrará en el modal de inscripción para que los jugadores se unan al hub.</p>
-              </div>
-
-              <div>
-                <label className="block text-xs text-zinc-400 mb-1">Discord del torneo <span className="text-slate-600 text-[10px] uppercase tracking-wide">Opcional</span></label>
-                <input
-                  className="input w-full text-sm"
-                  placeholder="https://discord.gg/..."
-                  value={editForm.discordUrl}
-                  onChange={e => setEditForm(f => ({ ...f, discordUrl: e.target.value }))}
-                />
-                <p className="text-xs text-slate-500 mt-1">Enlace de invitación al servidor de Discord del torneo.</p>
-              </div>
-
-              <div>
-                <label className="block text-xs text-zinc-400 mb-1">Filtro de nivel FACEIT <span className="text-slate-600 text-[10px] uppercase tracking-wide">Opcional</span></label>
-                <div className="flex items-center gap-2">
-                  <NumberInput value={editForm.minFaceitLevel} min={1} max={10} placeholder="Min" className="w-24 text-center" onChange={v => setEditForm(f => ({ ...f, minFaceitLevel: v }))} />
-                  <span className="text-slate-500">—</span>
-                  <NumberInput value={editForm.maxFaceitLevel} min={1} max={10} placeholder="Max" className="w-24 text-center" onChange={v => setEditForm(f => ({ ...f, maxFaceitLevel: v }))} />
-                  <span className="text-xs text-slate-500">Nivel 1–10</span>
-                </div>
-                <p className="text-xs text-slate-500 mt-1">Dejá vacío para no restringir por nivel FACEIT.</p>
-              </div>
-
-              <div>
-                <label className="block text-xs text-zinc-400 mb-1">Webhook de Discord <span className="text-slate-600 text-[10px] uppercase tracking-wide">Opcional</span></label>
-                <input
-                  className="input w-full text-sm font-mono"
-                  placeholder="https://discord.com/api/webhooks/..."
-                  value={editForm.discordWebhookUrl}
-                  onChange={e => setEditForm(f => ({ ...f, discordWebhookUrl: e.target.value }))}
-                />
-                <p className="text-xs text-slate-500 mt-1">Inscripciones, resultados y campeones se publican automáticamente en ese canal.</p>
-              </div>
-
-              {user?.isAdmin && (
-                <label className="flex items-center justify-between gap-3 p-3 rounded-lg border border-slate-700 bg-slate-800/50 cursor-pointer hover:border-slate-600 transition-colors">
-                  <div>
-                    <p className="text-sm font-semibold text-slate-200">Torneo oficial</p>
-                    <p className="text-xs text-slate-500 mt-0.5">Muestra el badge "Oficial" en la card y en el detalle del torneo</p>
-                  </div>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={editForm.isOfficial}
-                    onClick={() => setEditForm(f => ({ ...f, isOfficial: !f.isOfficial }))}
-                    className={`relative shrink-0 w-10 h-5 rounded-full transition-colors duration-200 focus:outline-none ${editForm.isOfficial ? 'bg-brand-500' : 'bg-slate-600'}`}
-                  >
-                    <span className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform duration-200 ${editForm.isOfficial ? 'translate-x-5' : 'translate-x-0'}`} />
-                  </button>
-                </label>
-              )}
-            </div>
-          )}
 
           <button
             type="submit"
