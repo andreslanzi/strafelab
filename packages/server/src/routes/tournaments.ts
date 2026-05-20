@@ -65,7 +65,9 @@ tournamentsRouter.get('/', optionalAuth, async (req: AuthRequest, res: Response)
     where: isPast
       ? { status: 'COMPLETED', ...testModeFilter }
       : { status: { not: 'COMPLETED' }, ...testModeFilter },
-    orderBy: { createdAt: 'desc' },
+    orderBy: isPast
+      ? { scheduledStartAt: 'desc' }                           // pasados: más reciente primero
+      : [{ scheduledStartAt: 'asc' }, { createdAt: 'asc' }],  // próximos: fecha más cercana primero (nulls last por defecto en Prisma)
   })
 
   // Batch-fetch medals for completed tournaments
