@@ -90,6 +90,9 @@ export async function resolveFromFaceitWebhookForTournament(payload: any): Promi
   let team1IsFaction1 = true
 
   for (const m of pendingMatches) {
+    // DE matches may have TBD slots — skip if teams aren't assigned yet
+    if (!m.team1 || !m.team2) continue
+
     const t1Ids = new Set<string>(
       [m.team1.captain.faceitId, ...m.team1.members.map(mb => mb.user.faceitId)]
         .filter((id): id is string => !!id)
@@ -204,7 +207,7 @@ export async function resolveFromFaceitWebhookForTournament(payload: any): Promi
   for (const round of rounds) {
     for (const team of (round.teams ?? [])) {
       const isTeam1 = team.team_id === team1FactionId
-      const teamId  = isTeam1 ? targetMatch.team1Id : targetMatch.team2Id
+      const teamId  = (isTeam1 ? targetMatch.team1Id : targetMatch.team2Id)!
       for (const player of (team.players ?? [])) {
         const ps  = player.player_stats ?? {}
         const pid = player.player_id
@@ -328,9 +331,9 @@ export async function resolveFromFaceitWebhookForTournament(payload: any): Promi
         void notifyMatchResult(
           t,
           targetMatch.phase,
-          targetMatch.team1.name ?? 'Team 1',
+          targetMatch.team1?.name ?? 'Team 1',
           roundScore,
-          targetMatch.team2.name ?? 'Team 2',
+          targetMatch.team2?.name ?? 'Team 2',
         )
       }
     }

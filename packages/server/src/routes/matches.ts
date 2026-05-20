@@ -224,6 +224,10 @@ matchesRouter.post('/:id/faceit-result', requireAuth, async (req: AuthRequest, r
     return res.status(400).json({ error: err.message }) as any
   })
 
+  if (!match.team1 || !match.team2) {
+    return res.status(400).json({ error: 'El partido no tiene equipos asignados todavía' })
+  }
+
   // Determine faction → team mapping using the first room (teams are the same across all rooms)
   const firstFaceitMatch = (roomData as any[])[0].faceitMatch
   const team1FaceitIds = new Set(
@@ -397,7 +401,7 @@ matchesRouter.post('/:id/faceit-result', requireAuth, async (req: AuthRequest, r
   for (const { round } of allRoundsWithMap) {
     for (const team of (round.teams ?? [])) {
       const isTeam1 = team.team_id === team1FactionId
-      const teamId = isTeam1 ? match.team1Id : match.team2Id
+      const teamId = (isTeam1 ? match.team1Id : match.team2Id)!
       for (const player of (team.players ?? [])) {
         const ps = player.player_stats ?? {}
         const existing = playerStatMap.get(player.player_id)
@@ -454,17 +458,17 @@ matchesRouter.post('/:id/faceit-result', requireAuth, async (req: AuthRequest, r
 
       let faceitCorrectWinnerId: string | null = null
       // Primary: match winning/losing faction name against our DB team names
-      if      (winnerFacName && t1name && winnerFacName === t1name) faceitCorrectWinnerId = match.team1Id
-      else if (winnerFacName && t2name && winnerFacName === t2name) faceitCorrectWinnerId = match.team2Id
-      else if (loserFacName  && t1name && loserFacName  === t1name) faceitCorrectWinnerId = match.team2Id
-      else if (loserFacName  && t2name && loserFacName  === t2name) faceitCorrectWinnerId = match.team1Id
+      if      (winnerFacName && t1name && winnerFacName === t1name) faceitCorrectWinnerId = match.team1Id!
+      else if (winnerFacName && t2name && winnerFacName === t2name) faceitCorrectWinnerId = match.team2Id!
+      else if (loserFacName  && t1name && loserFacName  === t1name) faceitCorrectWinnerId = match.team2Id!
+      else if (loserFacName  && t2name && loserFacName  === t2name) faceitCorrectWinnerId = match.team1Id!
       // Fallback: player-overlap count in the winning faction
-      else if (t1inWinner > t2inWinner) faceitCorrectWinnerId = match.team1Id
-      else if (t2inWinner > t1inWinner) faceitCorrectWinnerId = match.team2Id
+      else if (t1inWinner > t2inWinner) faceitCorrectWinnerId = match.team1Id!
+      else if (t2inWinner > t1inWinner) faceitCorrectWinnerId = match.team2Id!
       else {
         // Last resort: use team1IsFaction1 interpretation
         const isTeam1Winner = (faceitWinnerFaction === 'faction1') === team1IsFaction1
-        faceitCorrectWinnerId = isTeam1Winner ? match.team1Id : match.team2Id
+        faceitCorrectWinnerId = isTeam1Winner ? match.team1Id! : match.team2Id!
       }
 
       if (faceitCorrectWinnerId !== winnerId) {
@@ -472,7 +476,7 @@ matchesRouter.post('/:id/faceit-result', requireAuth, async (req: AuthRequest, r
           const tmp = r.rounds1; r.rounds1 = r.rounds2; r.rounds2 = tmp
         }
         for (const entry of playerStatMap.values()) {
-          entry.teamId = entry.teamId === match.team1Id ? match.team2Id : match.team1Id
+          entry.teamId = entry.teamId === match.team1Id ? match.team2Id! : match.team1Id!
         }
         winnerId = faceitCorrectWinnerId
       }

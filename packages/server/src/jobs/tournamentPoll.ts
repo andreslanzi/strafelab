@@ -104,6 +104,9 @@ export async function pollTournamentMatches(): Promise<void> {
   console.log(`[Tournament Poll] Checking ${matches.length} pending match(es)...`)
 
   for (const match of matches) {
+    // DE matches may have TBD slots — skip if teams aren't assigned yet
+    if (!match.team1 || !match.team2) continue
+
     // Collect all FACEIT IDs for each team (captain + members)
     const team1FaceitIds = [
       match.team1.captain.faceitId,
@@ -233,7 +236,7 @@ export async function pollTournamentMatches(): Promise<void> {
       const winnerFaction: string = details.results?.winner
       if (!winnerFaction) continue
 
-      const winnerId = winnerFaction === team1FactionKey ? match.team1Id : match.team2Id
+      const winnerId = (winnerFaction === team1FactionKey ? match.team1Id : match.team2Id)!
       console.log(`[Tournament Poll] Match ${match.id} — winnerFaction=${winnerFaction} → winnerId=${winnerId}`)
 
       // Build map results from stats rounds
@@ -260,7 +263,7 @@ export async function pollTournamentMatches(): Promise<void> {
       for (const round of rounds) {
         for (const team of (round.teams ?? [])) {
           const isTeam1 = team.team_id === team1FactionId
-          const teamId = isTeam1 ? match.team1Id : match.team2Id
+          const teamId = (isTeam1 ? match.team1Id : match.team2Id)!
           for (const player of (team.players ?? [])) {
             const ps = player.player_stats ?? {}
             const existing = playerStatMap.get(player.player_id)
@@ -572,6 +575,9 @@ export async function pollChampionshipMatches(): Promise<void> {
           break
         }
 
+        // DE matches may have TBD slots — skip if teams aren't assigned yet
+        if (!match.team1 || !match.team2) continue
+
         const t1FaceitIds = [
           match.team1.captain.faceitId,
           ...match.team1.members.map(m => m.user.faceitId),
@@ -651,7 +657,7 @@ export async function pollChampionshipMatches(): Promise<void> {
       for (const round of rounds) {
         for (const team of (round.teams ?? [])) {
           const isTeam1 = team.team_id === team1FactionId
-          const teamId  = isTeam1 ? targetMatch.team1Id : targetMatch.team2Id
+          const teamId  = (isTeam1 ? targetMatch.team1Id : targetMatch.team2Id)!
           for (const player of (team.players ?? [])) {
             const ps  = player.player_stats ?? {}
             const pid = player.player_id

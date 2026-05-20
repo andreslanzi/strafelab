@@ -443,7 +443,7 @@ export async function generateNextSwissRound(tournament: Tournament): Promise<vo
 
   for (const key of sortedKeys) {
     const teams = buckets.get(key)!
-    const pairs = pairBucket(teams, allMatches)
+    const pairs = pairBucket(teams, allMatches as { team1Id: string; team2Id: string }[])
 
     for (const [t1Id, t2Id] of pairs) {
       const t1 = statsByTeamId.get(t1Id)!

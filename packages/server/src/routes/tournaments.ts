@@ -1027,6 +1027,10 @@ tournamentsRouter.post('/:id/close', requireAuth, async (req: AuthRequest, res: 
   const winner = finalMatch.winner
   const runnerUp = winner.id === finalMatch.team1Id ? finalMatch.team2 : finalMatch.team1
 
+  if (!runnerUp) {
+    return res.status(400).json({ error: 'No se pudo determinar el subcampeón' })
+  }
+
   // ── Determine prize recipients by format ──────────────────────────────────
   // DRAFT: divide among captain + all 5 members (remainder → platform)
   // PREMADE: only the captain (the person who registered the team)
@@ -1451,6 +1455,7 @@ tournamentsRouter.get('/:id/team-stats', optionalAuth, async (req: AuthRequest, 
 
   // W/L and rounds from match results
   for (const m of matches) {
+    if (!m.team1Id || !m.team2Id) continue
     const t1 = await prisma.draftTeam.findUnique({ where: { id: m.team1Id }, select: { id: true, teamNumber: true, name: true } })
     const t2 = await prisma.draftTeam.findUnique({ where: { id: m.team2Id }, select: { id: true, teamNumber: true, name: true } })
     if (!t1 || !t2) continue
@@ -1585,7 +1590,7 @@ tournamentsRouter.get('/:id/teams', optionalAuth, async (req: AuthRequest, res: 
     if (!m.winnerId) continue
     const loserId = m.team1Id === m.winnerId ? m.team2Id : m.team1Id
     winsMap.set(m.winnerId, (winsMap.get(m.winnerId) ?? 0) + 1)
-    lossMap.set(loserId,    (lossMap.get(loserId)    ?? 0) + 1)
+    if (loserId) lossMap.set(loserId, (lossMap.get(loserId) ?? 0) + 1)
   }
 
   const result = draftTeams.map(team => {
@@ -1629,6 +1634,7 @@ tournamentsRouter.get('/:id/teams', optionalAuth, async (req: AuthRequest, res: 
     for (const m of matches) {
       if (!m.winnerId) continue
       const loserId = m.team1Id === m.winnerId ? m.team2Id : m.team1Id
+      if (!loserId) continue
       const cur = elimPhase.get(loserId)
       if (!cur || (phaseRank[m.phase] ?? 0) > (phaseRank[cur] ?? 0)) {
         elimPhase.set(loserId, m.phase)
@@ -1698,6 +1704,10 @@ tournamentsRouter.get('/:id/ceremony', optionalAuth, async (req: AuthRequest, re
 
   const winnerTeam  = finalMatch.winner
   const runnerUpTeam = winnerTeam.id === finalMatch.team1Id ? finalMatch.team2 : finalMatch.team1
+
+  if (!runnerUpTeam) {
+    return res.status(400).json({ error: 'No se pudo determinar el equipo subcampeón' })
+  }
 
   // ── Aggregate per-player stats for winner and runner-up teams ────────────────
   // Fetch canonical team membership to determine which players belong to each team.
@@ -1787,7 +1797,7 @@ tournamentsRouter.get('/:id/ceremony', optionalAuth, async (req: AuthRequest, re
     .sort((a, b) => phaseOrder.indexOf(a.phase) - phaseOrder.indexOf(b.phase))
     .map(m => {
       const opponentTeam = m.team1Id === winnerTeam.id ? m.team2 : m.team1
-      const opponentName = opponentTeam.name ?? `Equipo ${opponentTeam.teamNumber}`
+      const opponentName = opponentTeam ? (opponentTeam.name ?? `Equipo ${opponentTeam.teamNumber}`) : 'TBD'
       // Map score: winner maps won vs opponent maps won
       const winnerIsT1 = m.team1Id === winnerTeam.id
       // Per-map round scores from winner's perspective: "16-10", "16-10 · 8-16 · 16-12"
