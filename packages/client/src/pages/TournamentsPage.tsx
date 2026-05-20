@@ -6,9 +6,10 @@ import { useAuth } from '../hooks/useAuth'
 import type { Tournament, TournamentStatus } from '@drxft/shared'
 
 const TYPE_LABELS: Record<string, string> = {
-  GROUP_STAGE: 'Grupos + Playoff',
+  GROUP_STAGE:        'Grupos + Playoff',
   DIRECT_ELIMINATION: 'Eliminación directa',
-  SWISS: 'Swiss System',
+  DOUBLE_ELIMINATION: 'Doble Eliminación',
+  SWISS:              'Swiss System',
 }
 
 const FORMAT_LABELS: Record<string, string> = {
@@ -315,6 +316,7 @@ function TournamentCard({ tournament: t, highlight = false }: { tournament: Tour
   const typeBadgeClass =
     t.type === 'GROUP_STAGE'        ? 'bg-blue-500/10 text-blue-300/80 border-blue-500/20'       :
     t.type === 'DIRECT_ELIMINATION' ? 'bg-orange-500/10 text-orange-300/80 border-orange-500/20' :
+    t.type === 'DOUBLE_ELIMINATION' ? 'bg-red-500/10 text-red-300/80 border-red-500/20'          :
     'bg-brand-500/10 text-brand-300/80 border-brand-500/20'
 
   // Container — gold REMOVED from border (top accent line only)

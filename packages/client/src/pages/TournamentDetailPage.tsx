@@ -50,8 +50,10 @@ function Countdown({ to, format = 'auto' }: { to: Date; format?: 'seconds' | 'mi
 const FORMAT_LABELS: Record<string, string> = { BO1: 'BO1', BO3: 'BO3', BO5: 'BO5' }
 
 const BRACKET_LABELS: Record<string, string> = {
-  GROUP_STAGE: 'Fase de grupos + Playoff',
+  GROUP_STAGE:        'Fase de grupos + Playoff',
   DIRECT_ELIMINATION: 'Eliminación directa',
+  DOUBLE_ELIMINATION: 'Doble Eliminación',
+  SWISS:              'Swiss System',
 }
 
 const TOURNAMENT_FORMAT_LABELS: Record<string, string> = {
@@ -508,6 +510,8 @@ export function TournamentDetailPage() {
             const bracketShort = ({
               GROUP_STAGE:        'Grupos + PO',
               DIRECT_ELIMINATION: 'Elim. directa',
+              DOUBLE_ELIMINATION: 'Doble Elim.',
+              SWISS:              'Swiss System',
             } as Record<string,string>)[tournament.type] ?? bracketLabel
             return (
               <div className="flex items-center gap-2 mt-5 flex-wrap">
