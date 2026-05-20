@@ -627,7 +627,7 @@ export async function generateDoubleEliminationBracket(
     const id = require('crypto').randomUUID()
     await prisma.$executeRawUnsafe(
       `INSERT INTO "Match" ("id","tournamentId","phase","team1Id","team2Id","format","status","winnerId","completedAt","matchOrder","bracketRound","demoUrls")
-       VALUES ($1,$2,$3,$4,$5,$6::\"MatchFormat\",$7::\"MatchStatus\",$8,$9,$10,$11,$12::text[])`,
+       VALUES ($1,$2,$3::\"MatchPhase\",$4,$5,$6::\"MatchFormat\",$7::\"MatchStatus\",$8,$9,$10,$11,$12::text[])`,
       id,
       opts.tournamentId,
       opts.phase,
