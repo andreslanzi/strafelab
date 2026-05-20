@@ -645,6 +645,7 @@ export function AdminPage() {
   const { user, isLoading: authLoading } = useAuth()
   const [section, setSection] = useState<Section>('finanzas')
   const [finanzasTab, setFinanzasTab] = useState<FinanzasTab>('bank-transfers')
+  const [exporting, setExporting] = useState(false)
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['admin-transactions'],
@@ -693,6 +694,86 @@ export function AdminPage() {
     { id: 'admin', label: 'Administrativas' },
   ]
 
+  // ── CSV export ──────────────────────────────────────────────────────────────
+  function esc(v: unknown): string {
+    const s = v == null ? '' : String(v)
+    return s.includes(',') || s.includes('"') || s.includes('\n') ? `"${s.replace(/"/g, '""')}"` : s
+  }
+
+  async function handleExportCSV() {
+    setExporting(true)
+    try {
+      const [allBT, allCoinTx] = await Promise.all([
+        api.get('/bank-transfers/admin/all').then(r => r.data as any[]),
+        api.get('/payments/admin/coin-usage').then(r => r.data as any[]),
+      ])
+      const deposits: any[] = data?.deposits ?? []
+      const orders:   any[] = data?.orders   ?? []
+
+      const sections: string[] = []
+
+      // ── Transferencias bancarias
+      const btLines = ['Fecha,Referencia,Usuario,Email,Monto ARS,Coins,Propósito,Estado,Torneo,CBU pagador,Nombre pagador,Notas admin']
+      for (const t of allBT) {
+        btLines.push([
+          esc(fmt(t.createdAt)), esc(t.reference), esc(t.user?.steamUsername),
+          esc(t.user?.email), esc(t.amountARS), esc(t.coinsAwarded),
+          esc(t.purpose), esc(t.status), esc(t.tournament?.name ?? ''),
+          esc(t.payerCbu ?? ''), esc(t.payerName ?? ''), esc(t.adminNotes ?? ''),
+        ].join(','))
+      }
+      sections[sections.length - 1] = '=== TRANSFERENCIAS BANCARIAS ==='
+      sections.push(btLines.join('\n'))
+
+      // ── Depósitos MercadoPago
+      sections.push('\n=== DEPÓSITOS MERCADOPAGO ===')
+      const mpLines = ['Fecha,Usuario,Email,Monto ARS,Coins,Estado,Completado']
+      for (const d of deposits) {
+        mpLines.push([
+          esc(fmt(d.createdAt)), esc(d.user?.steamUsername), esc(d.user?.email),
+          esc(d.amountARS), esc(d.coinsAwarded), esc(d.status), esc(fmt(d.completedAt)),
+        ].join(','))
+      }
+      sections.push(mpLines.join('\n'))
+
+      // ── Pedidos Marketplace
+      sections.push('\n=== PEDIDOS MARKETPLACE ===')
+      const orderLines = ['Fecha,Usuario,Email,Item,Categoría,Coins gastados,Estado,Completado']
+      for (const o of orders) {
+        orderLines.push([
+          esc(fmt(o.createdAt)), esc(o.user?.steamUsername), esc(o.user?.email),
+          esc(o.item?.name), esc(o.item?.category), esc(o.coinsSpent),
+          esc(o.status), esc(fmt(o.fulfilledAt)),
+        ].join(','))
+      }
+      sections.push(orderLines.join('\n'))
+
+      // ── Uso de coins
+      sections.push('\n=== USO DE COINS ===')
+      const coinLines = ['Fecha,Usuario,Tipo,Descripción,Coins,Balance,Torneo']
+      for (const tx of allCoinTx) {
+        coinLines.push([
+          esc(fmt(tx.createdAt)), esc(tx.user?.steamUsername), esc(tx.type),
+          esc(tx.description), esc(tx.amount), esc(tx.balance),
+          esc(tx.tournament?.name ?? ''),
+        ].join(','))
+      }
+      sections.push(coinLines.join('\n'))
+
+      const csv = sections.join('\n')
+      const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' })
+      const url  = URL.createObjectURL(blob)
+      const a    = document.createElement('a')
+      const date = new Date().toISOString().slice(0, 10)
+      a.href     = url
+      a.download = `strafelab-finanzas-${date}.csv`
+      a.click()
+      URL.revokeObjectURL(url)
+    } finally {
+      setExporting(false)
+    }
+  }
+
   return (
     <div className="max-w-7xl mx-auto px-4 py-8 space-y-6">
       {/* Header */}
@@ -721,9 +802,20 @@ export function AdminPage() {
             </div>
           )}
           {section === 'finanzas' && (
-            <button onClick={() => refetch()} className="btn-ghost text-sm">
-              ↻ Actualizar
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={handleExportCSV}
+                disabled={exporting}
+                className="flex items-center gap-1.5 text-sm font-medium px-3.5 py-2 rounded-xl border border-emerald-600/40 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 hover:border-emerald-500/60 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {exporting
+                  ? <><span className="w-3.5 h-3.5 border-2 border-emerald-400/40 border-t-emerald-400 rounded-full animate-spin shrink-0" />Exportando...</>
+                  : <>↓ Exportar CSV</>}
+              </button>
+              <button onClick={() => refetch()} className="btn-ghost text-sm">
+                ↻ Actualizar
+              </button>
+            </div>
           )}
         </div>
       </div>
