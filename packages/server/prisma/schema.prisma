@@ -220,6 +220,7 @@ model Tournament {
   matches          Match[]
   coinTransactions CoinTransaction[]
   bankTransfers    BankTransfer[]
+  payments         Payment[]
 }
 
 model TournamentRegistration {
@@ -441,10 +442,12 @@ model Payment {
   preferenceId  String        @unique
   mercadopagoId String?       @unique
   status        PaymentStatus @default(PENDING)
+  tournamentId  String?                           // optional: auto-register on approval
   createdAt     DateTime      @default(now())
   completedAt   DateTime?
 
-  user User @relation(fields: [userId], references: [id])
+  user       User        @relation(fields: [userId], references: [id])
+  tournament Tournament? @relation(fields: [tournamentId], references: [id])
 }
 
 

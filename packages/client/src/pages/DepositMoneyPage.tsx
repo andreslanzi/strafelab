@@ -1,6 +1,6 @@
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import { useMutation } from '@tanstack/react-query'
+import { useState, useEffect } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { api } from '../lib/api'
 import { useAuth } from '../hooks/useAuth'
 import { FaCoins } from 'react-icons/fa6'
@@ -10,7 +10,29 @@ const MP_FEE_RATE = 0.0799 // ~8%: MercadoPago 5.99% + IVA 21% sobre la comisió
 
 export function DepositMoneyPage() {
   const { user } = useAuth()
+  const [searchParams] = useSearchParams()
+  const tournamentParam = searchParams.get('tournament')
   const [rechargeRaw, setRechargeRaw] = useState('1000')
+
+  // Fetch linked tournament if coming from registration intent
+  const { data: linkedTournament } = useQuery<{ id: string; name: string; entryFee: number } | null>({
+    queryKey: ['mp-linked-tournament', tournamentParam],
+    queryFn: () => tournamentParam
+      ? api.get(`/tournaments/${tournamentParam}`).then(r => ({
+          id: r.data.id,
+          name: r.data.name,
+          entryFee: r.data.entryFee,
+        }))
+      : Promise.resolve(null),
+    enabled: !!tournamentParam,
+  })
+
+  // Pre-fill amount with entry fee when tournament is linked
+  useEffect(() => {
+    if (linkedTournament?.entryFee) {
+      setRechargeRaw(String(linkedTournament.entryFee))
+    }
+  }, [linkedTournament?.entryFee])
 
   const rechargeAmount = Number(rechargeRaw) || 0
   const rechargeValid = rechargeAmount >= 100 && rechargeAmount <= 50000
@@ -19,7 +41,10 @@ export function DepositMoneyPage() {
 
   const rechargeMutation = useMutation({
     mutationFn: (amountARS: number) =>
-      api.post('/payments/create-preference', { amountARS }).then(r => r.data),
+      api.post('/payments/create-preference', {
+        amountARS,
+        tournamentId: linkedTournament?.id ?? undefined,
+      }).then(r => r.data),
     onSuccess: (data) => { window.location.href = data.initPoint },
   })
 
@@ -52,6 +77,22 @@ export function DepositMoneyPage() {
           {(user.coins ?? 0).toLocaleString()} <FaCoins className="w-4 h-4 text-yellow-500" />
         </span>
       </div>
+
+      {/* Tournament registration intent banner */}
+      {linkedTournament && (
+        <div className="rounded-xl border border-green-500/25 bg-green-950/20 px-4 py-3 flex items-center gap-3">
+          <span className="text-xl shrink-0">🎮</span>
+          <div>
+            <p className="text-xs font-semibold text-green-300">Incluye inscripción automática</p>
+            <p className="text-sm text-slate-300 font-medium">{linkedTournament.name}</p>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Al aprobarse el pago, acreditaremos{' '}
+              <span className="text-yellow-400 font-semibold">{linkedTournament.entryFee.toLocaleString()} coins</span>
+              {' '}y te inscribiremos automáticamente.
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Quick amounts */}
       <div className="space-y-2">

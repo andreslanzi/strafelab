@@ -2291,11 +2291,11 @@ export function TournamentDetailPage() {
               </button>
               {isPaid && !isFull && (
                 <Link
-                  to={`/wallet/deposit-bank-transfer?tournament=${tournament.id}`}
+                  to={`/wallet?tournament=${tournament.id}`}
                   className="w-full flex items-center justify-center gap-2 font-semibold text-sm py-2.5 rounded-xl border border-slate-700/50 text-slate-300 hover:text-slate-100 hover:border-slate-500 transition-colors"
                   onClick={() => setShowRegInfoModal(false)}
                 >
-                  🏦 Pagar con transferencia bancaria
+                  🏦 Pagar con transferencia / MercadoPago
                 </Link>
               )}
               <button
@@ -2361,21 +2361,12 @@ export function TournamentDetailPage() {
 
             {/* Footer */}
             <div className="px-6 pb-6 space-y-2">
-              {/* Primary: bank transfer with auto-registration */}
               <Link
-                to={`/wallet/deposit-bank-transfer?tournament=${tournament.id}`}
+                to={`/wallet?tournament=${tournament.id}`}
                 className="w-full flex items-center justify-center gap-2 font-bold text-sm py-3 rounded-xl bg-brand-500 border border-brand-400/60 text-white hover:bg-brand-400 hover:shadow-[0_0_32px_rgba(6,182,212,0.35)] active:scale-[0.98] transition-all duration-150 text-center"
                 onClick={() => setShowInsufficientCoinsModal(false)}
               >
-                🏦 Inscribirme por transferencia bancaria
-              </Link>
-              {/* Secondary: generic wallet recharge */}
-              <Link
-                to="/wallet"
-                className="w-full flex items-center justify-center font-semibold text-sm py-2.5 rounded-xl border border-slate-700/50 text-slate-300 hover:text-slate-100 hover:border-slate-600 transition-colors text-center"
-                onClick={() => setShowInsufficientCoinsModal(false)}
-              >
-                Recargar coins y volver →
+                Recargar coins para inscribirme →
               </Link>
               <button
                 onClick={() => setShowInsufficientCoinsModal(false)}

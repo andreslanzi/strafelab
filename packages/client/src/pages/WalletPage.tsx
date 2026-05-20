@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../lib/api'
 import { useAuth } from '../hooks/useAuth'
@@ -235,8 +235,23 @@ function applyFilter(txs: CoinTx[], f: Filter): CoinTx[] {
 
 export function WalletPage() {
   const { user } = useAuth()
+  const [searchParams] = useSearchParams()
+  const tournamentParam = searchParams.get('tournament')
   const [filter, setFilter] = useState<Filter>('all')
   const [historyOpen, setHistoryOpen] = useState(false)
+
+  // Fetch tournament details when coming from a registration intent
+  const { data: linkedTournament } = useQuery<{ id: string; name: string; entryFee: number } | null>({
+    queryKey: ['wallet-linked-tournament', tournamentParam],
+    queryFn: () => tournamentParam
+      ? api.get(`/tournaments/${tournamentParam}`).then(r => ({
+          id: r.data.id,
+          name: r.data.name,
+          entryFee: r.data.entryFee,
+        }))
+      : Promise.resolve(null),
+    enabled: !!tournamentParam,
+  })
 
   const { data: txs = [], isLoading } = useQuery<CoinTx[]>({
     queryKey: ['coin-history'],
@@ -302,6 +317,22 @@ export function WalletPage() {
           </div>
         </div>
 
+        {/* Tournament registration intent banner */}
+        {linkedTournament && (
+          <div className="rounded-2xl border border-brand-500/30 bg-brand-950/30 px-5 py-4 flex items-start gap-4">
+            <span className="text-2xl shrink-0 mt-0.5">🎮</span>
+            <div className="flex-1 min-w-0">
+              <p className="text-xs font-bold uppercase tracking-widest text-brand-400 mb-1">Inscripción pendiente</p>
+              <p className="text-sm font-semibold text-slate-100 truncate">{linkedTournament.name}</p>
+              <p className="text-xs text-slate-400 mt-1 leading-relaxed">
+                Elegí un método de pago. Al acreditarse{' '}
+                <strong className="text-yellow-300">{linkedTournament.entryFee.toLocaleString()} coins</strong>,
+                te inscribiremos automáticamente.
+              </p>
+            </div>
+          </div>
+        )}
+
         {/* Deposit options */}
         <div>
           <p className="text-xs font-semibold text-gray-400 dark:text-slate-500 uppercase tracking-wider mb-3">Cargar coins</p>
@@ -309,7 +340,7 @@ export function WalletPage() {
 
             {/* Transferencia bancaria — primero, sin comisión */}
             <Link
-              to="/wallet/deposit-bank-transfer"
+              to={tournamentParam ? `/wallet/deposit-bank-transfer?tournament=${tournamentParam}` : '/wallet/deposit-bank-transfer'}
               className="relative overflow-hidden rounded-2xl border border-emerald-500/25 bg-gradient-to-br from-emerald-950/60 to-slate-900 hover:border-emerald-400/50 hover:from-emerald-900/40 transition-all duration-200 group shadow-lg hover:shadow-emerald-500/10 p-5 flex flex-col gap-4"
             >
               <div className="flex items-center justify-between">
@@ -367,7 +398,7 @@ export function WalletPage() {
 
             {/* MercadoPago — último, con aclaración de comisión */}
             <Link
-              to="/wallet/deposit-money"
+              to={tournamentParam ? `/wallet/deposit-money?tournament=${tournamentParam}` : '/wallet/deposit-money'}
               className="relative overflow-hidden rounded-2xl border border-brand-500/25 bg-gradient-to-br from-brand-950/60 to-slate-900 hover:border-brand-400/50 hover:from-brand-900/50 transition-all duration-200 group shadow-lg hover:shadow-brand-500/10 p-5 flex flex-col gap-4"
             >
               {/* Decorative depth corner */}

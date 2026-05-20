@@ -21,13 +21,36 @@ function getMpClient() {
 
 // POST /api/payments/create-preference
 paymentsRouter.post('/create-preference', requireAuth, async (req: AuthRequest, res: Response) => {
-  const { amountARS } = req.body as { amountARS: number }
+  const { amountARS, tournamentId } = req.body as { amountARS: number; tournamentId?: string }
 
   if (!amountARS || isNaN(amountARS) || amountARS < MIN_AMOUNT || amountARS > MAX_AMOUNT) {
     return res.status(400).json({ error: `El monto debe estar entre $${MIN_AMOUNT} y $${MAX_AMOUNT} ARS` })
   }
 
   const amount = Math.floor(amountARS)
+
+  // ── Optional tournament linking ───────────────────────────────────────────
+  let linkedTournamentId: string | null = null
+  let tournamentName: string | null = null
+  if (tournamentId) {
+    const tournament = await prisma.tournament.findUnique({
+      where: { id: tournamentId },
+      select: { id: true, name: true, entryFee: true, status: true },
+    })
+    if (!tournament) return res.status(404).json({ error: 'Torneo no encontrado' })
+    if (!['UPCOMING', 'REGISTRATION_OPEN'].includes(tournament.status)) {
+      return res.status(400).json({ error: 'El torneo no está aceptando inscripciones' })
+    }
+    if (tournament.entryFee === 0) {
+      return res.status(400).json({ error: 'Este torneo es gratuito, inscribíte directamente' })
+    }
+    if (amount < tournament.entryFee) {
+      return res.status(400).json({ error: `El monto mínimo para inscribirte es $${tournament.entryFee.toLocaleString()} ARS` })
+    }
+    linkedTournamentId = tournamentId
+    tournamentName = tournament.name
+  }
+
   // Gross up the charge so that after MP's commission we receive exactly `amount`
   const grossAmount = Math.ceil(amount / (1 - MP_FEE_RATE))
 
@@ -39,14 +62,18 @@ paymentsRouter.post('/create-preference', requireAuth, async (req: AuthRequest, 
 
   const clientUrl = process.env.CLIENT_URL || 'http://localhost:5173'
 
+  const title = tournamentName
+    ? `Inscripción ${tournamentName} — ${amount.toLocaleString()} coins`
+    : `Recarga de monedas — ${amount.toLocaleString()} coins`
+
   const preference = await preferenceApi.create({
     body: {
       items: [
         {
           id: 'coins',
-          title: `Recarga de monedas — ${amount.toLocaleString()} coins`,
+          title,
           quantity: 1,
-          unit_price: grossAmount,   // user pays grossed-up amount
+          unit_price: grossAmount,
           currency_id: 'ARS',
         },
       ],
@@ -59,7 +86,7 @@ paymentsRouter.post('/create-preference', requireAuth, async (req: AuthRequest, 
       auto_return: 'approved',
       notification_url: `${process.env.SERVER_URL || 'http://localhost:3001'}/api/payments/webhook`,
       external_reference: req.userId!,
-      metadata: { userId: req.userId! },
+      metadata: { userId: req.userId!, tournamentId: linkedTournamentId },
     },
   })
 
@@ -70,6 +97,7 @@ paymentsRouter.post('/create-preference', requireAuth, async (req: AuthRequest, 
       amountARS: amount,
       coinsAwarded: amount,
       preferenceId: preference.id!,
+      tournamentId: linkedTournamentId,
     },
   })
 
@@ -116,7 +144,7 @@ paymentsRouter.post('/webhook', async (req: Request, res: Response) => {
 
     // Look up payment: prefer preferenceId, fall back to external_reference (userId)
     let payment = preferenceId
-      ? await prisma.payment.findUnique({ where: { preferenceId } })
+      ? await prisma.payment.findUnique({ where: { preferenceId }, include: { tournament: { select: { id: true, name: true, status: true, entryFee: true, maxPlayers: true } } } })
       : null
 
     if (!payment && externalRef) {
@@ -124,6 +152,7 @@ paymentsRouter.post('/webhook', async (req: Request, res: Response) => {
       payment = await prisma.payment.findFirst({
         where: { userId: externalRef, status: 'PENDING' },
         orderBy: { createdAt: 'desc' },
+        include: { tournament: { select: { id: true, name: true, status: true, entryFee: true, maxPlayers: true } } },
       })
     }
 
@@ -139,11 +168,15 @@ paymentsRouter.post('/webhook', async (req: Request, res: Response) => {
     console.log('[Webhook] processing status:', status, 'for payment:', payment.id)
 
     if (status === 'approved') {
+      let autoRegistered = false
+      let regSkipReason: string | null = null
+
       await prisma.$transaction(async (tx) => {
         await tx.payment.update({
           where: { id: payment.id },
           data: { status: 'APPROVED', mercadopagoId: mpId, completedAt: new Date() },
         })
+        // ── 1. Credit coins ──────────────────────────────────────────────────
         const updatedUser = await tx.user.update({
           where: { id: payment.userId },
           data: { coins: { increment: payment.coinsAwarded } },
@@ -157,7 +190,57 @@ paymentsRouter.post('/webhook', async (req: Request, res: Response) => {
             description: `Recarga MercadoPago — $${payment.amountARS.toLocaleString()} ARS`,
           },
         })
+        // ── 2. Optional: auto-register to linked tournament ──────────────────
+        if (payment.tournamentId && payment.tournament) {
+          const confirmedCount = await tx.tournamentRegistration.count({
+            where: { tournamentId: payment.tournamentId, status: 'CONFIRMED' },
+          })
+          const alreadyReg = await tx.tournamentRegistration.findUnique({
+            where: { userId_tournamentId: { userId: payment.userId, tournamentId: payment.tournamentId } },
+          })
+          const tournamentOpen = ['UPCOMING', 'REGISTRATION_OPEN'].includes(payment.tournament.status)
+          const notFull = payment.tournament.maxPlayers === null || confirmedCount < payment.tournament.maxPlayers
+          const canAfford = updatedUser.coins >= payment.tournament.entryFee
+
+          if (!tournamentOpen) {
+            regSkipReason = 'torneo cerrado'
+          } else if (alreadyReg) {
+            regSkipReason = 'ya inscripto'
+          } else if (!notFull) {
+            regSkipReason = 'torneo lleno'
+          } else if (!canAfford) {
+            regSkipReason = 'saldo insuficiente post-crédito'
+          } else {
+            const userAfterFee = await tx.user.update({
+              where: { id: payment.userId },
+              data: { coins: { decrement: payment.tournament.entryFee } },
+              select: { coins: true },
+            })
+            await tx.coinTransaction.create({
+              data: {
+                userId: payment.userId,
+                type: 'TOURNAMENT_ENTRY_FEE',
+                amount: -payment.tournament.entryFee,
+                balance: userAfterFee.coins,
+                description: `Inscripción — ${payment.tournament.name} (via MercadoPago)`,
+                tournamentId: payment.tournamentId,
+              },
+            })
+            await tx.tournamentRegistration.create({
+              data: { userId: payment.userId, tournamentId: payment.tournamentId, status: 'CONFIRMED' },
+            })
+            await tx.tournament.update({
+              where: { id: payment.tournamentId },
+              data: { prizePool: { increment: payment.tournament.entryFee } },
+            })
+            autoRegistered = true
+          }
+        }
       })
+
+      if (payment.tournamentId && payment.tournament) {
+        console.log(`[Webhook] tournament auto-registration: ${autoRegistered ? 'OK' : `skipped (${regSkipReason})`}`)
+      }
     } else if (status === 'rejected') {
       await prisma.payment.update({
         where: { id: payment.id },
