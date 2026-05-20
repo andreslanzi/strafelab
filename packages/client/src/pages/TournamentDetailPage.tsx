@@ -562,7 +562,12 @@ export function TournamentDetailPage() {
                   <div className="text-[9px] font-bold uppercase tracking-[0.20em] text-slate-400 mt-1">Formato</div>
                 </div>
                 {/* 1st place prize */}
-                {prize1st > 0 && (
+                {tournament.useFixedPrizes ? (
+                  <div className="bg-black/45 backdrop-blur-sm border border-green-500/30 px-4 py-2.5 rounded-xl text-center">
+                    <div className="text-base font-black text-green-300 leading-none">💵 Efectivo</div>
+                    <div className="text-[9px] font-bold uppercase tracking-[0.20em] text-slate-400 mt-1">Premio</div>
+                  </div>
+                ) : prize1st > 0 && (
                   <div className="bg-black/45 backdrop-blur-sm border border-white/[0.09] px-4 py-2.5 rounded-xl text-center">
                     <div className="text-lg font-black text-yellow-400 tabular-nums leading-none flex items-center justify-center gap-1.5">
                       {prize1st.toLocaleString()} <FaCoins className="w-3 h-3 shrink-0" />
@@ -570,8 +575,8 @@ export function TournamentDetailPage() {
                     <div className="text-[9px] font-bold uppercase tracking-[0.20em] text-slate-400 mt-1">Premio 1°</div>
                   </div>
                 )}
-                {/* 2nd place prize */}
-                {prize2nd > 0 && (
+                {/* 2nd place prize — only for coin-based tournaments */}
+                {!tournament.useFixedPrizes && prize2nd > 0 && (
                   <div className="bg-black/45 backdrop-blur-sm border border-white/[0.09] px-4 py-2.5 rounded-xl text-center">
                     <div className="text-lg font-black tabular-nums leading-none flex items-center justify-center gap-1.5"
                       style={{ color:'#94a3b8' }}>
@@ -585,7 +590,13 @@ export function TournamentDetailPage() {
           })()}
 
           {/* Prize pool — total (winner + runner-up) */}
-          {!isCompleted && (tournament.coinsWinner > 0 || tournament.prizePool > 0) && (() => {
+          {!isCompleted && tournament.useFixedPrizes && (
+            <div className="flex items-center gap-2 mt-4">
+              <span className="text-lg font-black text-green-300 drop-shadow-[0_0_14px_rgba(74,222,128,0.4)]">💵</span>
+              <span className="text-sm font-bold text-green-300">Premio en efectivo</span>
+            </div>
+          )}
+          {!isCompleted && !tournament.useFixedPrizes && (tournament.coinsWinner > 0 || tournament.prizePool > 0) && (() => {
             const totalCoins = tournament.entryFee > 0
               ? tournament.prizePool
               : (tournament.coinsWinner ?? 0) + (tournament.coinsRunnerUp ?? 0)
@@ -917,7 +928,7 @@ export function TournamentDetailPage() {
           { key: 'teams',        label: `Equipos${teamsData.length > 0 ? ` (${teamsData.length})` : ''}`, show: showTeamsTab },
           { key: 'info',         label: 'Info' },
           { key: 'format',       label: 'Formato',      show: hasMatchFormat },
-          { key: 'rewards',      label: 'Premios',      show: tournament.coinsWinner > 0 || tournament.prizePool > 0 },
+          { key: 'rewards',      label: 'Premios',      show: tournament.coinsWinner > 0 || tournament.prizePool > 0 || tournament.useFixedPrizes },
           { key: 'rules',        label: 'Reglas',       show: !!(tournament.description || tournament.rules) },
         ].filter(t => t.show !== false)
         return (
@@ -1296,8 +1307,24 @@ export function TournamentDetailPage() {
             {/* ── Tab: Premios ─────────────────────────────────────────── */}
             {activeTab === 'rewards' && (
               <div className="space-y-3">
-                {/* 1st place */}
-                {(tournament.entryFee > 0 || tournament.coinsWinner > 0) && (
+
+                {/* Real-money prize banner */}
+                {tournament.useFixedPrizes && (
+                  <div className="relative overflow-hidden rounded-xl border border-green-500/25 bg-gradient-to-br from-green-950/50 via-green-900/10 to-transparent px-5 py-5">
+                    <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(74,222,128,0.07),transparent_60%)] pointer-events-none" />
+                    <div className="relative flex items-center gap-4">
+                      <span className="text-4xl leading-none shrink-0">💵</span>
+                      <div>
+                        <p className="text-[10px] font-black uppercase tracking-[0.2em] text-green-600/70 mb-1">Premio en efectivo</p>
+                        <p className="text-base font-bold text-green-200 leading-snug">El premio será entregado en dinero real</p>
+                        <p className="text-xs text-slate-400 mt-1">No se acreditan coins. El organizador entrega el premio manualmente al finalizar.</p>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* 1st place — only for coin-based tournaments */}
+                {!tournament.useFixedPrizes && (tournament.entryFee > 0 || tournament.coinsWinner > 0) && (
                   <div className="relative overflow-hidden rounded-xl border border-yellow-500/20 bg-gradient-to-br from-yellow-950/50 via-yellow-900/10 to-transparent px-5 py-5">
                     <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(234,179,8,0.07),transparent_60%)] pointer-events-none" />
                     <div className="relative flex items-center justify-between gap-4">
@@ -1379,8 +1406,8 @@ export function TournamentDetailPage() {
                   document.body
                 )}
 
-                {/* 2nd place */}
-                {(() => {
+                {/* 2nd place — only for coin-based tournaments */}
+                {!tournament.useFixedPrizes && (() => {
                   const runnerUpCoins = tournament.entryFee === 0
                     ? tournament.coinsRunnerUp
                     : (tournament.runnerUpPct > 0 && tournament.prizePool > 0
@@ -1399,8 +1426,8 @@ export function TournamentDetailPage() {
                   )
                 })()}
 
-                {/* Prize placements (paid) */}
-                {tournament.entryFee > 0 && (
+                {/* Prize placements (paid, coin-based) */}
+                {!tournament.useFixedPrizes && tournament.entryFee > 0 && (
                   <div className="rounded-xl border border-slate-800/60 bg-slate-900/20 overflow-hidden">
                     <div className="px-4 py-2.5 border-b border-slate-800/50 flex items-center justify-between">
                       <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400">Distribución del pool</span>
@@ -1431,9 +1458,8 @@ export function TournamentDetailPage() {
                   </div>
                 )}
 
-                {/* Trophy showcase card */}
-                {/* Prize split admin */}
-                {tournament.entryFee > 0 && canManage && (
+                {/* Prize split admin — only for coin-based paid tournaments */}
+                {!tournament.useFixedPrizes && tournament.entryFee > 0 && canManage && (
                   <div className="rounded-lg border border-slate-800/40 bg-slate-900/10 overflow-hidden opacity-50 hover:opacity-80 transition-opacity">
                     <div className="px-3 py-2 border-b border-slate-800/30 flex items-center gap-2">
                       <span className="text-[9px] font-black uppercase tracking-[0.18em] text-slate-400">Distribución interna</span>
@@ -3354,6 +3380,7 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
     minFaceitLevel: tournament.minFaceitLevel ?? '',
     maxFaceitLevel: tournament.maxFaceitLevel ?? '',
     isOfficial: tournament.isOfficial ?? false,
+    useFixedPrizes: tournament.useFixedPrizes ?? false,
     registrationDeadline: toDatetimeLocal(tournament.registrationDeadline),
     scheduledStartAt: toDatetimeLocal(tournament.scheduledStartAt),
     checkInMinutesBefore: tournament.checkInMinutesBefore ?? 0,
@@ -3443,6 +3470,7 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
       minFaceitLevel: editForm.minFaceitLevel !== '' ? Number(editForm.minFaceitLevel) : null,
       maxFaceitLevel: editForm.maxFaceitLevel !== '' ? Number(editForm.maxFaceitLevel) : null,
       isOfficial: editForm.isOfficial,
+      useFixedPrizes: editForm.useFixedPrizes,
       registrationDeadline: toUTC(editForm.registrationDeadline),
       scheduledStartAt: toUTC(editForm.scheduledStartAt),
       checkInMinutesBefore: Number(editForm.checkInMinutesBefore) || null,
@@ -3795,16 +3823,54 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
                   <NumberInput value={editForm.maxPlayers} min={2} allowEmpty placeholder="Sin límite" onChange={v => setEditForm(f => ({ ...f, maxPlayers: v }))} />
                 </div>
 
-                <div>
-                  <label className="block text-xs text-zinc-400 mb-1">Coins ganador</label>
-                  <NumberInput value={editForm.coinsWinner} min={0} step={100} onChange={v => setEditForm(f => ({ ...f, coinsWinner: Number(v) }))} />
-                </div>
+                {!editForm.useFixedPrizes && (
+                  <div>
+                    <label className="block text-xs text-zinc-400 mb-1">Coins ganador</label>
+                    <NumberInput value={editForm.coinsWinner} min={0} step={100} onChange={v => setEditForm(f => ({ ...f, coinsWinner: Number(v) }))} />
+                  </div>
+                )}
 
-                <div>
-                  <label className="block text-xs text-zinc-400 mb-1">Coins runner-up</label>
-                  <NumberInput value={editForm.coinsRunnerUp} min={0} step={100} onChange={v => setEditForm(f => ({ ...f, coinsRunnerUp: Number(v) }))} />
-                </div>
+                {!editForm.useFixedPrizes && (
+                  <div>
+                    <label className="block text-xs text-zinc-400 mb-1">Coins runner-up</label>
+                    <NumberInput value={editForm.coinsRunnerUp} min={0} step={100} onChange={v => setEditForm(f => ({ ...f, coinsRunnerUp: Number(v) }))} />
+                  </div>
+                )}
               </div>
+
+              {/* Real-money prize toggle */}
+              <button
+                type="button"
+                onClick={() => setEditForm(f => ({ ...f, useFixedPrizes: !f.useFixedPrizes }))}
+                className={`w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl border-2 transition-all ${
+                  editForm.useFixedPrizes
+                    ? 'border-green-500/60 bg-green-500/8 text-green-300'
+                    : 'border-slate-700/60 bg-slate-800/40 text-slate-400 hover:border-slate-600'
+                }`}
+              >
+                <div className="flex items-center gap-3 text-left">
+                  <span className="text-xl shrink-0">💵</span>
+                  <div>
+                    <p className={`text-sm font-semibold ${editForm.useFixedPrizes ? 'text-green-300' : 'text-slate-300'}`}>
+                      Premio en dinero real
+                    </p>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      No se acreditan coins al finalizar. El premio se entrega manualmente.
+                    </p>
+                  </div>
+                </div>
+                <div className={`shrink-0 w-5 h-5 rounded border-2 flex items-center justify-center transition-all ${
+                  editForm.useFixedPrizes
+                    ? 'bg-green-500 border-green-500 text-white'
+                    : 'border-slate-600 bg-slate-800'
+                }`}>
+                  {editForm.useFixedPrizes && (
+                    <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                      <polyline points="20 6 9 17 4 12"/>
+                    </svg>
+                  )}
+                </div>
+              </button>
 
               <div>
                 <p className="text-xs text-zinc-500 uppercase tracking-wider mb-2">Formatos de partidos</p>

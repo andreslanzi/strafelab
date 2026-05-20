@@ -274,11 +274,12 @@ tournamentsRouter.post('/', requireAuth, async (req: AuthRequest, res: Response)
   const isSolo = format === 'SOLO'
   const isSwiss = type === 'SWISS'
   const isPaid = Number(entryFee) > 0
+  const useFixedPrizes = Boolean(req.body.useFixedPrizes)
 
   if (!name || !type || !minPlayers) {
     return res.status(400).json({ error: 'Missing required fields' })
   }
-  if (!isPaid && (!coinsWinner && coinsWinner !== 0 || !coinsRunnerUp && coinsRunnerUp !== 0)) {
+  if (!isPaid && !useFixedPrizes && (!coinsWinner && coinsWinner !== 0 || !coinsRunnerUp && coinsRunnerUp !== 0)) {
     return res.status(400).json({ error: 'Missing required fields' })
   }
   if (!isSwiss && !isSolo && (!formatSemiFinal || !formatFinal)) {
@@ -289,16 +290,23 @@ tournamentsRouter.post('/', requireAuth, async (req: AuthRequest, res: Response)
   if (isPaid) {
     const fee = Number(entryFee)
     if (fee < 1000) return res.status(400).json({ error: 'Entry fee must be at least 1,000 coins' })
-    const cPct = Number(creatorPct ?? 0)
-    const chPct = Number(championPct ?? 0)
-    const ruPct = Number(runnerUpPct ?? 0)
-    if (cPct + chPct + ruPct !== 90) return res.status(400).json({ error: 'Los porcentajes deben sumar 90 (la plataforma retiene el 10% restante).' })
-    if (cPct < 0 || chPct < 0 || ruPct < 0) return res.status(400).json({ error: 'Percentages cannot be negative' })
+    if (!useFixedPrizes) {
+      // Dynamic prize pool: percentages must sum to 90
+      const cPct = Number(creatorPct ?? 0)
+      const chPct = Number(championPct ?? 0)
+      const ruPct = Number(runnerUpPct ?? 0)
+      if (cPct + chPct + ruPct !== 90) return res.status(400).json({ error: 'Los porcentajes deben sumar 90 (la plataforma retiene el 10% restante).' })
+      if (cPct < 0 || chPct < 0 || ruPct < 0) return res.status(400).json({ error: 'Percentages cannot be negative' })
+    }
   }
 
-  // Free tournament by non-admin organizer: escrow prize pool
-  const resolvedCoinsWinner = isPaid ? 0 : Number(coinsWinner)
-  const resolvedCoinsRunnerUp = isPaid ? 0 : Number(coinsRunnerUp)
+  // Resolve coin prizes:
+  // - paid + dynamic pool (%): no fixed coin prizes
+  // - paid + fixed prizes OR free: use coinsWinner/coinsRunnerUp as provided
+  const resolvedCoinsWinner = (isPaid && !useFixedPrizes) ? 0 : Number(coinsWinner ?? 0)
+  const resolvedCoinsRunnerUp = (isPaid && !useFixedPrizes) ? 0 : Number(coinsRunnerUp ?? 0)
+
+  // Escrow from organizer balance only for non-admin free tournaments with coin prizes
   const escrowAmount = !isPaid && !req.isAdmin ? resolvedCoinsWinner + resolvedCoinsRunnerUp : 0
 
   if (escrowAmount > 0) {
@@ -350,6 +358,7 @@ tournamentsRouter.post('/', requireAuth, async (req: AuthRequest, res: Response)
         maxFaceitLevel: req.body.maxFaceitLevel != null ? Number(req.body.maxFaceitLevel) || null : null,
         isOfficial: req.isAdmin ? Boolean(req.body.isOfficial) : false,
         testMode: req.isAdmin ? Boolean(req.body.testMode) : false,
+        useFixedPrizes,
         status: 'UPCOMING',
         creatorId: req.userId!,
       },
@@ -1035,12 +1044,17 @@ tournamentsRouter.post('/:id/close', requireAuth, async (req: AuthRequest, res: 
 
   // ── Calculate prize amounts ────────────────────────────────────────────────
   const isPaid = tournament.entryFee > 0
-  let championTotal: number
-  let runnerUpTotal: number
+  const isRealMoney = (tournament as any).useFixedPrizes === true
+  let championTotal: number = 0
+  let runnerUpTotal: number = 0
   let creatorTotal = 0
   let platformCut = 0
 
-  if (isPaid) {
+  if (isRealMoney) {
+    // Real-money tournament: no coins distributed to anyone.
+    // Any accumulated prize pool (from entry fees) goes to platform wallet.
+    platformCut = isPaid ? tournament.prizePool : 0
+  } else if (isPaid) {
     const pool = tournament.prizePool
     // Platform always keeps 10% off the top; the organizer's percentages
     // (which sum to 100) describe how the remaining 90% is split.

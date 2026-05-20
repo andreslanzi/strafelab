@@ -105,6 +105,7 @@ export function TournamentNewPage() {
     maxFaceitLevel:         '',
     isOfficial:             false,
     testMode:               false,
+    useFixedPrizes:         false,
   })
 
   // datetime-local gives "YYYY-MM-DDTHH:mm" with no timezone.
@@ -125,8 +126,8 @@ export function TournamentNewPage() {
       ...form,
       minPlayers:             num(form.minPlayers),
       maxPlayers:             form.maxPlayers !== '' ? num(form.maxPlayers) : null,
-      coinsWinner:            isPaid ? 0 : num(form.coinsWinner),
-      coinsRunnerUp:          isPaid ? 0 : num(form.coinsRunnerUp),
+      coinsWinner:            (isPaid || form.useFixedPrizes) ? 0 : num(form.coinsWinner),
+      coinsRunnerUp:          (isPaid || form.useFixedPrizes) ? 0 : num(form.coinsRunnerUp),
       entryFee:               num(form.entryFee),
       creatorPct:             num(form.creatorPct),
       championPct:            num(form.championPct),
@@ -185,7 +186,7 @@ export function TournamentNewPage() {
     if (s === 2) {
       if (isPaid && num(form.entryFee) < 1000)
         e.entryFee = 'El fee mínimo es 1,000 coins.'
-      if (isPaid && pctSum !== 90)
+      if (isPaid && !form.useFixedPrizes && pctSum !== 90)
         e.pcts = `Los % suman ${pctSum} — deben sumar 90.`
     }
     if (s === 4) {
@@ -465,7 +466,41 @@ export function TournamentNewPage() {
               </p>
             </Field>
 
-            {!isPaid && (
+            {/* Real-money prize toggle */}
+            <button
+              type="button"
+              onClick={() => set('useFixedPrizes', !form.useFixedPrizes)}
+              className={`w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl border-2 transition-all ${
+                form.useFixedPrizes
+                  ? 'border-green-500/60 bg-green-500/8 text-green-300'
+                  : 'border-slate-700/60 bg-slate-800/40 text-slate-400 hover:border-slate-600'
+              }`}
+            >
+              <div className="flex items-center gap-3 text-left">
+                <span className="text-xl shrink-0">💵</span>
+                <div>
+                  <p className={`text-sm font-semibold ${form.useFixedPrizes ? 'text-green-300' : 'text-slate-300'}`}>
+                    Premio en dinero real
+                  </p>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    No se acreditan coins al finalizar. El premio se entrega manualmente.
+                  </p>
+                </div>
+              </div>
+              <div className={`shrink-0 w-5 h-5 rounded border-2 flex items-center justify-center transition-all ${
+                form.useFixedPrizes
+                  ? 'bg-green-500 border-green-500 text-white'
+                  : 'border-slate-600 bg-slate-800'
+              }`}>
+                {form.useFixedPrizes && (
+                  <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                    <polyline points="20 6 9 17 4 12"/>
+                  </svg>
+                )}
+              </div>
+            </button>
+
+            {!isPaid && !form.useFixedPrizes && (
               <>
                 <div className="grid grid-cols-2 gap-3">
                   <Field label="🏆 Premio Campeón">
@@ -488,7 +523,7 @@ export function TournamentNewPage() {
               </>
             )}
 
-            {isPaid && (
+            {isPaid && !form.useFixedPrizes && (
               <PctSection
                 creatorPct={form.creatorPct}
                 championPct={form.championPct}

@@ -205,6 +205,7 @@ model Tournament {
   faceitChampionshipId       String?          // FACEIT Championship UUID for hybrid auto-sync (Path A)
   faceitHubUrl               String?          // URL del hub de FACEIT para este torneo
   discordUrl                 String?          // URL de invitación al Discord del torneo
+  useFixedPrizes             Boolean          @default(false) // paid tournament but prizes are fixed (coins or real money) instead of pool %
   status                     TournamentStatus @default(UPCOMING)
   creatorId             String?
   draftStartedAt        DateTime?
