@@ -14,7 +14,7 @@ const t = {
     // ── Nav ──────────────────────────────────────────────────────────────────
     nav: {
       tournaments: 'Torneos',
-      matchmaking: 'Matchmaking',
+      matchmaking: 'Lobbies',
       login: 'Login con Steam',
       logout: 'Salir',
     },
@@ -57,7 +57,7 @@ const t = {
       tier_high: 'Nivel 8–10',
       tier_high_label: 'Avanzado',
       tier_note: 'Los jugadores se emparejan dentro de su propio rango para garantizar partidas justas.',
-      cta: 'Ir al matchmaking →',
+      cta: 'Ir a lobbies →',
     },
 
     // ── Draft ─────────────────────────────────────────────────────────────────
@@ -86,7 +86,7 @@ const t = {
       c2_desc: 'Vos fijás el fee por jugador (hasta 20.000 coins). El equipo ganador se lleva el pozo del lobby.',
       c3_title: 'TEAM PCW',
       c3_desc: 'Tu equipo de FACEIT (BO1, BO3 o BO5) vs otro. Fee libre acordado entre equipos. El ganador cobra el pozo.',
-      cta: 'Ir al matchmaking →',
+      cta: 'Ir a lobbies →',
     },
 
     // ── Tournaments ──────────────────────────────────────────────────────────
@@ -153,7 +153,7 @@ const t = {
   pt: {
     nav: {
       tournaments: 'Torneios',
-      matchmaking: 'Matchmaking',
+      matchmaking: 'Lobbies',
       login: 'Login com Steam',
       logout: 'Sair',
     },
@@ -194,7 +194,7 @@ const t = {
       tier_high: 'Nível 8–10',
       tier_high_label: 'Avançado',
       tier_note: 'Jogadores são pareados dentro da sua própria faixa para garantir partidas justas.',
-      cta: 'Ir para o matchmaking →',
+      cta: 'Ir para lobbies →',
     },
 
     draft: {
@@ -221,7 +221,7 @@ const t = {
       c2_desc: 'Você define a taxa por jogador (até 20.000 coins). O time vencedor leva o prêmio do lobby.',
       c3_title: 'TEAM PCW',
       c3_desc: 'Seu time do FACEIT (BO1, BO3 ou BO5) vs outro. Taxa livre combinada entre os times. O vencedor leva o prêmio.',
-      cta: 'Ir para o matchmaking →',
+      cta: 'Ir para lobbies →',
     },
 
     tournaments: {
@@ -284,7 +284,7 @@ const t = {
   en: {
     nav: {
       tournaments: 'Tournaments',
-      matchmaking: 'Matchmaking',
+      matchmaking: 'Lobbies',
       login: 'Login with Steam',
       logout: 'Sign out',
     },
@@ -325,7 +325,7 @@ const t = {
       tier_high: 'Level 8–10',
       tier_high_label: 'Advanced',
       tier_note: 'Players are matched within their own tier for fair games every time.',
-      cta: 'Go to matchmaking →',
+      cta: 'Go to lobbies →',
     },
 
     draft: {
@@ -352,7 +352,7 @@ const t = {
       c2_desc: 'You set the fee per player (up to 20,000 coins). The winning team takes the lobby prize pool.',
       c3_title: 'TEAM PCW',
       c3_desc: 'Your FACEIT team (BO1, BO3 or BO5) vs another. Open fee agreed between teams. Winner takes the prize pool.',
-      cta: 'Go to matchmaking →',
+      cta: 'Go to lobbies →',
     },
 
     tournaments: {

@@ -2988,25 +2988,6 @@ export function MatchmakingPage() {
       {/* Lobby browser */}
       {!hasActiveMatch && (
         <div className="space-y-5">
-          {/* Player info strip */}
-          <div className="flex flex-wrap items-center gap-3 text-xs">
-            <div className="flex items-center gap-2 px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900/60">
-              <span className="text-gray-500 dark:text-slate-500">Tu nivel</span>
-              {tier ? (
-                <span className={`font-bold px-2 py-0.5 rounded-full border ${TIER_COLORS[tier]}`}>
-                  {TIER_LABELS[tier]}
-                </span>
-              ) : (
-                <span className="text-gray-400 dark:text-slate-400">Sin datos FACEIT</span>
-              )}
-            </div>
-            <div className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900/60">
-              <FaCoins className="w-3 h-3 text-yellow-500" />
-              <span className="font-bold text-gray-700 dark:text-slate-300 tabular-nums">{(user.coins ?? 0).toLocaleString()}</span>
-              <span className="text-gray-400 dark:text-slate-500">coins</span>
-            </div>
-          </div>
-
           {/* Join error */}
           {joinError && (
             <AutoDismissBanner
@@ -3017,7 +2998,51 @@ export function MatchmakingPage() {
             />
           )}
 
-          {/* ── Quick Play ─────────────────────────────────────────────────── */}
+          {/* ── Lobbies custom (arriba) ────────────────────────────────────── */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between px-0.5">
+              <div className="flex items-center gap-2">
+                <span className="w-[3px] h-3.5 rounded-full bg-slate-400 dark:bg-slate-600 inline-block shrink-0" />
+                <h2 className="font-black text-gray-900 dark:text-slate-200 text-[11px] uppercase tracking-[0.18em]">Lobbies</h2>
+                {customLobbies.length > 0 && (
+                  <span className="text-[10px] bg-transparent border border-slate-200 dark:border-white/[0.08] text-slate-400 dark:text-slate-400 px-1.5 py-0.5 rounded-full tabular-nums">{customLobbies.length}</span>
+                )}
+              </div>
+            </div>
+
+            {customLobbies.length === 0 ? (
+              <div className="card text-center py-10 space-y-3">
+                <p className="text-gray-800 dark:text-slate-200 text-sm font-semibold">No hay lobbies activos ahora mismo.</p>
+                <p className="text-gray-400 dark:text-slate-500 text-xs max-w-xs mx-auto leading-relaxed">
+                  Podés crear uno en segundos: elegí el modo (1v1, 5v5 Mix o TEAM PCW), el fee de entrada — o jugá gratis en Quick Play — y el formato de mapa.
+                </p>
+                <button onClick={() => setShowCreateModal(true)} className="btn-primary text-sm inline-flex items-center gap-2 mt-1">
+                  <IoAddCircle className="w-4 h-4" />
+                  Crea tu lobby
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {customLobbies.map(lobby => (
+                  <LobbyCard
+                    key={lobby.id}
+                    lobby={lobby}
+                    onJoin={() => {
+                      if (lobby.mode === 'PREMADE_5V5') { setJoinPremadeTarget(lobby) }
+                      else { handleJoinLobby(lobby.id) }
+                    }}
+                    isJoining={joiningLobbyId === lobby.id}
+                    disabled={cantJoin || (user.coins ?? 0) < lobby.entryFee}
+                    isMine={myLobby?.id === lobby.id}
+                    onLeave={() => leaveMutation.mutate(lobby.id)}
+                    isLeaving={leaveMutation.isPending && myLobby?.id === lobby.id}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* ── Quick Play (abajo) ──────────────────────────────────────────── */}
           {quickPlayLobbies.length > 0 && (
             <div className="space-y-2">
               {/* Header */}
@@ -3156,55 +3181,9 @@ export function MatchmakingPage() {
               </div>
             </div>
           )}
-
-          {/* Custom lobbies */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between px-0.5">
-              <div className="flex items-center gap-2">
-                <span className="w-[3px] h-3.5 rounded-full bg-slate-400 dark:bg-slate-600 inline-block shrink-0" />
-                <h2 className="font-black text-gray-900 dark:text-slate-200 text-[11px] uppercase tracking-[0.18em]">Lobbies</h2>
-                {customLobbies.length > 0 && (
-                  <span className="text-[10px] bg-transparent border border-slate-200 dark:border-white/[0.08] text-slate-400 dark:text-slate-400 px-1.5 py-0.5 rounded-full tabular-nums">{customLobbies.length}</span>
-                )}
-              </div>
-            </div>
-
-            {customLobbies.length === 0 ? (
-              <div className="card text-center py-10 space-y-3">
-                <p className="text-gray-800 dark:text-slate-200 text-sm font-semibold">No hay lobbies activos ahora mismo.</p>
-                <p className="text-gray-400 dark:text-slate-500 text-xs max-w-xs mx-auto leading-relaxed">
-                  Podés crear uno en segundos: elegí el modo (1v1, 5v5 Mix o TEAM PCW), el fee de entrada — o jugá gratis en Quick Play — y el formato de mapa.
-                </p>
-                <button onClick={() => setShowCreateModal(true)} className="btn-primary text-sm inline-flex items-center gap-2 mt-1">
-                  <IoAddCircle className="w-4 h-4" />
-                  Crea tu lobby
-                </button>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {customLobbies.map(lobby => (
-                  <LobbyCard
-                    key={lobby.id}
-                    lobby={lobby}
-                    onJoin={() => {
-                      if (lobby.mode === 'PREMADE_5V5') { setJoinPremadeTarget(lobby) }
-                      else { handleJoinLobby(lobby.id) }
-                    }}
-                    isJoining={joiningLobbyId === lobby.id}
-                    disabled={cantJoin || (user.coins ?? 0) < lobby.entryFee}
-                    isMine={myLobby?.id === lobby.id}
-                    onLeave={() => leaveMutation.mutate(lobby.id)}
-                    isLeaving={leaveMutation.isPending && myLobby?.id === lobby.id}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
         </div>
       )}
 
-      {/* History */}
-      <HistoryShortcut />
 
       {/* Admin test panel */}
       {user?.isAdmin && <AdminTestPanel />}

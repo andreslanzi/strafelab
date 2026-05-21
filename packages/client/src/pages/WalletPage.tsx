@@ -480,17 +480,18 @@ export function WalletPage() {
       <div className="space-y-3">
         <button
           onClick={() => setHistoryOpen(o => !o)}
-          className="w-full flex items-center justify-between group"
+          className="w-full flex items-center justify-between px-4 py-3 rounded-xl border border-slate-700/60 bg-slate-900/60 hover:border-slate-600 hover:bg-slate-800/60 transition-all duration-150 group"
         >
-          <div className="flex items-center gap-2">
-            <p className="text-xs font-semibold text-gray-400 dark:text-slate-500 uppercase tracking-wider">Historial de movimientos</p>
+          <div className="flex items-center gap-2.5">
+            <span className="w-2 h-2 rounded-full bg-brand-400/70 inline-block shrink-0" />
+            <p className="text-sm font-semibold text-slate-200 uppercase tracking-wider">Historial de movimientos</p>
             {!isLoading && txs.length > 0 && (
-              <span className="text-[10px] font-medium text-slate-500 bg-slate-800 border border-slate-700 rounded-full px-2 py-0.5">
+              <span className="text-[10px] font-bold text-brand-400 bg-brand-500/10 border border-brand-500/25 rounded-full px-2 py-0.5 tabular-nums">
                 {txs.length}{txs.length >= 50 ? '+' : ''}
               </span>
             )}
           </div>
-          <span className={`text-slate-500 group-hover:text-slate-300 transition-all duration-200 text-sm ${historyOpen ? 'rotate-180' : ''}`}>
+          <span className={`text-slate-400 group-hover:text-slate-200 transition-all duration-200 text-sm ${historyOpen ? 'rotate-180' : ''}`}>
             ▼
           </span>
         </button>
