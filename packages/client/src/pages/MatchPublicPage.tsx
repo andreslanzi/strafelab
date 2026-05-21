@@ -216,27 +216,11 @@ function RatingBadge({ val }: { val: number | null }) {
 
 // Rank cell: FACEIT level badge + ELO
 function RankCell({ stat }: { stat: PlayerStat }) {
-  const level = stat.user?.faceitLevel
   const elo = stat.user?.faceitElo
-  if (!level && !elo) return <td className="px-3 py-2.5 text-center text-slate-600">—</td>
-  const levelColors: Record<number, string> = {
-    1: '#eeeeee', 2: '#1ce400', 3: '#1ce400', 4: '#1ce400', 5: '#f8b31a',
-    6: '#f8b31a', 7: '#f8b31a', 8: '#fe7b00', 9: '#fe7b00', 10: '#fe1f00',
-  }
-  const color = level ? levelColors[level] ?? '#999' : '#999'
+  if (!elo) return <td className="px-3 py-2.5 text-center text-slate-600">—</td>
   return (
     <td className="px-3 py-2.5 text-center">
-      <div className="flex items-center justify-center gap-1.5">
-        {level && (
-          <span
-            className="inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-bold text-black"
-            style={{ backgroundColor: color }}
-          >
-            {level}
-          </span>
-        )}
-        {elo && <span className="text-xs text-slate-400 tabular-nums">{elo}</span>}
-      </div>
+      <span className="text-xs text-slate-300 tabular-nums font-mono">{elo}</span>
     </td>
   )
 }
@@ -699,7 +683,7 @@ export function MatchPublicPage() {
     try {
       const { data } = await api.post(`/matches/${matchId}/refresh-extended-stats`)
       setRefreshResult(`✓ ${data.updated}/${data.total} jugadores actualizados`)
-      queryClient.invalidateQueries({ queryKey: ['match-public', matchId] })
+      await queryClient.refetchQueries({ queryKey: ['match-public', matchId] })
     } catch (e: any) {
       setRefreshResult(`✗ ${e?.response?.data?.error ?? 'Error desconocido'}`)
     } finally {
