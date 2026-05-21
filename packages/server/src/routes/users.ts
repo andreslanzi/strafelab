@@ -206,7 +206,7 @@ usersRouter.get('/admin/search', requireAuth, requireAdmin, async (req: AuthRequ
       faceitNickname: true,
       faceitLevel: true,
       faceitElo: true,
-      isAdmin: true,
+      canOrganize: true,
       createdAt: true,
     },
     orderBy: { steamUsername: 'asc' },

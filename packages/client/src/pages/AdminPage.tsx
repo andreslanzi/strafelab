@@ -600,7 +600,7 @@ interface UserSearchResult {
   faceitNickname: string | null
   faceitLevel: number | null
   faceitElo: number | null
-  isAdmin: boolean
+  canOrganize: boolean
   createdAt: string
 }
 
@@ -677,9 +677,9 @@ function UserSearchBox() {
                   {u.faceitNickname && (
                     <span className="text-xs text-slate-400 truncate">{u.faceitNickname}</span>
                   )}
-                  {u.isAdmin && (
+                  {u.canOrganize && (
                     <span className="text-[10px] px-1.5 py-0.5 rounded bg-brand-500/20 text-brand-400 border border-brand-500/30 font-medium">
-                      admin
+                      org
                     </span>
                   )}
                 </div>
