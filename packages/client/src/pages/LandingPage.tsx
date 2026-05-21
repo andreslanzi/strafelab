@@ -632,7 +632,7 @@ export function LandingPage() {
             <p ref={subtitleRef}
               className="text-sm sm:text-base font-semibold uppercase tracking-[0.2em] text-slate-300 leading-relaxed"
               style={{ opacity: 0 }}>
-              La plataforma competitiva de CS2
+              Competí y ganá premios reales
             </p>
             <p ref={sub2Ref}
               className="text-sm text-slate-500 font-medium"
