@@ -853,7 +853,6 @@ export function LandingPage() {
               <div className="flex items-center gap-2 pb-2 border-b border-slate-800/60">
                 <FaceitSVG className="w-4 h-4 fill-[#FF5500] shrink-0" />
                 <img src="/faceit-logo.png" alt="FACEIT" className="h-[11px] w-auto brightness-0 invert opacity-80" />
-                <span className="font-bold text-sm text-slate-100">Integrado</span>
               </div>
               <ul className="space-y-2">
                 {['ELO y nivel sincronizados automáticamente', 'Verificación de cuenta real requerida', 'Stats del historial de partidas importadas'].map(item => (
