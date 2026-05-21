@@ -870,7 +870,7 @@ export function LandingPage() {
                 <h3 className="font-bold text-sm text-slate-100">Estadísticas individuales por mapa</h3>
               </div>
               <ul className="space-y-2">
-                {['K/D, HS%, ADR y rating por mapa', 'Winrate y rounds jugados', 'Evolución por torneo o sesión'].map(item => (
+                {['K/D, HS%, ADR y rating por mapa', 'Winrate y total de rounds por mapa', 'Tu progreso a lo largo de los torneos'].map(item => (
                   <li key={item} className="flex items-start gap-2 text-xs text-slate-400">
                     <span className="mt-1.5 w-1 h-1 rounded-full bg-blue-500/50 shrink-0 inline-block" />{item}
                   </li>
