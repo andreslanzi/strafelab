@@ -185,6 +185,36 @@ usersRouter.patch('/:id/faceit-nickname', requireAuth, requireAdmin, async (req:
   res.json(user)
 })
 
+// GET /api/users/admin/search?q=... [ADMIN] — search users by username, FACEIT nick, or Steam ID
+usersRouter.get('/admin/search', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
+  const q = String(req.query.q ?? '').trim()
+  if (!q || q.length < 2) return res.json([])
+
+  const users = await prisma.user.findMany({
+    where: {
+      OR: [
+        { steamUsername:   { contains: q, mode: 'insensitive' } },
+        { faceitNickname:  { contains: q, mode: 'insensitive' } },
+        { steamId:         { contains: q, mode: 'insensitive' } },
+      ],
+    },
+    select: {
+      id: true,
+      steamId: true,
+      steamUsername: true,
+      steamAvatar: true,
+      faceitNickname: true,
+      faceitLevel: true,
+      faceitElo: true,
+      isAdmin: true,
+      createdAt: true,
+    },
+    orderBy: { steamUsername: 'asc' },
+    take: 15,
+  })
+  res.json(users)
+})
+
 // GET /api/users/admin/metrics [ADMIN] — platform user metrics
 usersRouter.get('/admin/metrics', requireAuth, requireAdmin, async (_req: AuthRequest, res: Response) => {
   const now = new Date()

@@ -1,10 +1,12 @@
-import React, { useState } from 'react'
+import React, { useState, useRef, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Navigate, Link } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { api } from '../lib/api'
 import { FaCoins } from 'react-icons/fa6'
 import { UserPopover } from '../components/UserPopover'
+import { FiSearch, FiUser } from 'react-icons/fi'
+import { FaceitLevelBadge } from '../components/FaceitBadge'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -590,6 +592,116 @@ function MetricasTab() {
 
 // ─── Administrativas tab ──────────────────────────────────────────────────────
 
+interface UserSearchResult {
+  id: string
+  steamId: string | null
+  steamUsername: string
+  steamAvatar: string | null
+  faceitNickname: string | null
+  faceitLevel: number | null
+  faceitElo: number | null
+  isAdmin: boolean
+  createdAt: string
+}
+
+function UserSearchBox() {
+  const [query, setQuery] = useState('')
+  const [debouncedQ, setDebouncedQ] = useState('')
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  // Debounce: wait 300ms after last keystroke before firing the query
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedQ(query.trim()), 300)
+    return () => clearTimeout(t)
+  }, [query])
+
+  const { data: results = [], isFetching } = useQuery<UserSearchResult[]>({
+    queryKey: ['admin-user-search', debouncedQ],
+    queryFn: () => api.get(`/users/admin/search?q=${encodeURIComponent(debouncedQ)}`).then(r => r.data),
+    enabled: debouncedQ.length >= 2,
+    staleTime: 10_000,
+  })
+
+  const showResults = debouncedQ.length >= 2
+
+  return (
+    <div className="card space-y-3">
+      <div>
+        <h3 className="text-sm font-semibold text-slate-200">Buscar usuario</h3>
+        <p className="text-xs text-slate-500 mt-0.5">
+          Buscá por nombre de Steam, nickname de FACEIT o Steam ID para ir al perfil del usuario.
+        </p>
+      </div>
+
+      {/* Search input */}
+      <div className="relative">
+        <FiSearch size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" />
+        <input
+          ref={inputRef}
+          type="text"
+          value={query}
+          onChange={e => setQuery(e.target.value)}
+          placeholder="Steam username, FACEIT nick, Steam ID…"
+          className="w-full pl-8 pr-4 py-2 text-sm bg-slate-800 border border-slate-700 rounded-lg text-slate-200 placeholder-slate-500 focus:outline-none focus:border-brand-500 transition-colors"
+        />
+        {isFetching && (
+          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-500 animate-pulse">
+            buscando…
+          </span>
+        )}
+      </div>
+
+      {/* Results */}
+      {showResults && (
+        <div className="space-y-1">
+          {results.length === 0 && !isFetching && (
+            <p className="text-xs text-slate-500 py-2 text-center">No se encontraron usuarios.</p>
+          )}
+          {results.map(u => (
+            <Link
+              key={u.id}
+              to={u.steamId ? `/profile/${u.steamId}` : '#'}
+              className="flex items-center gap-3 px-3 py-2.5 rounded-lg bg-slate-800/60 hover:bg-slate-700/60 border border-slate-700/50 hover:border-slate-600 transition-all group"
+            >
+              {/* Avatar */}
+              {u.steamAvatar
+                ? <img src={u.steamAvatar} alt={u.steamUsername} className="w-8 h-8 rounded-full shrink-0 object-cover" />
+                : <div className="w-8 h-8 rounded-full bg-slate-700 shrink-0 flex items-center justify-center"><FiUser size={14} className="text-slate-500" /></div>
+              }
+              {/* Names */}
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-sm font-medium text-slate-200 group-hover:text-white transition-colors truncate">
+                    {u.steamUsername}
+                  </span>
+                  {u.faceitNickname && (
+                    <span className="text-xs text-slate-400 truncate">{u.faceitNickname}</span>
+                  )}
+                  {u.isAdmin && (
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-brand-500/20 text-brand-400 border border-brand-500/30 font-medium">
+                      admin
+                    </span>
+                  )}
+                </div>
+                {u.steamId && (
+                  <p className="text-[11px] text-slate-600 mt-0.5 font-mono truncate">{u.steamId}</p>
+                )}
+              </div>
+              {/* FACEIT level + ELO */}
+              {u.faceitLevel && (
+                <div className="shrink-0 flex items-center gap-1.5">
+                  <FaceitLevelBadge level={u.faceitLevel} size="xs" />
+                  {u.faceitElo && <span className="text-xs text-slate-400 tabular-nums">{u.faceitElo}</span>}
+                </div>
+              )}
+            </Link>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 function AdministrativasTab() {
   const [syncState, setSyncState] = useState<'idle' | 'pending' | 'done' | 'error'>('idle')
   const [syncResult, setSyncResult] = useState<{ queued: number } | null>(null)
@@ -607,6 +719,9 @@ function AdministrativasTab() {
 
   return (
     <div className="space-y-6">
+      {/* User search */}
+      <UserSearchBox />
+
       {/* Sync all profiles */}
       <div className="card space-y-3">
         <div>
