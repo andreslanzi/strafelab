@@ -47,27 +47,22 @@ leaderboardRouter.get('/showcase', async (_req: Request, res: Response) => {
     }
 
     const result = users
+      .filter(u => agg.has(u.id) && (agg.get(u.id)!.count >= 2))  // must have at least 2 real match stats
       .map(u => {
-        const a = agg.get(u.id)
+        const a = agg.get(u.id)!
         return {
-          name:       u.faceitNickname ?? u.steamUsername,
-          avatar:     u.faceitAvatar   ?? u.steamAvatar,
-          level:      u.faceitLevel!,
-          elo:        u.faceitElo!,
-          role:       u.primaryRole ?? null,
-          kills:      a && a.count > 0 ? Math.round(a.killsSum / a.count) : null,
-          kd:         a && a.count > 0 ? Math.round(a.kdSum    / a.count * 100) / 100 : null,
-          adr:        a && a.count > 0 ? Math.round(a.adrSum   / a.count * 10)  / 10  : null,
-          hs:         a && a.count > 0 ? Math.round(a.hsSum    / a.count * 10)  / 10  : null,
+          name:   u.faceitNickname ?? u.steamUsername,
+          avatar: u.faceitAvatar   ?? u.steamAvatar,
+          level:  u.faceitLevel!,
+          elo:    u.faceitElo!,
+          role:   u.primaryRole ?? null,
+          kills:  Math.round(a.killsSum / a.count),
+          kd:     Math.round(a.kdSum    / a.count * 100) / 100,
+          adr:    Math.round(a.adrSum   / a.count * 10)  / 10,
+          hs:     Math.round(a.hsSum    / a.count * 10)  / 10,
         }
       })
-      // Prefer players that have stats; among those, sort by elo desc
-      .sort((a, b) => {
-        const aHas = a.kd != null ? 1 : 0
-        const bHas = b.kd != null ? 1 : 0
-        if (aHas !== bHas) return bHas - aHas
-        return b.elo - a.elo
-      })
+      .sort((a, b) => b.elo - a.elo)
       .slice(0, 6)
 
     res.json(result)
