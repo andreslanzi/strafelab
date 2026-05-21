@@ -41,14 +41,16 @@ async function fetchExtendedStats(
   const results = await Promise.allSettled(
     fetches.map(({ matchId, round }) =>
       fetch(`https://www.faceit.com/api/statistics/v1/cs2/matches/${matchId}/match-rounds/${round}/scoreboard-summary?statsType=2`)
-        .then(r => r.ok ? r.json() : null)
+        .then(r => r.ok ? (r.json() as Promise<any>) : null)
         .catch(() => null)
     )
   )
 
   for (const result of results) {
-    if (result.status !== 'fulfilled' || !result.value?.payload?.cs2) continue
-    for (const team of result.value.payload.cs2.teams) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const data = result.status === 'fulfilled' ? (result.value as any) : null
+    if (!data?.payload?.cs2) continue
+    for (const team of data.payload.cs2.teams) {
       for (const player of team.players) {
         const pid: string = player.player_id
         const s = player.stats
