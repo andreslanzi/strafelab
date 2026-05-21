@@ -3441,6 +3441,13 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
   const [addPlayerQuery, setAddPlayerQuery] = useState('')
   const [addPlayerResults, setAddPlayerResults] = useState<{ id: string; steamUsername: string; steamAvatar: string | null; faceitNickname: string | null; registrationStatus: string | null }[]>([])
   const [addPlayerLoading, setAddPlayerLoading] = useState(false)
+  // Premade team registration state
+  const [addTeamQuery, setAddTeamQuery] = useState('')
+  const [addTeamResults, setAddTeamResults] = useState<{ id: string; steamUsername: string; steamAvatar: string | null; faceitNickname: string | null; registrationStatus: string | null }[]>([])
+  const [addTeamLoading, setAddTeamLoading] = useState(false)
+  const [addTeamSelectedUser, setAddTeamSelectedUser] = useState<{ id: string; steamUsername: string; steamAvatar: string | null; faceitNickname: string | null } | null>(null)
+  const [addTeamName, setAddTeamName] = useState('')
+  const [addTeamResult, setAddTeamResult] = useState<string | null>(null)
   const [championshipInput, setChampionshipInput] = useState(tournament.faceitChampionshipId ?? '')
   const [championshipResult, setChampionshipResult] = useState<{ name: string; status: string } | null>(null)
   // Converts a UTC ISO string → "YYYY-MM-DDTHH:mm" in Argentina time (UTC-3, no DST)
@@ -3512,7 +3519,24 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
     },
   })
 
-  // Debounced user search
+  const adminRegisterTeamMutation = useMutation({
+    mutationFn: ({ userId, faceitTeamName }: { userId: string; faceitTeamName: string }) =>
+      api.post(`/tournaments/${tournamentId}/admin/register-team`, { userId, faceitTeamName }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tournament', tournamentId] })
+      setAddTeamQuery('')
+      setAddTeamResults([])
+      setAddTeamSelectedUser(null)
+      setAddTeamName('')
+      setAddTeamResult('✓ Equipo registrado')
+      setTimeout(() => setAddTeamResult(null), 3000)
+    },
+    onError: (err: any) => {
+      setAddTeamResult(`Error: ${err?.response?.data?.error ?? 'No se pudo registrar'}`)
+    },
+  })
+
+  // Debounced user search (single player)
   useEffect(() => {
     if (addPlayerQuery.length < 2) { setAddPlayerResults([]); return }
     setAddPlayerLoading(true)
@@ -3524,6 +3548,19 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
     }, 300)
     return () => clearTimeout(t)
   }, [addPlayerQuery, tournamentId])
+
+  // Debounced user search for premade team registration
+  useEffect(() => {
+    if (addTeamQuery.length < 2) { setAddTeamResults([]); return }
+    setAddTeamLoading(true)
+    const t = setTimeout(() => {
+      api.get(`/tournaments/${tournamentId}/admin/search-users?q=${encodeURIComponent(addTeamQuery)}`)
+        .then(r => setAddTeamResults(r.data))
+        .catch(() => setAddTeamResults([]))
+        .finally(() => setAddTeamLoading(false))
+    }, 300)
+    return () => clearTimeout(t)
+  }, [addTeamQuery, tournamentId])
 
   const closeTournamentMutation = useMutation({
     mutationFn: () => api.post(`/tournaments/${tournamentId}/close`),
@@ -3682,6 +3719,98 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
             </div>
           )}
         </div>
+
+        {/* Registrar equipo PREMADE — only for PREMADE tournaments */}
+        {tournament.format === 'PREMADE' && (
+          <div className="w-full border-t border-slate-700/50 pt-3 space-y-2">
+            <p className="text-xs text-slate-400 font-semibold uppercase tracking-wider">Registrar equipo premade</p>
+
+            {/* Step 1: pick captain */}
+            {!addTeamSelectedUser ? (
+              <>
+                <div className="relative">
+                  <input
+                    type="text"
+                    value={addTeamQuery}
+                    onChange={e => setAddTeamQuery(e.target.value)}
+                    placeholder="Buscar capitán por nombre de Steam..."
+                    className="input w-full text-sm pr-8"
+                  />
+                  {addTeamLoading && (
+                    <div className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 border border-slate-400 border-t-transparent rounded-full animate-spin" />
+                  )}
+                </div>
+                {addTeamResults.length > 0 && (
+                  <div className="rounded-lg border border-slate-700 bg-slate-900 overflow-hidden divide-y divide-slate-800">
+                    {addTeamResults.map(u => (
+                      <button
+                        key={u.id}
+                        onClick={() => { setAddTeamSelectedUser(u); setAddTeamQuery(''); setAddTeamResults([]) }}
+                        className="w-full flex items-center gap-2.5 px-3 py-2 hover:bg-slate-800 transition-colors text-left"
+                      >
+                        {u.steamAvatar
+                          ? <img src={u.steamAvatar} alt="" className="w-7 h-7 rounded-full shrink-0" />
+                          : <div className="w-7 h-7 rounded-full bg-slate-700 shrink-0 flex items-center justify-center text-xs font-bold text-slate-400">{u.steamUsername[0]}</div>
+                        }
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-semibold text-slate-200 truncate">{u.steamUsername}</p>
+                          {u.faceitNickname && <p className="text-[10px] text-slate-500 truncate">{u.faceitNickname}</p>}
+                        </div>
+                        {u.registrationStatus === 'CONFIRMED' && (
+                          <span className="text-[10px] font-bold text-amber-400 shrink-0">Ya inscripto</span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </>
+            ) : (
+              /* Step 2: enter team name and confirm */
+              <div className="space-y-2">
+                <div className="flex items-center gap-2 p-2 rounded-lg bg-slate-800/60 border border-slate-700">
+                  {addTeamSelectedUser.steamAvatar
+                    ? <img src={addTeamSelectedUser.steamAvatar} alt="" className="w-7 h-7 rounded-full shrink-0" />
+                    : <div className="w-7 h-7 rounded-full bg-slate-700 shrink-0 flex items-center justify-center text-xs font-bold text-slate-400">{addTeamSelectedUser.steamUsername[0]}</div>
+                  }
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-semibold text-slate-200 truncate">{addTeamSelectedUser.steamUsername}</p>
+                    {addTeamSelectedUser.faceitNickname && <p className="text-[10px] text-slate-500 truncate">{addTeamSelectedUser.faceitNickname}</p>}
+                  </div>
+                  <button
+                    onClick={() => { setAddTeamSelectedUser(null); setAddTeamName('') }}
+                    className="text-xs text-slate-500 hover:text-slate-300 shrink-0"
+                  >
+                    ✕
+                  </button>
+                </div>
+                <input
+                  type="text"
+                  value={addTeamName}
+                  onChange={e => setAddTeamName(e.target.value)}
+                  placeholder="Nombre del equipo FACEIT..."
+                  className="input w-full text-sm"
+                />
+                <button
+                  onClick={() => {
+                    if (!addTeamSelectedUser || !addTeamName.trim()) return
+                    adminRegisterTeamMutation.mutate({ userId: addTeamSelectedUser.id, faceitTeamName: addTeamName.trim() })
+                  }}
+                  disabled={!addTeamName.trim() || adminRegisterTeamMutation.isPending}
+                  className="btn-secondary text-sm w-full disabled:opacity-50 flex items-center justify-center gap-2"
+                >
+                  {adminRegisterTeamMutation.isPending && <span className="w-3.5 h-3.5 border border-slate-400 border-t-transparent rounded-full animate-spin" />}
+                  {adminRegisterTeamMutation.isPending ? 'Registrando...' : 'Registrar equipo'}
+                </button>
+              </div>
+            )}
+
+            {addTeamResult && (
+              <p className={`text-xs font-semibold ${addTeamResult.startsWith('✓') ? 'text-green-400' : 'text-red-400'}`}>
+                {addTeamResult}
+              </p>
+            )}
+          </div>
+        )}
 
         {canEdit && (
           <button

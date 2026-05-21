@@ -1009,6 +1009,61 @@ tournamentsRouter.post('/:id/admin/register', requireAuth, async (req: AuthReque
   res.json({ ok: true, registration })
 })
 
+// POST /api/tournaments/:id/admin/register-team [ADMIN or CREATOR]
+// Registers a player + their premade team (for PREMADE format tournaments).
+tournamentsRouter.post('/:id/admin/register-team', requireAuth, async (req: AuthRequest, res: Response) => {
+  if (!await assertCanManage(req, res, req.params.id)) return
+
+  const { userId, faceitTeamName, faceitTeamId, faceitTeamAvatar } = req.body as {
+    userId: string
+    faceitTeamName: string
+    faceitTeamId?: string
+    faceitTeamAvatar?: string
+  }
+
+  if (!userId) return res.status(400).json({ error: 'userId required' })
+  if (!faceitTeamName?.trim()) return res.status(400).json({ error: 'faceitTeamName required' })
+
+  const [tournament, user] = await Promise.all([
+    prisma.tournament.findUnique({ where: { id: req.params.id } }),
+    prisma.user.findUnique({ where: { id: userId }, select: { id: true, steamUsername: true } }),
+  ])
+  if (!tournament) return res.status(404).json({ error: 'Tournament not found' })
+  if (!user) return res.status(404).json({ error: 'User not found' })
+  if (tournament.format !== 'PREMADE') return res.status(400).json({ error: 'Este endpoint es solo para torneos PREMADE' })
+
+  const existing = await prisma.tournamentRegistration.findFirst({
+    where: { tournamentId: req.params.id, userId },
+  })
+
+  if (existing) {
+    // Update team info and promote to CONFIRMED if needed
+    const updated = await prisma.tournamentRegistration.update({
+      where: { id: existing.id },
+      data: {
+        status: 'CONFIRMED',
+        faceitTeamName: faceitTeamName.trim(),
+        faceitTeamId: faceitTeamId ?? existing.faceitTeamId,
+        faceitTeamAvatar: faceitTeamAvatar ?? existing.faceitTeamAvatar,
+      },
+    })
+    return res.json({ ok: true, registration: updated })
+  }
+
+  const registration = await prisma.tournamentRegistration.create({
+    data: {
+      tournamentId: req.params.id,
+      userId,
+      status: 'CONFIRMED',
+      faceitTeamName: faceitTeamName.trim(),
+      faceitTeamId: faceitTeamId ?? null,
+      faceitTeamAvatar: faceitTeamAvatar ?? null,
+    },
+  })
+
+  res.json({ ok: true, registration })
+})
+
 // POST /api/tournaments/:id/close [ADMIN or CREATOR]
 tournamentsRouter.post('/:id/close', requireAuth, async (req: AuthRequest, res: Response) => {
   if (!await assertCanManage(req, res, req.params.id)) return
@@ -1156,7 +1211,7 @@ tournamentsRouter.post('/:id/close', requireAuth, async (req: AuthRequest, res: 
       })
     }
 
-    // ── Medals ───────────────────────────────────────────────────────────────
+    // ── Medals (champions only) ───────────────────────────────────────────────
     await tx.medal.createMany({
       data: winnerUserIds.map(userId => ({
         userId,
@@ -1164,15 +1219,6 @@ tournamentsRouter.post('/:id/close', requireAuth, async (req: AuthRequest, res: 
         tournamentName: tournament.name,
         trophyImageUrl: tournament.trophyImageUrl ?? null,
         placement: 1,
-      })),
-    })
-    await tx.medal.createMany({
-      data: runnerUpUserIds.map(userId => ({
-        userId,
-        tournamentId: tournament.id,
-        tournamentName: tournament.name,
-        trophyImageUrl: tournament.trophyImageUrl ?? null,
-        placement: 2,
       })),
     })
 
