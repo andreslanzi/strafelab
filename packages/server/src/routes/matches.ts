@@ -54,7 +54,8 @@ async function fetchJsonViaBrowser(url: string, timeoutMs = 20_000): Promise<any
     const response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: timeoutMs })
     if (!response) { console.warn('[Playwright] No response for:', url); return null }
     const status = response.status()
-    if (status === 404) return null   // round doesn't exist (normal for BO1)
+    // 404 and 403 both mean "round doesn't exist for this match" on FACEIT — skip silently
+    if (status === 404 || status === 403) return null
     const text = await response.text()
     if (text.includes('Just a moment') || text.includes('cf-browser-verification')) {
       console.warn('[Playwright] Cloudflare challenge still present for:', url)
