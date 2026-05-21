@@ -108,12 +108,14 @@ interface PlayerStat {
   doubleKills: number | null
   faceitRating: number | null
   ratingSwing: number | null
+  advancedStats: Record<string, unknown> | null   // raw FACEIT statsType=2 stats object
   user: {
     steamUsername: string
     steamAvatar: string | null
     faceitLevel: number | null
     faceitNickname: string | null
     steamId: string | null
+    faceitElo: number | null
   } | null
 }
 
@@ -189,38 +191,67 @@ function getStatColor(val: number, type: 'kd' | 'adr' | 'hs' | 'rating' | 'kast'
   return 'text-slate-200'
 }
 
-function fmtSwing(v: number | null) {
-  if (v == null) return null
-  const pct = (v * 100).toFixed(2)
-  return v >= 0 ? `+${pct}%` : `${pct}%`
-}
-
 // ── Sub-components ─────────────────────────────────────────────────────────────
 
-// Single player row for stats table
-function StatRow({
-  stat,
-  isMvp,
-  isWinnerTeam,
-  hasExtended,
-}: {
-  stat: PlayerStat
-  isMvp: boolean
-  isWinnerTeam: boolean
-  hasExtended: boolean
-}) {
+// Helper: safely read from advancedStats JSON
+function adv(stat: PlayerStat, field: string): number | string | null {
+  const v = (stat.advancedStats as any)?.[field]
+  return v ?? null
+}
+
+// Helper: format number from advancedStats (handles string "1.23" form too)
+function advNum(stat: PlayerStat, field: string): number | null {
+  const v = adv(stat, field)
+  if (v == null) return null
+  const n = typeof v === 'number' ? v : parseFloat(String(v))
+  return isNaN(n) ? null : n
+}
+
+// Rating badge
+function RatingBadge({ val }: { val: number | null }) {
+  if (val == null) return <span className="text-slate-600">—</span>
+  const color = val >= 1.2 ? 'bg-emerald-500' : val >= 1.0 ? 'bg-yellow-500' : val >= 0.85 ? 'bg-slate-500' : 'bg-red-500'
+  return <span className={`inline-block px-1.5 py-0.5 rounded text-xs font-bold text-white ${color} tabular-nums`}>{val.toFixed(2)}</span>
+}
+
+// Rank cell: FACEIT level badge + ELO
+function RankCell({ stat }: { stat: PlayerStat }) {
+  const level = stat.user?.faceitLevel
+  const elo = stat.user?.faceitElo
+  if (!level && !elo) return <td className="px-3 py-2.5 text-center text-slate-600">—</td>
+  const levelColors: Record<number, string> = {
+    1: '#eeeeee', 2: '#1ce400', 3: '#1ce400', 4: '#1ce400', 5: '#f8b31a',
+    6: '#f8b31a', 7: '#f8b31a', 8: '#fe7b00', 9: '#fe7b00', 10: '#fe1f00',
+  }
+  const color = level ? levelColors[level] ?? '#999' : '#999'
+  return (
+    <td className="px-3 py-2.5 text-center">
+      <div className="flex items-center justify-center gap-1.5">
+        {level && (
+          <span
+            className="inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-bold text-black"
+            style={{ backgroundColor: color }}
+          >
+            {level}
+          </span>
+        )}
+        {elo && <span className="text-xs text-slate-400 tabular-nums">{elo}</span>}
+      </div>
+    </td>
+  )
+}
+
+// Shared player name cell (sticky)
+function PlayerCell({ stat, isMvp, isBgAmber }: { stat: PlayerStat; isMvp: boolean; isBgAmber: boolean }) {
   const displayName = stat.user?.faceitNickname ?? stat.user?.steamUsername ?? stat.nickname
   const avatar = stat.faceitAvatar ?? stat.user?.steamAvatar
   const level = stat.user?.faceitLevel
   const steamId = stat.user?.steamId
   const levelColor = level ? FACEIT_LEVEL_COLORS[level] ?? '#ccc' : '#ccc'
-  const rowClass = `border-b border-slate-800 transition-colors
-    ${isMvp ? 'bg-amber-500/5 border-amber-500/20' : 'hover:bg-slate-800/40'}
-    ${!isWinnerTeam ? 'opacity-60' : ''}`
-
-  const playerCell = (
-    <td className="px-3 py-2.5 sticky left-0 z-10 bg-slate-900">
-      <div className={`flex items-center gap-2 min-w-0 ${isMvp ? 'bg-amber-500/5' : 'bg-slate-900'}`}>
+  const bgClass = isBgAmber ? 'bg-amber-500/5' : 'bg-slate-900'
+  return (
+    <td className={`px-3 py-2.5 sticky left-0 z-10 ${bgClass}`}>
+      <div className={`flex items-center gap-2 min-w-0 ${bgClass}`}>
         {isMvp && <span title="MVP da partida" className="text-amber-400 shrink-0"><FiAward size={12} /></span>}
         {avatar
           ? <img src={avatar} alt={displayName} className="w-6 h-6 rounded-full shrink-0 object-cover" />
@@ -240,48 +271,6 @@ function StatRow({
       </div>
     </td>
   )
-
-  return (
-    <tr className={rowClass}>
-      {playerCell}
-      <td className="px-3 py-2.5 text-center text-sm font-mono text-slate-200">{stat.kills}</td>
-      <td className="px-3 py-2.5 text-center text-sm font-mono text-slate-400">{stat.deaths}</td>
-      <td className="px-3 py-2.5 text-center text-sm font-mono text-slate-400">{stat.assists}</td>
-      <td className={`px-3 py-2.5 text-center text-sm font-mono ${getStatColor(stat.adr, 'adr')}`}>
-        {stat.adr.toFixed(1)}
-      </td>
-      <td className={`px-3 py-2.5 text-center text-sm font-mono font-semibold ${getStatColor(stat.kd, 'kd')}`}>
-        {stat.kd.toFixed(2)}
-      </td>
-      {hasExtended && (
-        <td className="px-3 py-2.5 text-center text-sm font-mono text-slate-300">
-          {stat.kr != null ? stat.kr.toFixed(2) : '—'}
-        </td>
-      )}
-      <td className={`px-3 py-2.5 text-center text-sm font-mono ${getStatColor(stat.hsPercent, 'hs')}`}>
-        {stat.hsPercent.toFixed(0)}%
-      </td>
-      {hasExtended && (
-        <>
-          <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${stat.aces ? 'text-amber-300 font-bold' : 'text-slate-600'}`}>
-            {stat.aces ?? '—'}
-          </td>
-          <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${stat.quadKills ? 'text-brand-300' : 'text-slate-600'}`}>
-            {stat.quadKills ?? '—'}
-          </td>
-          <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${(stat.tripleKills ?? 0) > 0 ? 'text-slate-200' : 'text-slate-600'}`}>
-            {stat.tripleKills ?? '—'}
-          </td>
-          <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${(stat.doubleKills ?? 0) > 0 ? 'text-slate-400' : 'text-slate-600'}`}>
-            {stat.doubleKills ?? '—'}
-          </td>
-          <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${(stat.mvps ?? 0) > 0 ? 'text-yellow-400' : 'text-slate-600'}`}>
-            {stat.mvps ?? '—'}
-          </td>
-        </>
-      )}
-    </tr>
-  )
 }
 
 // Stats table for one team
@@ -298,9 +287,28 @@ function TeamStatsTable({
   winnerId: string | null
   teamId: string
 }) {
+  const [activeTab, setActiveTab] = useState<'overview' | 'advanced' | 'entry' | 'tradeclutch'>('overview')
+  const [copiedCrosshair, setCopiedCrosshair] = useState<string | null>(null)
   const isWinner = winnerId === teamId
-  // Show extended columns if any player has K/R or rating data
-  const hasExtended = stats.some(s => s.kr != null || s.faceitRating != null)
+
+  const getRowClass = (s: PlayerStat) => {
+    const isMvpRow = s.id === mvpId
+    return `border-b border-slate-800 transition-colors ${isMvpRow ? 'bg-amber-500/5 border-l-2 border-l-yellow-400/60' : 'hover:bg-slate-800/40'} ${!isWinner ? 'opacity-60' : ''}`
+  }
+
+  const tabs: { id: typeof activeTab; label: string }[] = [
+    { id: 'overview', label: 'Overview' },
+    { id: 'advanced', label: 'Advanced' },
+    { id: 'entry', label: 'Entry' },
+    { id: 'tradeclutch', label: 'Trade & Clutch' },
+  ]
+
+  const handleCopyCrosshair = (code: string) => {
+    navigator.clipboard.writeText(code).then(() => {
+      setCopiedCrosshair(code)
+      setTimeout(() => setCopiedCrosshair(null), 1500)
+    })
+  }
 
   return (
     <div className="rounded-xl overflow-hidden border border-slate-800">
@@ -310,41 +318,304 @@ function TeamStatsTable({
         <span className={`text-sm font-semibold ${isWinner ? 'text-brand-300' : 'text-slate-300'}`}>{teamName}</span>
         {isWinner && <span className="ml-auto text-xs text-brand-400 font-medium">Ganador</span>}
       </div>
-      {/* Scrollable table wrapper */}
-      <div className="overflow-x-auto">
-        <table className="w-full" style={{ minWidth: hasExtended ? 720 : 480 }}>
-          <thead>
-            <tr className="text-xs text-slate-500 border-b border-slate-800 bg-slate-900/80">
-              <th className="px-3 py-2 text-left font-medium sticky left-0 bg-slate-900/80 z-10">Jugador</th>
-              <th className="px-3 py-2 text-center font-medium">K</th>
-              <th className="px-3 py-2 text-center font-medium">D</th>
-              <th className="px-3 py-2 text-center font-medium">A</th>
-              <th className="px-3 py-2 text-center font-medium">ADR</th>
-              <th className="px-3 py-2 text-center font-medium">K/D</th>
-              {hasExtended && <th className="px-3 py-2 text-center font-medium">K/R</th>}
-              <th className="px-3 py-2 text-center font-medium">HS%</th>
-              {hasExtended && <>
+
+      {/* Tab pills */}
+      <div className="flex items-center gap-1.5 px-3 py-2 bg-slate-900/80 border-b border-slate-800">
+        {tabs.map(tab => (
+          <button
+            key={tab.id}
+            onClick={() => setActiveTab(tab.id)}
+            className={`text-xs px-3 py-1 rounded-full font-medium transition-colors ${
+              activeTab === tab.id
+                ? 'bg-brand-500 text-white'
+                : 'bg-slate-800 text-slate-400 hover:text-slate-200 hover:bg-slate-700'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {/* ── Overview tab ── */}
+      {activeTab === 'overview' && (
+        <div className="overflow-x-auto">
+          <table className="w-full" style={{ minWidth: 860 }}>
+            <thead>
+              <tr className="text-xs text-slate-500 border-b border-slate-800 bg-slate-900/80">
+                <th className="px-3 py-2 text-left font-medium sticky left-0 bg-slate-900/80 z-10">Jugador</th>
+                <th className="px-3 py-2 text-center font-medium">Rank</th>
+                <th className="px-3 py-2 text-center font-medium">Rating</th>
+                <th className="px-3 py-2 text-center font-medium">Swing</th>
+                <th className="px-3 py-2 text-center font-medium">K</th>
+                <th className="px-3 py-2 text-center font-medium">D</th>
+                <th className="px-3 py-2 text-center font-medium">A</th>
+                <th className="px-3 py-2 text-center font-medium">ADR</th>
+                <th className="px-3 py-2 text-center font-medium">K/D</th>
+                <th className="px-3 py-2 text-center font-medium">K/R</th>
+                <th className="px-3 py-2 text-center font-medium">HS</th>
+                <th className="px-3 py-2 text-center font-medium">HS%</th>
                 <th className="px-3 py-2 text-center font-medium text-amber-400/70" title="5 kills en un round">5k</th>
                 <th className="px-3 py-2 text-center font-medium text-brand-400/70" title="4 kills en un round">4k</th>
                 <th className="px-3 py-2 text-center font-medium">3k</th>
                 <th className="px-3 py-2 text-center font-medium">2k</th>
                 <th className="px-3 py-2 text-center font-medium text-yellow-400/70">MVPs</th>
-              </>}
-            </tr>
-          </thead>
-          <tbody>
-            {stats.map(s => (
-              <StatRow
-                key={s.id}
-                stat={s}
-                isMvp={s.id === mvpId}
-                isWinnerTeam={isWinner}
-                hasExtended={hasExtended}
-              />
-            ))}
-          </tbody>
-        </table>
-      </div>
+              </tr>
+            </thead>
+            <tbody>
+              {stats.map(s => {
+                const isMvp = s.id === mvpId
+                const ratingVal = s.faceitRating ?? advNum(s, 'faceit_rating')
+                const swingRaw = s.ratingSwing ?? advNum(s, 'faceit_rating_swing')
+                const swingPct = swingRaw != null ? (swingRaw * 100).toFixed(2) : null
+                const krVal = s.kr ?? advNum(s, 'kr')
+                return (
+                  <tr key={s.id} className={getRowClass(s)}>
+                    <PlayerCell stat={s} isMvp={isMvp} isBgAmber={isMvp} />
+                    <RankCell stat={s} />
+                    <td className="px-3 py-2.5 text-center">
+                      <RatingBadge val={ratingVal} />
+                    </td>
+                    <td className="px-3 py-2.5 text-center text-xs font-mono tabular-nums">
+                      {swingPct != null
+                        ? <span className={swingRaw! >= 0 ? 'text-emerald-400' : 'text-red-400'}>{swingRaw! >= 0 ? '+' : ''}{swingPct}%</span>
+                        : <span className="text-slate-600">—</span>}
+                    </td>
+                    <td className="px-3 py-2.5 text-center text-sm font-mono text-slate-200">{s.kills}</td>
+                    <td className="px-3 py-2.5 text-center text-sm font-mono text-slate-400">{s.deaths}</td>
+                    <td className="px-3 py-2.5 text-center text-sm font-mono text-slate-400">{s.assists}</td>
+                    <td className={`px-3 py-2.5 text-center text-sm font-mono ${getStatColor(s.adr, 'adr')}`}>{s.adr.toFixed(1)}</td>
+                    <td className={`px-3 py-2.5 text-center text-sm font-mono font-semibold ${getStatColor(s.kd, 'kd')}`}>{s.kd.toFixed(2)}</td>
+                    <td className="px-3 py-2.5 text-center text-sm font-mono text-slate-300">{krVal != null ? krVal.toFixed(2) : '—'}</td>
+                    <td className="px-3 py-2.5 text-center text-sm font-mono text-slate-300">{s.headshots}</td>
+                    <td className={`px-3 py-2.5 text-center text-sm font-mono ${getStatColor(s.hsPercent, 'hs')}`}>{s.hsPercent.toFixed(0)}%</td>
+                    <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${s.aces ? 'text-amber-300 font-bold' : 'text-slate-600'}`}>{s.aces ?? '—'}</td>
+                    <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${s.quadKills ? 'text-brand-300' : 'text-slate-600'}`}>{s.quadKills ?? '—'}</td>
+                    <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${(s.tripleKills ?? 0) > 0 ? 'text-slate-200' : 'text-slate-600'}`}>{s.tripleKills ?? '—'}</td>
+                    <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${(s.doubleKills ?? 0) > 0 ? 'text-slate-400' : 'text-slate-600'}`}>{s.doubleKills ?? '—'}</td>
+                    <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${(s.mvps ?? 0) > 0 ? 'text-yellow-400' : 'text-slate-600'}`}>{s.mvps ?? '—'}</td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* ── Advanced tab ── */}
+      {activeTab === 'advanced' && (
+        <div className="overflow-x-auto">
+          <table className="w-full" style={{ minWidth: 860 }}>
+            <thead>
+              <tr className="text-xs text-slate-500 border-b border-slate-800 bg-slate-900/80">
+                <th className="px-3 py-2 text-left font-medium sticky left-0 bg-slate-900/80 z-10">Jugador</th>
+                <th className="px-3 py-2 text-center font-medium">Rank</th>
+                <th className="px-3 py-2 text-center font-medium" title="Round Win Share">RWS</th>
+                <th className="px-3 py-2 text-center font-medium" title="Kill/Assist/Survived/Traded">KAST</th>
+                <th className="px-3 py-2 text-center font-medium">K/R</th>
+                <th className="px-3 py-2 text-center font-medium">ADR</th>
+                <th className="px-3 py-2 text-center font-medium" title="Accuracy">Acc</th>
+                <th className="px-3 py-2 text-center font-medium" title="Sniper Accuracy">S.Acc</th>
+                <th className="px-3 py-2 text-center font-medium">Shots</th>
+                <th className="px-3 py-2 text-center font-medium">Hits</th>
+                <th className="px-3 py-2 text-center font-medium" title="Multi-kill rounds">MK</th>
+                <th className="px-3 py-2 text-center font-medium" title="Multi-kill round %">MK%</th>
+                <th className="px-3 py-2 text-center font-medium" title="Rating Points">RP</th>
+                <th className="px-3 py-2 text-center font-medium" title="Rating Score">RS</th>
+                <th className="px-3 py-2 text-center font-medium">Crosshair</th>
+              </tr>
+            </thead>
+            <tbody>
+              {stats.map(s => {
+                const isMvp = s.id === mvpId
+                const kastVal = s.kast ?? advNum(s, 'kast')
+                const krVal = s.kr ?? advNum(s, 'kr')
+                const rwsVal = advNum(s, 'rws')
+                const accVal = advNum(s, 'accuracy')
+                const saccVal = advNum(s, 'sniper_accuracy')
+                const shotsVal = advNum(s, 'shots_fired')
+                const hitsVal = advNum(s, 'shots_hit')
+                const mkVal = advNum(s, 'multikill_rounds')
+                const mkPctVal = advNum(s, 'multikill_pct')
+                const rpVal = advNum(s, 'rp')
+                const rsVal = advNum(s, 'rs')
+                const crosshairVal = adv(s, 'crosshair_code') as string | null
+                return (
+                  <tr key={s.id} className={getRowClass(s)}>
+                    <PlayerCell stat={s} isMvp={isMvp} isBgAmber={isMvp} />
+                    <RankCell stat={s} />
+                    <td className="px-3 py-2.5 text-center text-xs font-mono tabular-nums text-slate-300">{rwsVal != null ? rwsVal.toFixed(2) : '—'}</td>
+                    <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${kastVal != null ? getStatColor(kastVal, 'kast') : 'text-slate-600'}`}>
+                      {kastVal != null ? `${kastVal.toFixed(0)}%` : '—'}
+                    </td>
+                    <td className="px-3 py-2.5 text-center text-xs font-mono tabular-nums text-slate-300">{krVal != null ? krVal.toFixed(2) : '—'}</td>
+                    <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${getStatColor(s.adr, 'adr')}`}>{s.adr.toFixed(1)}</td>
+                    <td className="px-3 py-2.5 text-center text-xs font-mono tabular-nums text-slate-300">{accVal != null ? `${accVal.toFixed(1)}%` : '—'}</td>
+                    <td className="px-3 py-2.5 text-center text-xs font-mono tabular-nums text-slate-300">{saccVal != null ? `${saccVal.toFixed(1)}%` : '—'}</td>
+                    <td className="px-3 py-2.5 text-center text-xs font-mono tabular-nums text-slate-400">{shotsVal != null ? shotsVal : '—'}</td>
+                    <td className="px-3 py-2.5 text-center text-xs font-mono tabular-nums text-slate-400">{hitsVal != null ? hitsVal : '—'}</td>
+                    <td className="px-3 py-2.5 text-center text-xs font-mono tabular-nums text-slate-300">{mkVal != null ? mkVal : '—'}</td>
+                    <td className="px-3 py-2.5 text-center text-xs font-mono tabular-nums text-slate-300">{mkPctVal != null ? `${mkPctVal.toFixed(1)}%` : '—'}</td>
+                    <td className="px-3 py-2.5 text-center text-xs font-mono tabular-nums text-slate-300">{rpVal != null ? Math.round(rpVal) : '—'}</td>
+                    <td className="px-3 py-2.5 text-center text-xs font-mono tabular-nums text-slate-300">{rsVal != null ? rsVal.toFixed(1) : '—'}</td>
+                    <td className="px-3 py-2.5 text-center">
+                      {crosshairVal
+                        ? (
+                          <button
+                            onClick={() => handleCopyCrosshair(crosshairVal)}
+                            title="Copiar código de crosshair"
+                            className="text-[10px] font-mono text-slate-400 hover:text-slate-200 bg-slate-800 hover:bg-slate-700 px-1.5 py-0.5 rounded transition-colors max-w-[90px] truncate block"
+                          >
+                            {copiedCrosshair === crosshairVal ? <FiCheck size={10} className="inline text-emerald-400" /> : crosshairVal}
+                          </button>
+                        )
+                        : <span className="text-slate-600">—</span>}
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* ── Entry tab ── */}
+      {activeTab === 'entry' && (
+        <div className="overflow-x-auto">
+          <table className="w-full" style={{ minWidth: 560 }}>
+            <thead>
+              <tr className="text-xs text-slate-500 border-b border-slate-800 bg-slate-900/80">
+                <th className="px-3 py-2 text-left font-medium sticky left-0 bg-slate-900/80 z-10">Jugador</th>
+                <th className="px-3 py-2 text-center font-medium">Rank</th>
+                <th className="px-3 py-2 text-center font-medium" title="Entry attempts">Attempts</th>
+                <th className="px-3 py-2 text-center font-medium">Kills</th>
+                <th className="px-3 py-2 text-center font-medium">Deaths</th>
+                <th className="px-3 py-2 text-center font-medium">Diff</th>
+                <th className="px-3 py-2 text-center font-medium" title="Entry attempts / rounds played">Att%</th>
+                <th className="px-3 py-2 text-center font-medium" title="Entry kills / attempts">Success%</th>
+              </tr>
+            </thead>
+            <tbody>
+              {stats.map(s => {
+                const isMvp = s.id === mvpId
+                const attempts = advNum(s, 'entry_attempts')
+                const kills = advNum(s, 'entry_kills')
+                const deaths = advNum(s, 'entry_deaths')
+                const roundsPlayed = advNum(s, 'rounds_played')
+                const diff = (kills != null && deaths != null) ? kills - deaths : null
+                const attPct = (attempts != null && roundsPlayed != null && roundsPlayed > 0) ? (attempts / roundsPlayed * 100) : null
+                const successPct = (kills != null && attempts != null && attempts > 0) ? (kills / attempts * 100) : null
+                return (
+                  <tr key={s.id} className={getRowClass(s)}>
+                    <PlayerCell stat={s} isMvp={isMvp} isBgAmber={isMvp} />
+                    <RankCell stat={s} />
+                    <td className="px-3 py-2.5 text-center text-sm font-mono tabular-nums text-slate-300">{attempts ?? '—'}</td>
+                    <td className="px-3 py-2.5 text-center text-sm font-mono tabular-nums text-slate-200">{kills ?? '—'}</td>
+                    <td className="px-3 py-2.5 text-center text-sm font-mono tabular-nums text-slate-400">{deaths ?? '—'}</td>
+                    <td className="px-3 py-2.5 text-center text-sm font-mono tabular-nums font-semibold">
+                      {diff != null
+                        ? <span className={diff >= 0 ? 'text-emerald-400' : 'text-red-400'}>{diff >= 0 ? '+' : ''}{diff}</span>
+                        : <span className="text-slate-600">—</span>}
+                    </td>
+                    <td className="px-3 py-2.5 text-center text-xs font-mono tabular-nums text-slate-300">{attPct != null ? `${attPct.toFixed(1)}%` : '—'}</td>
+                    <td className="px-3 py-2.5 text-center text-xs font-mono tabular-nums text-slate-300">{successPct != null ? `${successPct.toFixed(1)}%` : '—'}</td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* ── Trade & Clutch tab ── */}
+      {activeTab === 'tradeclutch' && (
+        <div className="overflow-x-auto space-y-0 divide-y divide-slate-800">
+          {/* Trade section */}
+          <div>
+            <div className="px-4 py-2 bg-slate-800/40">
+              <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Trade</span>
+            </div>
+            <table className="w-full" style={{ minWidth: 540 }}>
+              <thead>
+                <tr className="text-xs text-slate-500 border-b border-slate-800 bg-slate-900/80">
+                  <th className="px-3 py-2 text-left font-medium sticky left-0 bg-slate-900/80 z-10">Jugador</th>
+                  <th className="px-3 py-2 text-center font-medium">Rank</th>
+                  <th className="px-3 py-2 text-center font-medium" title="Trade kills">Trade K</th>
+                  <th className="px-3 py-2 text-center font-medium" title="Deaths traded">Deaths Traded</th>
+                  <th className="px-3 py-2 text-center font-medium" title="Traded entry kills">Traded Entry K</th>
+                  <th className="px-3 py-2 text-center font-medium" title="Traded entry deaths">Traded Entry D</th>
+                </tr>
+              </thead>
+              <tbody>
+                {stats.map(s => {
+                  const isMvp = s.id === mvpId
+                  return (
+                    <tr key={s.id} className={getRowClass(s)}>
+                      <PlayerCell stat={s} isMvp={isMvp} isBgAmber={isMvp} />
+                      <RankCell stat={s} />
+                      <td className="px-3 py-2.5 text-center text-sm font-mono tabular-nums text-slate-300">{advNum(s, 'trade_kills') ?? '—'}</td>
+                      <td className="px-3 py-2.5 text-center text-sm font-mono tabular-nums text-slate-300">{advNum(s, 'deaths_traded') ?? '—'}</td>
+                      <td className="px-3 py-2.5 text-center text-sm font-mono tabular-nums text-slate-300">{advNum(s, 'traded_entry_kills') ?? '—'}</td>
+                      <td className="px-3 py-2.5 text-center text-sm font-mono tabular-nums text-slate-300">{advNum(s, 'traded_entry_deaths') ?? '—'}</td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Clutch section */}
+          <div>
+            <div className="px-4 py-2 bg-slate-800/40">
+              <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Clutch</span>
+            </div>
+            <table className="w-full" style={{ minWidth: 640 }}>
+              <thead>
+                <tr className="text-xs text-slate-500 border-b border-slate-800 bg-slate-900/80">
+                  <th className="px-3 py-2 text-left font-medium sticky left-0 bg-slate-900/80 z-10">Jugador</th>
+                  <th className="px-3 py-2 text-center font-medium">Rank</th>
+                  <th className="px-3 py-2 text-center font-medium">Wins</th>
+                  <th className="px-3 py-2 text-center font-medium">Lost</th>
+                  <th className="px-3 py-2 text-center font-medium">Success%</th>
+                  <th className="px-3 py-2 text-center font-medium text-red-400/70">1v5</th>
+                  <th className="px-3 py-2 text-center font-medium text-orange-400/70">1v4</th>
+                  <th className="px-3 py-2 text-center font-medium text-yellow-400/70">1v3</th>
+                  <th className="px-3 py-2 text-center font-medium text-slate-300">1v2</th>
+                  <th className="px-3 py-2 text-center font-medium text-slate-400">1v1</th>
+                </tr>
+              </thead>
+              <tbody>
+                {stats.map(s => {
+                  const isMvp = s.id === mvpId
+                  const wins = advNum(s, 'clutch_wins')
+                  const losses = advNum(s, 'clutch_losses')
+                  const successPct = (wins != null && losses != null && (wins + losses) > 0)
+                    ? (wins / (wins + losses) * 100)
+                    : null
+                  const v5 = advNum(s, '1v5_wins') ?? advNum(s, 'clutch_1v5')
+                  const v4 = advNum(s, '1v4_wins') ?? advNum(s, 'clutch_1v4')
+                  const v3 = advNum(s, '1v3_wins') ?? advNum(s, 'clutch_1v3')
+                  const v2 = advNum(s, '1v2_wins') ?? advNum(s, 'clutch_1v2')
+                  const v1 = advNum(s, '1v1_wins') ?? advNum(s, 'clutch_1v1')
+                  return (
+                    <tr key={s.id} className={getRowClass(s)}>
+                      <PlayerCell stat={s} isMvp={isMvp} isBgAmber={isMvp} />
+                      <RankCell stat={s} />
+                      <td className="px-3 py-2.5 text-center text-sm font-mono tabular-nums text-emerald-400">{wins ?? '—'}</td>
+                      <td className="px-3 py-2.5 text-center text-sm font-mono tabular-nums text-slate-400">{losses ?? '—'}</td>
+                      <td className="px-3 py-2.5 text-center text-xs font-mono tabular-nums text-slate-300">{successPct != null ? `${successPct.toFixed(1)}%` : '—'}</td>
+                      <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${(v5 ?? 0) > 0 ? 'text-red-400 font-bold' : 'text-slate-600'}`}>{v5 ?? '—'}</td>
+                      <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${(v4 ?? 0) > 0 ? 'text-orange-400 font-bold' : 'text-slate-600'}`}>{v4 ?? '—'}</td>
+                      <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${(v3 ?? 0) > 0 ? 'text-yellow-400' : 'text-slate-600'}`}>{v3 ?? '—'}</td>
+                      <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${(v2 ?? 0) > 0 ? 'text-slate-300' : 'text-slate-600'}`}>{v2 ?? '—'}</td>
+                      <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${(v1 ?? 0) > 0 ? 'text-slate-400' : 'text-slate-600'}`}>{v1 ?? '—'}</td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

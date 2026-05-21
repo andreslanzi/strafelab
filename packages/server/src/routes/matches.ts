@@ -1,5 +1,5 @@
 import { Router, Response } from 'express'
-import { prisma } from '../lib/prisma'
+import { prisma, Prisma } from '../lib/prisma'
 import { requireAuth, requireAdmin, optionalAuth, AuthRequest } from '../middleware/auth'
 import { getSocketServer } from '../socket'
 import { generatePlayoffMatches, tryGenerateNextSwissRound, assignTeamToDeMatch } from '../services/bracket.service'
@@ -8,13 +8,21 @@ import { notifyMatchResult, type TournamentForNotify } from '../services/discord
 
 export const matchesRouter = Router()
 
-// ── Extended stats via official FACEIT Data API ───────────────────────────────
-// Uses open.faceit.com/data/v4/matches/{id}/stats (same API as import flow).
-// Provides: K/R Ratio, MVPs, Triple/Quadro/Penta Kills — all aggregated across maps.
-// Note: FACEIT Rating and KAST are only available on FACEIT's internal stats API
-// (www.faceit.com/api/statistics/v1/...) which is Cloudflare-protected and blocks
-// server IPs. Those fields remain null.
+// ── Extended stats fetching ───────────────────────────────────────────────────
+//
+// Two-tier approach:
+// 1. FACEIT internal stats API (www.faceit.com/api/statistics/v1/...?statsType=2)
+//    → Full data: Rating, Swing, KAST, RWS, Entry/Trade/Clutch stats, crosshair code, etc.
+//    → Blocked by Cloudflare on data-center IPs. Works if server IP is residential/unlisted.
+// 2. Official FACEIT Data API (open.faceit.com/data/v4/matches/{id}/stats)
+//    → Basic extended: K/R, MVPs, Triple/Quadro/Penta kills, ADR
+//    → Always accessible with API key.
+//
+// The refresh endpoint tries (1) first. Raw stats object saved as advancedStats JSON.
+// If (1) fails, falls back to (2) for the columns we can get.
+
 interface ExtendedStat {
+  // From official API (always available)
   kr:          number
   mvps:        number
   aces:        number
@@ -22,6 +30,12 @@ interface ExtendedStat {
   tripleKills: number
   doubleKills: number
   _rounds:     number
+  // From internal API (when not Cloudflare-blocked)
+  faceitRating?: number
+  ratingSwing?:  number
+  kast?:         number
+  // Raw stats object to save as advancedStats JSON
+  rawStats?:     Record<string, unknown>
 }
 
 /** Wraps a promise with a hard timeout; resolves null instead of hanging. */
@@ -32,34 +46,127 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null> {
   ])
 }
 
-// Fetches per-player extended stats from the official FACEIT Data API for one or more
-// match rooms. Aggregates across rounds: K/R is weighted by rounds played, counts are summed.
+// Browser-like headers to reduce Cloudflare bot score on internal FACEIT API
+const FACEIT_BROWSER_HEADERS = {
+  'User-Agent':      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+  'Accept':          'application/json, text/plain, */*',
+  'Accept-Language': 'en-US,en;q=0.9',
+  'Referer':         'https://www.faceit.com/',
+  'Origin':          'https://www.faceit.com',
+}
+
 async function fetchExtendedStats(
-  faceitMatchIds: string[],  // one entry per FACEIT room
+  faceitMatchIds: string[],
   apiKey: string,
 ): Promise<Map<string, ExtendedStat>> {
   const map = new Map<string, ExtendedStat>()
 
-  const results = await Promise.allSettled(
+  // ── Attempt 1: FACEIT internal stats API (statsType=2) ──────────────────────
+  // Aggregates all map rounds per match. statsType=2 includes full advanced stats.
+  const internalResults = await Promise.allSettled(
+    faceitMatchIds.flatMap(matchId =>
+      // We don't know ahead of time how many maps — try up to 5, ignore 404s
+      [1, 2, 3, 4, 5].map(round =>
+        withTimeout(
+          fetch(
+            `https://www.faceit.com/api/statistics/v1/cs2/matches/${matchId}/match-rounds/${round}/scoreboard-summary?statsType=2`,
+            { headers: FACEIT_BROWSER_HEADERS },
+          )
+            .then(async r => {
+              if (r.status === 404) return null   // round doesn't exist, normal for BO1
+              if (!r.ok) {
+                const body = await r.text().catch(() => '')
+                if (body.includes('Just a moment')) {
+                  console.warn(`[ExtStats] Cloudflare challenge on internal API for ${matchId}/round${round} — falling back to official API`)
+                }
+                return null
+              }
+              return r.json() as Promise<any>
+            })
+            .catch(() => null),
+          8_000,
+        )
+      )
+    )
+  )
+
+  let gotInternalData = false
+  for (const result of internalResults) {
+    const data = result.status === 'fulfilled' ? (result.value as any) : null
+    if (!data?.payload?.cs2) continue
+    gotInternalData = true
+    for (const team of data.payload.cs2.teams ?? []) {
+      for (const player of team.players ?? []) {
+        const pid: string = player.player_id
+        const s = player.stats ?? {}
+        const rounds: number = s.rounds_played ?? 1
+        const existing = map.get(pid)
+        if (existing) {
+          const total = existing._rounds + rounds
+          existing.faceitRating = ((existing.faceitRating ?? 0) * existing._rounds + (s.faceit_rating ?? 0) * rounds) / total
+          existing.kr           = (existing.kr * existing._rounds + (s.kr    ?? 0) * rounds) / total
+          existing.kast         = ((existing.kast ?? 0) * existing._rounds   + (s.kast ?? 0) * rounds) / total
+          existing.ratingSwing  = (existing.ratingSwing ?? 0) + (s.faceit_rating_swing ?? 0)
+          existing.mvps        += s.mvps          ?? 0
+          existing.aces        += s.aces          ?? 0
+          existing.quadKills   += s.quadra_kills  ?? 0
+          existing.tripleKills += s.triple_kills  ?? 0
+          existing.doubleKills += s.double_kills  ?? 0
+          existing._rounds      = total
+          // Merge raw stats (sum numeric fields, keep last for string fields)
+          if (existing.rawStats) {
+            for (const [k, v] of Object.entries(s)) {
+              const cur = existing.rawStats[k]
+              if (typeof v === 'number' && typeof cur === 'number') {
+                existing.rawStats[k] = cur + v
+              } else {
+                existing.rawStats[k] = v
+              }
+            }
+          }
+        } else {
+          map.set(pid, {
+            faceitRating: s.faceit_rating       ?? undefined,
+            ratingSwing:  s.faceit_rating_swing ?? undefined,
+            kr:           s.kr                  ?? 0,
+            kast:         s.kast                ?? undefined,
+            mvps:         s.mvps                ?? 0,
+            aces:         s.aces                ?? 0,
+            quadKills:    s.quadra_kills         ?? 0,
+            tripleKills:  s.triple_kills         ?? 0,
+            doubleKills:  s.double_kills         ?? 0,
+            _rounds:      rounds,
+            rawStats:     { ...s },
+          })
+        }
+      }
+    }
+  }
+
+  if (gotInternalData) {
+    console.log(`[ExtStats] Internal API success — got data for ${map.size} players`)
+    return map
+  }
+
+  // ── Fallback: official FACEIT Data API ──────────────────────────────────────
+  console.log('[ExtStats] Internal API unavailable, falling back to official API')
+  const officialResults = await Promise.allSettled(
     faceitMatchIds.map(matchId =>
       withTimeout(
         fetch(`https://open.faceit.com/data/v4/matches/${matchId}/stats`, {
           headers: { Authorization: `Bearer ${apiKey}` },
         })
           .then(async r => {
-            if (!r.ok) {
-              console.error(`[ExtStats] Official API ${r.status} for ${matchId}`)
-              return null
-            }
+            if (!r.ok) { console.error(`[ExtStats] Official API ${r.status} for ${matchId}`); return null }
             return r.json() as Promise<any>
           })
-          .catch(err => { console.error(`[ExtStats] Fetch error for ${matchId}:`, err); return null }),
+          .catch(() => null),
         10_000,
       )
     )
   )
 
-  for (const result of results) {
+  for (const result of officialResults) {
     const data = result.status === 'fulfilled' ? (result.value as any) : null
     if (!data?.rounds) continue
     for (const round of data.rounds) {
@@ -74,17 +181,13 @@ async function fetchExtendedStats(
           const quadKills   = parseInt(s['Quadro Kills']   ?? '0', 10) || 0
           const tripleKills = parseInt(s['Triple Kills']   ?? '0', 10) || 0
           const doubleKills = parseInt(s['Double Kills']   ?? '0', 10) || 0
-
           const existing = map.get(pid)
           if (existing) {
             const total = existing._rounds + roundsPlayed
             existing.kr = (existing.kr * existing._rounds + kr * roundsPlayed) / total
-            existing.mvps        += mvps
-            existing.aces        += aces
-            existing.quadKills   += quadKills
-            existing.tripleKills += tripleKills
-            existing.doubleKills += doubleKills
-            existing._rounds      = total
+            existing.mvps += mvps; existing.aces += aces
+            existing.quadKills += quadKills; existing.tripleKills += tripleKills; existing.doubleKills += doubleKills
+            existing._rounds = total
           } else {
             map.set(pid, { kr, mvps, aces, quadKills, tripleKills, doubleKills, _rounds: roundsPlayed })
           }
@@ -187,9 +290,9 @@ matchesRouter.get('/:id/demo', async (req: AuthRequest, res: Response) => {
 })
 
 // POST /api/matches/:id/refresh-extended-stats — admin or tournament creator
-// Fetches K/R, MVPs, multi-kills from the official FACEIT Data API and saves them.
-// Note: FACEIT Rating and KAST are only on the internal www.faceit.com API which is
-// Cloudflare-protected — those fields stay null.
+// Tries FACEIT internal stats API first (full data: Rating, KAST, Entry, Clutch…),
+// falls back to official FACEIT Data API (K/R, MVPs, multi-kills).
+// Raw internal stats object is saved as advancedStats JSON for display in the UI.
 matchesRouter.post('/:id/refresh-extended-stats', requireAuth, async (req: AuthRequest, res: Response) => {
   try {
     const match = await prisma.match.findUnique({
@@ -215,7 +318,8 @@ matchesRouter.post('/:id/refresh-extended-stats', requireAuth, async (req: AuthR
       return res.status(502).json({ error: 'FACEIT API no devolvió stats. Verificá que el match esté completo.', faceitMatchId: match.faceitMatchId })
     }
 
-    console.log(`[ExtStats] Fetched ${extStats.size} players for match ${req.params.id} (${match.faceitMatchId})`)
+    const gotAdvanced = [...extStats.values()].some(e => e.faceitRating != null)
+    console.log(`[ExtStats] Fetched ${extStats.size} players (${gotAdvanced ? 'full internal API' : 'official API fallback'}) for ${match.faceitMatchId}`)
 
     let updated = 0
     await Promise.all(
@@ -225,19 +329,23 @@ matchesRouter.post('/:id/refresh-extended-stats', requireAuth, async (req: AuthR
         await prisma.playerMatchStat.update({
           where: { id: ps.id },
           data: {
-            kr:          ext.kr,
-            mvps:        ext.mvps,
-            aces:        ext.aces,
-            quadKills:   ext.quadKills,
-            tripleKills: ext.tripleKills,
-            doubleKills: ext.doubleKills,
+            kr:           ext.kr,
+            mvps:         ext.mvps,
+            aces:         ext.aces,
+            quadKills:    ext.quadKills,
+            tripleKills:  ext.tripleKills,
+            doubleKills:  ext.doubleKills,
+            ...(ext.faceitRating != null && { faceitRating: ext.faceitRating }),
+            ...(ext.ratingSwing  != null && { ratingSwing:  ext.ratingSwing  }),
+            ...(ext.kast         != null && { kast:         ext.kast         }),
+            ...(ext.rawStats     != null && { advancedStats: ext.rawStats as Prisma.InputJsonValue }),
           },
         })
         updated++
       })
     )
 
-    res.json({ ok: true, updated, total: match.playerStats.length })
+    res.json({ ok: true, updated, total: match.playerStats.length, hasAdvanced: gotAdvanced })
   } catch (err) {
     console.error('[Refresh extended stats] Error:', err)
     res.status(500).json({ error: String(err) })
@@ -298,8 +406,9 @@ matchesRouter.get('/:id/public', async (req: AuthRequest, res: Response) => {
             hsPercent: true, kd: true, adr: true, teamId: true, nickname: true, faceitAvatar: true,
             kr: true, kast: true, mvps: true, aces: true, quadKills: true,
             tripleKills: true, doubleKills: true, faceitRating: true, ratingSwing: true,
+            advancedStats: true,
             user: {
-              select: { steamUsername: true, steamAvatar: true, faceitLevel: true, faceitNickname: true, steamId: true },
+              select: { steamUsername: true, steamAvatar: true, faceitLevel: true, faceitNickname: true, steamId: true, faceitElo: true },
             },
           },
           orderBy: { kills: 'desc' },
@@ -804,17 +913,17 @@ matchesRouter.post('/:id/faceit-result', requireAuth, async (req: AuthRequest, r
       kd:           p.deaths > 0 ? p.kills / p.deaths : p.kills,
       adr:          p._maps > 0 ? p._adrSum / p._maps : 0,
       faceitAvatar: playerAvatarMap.get(p.faceitId) ?? null,
-      // Extended stats from official FACEIT Data API (null if unavailable)
-      // Note: faceitRating, ratingSwing, kast are internal-API-only → always null
-      kr:           ext?.kr          ?? null,
-      mvps:         ext?.mvps        ?? null,
-      aces:         ext?.aces        ?? null,
-      quadKills:    ext?.quadKills   ?? null,
-      tripleKills:  ext?.tripleKills ?? null,
-      doubleKills:  ext?.doubleKills ?? null,
-      kast:         null,
-      faceitRating: null,
-      ratingSwing:  null,
+      // Extended stats (null when API unavailable)
+      kr:           ext?.kr                ?? null,
+      mvps:         ext?.mvps              ?? null,
+      aces:         ext?.aces              ?? null,
+      quadKills:    ext?.quadKills         ?? null,
+      tripleKills:  ext?.tripleKills       ?? null,
+      doubleKills:  ext?.doubleKills       ?? null,
+      kast:         ext?.kast              ?? null,
+      faceitRating: ext?.faceitRating      ?? null,
+      ratingSwing:  ext?.ratingSwing       ?? null,
+      advancedStats: ext?.rawStats ? (ext.rawStats as Prisma.InputJsonValue) : Prisma.DbNull,
     }
   })
 
