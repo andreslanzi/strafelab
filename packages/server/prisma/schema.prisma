@@ -340,6 +340,16 @@ model PlayerMatchStat {
   hsPercent    Float
   kd           Float
   adr          Float
+  // Extended stats from FACEIT statistics API (nullable — populated on new imports)
+  kr           Float?   // kills per round
+  kast         Float?   // KAST 0.0–1.0
+  mvps         Int?     // round MVPs
+  aces         Int?     // 5-kill rounds
+  quadKills    Int?     // 4-kill rounds
+  tripleKills  Int?     // 3-kill rounds
+  doubleKills  Int?     // 2-kill rounds
+  faceitRating Float?   // FACEIT rating (e.g. 1.13)
+  ratingSwing  Float?   // FACEIT rating swing for this match
 
   match Match @relation(fields: [matchId], references: [id])
   user  User? @relation(fields: [userId], references: [id])

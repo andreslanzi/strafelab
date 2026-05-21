@@ -79,6 +79,16 @@ interface PlayerStat {
   teamId: string
   nickname: string
   faceitAvatar: string | null
+  // Extended stats (null on matches imported before this feature)
+  kr: number | null
+  kast: number | null
+  mvps: number | null
+  aces: number | null
+  quadKills: number | null
+  tripleKills: number | null
+  doubleKills: number | null
+  faceitRating: number | null
+  ratingSwing: number | null
   user: {
     steamUsername: string
     steamAvatar: string | null
@@ -127,7 +137,19 @@ function getMapWinsFromTeam1Perspective(mapResults: MapResult[]) {
   return { w1, w2 }
 }
 
-function getStatColor(val: number, type: 'kd' | 'adr' | 'hs') {
+function getStatColor(val: number, type: 'kd' | 'adr' | 'hs' | 'rating' | 'kast') {
+  if (type === 'rating') {
+    if (val >= 1.2) return 'text-emerald-400'
+    if (val >= 1.0) return 'text-green-400'
+    if (val >= 0.85) return 'text-slate-200'
+    return 'text-red-400'
+  }
+  if (type === 'kast') {
+    if (val >= 0.75) return 'text-emerald-400'
+    if (val >= 0.65) return 'text-green-400'
+    if (val >= 0.55) return 'text-slate-200'
+    return 'text-red-400'
+  }
   if (type === 'kd') {
     if (val >= 1.5) return 'text-emerald-400'
     if (val >= 1.2) return 'text-green-400'
@@ -148,6 +170,12 @@ function getStatColor(val: number, type: 'kd' | 'adr' | 'hs') {
   return 'text-slate-200'
 }
 
+function fmtSwing(v: number | null) {
+  if (v == null) return null
+  const pct = (v * 100).toFixed(2)
+  return v >= 0 ? `+${pct}%` : `${pct}%`
+}
+
 // ── Sub-components ─────────────────────────────────────────────────────────────
 
 // Single player row for stats table
@@ -155,112 +183,103 @@ function StatRow({
   stat,
   isMvp,
   isWinnerTeam,
+  hasExtended,
 }: {
   stat: PlayerStat
   isMvp: boolean
   isWinnerTeam: boolean
+  hasExtended: boolean
 }) {
   const displayName = stat.user?.faceitNickname ?? stat.user?.steamUsername ?? stat.nickname
   const avatar = stat.faceitAvatar ?? stat.user?.steamAvatar
   const level = stat.user?.faceitLevel
   const steamId = stat.user?.steamId
   const levelColor = level ? FACEIT_LEVEL_COLORS[level] ?? '#ccc' : '#ccc'
+  const swing = fmtSwing(stat.ratingSwing)
 
-  const row = (
-    <tr
-      className={`border-b border-slate-800 transition-colors
-        ${isMvp ? 'bg-amber-500/5 border-amber-500/20' : 'hover:bg-slate-800/40'}
-        ${!isWinnerTeam ? 'opacity-70' : ''}
-      `}
-    >
-      <td className="px-3 py-2.5">
-        <div className="flex items-center gap-2 min-w-0">
-          {isMvp && (
-            <span title="MVP" className="text-amber-400 shrink-0">
-              <FiAward size={13} />
-            </span>
-          )}
-          {avatar ? (
-            <img src={avatar} alt={displayName} className="w-6 h-6 rounded-full shrink-0 object-cover" />
-          ) : (
-            <div className="w-6 h-6 rounded-full bg-slate-700 shrink-0" />
-          )}
-          <span className="text-sm font-medium text-slate-100 truncate">{displayName}</span>
-          {level && (
-            <div className="shrink-0">
-              <svg width={18} height={18} viewBox="0 0 36 36">
-                <path d="M 8.5 27.5 A 13.5 13.5 0 1 1 27.5 27.5" fill="none" stroke="#1e293b" strokeWidth="3.5" strokeLinecap="round" />
-                <path d="M 8.5 27.5 A 13.5 13.5 0 1 1 27.5 27.5" fill="none" stroke={levelColor} strokeWidth="3.5" strokeLinecap="round" />
-                <text x="18" y="21" textAnchor="middle" dominantBaseline="middle" fill={levelColor} fontSize={level === 10 ? 12 : 14} fontWeight="700" fontFamily="Inter, Arial, sans-serif">{level}</text>
-              </svg>
-            </div>
-          )}
-        </div>
-      </td>
+  const rowClass = `border-b border-slate-800 transition-colors
+    ${isMvp ? 'bg-amber-500/5 border-amber-500/20' : 'hover:bg-slate-800/40'}
+    ${!isWinnerTeam ? 'opacity-60' : ''}`
+
+  const playerCell = (
+    <td className="px-3 py-2.5 sticky left-0 z-10 bg-slate-900">
+      <div className={`flex items-center gap-2 min-w-0 ${isMvp ? 'bg-amber-500/5' : 'bg-slate-900'}`}>
+        {isMvp && <span title="MVP da partida" className="text-amber-400 shrink-0"><FiAward size={12} /></span>}
+        {avatar
+          ? <img src={avatar} alt={displayName} className="w-6 h-6 rounded-full shrink-0 object-cover" />
+          : <div className="w-6 h-6 rounded-full bg-slate-700 shrink-0" />}
+        {steamId
+          ? <Link to={`/profile/${steamId}`} className="text-sm font-medium text-slate-100 truncate max-w-[110px] hover:text-brand-400 transition-colors">{displayName}</Link>
+          : <span className="text-sm font-medium text-slate-100 truncate max-w-[110px]">{displayName}</span>}
+        {level && (
+          <div className="shrink-0">
+            <svg width={16} height={16} viewBox="0 0 36 36">
+              <path d="M 8.5 27.5 A 13.5 13.5 0 1 1 27.5 27.5" fill="none" stroke="#1e293b" strokeWidth="3.5" strokeLinecap="round" />
+              <path d="M 8.5 27.5 A 13.5 13.5 0 1 1 27.5 27.5" fill="none" stroke={levelColor} strokeWidth="3.5" strokeLinecap="round" />
+              <text x="18" y="21" textAnchor="middle" dominantBaseline="middle" fill={levelColor} fontSize={level === 10 ? 12 : 14} fontWeight="700" fontFamily="Inter, Arial, sans-serif">{level}</text>
+            </svg>
+          </div>
+        )}
+      </div>
+    </td>
+  )
+
+  return (
+    <tr className={rowClass}>
+      {playerCell}
+      {/* Rating + Swing — only when extended stats available */}
+      {hasExtended && (
+        <>
+          <td className={`px-3 py-2.5 text-center text-sm font-mono font-bold ${stat.faceitRating != null ? getStatColor(stat.faceitRating, 'rating') : 'text-slate-600'}`}>
+            {stat.faceitRating != null ? stat.faceitRating.toFixed(2) : '—'}
+          </td>
+          <td className={`px-3 py-2.5 text-center text-xs font-mono ${swing == null ? 'text-slate-600' : swing.startsWith('+') ? 'text-emerald-400' : 'text-red-400'}`}>
+            {swing ?? '—'}
+          </td>
+        </>
+      )}
       <td className="px-3 py-2.5 text-center text-sm font-mono text-slate-200">{stat.kills}</td>
       <td className="px-3 py-2.5 text-center text-sm font-mono text-slate-400">{stat.deaths}</td>
       <td className="px-3 py-2.5 text-center text-sm font-mono text-slate-400">{stat.assists}</td>
-      <td className={`px-3 py-2.5 text-center text-sm font-mono font-semibold ${getStatColor(stat.kd, 'kd')}`}>
-        {stat.kd.toFixed(2)}
-      </td>
       <td className={`px-3 py-2.5 text-center text-sm font-mono ${getStatColor(stat.adr, 'adr')}`}>
         {stat.adr.toFixed(1)}
       </td>
+      <td className={`px-3 py-2.5 text-center text-sm font-mono font-semibold ${getStatColor(stat.kd, 'kd')}`}>
+        {stat.kd.toFixed(2)}
+      </td>
+      {hasExtended && (
+        <td className="px-3 py-2.5 text-center text-sm font-mono text-slate-400">
+          {stat.kr != null ? stat.kr.toFixed(2) : '—'}
+        </td>
+      )}
+      <td className="px-3 py-2.5 text-center text-sm font-mono text-slate-400">{stat.headshots}</td>
       <td className={`px-3 py-2.5 text-center text-sm font-mono ${getStatColor(stat.hsPercent, 'hs')}`}>
         {stat.hsPercent.toFixed(0)}%
       </td>
+      {hasExtended && (
+        <>
+          <td className={`px-3 py-2.5 text-center text-xs font-mono ${stat.kast != null ? getStatColor(stat.kast, 'kast') : 'text-slate-600'}`}>
+            {stat.kast != null ? `${(stat.kast * 100).toFixed(0)}%` : '—'}
+          </td>
+          <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${stat.aces ? 'text-amber-300 font-bold' : 'text-slate-600'}`}>
+            {stat.aces ?? '—'}
+          </td>
+          <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${stat.quadKills ? 'text-brand-300' : 'text-slate-600'}`}>
+            {stat.quadKills ?? '—'}
+          </td>
+          <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${(stat.tripleKills ?? 0) > 0 ? 'text-slate-200' : 'text-slate-600'}`}>
+            {stat.tripleKills ?? '—'}
+          </td>
+          <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${(stat.doubleKills ?? 0) > 0 ? 'text-slate-400' : 'text-slate-600'}`}>
+            {stat.doubleKills ?? '—'}
+          </td>
+          <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${(stat.mvps ?? 0) > 0 ? 'text-yellow-400' : 'text-slate-600'}`}>
+            {stat.mvps ?? '—'}
+          </td>
+        </>
+      )}
     </tr>
   )
-
-  if (steamId) {
-    return (
-      <tr
-        className={`border-b border-slate-800 transition-colors
-          ${isMvp ? 'bg-amber-500/5 border-amber-500/20' : 'hover:bg-slate-800/40'}
-          ${!isWinnerTeam ? 'opacity-70' : ''}
-        `}
-      >
-        <td className="px-3 py-2.5">
-          <Link to={`/profile/${steamId}`} className="flex items-center gap-2 min-w-0 group">
-            {isMvp && (
-              <span title="MVP" className="text-amber-400 shrink-0">
-                <FiAward size={13} />
-              </span>
-            )}
-            {avatar ? (
-              <img src={avatar} alt={displayName} className="w-6 h-6 rounded-full shrink-0 object-cover" />
-            ) : (
-              <div className="w-6 h-6 rounded-full bg-slate-700 shrink-0" />
-            )}
-            <span className="text-sm font-medium text-slate-100 truncate group-hover:text-brand-400 transition-colors">{displayName}</span>
-            {level && (
-              <div className="shrink-0">
-                <svg width={18} height={18} viewBox="0 0 36 36">
-                  <path d="M 8.5 27.5 A 13.5 13.5 0 1 1 27.5 27.5" fill="none" stroke="#1e293b" strokeWidth="3.5" strokeLinecap="round" />
-                  <path d="M 8.5 27.5 A 13.5 13.5 0 1 1 27.5 27.5" fill="none" stroke={levelColor} strokeWidth="3.5" strokeLinecap="round" />
-                  <text x="18" y="21" textAnchor="middle" dominantBaseline="middle" fill={levelColor} fontSize={level === 10 ? 12 : 14} fontWeight="700" fontFamily="Inter, Arial, sans-serif">{level}</text>
-                </svg>
-              </div>
-            )}
-          </Link>
-        </td>
-        <td className="px-3 py-2.5 text-center text-sm font-mono text-slate-200">{stat.kills}</td>
-        <td className="px-3 py-2.5 text-center text-sm font-mono text-slate-400">{stat.deaths}</td>
-        <td className="px-3 py-2.5 text-center text-sm font-mono text-slate-400">{stat.assists}</td>
-        <td className={`px-3 py-2.5 text-center text-sm font-mono font-semibold ${getStatColor(stat.kd, 'kd')}`}>
-          {stat.kd.toFixed(2)}
-        </td>
-        <td className={`px-3 py-2.5 text-center text-sm font-mono ${getStatColor(stat.adr, 'adr')}`}>
-          {stat.adr.toFixed(1)}
-        </td>
-        <td className={`px-3 py-2.5 text-center text-sm font-mono ${getStatColor(stat.hsPercent, 'hs')}`}>
-          {stat.hsPercent.toFixed(0)}%
-        </td>
-      </tr>
-    )
-  }
-
-  return row
 }
 
 // Stats table for one team
@@ -278,6 +297,9 @@ function TeamStatsTable({
   teamId: string
 }) {
   const isWinner = winnerId === teamId
+  // Show extended columns only if at least one player has rating data
+  const hasExtended = stats.some(s => s.faceitRating != null)
+
   return (
     <div className="rounded-xl overflow-hidden border border-slate-800">
       {/* Team header */}
@@ -286,29 +308,47 @@ function TeamStatsTable({
         <span className={`text-sm font-semibold ${isWinner ? 'text-brand-300' : 'text-slate-300'}`}>{teamName}</span>
         {isWinner && <span className="ml-auto text-xs text-brand-400 font-medium">Ganador</span>}
       </div>
-      <table className="w-full">
-        <thead>
-          <tr className="text-xs text-slate-500 border-b border-slate-800">
-            <th className="px-3 py-2 text-left font-medium">Jugador</th>
-            <th className="px-3 py-2 text-center font-medium">K</th>
-            <th className="px-3 py-2 text-center font-medium">D</th>
-            <th className="px-3 py-2 text-center font-medium">A</th>
-            <th className="px-3 py-2 text-center font-medium">K/D</th>
-            <th className="px-3 py-2 text-center font-medium">ADR</th>
-            <th className="px-3 py-2 text-center font-medium">HS%</th>
-          </tr>
-        </thead>
-        <tbody>
-          {stats.map(s => (
-            <StatRow
-              key={s.id}
-              stat={s}
-              isMvp={s.id === mvpId}
-              isWinnerTeam={isWinner}
-            />
-          ))}
-        </tbody>
-      </table>
+      {/* Scrollable table wrapper */}
+      <div className="overflow-x-auto">
+        <table className="w-full" style={{ minWidth: hasExtended ? 780 : 480 }}>
+          <thead>
+            <tr className="text-xs text-slate-500 border-b border-slate-800 bg-slate-900/80">
+              <th className="px-3 py-2 text-left font-medium sticky left-0 bg-slate-900/80 z-10">Jugador</th>
+              {hasExtended && <>
+                <th className="px-3 py-2 text-center font-medium text-slate-400">Rating</th>
+                <th className="px-3 py-2 text-center font-medium">Swing</th>
+              </>}
+              <th className="px-3 py-2 text-center font-medium">K</th>
+              <th className="px-3 py-2 text-center font-medium">D</th>
+              <th className="px-3 py-2 text-center font-medium">A</th>
+              <th className="px-3 py-2 text-center font-medium">ADR</th>
+              <th className="px-3 py-2 text-center font-medium">K/D</th>
+              {hasExtended && <th className="px-3 py-2 text-center font-medium">K/R</th>}
+              <th className="px-3 py-2 text-center font-medium">HS</th>
+              <th className="px-3 py-2 text-center font-medium">HS%</th>
+              {hasExtended && <>
+                <th className="px-3 py-2 text-center font-medium">KAST</th>
+                <th className="px-3 py-2 text-center font-medium text-amber-400/70" title="5 kills en un round">5k</th>
+                <th className="px-3 py-2 text-center font-medium text-brand-400/70" title="4 kills en un round">4k</th>
+                <th className="px-3 py-2 text-center font-medium">3k</th>
+                <th className="px-3 py-2 text-center font-medium">2k</th>
+                <th className="px-3 py-2 text-center font-medium text-yellow-400/70">MVPs</th>
+              </>}
+            </tr>
+          </thead>
+          <tbody>
+            {stats.map(s => (
+              <StatRow
+                key={s.id}
+                stat={s}
+                isMvp={s.id === mvpId}
+                isWinnerTeam={isWinner}
+                hasExtended={hasExtended}
+              />
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   )
 }
@@ -344,7 +384,7 @@ function MatchSkeleton() {
 export function MatchPublicPage() {
   const { matchId } = useParams<{ matchId: string }>()
   const [linkCopied, setLinkCopied] = useState(false)
-  const [sortCol, setSortCol] = useState<'kills' | 'kd' | 'adr' | 'hs'>('kills')
+  const [sortCol, setSortCol] = useState<'kills' | 'kd' | 'adr' | 'hs' | 'rating'>('kills')
   const [demoLoading, setDemoLoading] = useState<number | null>(null)
   const [demoError, setDemoError] = useState<string | null>(null)
 
@@ -425,20 +465,27 @@ export function MatchPublicPage() {
 
   const sortStats = (stats: PlayerStat[]) => {
     return [...stats].sort((a, b) => {
-      if (sortCol === 'kills') return b.kills - a.kills
-      if (sortCol === 'kd')    return b.kd - a.kd
-      if (sortCol === 'adr')   return b.adr - a.adr
-      if (sortCol === 'hs')    return b.hsPercent - a.hsPercent
+      if (sortCol === 'kills')  return b.kills - a.kills
+      if (sortCol === 'kd')     return b.kd - a.kd
+      if (sortCol === 'adr')    return b.adr - a.adr
+      if (sortCol === 'hs')     return b.hsPercent - a.hsPercent
+      if (sortCol === 'rating') return (b.faceitRating ?? 0) - (a.faceitRating ?? 0)
       return 0
     })
   }
+  const hasAnyRating = match.playerStats.some(s => s.faceitRating != null)
 
-  // MVP: highest KD on winner's team (or overall if no winner)
+  // MVP: prefer highest faceitRating on winner's team, fallback to KD
   const winnerStats = match.winner
     ? match.playerStats.filter(s => s.teamId === match.winner!.id)
     : match.playerStats
+  const hasRating = winnerStats.some(s => s.faceitRating != null)
   const mvp = winnerStats.length > 0
-    ? [...winnerStats].sort((a, b) => b.kd - a.kd)[0]
+    ? [...winnerStats].sort((a, b) =>
+        hasRating
+          ? (b.faceitRating ?? 0) - (a.faceitRating ?? 0)
+          : b.kd - a.kd
+      )[0]
     : null
 
   // SEO meta
@@ -749,17 +796,23 @@ export function MatchPublicPage() {
                 Estadísticas
               </h2>
               <div className="flex items-center gap-1">
-                {(['kills', 'kd', 'adr', 'hs'] as const).map(col => (
+                {([
+                  { id: 'kills',  label: 'K' },
+                  { id: 'rating', label: 'Rating', hidden: !hasAnyRating },
+                  { id: 'kd',     label: 'K/D' },
+                  { id: 'adr',    label: 'ADR' },
+                  { id: 'hs',     label: 'HS%' },
+                ] as const).filter(c => !('hidden' in c && c.hidden)).map(col => (
                   <button
-                    key={col}
-                    onClick={() => setSortCol(col)}
+                    key={col.id}
+                    onClick={() => setSortCol(col.id)}
                     className={`text-xs px-2.5 py-1 rounded-lg border transition-colors
-                      ${sortCol === col
+                      ${sortCol === col.id
                         ? 'border-brand-500/50 bg-brand-500/10 text-brand-300'
                         : 'border-slate-800 text-slate-500 hover:text-slate-300 hover:border-slate-700'
                       }`}
                   >
-                    {col === 'kills' ? 'K' : col === 'kd' ? 'K/D' : col.toUpperCase()}
+                    {col.label}
                   </button>
                 ))}
               </div>

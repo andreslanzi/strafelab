@@ -8,6 +8,86 @@ import { notifyMatchResult, type TournamentForNotify } from '../services/discord
 
 export const matchesRouter = Router()
 
+// ── FACEIT Statistics API (public, no auth) ───────────────────────────────────
+// Fetches extended per-player stats (rating, KAST, K/R, multi-kills, MVPs)
+// for a set of FACEIT match rooms. Aggregates across maps using weighted averages
+// for rates (rating, KAST, K/R, RWS) and sums for discrete counts (MVP, 5k/4k/3k/2k).
+interface ExtendedStat {
+  faceitRating: number
+  ratingSwing:  number
+  kr:           number
+  kast:         number
+  mvps:         number
+  aces:         number
+  quadKills:    number
+  tripleKills:  number
+  doubleKills:  number
+  _rounds:      number
+}
+
+async function fetchExtendedStats(
+  faceitMatchIds: string[],  // one entry per room
+  mapsPerRoom: number[],     // maps to fetch per room (1 for multi-room, N for single-room)
+): Promise<Map<string, ExtendedStat>> {
+  const map = new Map<string, ExtendedStat>()
+  const fetches: { matchId: string; round: number }[] = []
+
+  for (let i = 0; i < faceitMatchIds.length; i++) {
+    for (let r = 1; r <= mapsPerRoom[i]; r++) {
+      fetches.push({ matchId: faceitMatchIds[i], round: r })
+    }
+  }
+
+  const results = await Promise.allSettled(
+    fetches.map(({ matchId, round }) =>
+      fetch(`https://www.faceit.com/api/statistics/v1/cs2/matches/${matchId}/match-rounds/${round}/scoreboard-summary?statsType=2`)
+        .then(r => r.ok ? r.json() : null)
+        .catch(() => null)
+    )
+  )
+
+  for (const result of results) {
+    if (result.status !== 'fulfilled' || !result.value?.payload?.cs2) continue
+    for (const team of result.value.payload.cs2.teams) {
+      for (const player of team.players) {
+        const pid: string = player.player_id
+        const s = player.stats
+        const rounds: number = s.rounds_played ?? 1
+        const existing = map.get(pid)
+        if (existing) {
+          const total = existing._rounds + rounds
+          // Weighted average for rates
+          existing.faceitRating = (existing.faceitRating * existing._rounds + (s.faceit_rating  ?? 0) * rounds) / total
+          existing.kr           = (existing.kr           * existing._rounds + (s.kr             ?? 0) * rounds) / total
+          existing.kast         = (existing.kast         * existing._rounds + (s.kast           ?? 0) * rounds) / total
+          // Sum for per-map counts
+          existing.ratingSwing  += s.faceit_rating_swing ?? 0
+          existing.mvps         += s.mvps         ?? 0
+          existing.aces         += s.aces         ?? 0
+          existing.quadKills    += s.quadra_kills  ?? 0
+          existing.tripleKills  += s.triple_kills  ?? 0
+          existing.doubleKills  += s.double_kills  ?? 0
+          existing._rounds       = total
+        } else {
+          map.set(pid, {
+            faceitRating: s.faceit_rating       ?? 0,
+            ratingSwing:  s.faceit_rating_swing ?? 0,
+            kr:           s.kr                  ?? 0,
+            kast:         s.kast                ?? 0,
+            mvps:         s.mvps                ?? 0,
+            aces:         s.aces                ?? 0,
+            quadKills:    s.quadra_kills         ?? 0,
+            tripleKills:  s.triple_kills         ?? 0,
+            doubleKills:  s.double_kills         ?? 0,
+            _rounds:      rounds,
+          })
+        }
+      }
+    }
+  }
+  return map
+}
+
 /**
  * Deletes the entire playoff bracket (ELIMINATION / SEMI_FINAL / FINAL matches)
  * for a GROUP_STAGE tournament, including child MapResults and PlayerMatchStats.
@@ -151,6 +231,8 @@ matchesRouter.get('/:id/public', async (req: AuthRequest, res: Response) => {
           select: {
             id: true, kills: true, deaths: true, assists: true, headshots: true,
             hsPercent: true, kd: true, adr: true, teamId: true, nickname: true, faceitAvatar: true,
+            kr: true, kast: true, mvps: true, aces: true, quadKills: true,
+            tripleKills: true, doubleKills: true, faceitRating: true, ratingSwing: true,
             user: {
               select: { steamUsername: true, steamAvatar: true, faceitLevel: true, faceitNickname: true, steamId: true },
             },
@@ -630,21 +712,46 @@ matchesRouter.post('/:id/faceit-result', requireAuth, async (req: AuthRequest, r
     : []
   const faceitToUserId = new Map(dbUsers.map(u => [u.faceitId!, u.id]))
 
-  const playerStatsData = [...playerStatMap.values()].map(p => ({
-    matchId:      match.id,
-    faceitId:     p.faceitId,
-    nickname:     p.nickname,
-    teamId:       p.teamId,
-    userId:       faceitToUserId.get(p.faceitId) ?? null,
-    kills:        p.kills,
-    deaths:       p.deaths,
-    assists:      p.assists,
-    headshots:    p.headshots,
-    hsPercent:    p._maps > 0 ? p._hsSum / p._maps : 0,
-    kd:           p.deaths > 0 ? p.kills / p.deaths : p.kills,
-    adr:          p._maps > 0 ? p._adrSum / p._maps : 0,
-    faceitAvatar: playerAvatarMap.get(p.faceitId) ?? null,
-  }))
+  // Fetch extended stats from FACEIT statistics API (rating, KAST, K/R, multi-kills, MVPs)
+  // Non-critical — if it fails, we still save the basic stats
+  let extStats: Map<string, ExtendedStat> | null = null
+  try {
+    const roomIds    = (roomData as any[]).map((r: any) => r.faceitMatchId as string)
+    const mapsPerRoom = urls.length === 1 ? [mapResults.length] : roomIds.map(() => 1)
+    extStats = await fetchExtendedStats(roomIds, mapsPerRoom)
+    console.log(`[Extended stats] Fetched for ${extStats.size} players`)
+  } catch (err) {
+    console.error('[Extended stats] Failed, continuing without:', err)
+  }
+
+  const playerStatsData = [...playerStatMap.values()].map(p => {
+    const ext = extStats?.get(p.faceitId)
+    return {
+      matchId:      match.id,
+      faceitId:     p.faceitId,
+      nickname:     p.nickname,
+      teamId:       p.teamId,
+      userId:       faceitToUserId.get(p.faceitId) ?? null,
+      kills:        p.kills,
+      deaths:       p.deaths,
+      assists:      p.assists,
+      headshots:    p.headshots,
+      hsPercent:    p._maps > 0 ? p._hsSum / p._maps : 0,
+      kd:           p.deaths > 0 ? p.kills / p.deaths : p.kills,
+      adr:          p._maps > 0 ? p._adrSum / p._maps : 0,
+      faceitAvatar: playerAvatarMap.get(p.faceitId) ?? null,
+      // Extended stats (null if API unavailable)
+      kr:           ext?.kr           ?? null,
+      kast:         ext?.kast         ?? null,
+      mvps:         ext?.mvps         ?? null,
+      aces:         ext?.aces         ?? null,
+      quadKills:    ext?.quadKills    ?? null,
+      tripleKills:  ext?.tripleKills  ?? null,
+      doubleKills:  ext?.doubleKills  ?? null,
+      faceitRating: ext?.faceitRating ?? null,
+      ratingSwing:  ext?.ratingSwing  ?? null,
+    }
+  })
 
   // Save everything in a transaction
   await prisma.$transaction([
