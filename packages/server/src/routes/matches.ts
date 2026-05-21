@@ -8,21 +8,20 @@ import { notifyMatchResult, type TournamentForNotify } from '../services/discord
 
 export const matchesRouter = Router()
 
-// ── FACEIT Statistics API (public, no auth) ───────────────────────────────────
-// Fetches extended per-player stats (rating, KAST, K/R, multi-kills, MVPs)
-// for a set of FACEIT match rooms. Aggregates across maps using weighted averages
-// for rates (rating, KAST, K/R, RWS) and sums for discrete counts (MVP, 5k/4k/3k/2k).
+// ── Extended stats via official FACEIT Data API ───────────────────────────────
+// Uses open.faceit.com/data/v4/matches/{id}/stats (same API as import flow).
+// Provides: K/R Ratio, MVPs, Triple/Quadro/Penta Kills — all aggregated across maps.
+// Note: FACEIT Rating and KAST are only available on FACEIT's internal stats API
+// (www.faceit.com/api/statistics/v1/...) which is Cloudflare-protected and blocks
+// server IPs. Those fields remain null.
 interface ExtendedStat {
-  faceitRating: number
-  ratingSwing:  number
-  kr:           number
-  kast:         number
-  mvps:         number
-  aces:         number
-  quadKills:    number
-  tripleKills:  number
-  doubleKills:  number
-  _rounds:      number
+  kr:          number
+  mvps:        number
+  aces:        number
+  quadKills:   number
+  tripleKills: number
+  doubleKills: number
+  _rounds:     number
 }
 
 /** Wraps a promise with a hard timeout; resolves null instead of hanging. */
@@ -33,90 +32,62 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null> {
   ])
 }
 
+// Fetches per-player extended stats from the official FACEIT Data API for one or more
+// match rooms. Aggregates across rounds: K/R is weighted by rounds played, counts are summed.
 async function fetchExtendedStats(
-  faceitMatchIds: string[],  // one entry per room
-  mapsPerRoom: number[],     // maps to fetch per room (1 for multi-room, N for single-room)
+  faceitMatchIds: string[],  // one entry per FACEIT room
+  apiKey: string,
 ): Promise<Map<string, ExtendedStat>> {
   const map = new Map<string, ExtendedStat>()
-  const fetches: { matchId: string; round: number }[] = []
-
-  for (let i = 0; i < faceitMatchIds.length; i++) {
-    for (let r = 1; r <= mapsPerRoom[i]; r++) {
-      fetches.push({ matchId: faceitMatchIds[i], round: r })
-    }
-  }
 
   const results = await Promise.allSettled(
-    fetches.map(({ matchId, round }) => {
-      const url = `https://www.faceit.com/api/statistics/v1/cs2/matches/${matchId}/match-rounds/${round}/scoreboard-summary?statsType=2`
-      console.log(`[ExtStats] Fetching: ${url}`)
-      return withTimeout(
-        fetch(url, {
-          // FACEIT's internal stats API blocks non-browser User-Agents.
-          // Sending a browser UA makes it respond the same way it does in an incognito tab.
-          headers: {
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
-            'Accept': 'application/json, text/plain, */*',
-            'Accept-Language': 'en-US,en;q=0.9',
-            'Referer': 'https://www.faceit.com/',
-            'Origin': 'https://www.faceit.com',
-          },
+    faceitMatchIds.map(matchId =>
+      withTimeout(
+        fetch(`https://open.faceit.com/data/v4/matches/${matchId}/stats`, {
+          headers: { Authorization: `Bearer ${apiKey}` },
         })
           .then(async r => {
-            console.log(`[ExtStats] Response for ${matchId}/round${round}: HTTP ${r.status}`)
             if (!r.ok) {
-              const body = await r.text().catch(() => '')
-              console.error(`[ExtStats] Non-OK body (${r.status}): ${body.slice(0, 300)}`)
+              console.error(`[ExtStats] Official API ${r.status} for ${matchId}`)
               return null
             }
             return r.json() as Promise<any>
           })
-          .catch(err => {
-            console.error(`[ExtStats] Fetch error for ${matchId}/round${round}:`, err)
-            return null
-          }),
-        8000,  // 8s hard timeout using Promise.race — compatible with all Node versions
+          .catch(err => { console.error(`[ExtStats] Fetch error for ${matchId}:`, err); return null }),
+        10_000,
       )
-    })
+    )
   )
 
   for (const result of results) {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const data = result.status === 'fulfilled' ? (result.value as any) : null
-    if (!data?.payload?.cs2) continue
-    for (const team of data.payload.cs2.teams) {
-      for (const player of team.players) {
-        const pid: string = player.player_id
-        const s = player.stats
-        const rounds: number = s.rounds_played ?? 1
-        const existing = map.get(pid)
-        if (existing) {
-          const total = existing._rounds + rounds
-          // Weighted average for rates
-          existing.faceitRating = (existing.faceitRating * existing._rounds + (s.faceit_rating  ?? 0) * rounds) / total
-          existing.kr           = (existing.kr           * existing._rounds + (s.kr             ?? 0) * rounds) / total
-          existing.kast         = (existing.kast         * existing._rounds + (s.kast           ?? 0) * rounds) / total
-          // Sum for per-map counts
-          existing.ratingSwing  += s.faceit_rating_swing ?? 0
-          existing.mvps         += s.mvps         ?? 0
-          existing.aces         += s.aces         ?? 0
-          existing.quadKills    += s.quadra_kills  ?? 0
-          existing.tripleKills  += s.triple_kills  ?? 0
-          existing.doubleKills  += s.double_kills  ?? 0
-          existing._rounds       = total
-        } else {
-          map.set(pid, {
-            faceitRating: s.faceit_rating       ?? 0,
-            ratingSwing:  s.faceit_rating_swing ?? 0,
-            kr:           s.kr                  ?? 0,
-            kast:         s.kast                ?? 0,
-            mvps:         s.mvps                ?? 0,
-            aces:         s.aces                ?? 0,
-            quadKills:    s.quadra_kills         ?? 0,
-            tripleKills:  s.triple_kills         ?? 0,
-            doubleKills:  s.double_kills         ?? 0,
-            _rounds:      rounds,
-          })
+    if (!data?.rounds) continue
+    for (const round of data.rounds) {
+      const roundsPlayed = parseInt(round.round_stats?.Rounds ?? '1', 10) || 1
+      for (const team of round.teams ?? []) {
+        for (const player of team.players ?? []) {
+          const pid: string = player.player_id
+          const s = player.player_stats ?? {}
+          const kr          = parseFloat(s['K/R Ratio']   ?? '0') || 0
+          const mvps        = parseInt(s['MVPs']           ?? '0', 10) || 0
+          const aces        = parseInt(s['Penta Kills']    ?? '0', 10) || 0
+          const quadKills   = parseInt(s['Quadro Kills']   ?? '0', 10) || 0
+          const tripleKills = parseInt(s['Triple Kills']   ?? '0', 10) || 0
+          const doubleKills = parseInt(s['Double Kills']   ?? '0', 10) || 0
+
+          const existing = map.get(pid)
+          if (existing) {
+            const total = existing._rounds + roundsPlayed
+            existing.kr = (existing.kr * existing._rounds + kr * roundsPlayed) / total
+            existing.mvps        += mvps
+            existing.aces        += aces
+            existing.quadKills   += quadKills
+            existing.tripleKills += tripleKills
+            existing.doubleKills += doubleKills
+            existing._rounds      = total
+          } else {
+            map.set(pid, { kr, mvps, aces, quadKills, tripleKills, doubleKills, _rounds: roundsPlayed })
+          }
         }
       }
     }
@@ -216,81 +187,35 @@ matchesRouter.get('/:id/demo', async (req: AuthRequest, res: Response) => {
 })
 
 // POST /api/matches/:id/refresh-extended-stats — admin or tournament creator
-//
-// The FACEIT internal statistics API (www.faceit.com/api/statistics/v1/...) is blocked
-// by Cloudflare when called from a server IP. The browser can access it freely.
-// So the client fetches the round data and POSTs it here to be parsed and saved.
-//
-// Request body: { faceitRoundsData: any[] }  — array of raw FACEIT round responses,
-//   one element per map (round), in order. Each element is the JSON from:
-//   GET www.faceit.com/api/statistics/v1/cs2/matches/{id}/match-rounds/{n}/scoreboard-summary?statsType=2
+// Fetches K/R, MVPs, multi-kills from the official FACEIT Data API and saves them.
+// Note: FACEIT Rating and KAST are only on the internal www.faceit.com API which is
+// Cloudflare-protected — those fields stay null.
 matchesRouter.post('/:id/refresh-extended-stats', requireAuth, async (req: AuthRequest, res: Response) => {
   try {
     const match = await prisma.match.findUnique({
       where: { id: req.params.id },
       select: {
-        tournamentId: true,
+        tournamentId:  true,
         faceitMatchId: true,
-        playerStats: { select: { id: true, faceitId: true } },
+        playerStats:   { select: { id: true, faceitId: true } },
       },
     })
 
     if (!match) return res.status(404).json({ error: 'Match not found' })
     if (!await assertCanManage(req, res, match.tournamentId)) return
+    if (!match.faceitMatchId) return res.status(400).json({ error: 'Este match no tiene faceitMatchId. Re-importá el resultado primero.' })
     if (match.playerStats.length === 0) return res.status(400).json({ error: 'No hay stats de jugadores para este match.' })
 
-    const { faceitRoundsData } = req.body as { faceitRoundsData?: any[] }
-    if (!Array.isArray(faceitRoundsData) || faceitRoundsData.length === 0) {
-      return res.status(400).json({ error: 'faceitRoundsData (array) is required in request body' })
-    }
+    const apiKey = process.env.FACEIT_API_KEY
+    if (!apiKey) return res.status(503).json({ error: 'FACEIT_API_KEY no configurada en el servidor.' })
 
-    // Parse the per-round FACEIT data into a player → ExtendedStat map.
-    // Rates (rating, KAST, K/R) are weighted by rounds_played across maps;
-    // discrete counts (MVPs, multi-kills) are summed.
-    const extStats = new Map<string, ExtendedStat>()
-    for (const roundData of faceitRoundsData) {
-      if (!roundData?.payload?.cs2) continue
-      for (const team of roundData.payload.cs2.teams ?? []) {
-        for (const player of team.players ?? []) {
-          const pid: string = player.player_id
-          const s = player.stats ?? {}
-          const rounds: number = s.rounds_played ?? 1
-          const existing = extStats.get(pid)
-          if (existing) {
-            const total = existing._rounds + rounds
-            existing.faceitRating = (existing.faceitRating * existing._rounds + (s.faceit_rating       ?? 0) * rounds) / total
-            existing.kr           = (existing.kr           * existing._rounds + (s.kr                  ?? 0) * rounds) / total
-            existing.kast         = (existing.kast         * existing._rounds + (s.kast                ?? 0) * rounds) / total
-            existing.ratingSwing  += s.faceit_rating_swing ?? 0
-            existing.mvps         += s.mvps                ?? 0
-            existing.aces         += s.aces                ?? 0
-            existing.quadKills    += s.quadra_kills         ?? 0
-            existing.tripleKills  += s.triple_kills         ?? 0
-            existing.doubleKills  += s.double_kills         ?? 0
-            existing._rounds       = total
-          } else {
-            extStats.set(pid, {
-              faceitRating: s.faceit_rating        ?? 0,
-              ratingSwing:  s.faceit_rating_swing  ?? 0,
-              kr:           s.kr                   ?? 0,
-              kast:         s.kast                 ?? 0,
-              mvps:         s.mvps                 ?? 0,
-              aces:         s.aces                 ?? 0,
-              quadKills:    s.quadra_kills          ?? 0,
-              tripleKills:  s.triple_kills          ?? 0,
-              doubleKills:  s.double_kills          ?? 0,
-              _rounds:      rounds,
-            })
-          }
-        }
-      }
-    }
+    const extStats = await fetchExtendedStats([match.faceitMatchId], apiKey)
 
     if (extStats.size === 0) {
-      return res.status(422).json({ error: 'Los datos enviados no contienen stats de jugadores válidas. Verificá el formato de faceitRoundsData.' })
+      return res.status(502).json({ error: 'FACEIT API no devolvió stats. Verificá que el match esté completo.', faceitMatchId: match.faceitMatchId })
     }
 
-    console.log(`[ExtStats] Parsed ${extStats.size} players from ${faceitRoundsData.length} round(s) for match ${req.params.id}`)
+    console.log(`[ExtStats] Fetched ${extStats.size} players for match ${req.params.id} (${match.faceitMatchId})`)
 
     let updated = 0
     await Promise.all(
@@ -300,15 +225,12 @@ matchesRouter.post('/:id/refresh-extended-stats', requireAuth, async (req: AuthR
         await prisma.playerMatchStat.update({
           where: { id: ps.id },
           data: {
-            kr:           ext.kr,
-            kast:         ext.kast,
-            mvps:         ext.mvps,
-            aces:         ext.aces,
-            quadKills:    ext.quadKills,
-            tripleKills:  ext.tripleKills,
-            doubleKills:  ext.doubleKills,
-            faceitRating: ext.faceitRating,
-            ratingSwing:  ext.ratingSwing,
+            kr:          ext.kr,
+            mvps:        ext.mvps,
+            aces:        ext.aces,
+            quadKills:   ext.quadKills,
+            tripleKills: ext.tripleKills,
+            doubleKills: ext.doubleKills,
           },
         })
         updated++
@@ -859,9 +781,8 @@ matchesRouter.post('/:id/faceit-result', requireAuth, async (req: AuthRequest, r
   // Non-critical — if it fails, we still save the basic stats
   let extStats: Map<string, ExtendedStat> | null = null
   try {
-    const roomIds    = (roomData as any[]).map((r: any) => r.faceitMatchId as string)
-    const mapsPerRoom = urls.length === 1 ? [mapResults.length] : roomIds.map(() => 1)
-    extStats = await fetchExtendedStats(roomIds, mapsPerRoom)
+    const roomIds = (roomData as any[]).map((r: any) => r.faceitMatchId as string)
+    extStats = await fetchExtendedStats(roomIds, process.env.FACEIT_API_KEY!)
     console.log(`[Extended stats] Fetched for ${extStats.size} players`)
   } catch (err) {
     console.error('[Extended stats] Failed, continuing without:', err)
@@ -883,16 +804,17 @@ matchesRouter.post('/:id/faceit-result', requireAuth, async (req: AuthRequest, r
       kd:           p.deaths > 0 ? p.kills / p.deaths : p.kills,
       adr:          p._maps > 0 ? p._adrSum / p._maps : 0,
       faceitAvatar: playerAvatarMap.get(p.faceitId) ?? null,
-      // Extended stats (null if API unavailable)
-      kr:           ext?.kr           ?? null,
-      kast:         ext?.kast         ?? null,
-      mvps:         ext?.mvps         ?? null,
-      aces:         ext?.aces         ?? null,
-      quadKills:    ext?.quadKills    ?? null,
-      tripleKills:  ext?.tripleKills  ?? null,
-      doubleKills:  ext?.doubleKills  ?? null,
-      faceitRating: ext?.faceitRating ?? null,
-      ratingSwing:  ext?.ratingSwing  ?? null,
+      // Extended stats from official FACEIT Data API (null if unavailable)
+      // Note: faceitRating, ratingSwing, kast are internal-API-only → always null
+      kr:           ext?.kr          ?? null,
+      mvps:         ext?.mvps        ?? null,
+      aces:         ext?.aces        ?? null,
+      quadKills:    ext?.quadKills   ?? null,
+      tripleKills:  ext?.tripleKills ?? null,
+      doubleKills:  ext?.doubleKills ?? null,
+      kast:         null,
+      faceitRating: null,
+      ratingSwing:  null,
     }
   })
 

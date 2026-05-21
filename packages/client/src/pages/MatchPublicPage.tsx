@@ -448,41 +448,17 @@ export function MatchPublicPage() {
   }
 
   const handleRefreshStats = async () => {
-    if (!match?.faceitMatchId) {
-      setRefreshResult('✗ No hay FACEIT Match ID para este partido')
-      return
-    }
     setRefreshing(true)
     setRefreshResult(null)
     try {
-      // The FACEIT internal stats API is blocked by Cloudflare for server IPs.
-      // Fetch directly from the browser (which works fine) and relay the raw JSON
-      // to our backend, which parses and saves it — no server-side HTTP needed.
-      const numMaps = match?.mapResults.length || 1
-      const faceitId = match?.faceitMatchId
-
-      const roundPromises = Array.from({ length: numMaps }, (_, i) =>
-        fetch(
-          `https://www.faceit.com/api/statistics/v1/cs2/matches/${faceitId}/match-rounds/${i + 1}/scoreboard-summary?statsType=2`
-        )
-          .then(r => r.ok ? r.json() : null)
-          .catch(() => null)
-      )
-      const faceitRoundsData = (await Promise.all(roundPromises)).filter(Boolean)
-
-      if (faceitRoundsData.length === 0) {
-        setRefreshResult('✗ FACEIT no devolvió datos (CORS bloqueado o match no encontrado)')
-        return
-      }
-
-      const { data } = await api.post(`/matches/${matchId}/refresh-extended-stats`, { faceitRoundsData })
+      const { data } = await api.post(`/matches/${matchId}/refresh-extended-stats`)
       setRefreshResult(`✓ ${data.updated}/${data.total} jugadores actualizados`)
       queryClient.invalidateQueries({ queryKey: ['match-public', matchId] })
     } catch (e: any) {
       setRefreshResult(`✗ ${e?.response?.data?.error ?? 'Error desconocido'}`)
     } finally {
       setRefreshing(false)
-      setTimeout(() => setRefreshResult(null), 6000)
+      setTimeout(() => setRefreshResult(null), 5000)
     }
   }
 
