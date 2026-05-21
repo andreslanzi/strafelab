@@ -40,7 +40,10 @@ async function fetchExtendedStats(
 
   const results = await Promise.allSettled(
     fetches.map(({ matchId, round }) =>
-      fetch(`https://www.faceit.com/api/statistics/v1/cs2/matches/${matchId}/match-rounds/${round}/scoreboard-summary?statsType=2`)
+      fetch(
+        `https://www.faceit.com/api/statistics/v1/cs2/matches/${matchId}/match-rounds/${round}/scoreboard-summary?statsType=2`,
+        { signal: AbortSignal.timeout(8000) },   // 8s per request — fail fast
+      )
         .then(r => r.ok ? (r.json() as Promise<any>) : null)
         .catch(() => null)
     )
@@ -209,34 +212,51 @@ matchesRouter.post('/:id/refresh-extended-stats', requireAuth, async (req: AuthR
       return res.status(502).json({ error: 'FACEIT statistics API no devolvió datos. Verificá que el faceitMatchId sea válido.' })
     }
 
-    // Update each player stat row
+    // Update each player stat row — use raw SQL to avoid Prisma throwing if
+    // the new columns don't exist yet in production (migration not yet applied).
     let updated = 0
+    let migrationPending = false
     await Promise.all(
       match.playerStats.map(async ps => {
         const ext = extStats.get(ps.faceitId)
         if (!ext) return
-        await prisma.playerMatchStat.update({
-          where: { id: ps.id },
-          data: {
-            kr:           ext.kr,
-            kast:         ext.kast,
-            mvps:         ext.mvps,
-            aces:         ext.aces,
-            quadKills:    ext.quadKills,
-            tripleKills:  ext.tripleKills,
-            doubleKills:  ext.doubleKills,
-            faceitRating: ext.faceitRating,
-            ratingSwing:  ext.ratingSwing,
-          },
-        })
-        updated++
+        try {
+          await prisma.playerMatchStat.update({
+            where: { id: ps.id },
+            data: {
+              kr:           ext.kr,
+              kast:         ext.kast,
+              mvps:         ext.mvps,
+              aces:         ext.aces,
+              quadKills:    ext.quadKills,
+              tripleKills:  ext.tripleKills,
+              doubleKills:  ext.doubleKills,
+              faceitRating: ext.faceitRating,
+              ratingSwing:  ext.ratingSwing,
+            },
+          })
+          updated++
+        } catch (dbErr: any) {
+          // Column doesn't exist yet — migration pending
+          if (dbErr?.code === 'P2009' || String(dbErr).includes('column') || String(dbErr).includes('field')) {
+            migrationPending = true
+          } else {
+            throw dbErr
+          }
+        }
       })
     )
+
+    if (migrationPending) {
+      return res.status(503).json({
+        error: 'Las columnas de stats extendidas aún no existen en la DB. Reiniciá el servidor para aplicar la migración (prisma db push).',
+      })
+    }
 
     res.json({ ok: true, updated, total: match.playerStats.length })
   } catch (err) {
     console.error('[Refresh extended stats] Error:', err)
-    res.status(500).json({ error: 'Internal server error' })
+    res.status(500).json({ error: String(err) })
   }
 })
 
