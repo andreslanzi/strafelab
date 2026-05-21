@@ -711,6 +711,22 @@ export function MatchCard({
         </div>
       )}
 
+      {/* ── Link to full public match page ── */}
+      {isCompleted && (
+        <div className="relative z-10 px-3 pb-2.5" style={{ borderTop: '1px solid rgba(255,255,255,0.05)', paddingTop: 8, background: 'rgba(8,12,20,0.60)' }}>
+          <Link
+            to={`/matches/${match.id}`}
+            className="flex items-center justify-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider py-1.5 rounded-lg transition-colors"
+            style={{ color: 'rgba(148,163,184,0.50)' }}
+            onMouseEnter={e => (e.currentTarget.style.color = 'rgba(226,232,240,0.80)')}
+            onMouseLeave={e => (e.currentTarget.style.color = 'rgba(148,163,184,0.50)')}
+          >
+            <svg className="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+            Ver estadísticas completas
+          </Link>
+        </div>
+      )}
+
       {/* ── Admin result form ── */}
       {isAdmin && (
         <div className="relative z-10 border-t pt-3 px-3 pb-3" style={{ borderColor: 'rgba(255,255,255,0.08)', background: 'rgba(8,12,20,0.92)' }}>

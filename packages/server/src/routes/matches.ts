@@ -38,6 +38,77 @@ function buildRoundScore(mapResults: { rounds1: number; rounds2: number }[]): st
   return mapResults.map(r => `${r.rounds1}–${r.rounds2}`).join('  ·  ')
 }
 
+// GET /api/matches/:id/public — public, no auth required
+matchesRouter.get('/:id/public', async (req: AuthRequest, res: Response) => {
+  try {
+    const match = await prisma.match.findUnique({
+      where: { id: req.params.id },
+      select: {
+        id: true,
+        phase: true,
+        format: true,
+        status: true,
+        scheduledAt: true,
+        completedAt: true,
+        faceitMatchId: true,
+        demoUrls: true,
+        tournament: {
+          select: { id: true, name: true, format: true, type: true, status: true, bannerImageUrl: true, isOfficial: true },
+        },
+        team1: {
+          select: {
+            id: true, name: true, teamNumber: true,
+            captain: { select: { steamUsername: true, faceitNickname: true, faceitLevel: true, steamAvatar: true } },
+            members: {
+              select: {
+                user: {
+                  select: { id: true, steamUsername: true, steamAvatar: true, faceitLevel: true, faceitNickname: true, steamId: true },
+                },
+              },
+            },
+          },
+        },
+        team2: {
+          select: {
+            id: true, name: true, teamNumber: true,
+            captain: { select: { steamUsername: true, faceitNickname: true, faceitLevel: true, steamAvatar: true } },
+            members: {
+              select: {
+                user: {
+                  select: { id: true, steamUsername: true, steamAvatar: true, faceitLevel: true, faceitNickname: true, steamId: true },
+                },
+              },
+            },
+          },
+        },
+        winner: { select: { id: true, name: true } },
+        mapResults: {
+          select: { mapNumber: true, mapName: true, rounds1: true, rounds2: true },
+          orderBy: { mapNumber: 'asc' },
+        },
+        playerStats: {
+          select: {
+            id: true, kills: true, deaths: true, assists: true, headshots: true,
+            hsPercent: true, kd: true, adr: true, teamId: true, nickname: true, faceitAvatar: true,
+            user: {
+              select: { steamUsername: true, steamAvatar: true, faceitLevel: true, faceitNickname: true, steamId: true },
+            },
+          },
+          orderBy: { kills: 'desc' },
+        },
+      },
+    })
+
+    if (!match) return res.status(404).json({ error: 'Match not found' })
+
+    res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300')
+    res.json(match)
+  } catch (err) {
+    console.error('Public match error', err)
+    res.status(500).json({ error: 'Internal server error' })
+  }
+})
+
 // GET /api/matches (with tournamentId query)
 matchesRouter.get('/', optionalAuth, async (req: AuthRequest, res: Response) => {
   const { tournamentId } = req.query

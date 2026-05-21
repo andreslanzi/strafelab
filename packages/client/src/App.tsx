@@ -16,6 +16,7 @@ import { SkinDepositPage } from './pages/SkinDepositPage'
 import { DepositMoneyPage } from './pages/DepositMoneyPage'
 import { DepositBankTransferPage } from './pages/DepositBankTransferPage'
 import { LeaderboardPage } from './pages/LeaderboardPage'
+import { MatchPublicPage } from './pages/MatchPublicPage'
 
 export default function App() {
   return (
@@ -40,6 +41,7 @@ export default function App() {
         <Route path="/payments/result" element={<PaymentResultPage />} />
         <Route path="/admin" element={<AdminPage />} />
         <Route path="/leaderboard" element={<LeaderboardPage />} />
+        <Route path="/matches/:matchId" element={<MatchPublicPage />} />
       </Route>
     </Routes>
   )

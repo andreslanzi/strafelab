@@ -70,6 +70,32 @@ app.use(cookieParser())
 // Health check — used by Railway and by the client to warm up the server
 app.get('/health', (_req, res) => res.json({ ok: true }))
 
+// Sitemap for completed official matches (SEO)
+app.get('/sitemap-matches.xml', async (_req, res) => {
+  try {
+    const matches = await prisma.match.findMany({
+      where: {
+        status: 'COMPLETED',
+        tournament: { isOfficial: true },
+        playerStats: { some: {} },
+      },
+      select: { id: true, completedAt: true },
+      orderBy: { completedAt: 'desc' },
+      take: 5000,
+    })
+    const siteUrl = 'https://www.strafe-lab.com'
+    const urls = matches
+      .map(m => `<url><loc>${siteUrl}/matches/${m.id}</loc>${m.completedAt ? `<lastmod>${m.completedAt.toISOString()}</lastmod>` : ''}<changefreq>never</changefreq><priority>0.6</priority></url>`)
+      .join('\n')
+    res.setHeader('Content-Type', 'application/xml; charset=utf-8')
+    res.setHeader('Cache-Control', 'public, max-age=3600')
+    res.send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>`)
+  } catch (err) {
+    console.error('Sitemap error', err)
+    res.status(500).send('')
+  }
+})
+
 // API Routes
 app.use('/auth', authRouter)
 app.use('/api/users', usersRouter)
@@ -149,6 +175,88 @@ if (isProd) {
 <head>
 <meta charset="utf-8"/>
 <title>${title} — StrafeLab</title>
+<meta property="og:type"         content="website"/>
+<meta property="og:site_name"    content="StrafeLab"/>
+<meta property="og:url"          content="${pageUrl}"/>
+<meta property="og:title"        content="${title}"/>
+<meta property="og:description"  content="${desc}"/>${imgTags}
+<meta name="twitter:card"        content="${image ? 'summary_large_image' : 'summary'}"/>
+<meta name="twitter:title"       content="${title}"/>
+<meta name="twitter:description" content="${desc}"/>
+</head>
+<body><a href="${pageUrl}">${title}</a></body>
+</html>`)
+    } catch {
+      next()
+    }
+  })
+
+  // ── OG / social-preview middleware for match pages ───────────────────────
+  app.get('/matches/:matchId', async (req, res, next) => {
+    const ua = req.headers['user-agent'] ?? ''
+    if (!BOT_UA.test(ua)) return next()
+
+    try {
+      const match = await prisma.match.findUnique({
+        where: { id: req.params.matchId },
+        select: {
+          id: true, phase: true, format: true, status: true,
+          tournament: { select: { name: true, bannerImageUrl: true, isOfficial: true } },
+          team1: { select: { name: true } },
+          team2: { select: { name: true } },
+          winner: { select: { name: true } },
+          mapResults: { select: { rounds1: true, rounds2: true } },
+          playerStats: { select: { id: true } },
+        },
+      })
+      if (!match) return next()
+
+      const siteUrl = 'https://www.strafe-lab.com'
+      const pageUrl = `${siteUrl}/matches/${match.id}`
+      const image = match.tournament?.bannerImageUrl ?? null
+
+      const t1 = match.team1?.name ?? 'Equipo 1'
+      const t2 = match.team2?.name ?? 'Equipo 2'
+      const title = esc(`${t1} vs ${t2} — ${match.tournament?.name ?? 'StrafeLab'}`)
+
+      // Dynamic description
+      let rawDesc: string
+      if (match.status === 'COMPLETED' && match.winner) {
+        const loser = match.winner.name === t1 ? t2 : t1
+        const w1 = match.mapResults.filter(m => m.rounds1 > m.rounds2).length
+        const w2 = match.mapResults.filter(m => m.rounds2 > m.rounds1).length
+        const [ws, ls] = match.winner.name === t1 ? [w1, w2] : [w2, w1]
+        rawDesc = `${match.winner.name} derrotó a ${loser} ${ws}–${ls} · ${match.format} · ${match.phase} — StrafeLab`
+      } else {
+        rawDesc = `${t1} vs ${t2} · ${match.format} · ${match.phase} — StrafeLab`
+      }
+      const desc = esc(rawDesc.slice(0, 200))
+
+      // noindex for non-indexable matches
+      const isIndexable = match.status === 'COMPLETED' &&
+        match.playerStats.length >= 4 &&
+        match.tournament?.isOfficial === true
+      const robotsTag = isIndexable
+        ? '<meta name="robots" content="index, follow"/>'
+        : '<meta name="robots" content="noindex, nofollow"/>'
+
+      const imgTags = image ? `
+<meta property="og:image"            content="${image}"/>
+<meta property="og:image:secure_url" content="${image}"/>
+<meta property="og:image:width"      content="1200"/>
+<meta property="og:image:height"     content="630"/>
+<meta property="og:image:type"       content="${inferMime(image)}"/>
+<meta name="twitter:image"           content="${image}"/>` : ''
+
+      res.setHeader('Cache-Control', 'public, max-age=60')
+      res.setHeader('Content-Type', 'text/html; charset=utf-8')
+      res.send(`<!DOCTYPE html>
+<html prefix="og: https://ogp.me/ns#">
+<head>
+<meta charset="utf-8"/>
+<title>${title}</title>
+${robotsTag}
+<link rel="canonical" href="${pageUrl}"/>
 <meta property="og:type"         content="website"/>
 <meta property="og:site_name"    content="StrafeLab"/>
 <meta property="og:url"          content="${pageUrl}"/>
