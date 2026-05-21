@@ -404,72 +404,61 @@ function TeamStatsTable({
       {/* ── Advanced tab ── */}
       {activeTab === 'advanced' && (
         <div className="overflow-x-auto">
-          <table className="w-full" style={{ minWidth: 860 }}>
+          <table className="w-full" style={{ minWidth: 820 }}>
             <thead>
               <tr className="text-xs text-slate-500 border-b border-slate-800 bg-slate-900/80">
                 <th className="px-3 py-2 text-left font-medium sticky left-0 bg-slate-900/80 z-10">Jugador</th>
                 <th className="px-3 py-2 text-center font-medium">Rank</th>
                 <th className="px-3 py-2 text-center font-medium" title="Round Win Share">RWS</th>
-                <th className="px-3 py-2 text-center font-medium" title="Kill/Assist/Survived/Traded">KAST</th>
-                <th className="px-3 py-2 text-center font-medium">K/R</th>
-                <th className="px-3 py-2 text-center font-medium">ADR</th>
-                <th className="px-3 py-2 text-center font-medium" title="Accuracy">Acc</th>
-                <th className="px-3 py-2 text-center font-medium" title="Sniper Accuracy">S.Acc</th>
+                <th className="px-3 py-2 text-center font-medium">Crosshair</th>
+                <th className="px-3 py-2 text-center font-medium" title="Kill/Assist/Survived/Traded %">KAST</th>
+                <th className="px-3 py-2 text-center font-medium" title="Shot accuracy (hits / shots)">Acc</th>
+                <th className="px-3 py-2 text-center font-medium" title="Spotted shot accuracy">S.Acc</th>
                 <th className="px-3 py-2 text-center font-medium">Shots</th>
                 <th className="px-3 py-2 text-center font-medium">Hits</th>
                 <th className="px-3 py-2 text-center font-medium" title="Multi-kill rounds">MK</th>
                 <th className="px-3 py-2 text-center font-medium" title="Multi-kill round %">MK%</th>
-                <th className="px-3 py-2 text-center font-medium" title="Rating Points">RP</th>
-                <th className="px-3 py-2 text-center font-medium" title="Rating Score">RS</th>
-                <th className="px-3 py-2 text-center font-medium">Crosshair</th>
               </tr>
             </thead>
             <tbody>
               {stats.map(s => {
                 const isMvp = s.id === mvpId
                 const kastVal = s.kast ?? advNum(s, 'kast')
-                const krVal = s.kr ?? advNum(s, 'kr')
                 const rwsVal = advNum(s, 'rws')
-                const accVal = advNum(s, 'accuracy')
-                const saccVal = advNum(s, 'sniper_accuracy')
-                const shotsVal = advNum(s, 'shots')          // player.stats.shots
-                const hitsVal = advNum(s, 'hits')            // player.stats.hits
-                const mkVal = advNum(s, 'multi_kills')       // player.stats.multi_kills
-                const mkPctVal = advNum(s, 'multi_kills_rate') // player.stats.multi_kills_rate
-                const rpVal = advNum(s, 'rp')
-                const rsVal = advNum(s, 'rs')
-                const crosshairVal = adv(s, 'crosshair') as string | null  // player.crosshair (player-level)
+                const accVal = advNum(s, 'accuracy')           // stats.accuracy  (0–1 decimal)
+                const saccVal = advNum(s, 'spotted_accuracy')  // stats.spotted_accuracy (0–1 decimal)
+                const shotsVal = advNum(s, 'shots')
+                const hitsVal = advNum(s, 'hits')
+                const mkVal = advNum(s, 'multi_kills')
+                const mkPctVal = advNum(s, 'multi_kills_rate') // 0–1 decimal
+                const crosshairVal = adv(s, 'crosshair') as string | null
                 return (
                   <tr key={s.id} className={getRowClass(s)}>
                     <PlayerCell stat={s} isMvp={isMvp} isBgAmber={isMvp} />
                     <RankCell stat={s} />
                     <td className="px-3 py-2.5 text-center text-xs font-mono tabular-nums text-slate-300">{rwsVal != null ? rwsVal.toFixed(2) : '—'}</td>
-                    <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${kastVal != null ? getStatColor(kastVal, 'kast') : 'text-slate-600'}`}>
-                      {kastVal != null ? `${(kastVal * 100).toFixed(0)}%` : '—'}
-                    </td>
-                    <td className="px-3 py-2.5 text-center text-xs font-mono tabular-nums text-slate-300">{krVal != null ? krVal.toFixed(2) : '—'}</td>
-                    <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${getStatColor(s.adr, 'adr')}`}>{s.adr.toFixed(1)}</td>
-                    <td className="px-3 py-2.5 text-center text-xs font-mono tabular-nums text-slate-300">{accVal != null ? `${accVal.toFixed(1)}%` : '—'}</td>
-                    <td className="px-3 py-2.5 text-center text-xs font-mono tabular-nums text-slate-300">{saccVal != null ? `${saccVal.toFixed(1)}%` : '—'}</td>
-                    <td className="px-3 py-2.5 text-center text-xs font-mono tabular-nums text-slate-400">{shotsVal != null ? shotsVal : '—'}</td>
-                    <td className="px-3 py-2.5 text-center text-xs font-mono tabular-nums text-slate-400">{hitsVal != null ? hitsVal : '—'}</td>
-                    <td className="px-3 py-2.5 text-center text-xs font-mono tabular-nums text-slate-300">{mkVal != null ? mkVal : '—'}</td>
-                    <td className="px-3 py-2.5 text-center text-xs font-mono tabular-nums text-slate-300">{mkPctVal != null ? `${(mkPctVal * 100).toFixed(1)}%` : '—'}</td>
-                    <td className="px-3 py-2.5 text-center text-xs font-mono tabular-nums text-slate-300">{rpVal != null ? Math.round(rpVal) : '—'}</td>
-                    <td className="px-3 py-2.5 text-center text-xs font-mono tabular-nums text-slate-300">{rsVal != null ? rsVal.toFixed(1) : '—'}</td>
                     <td className="px-3 py-2.5 text-center">
                       {crosshairVal
                         ? (
                           <button
                             onClick={() => handleCopyCrosshair(crosshairVal)}
                             title="Copiar código de crosshair"
-                            className="text-[10px] font-mono text-slate-400 hover:text-slate-200 bg-slate-800 hover:bg-slate-700 px-1.5 py-0.5 rounded transition-colors max-w-[90px] truncate block"
+                            className="text-[10px] font-mono text-slate-400 hover:text-slate-200 bg-slate-800 hover:bg-slate-700 px-1.5 py-0.5 rounded transition-colors max-w-[100px] truncate block mx-auto"
                           >
                             {copiedCrosshair === crosshairVal ? <FiCheck size={10} className="inline text-emerald-400" /> : crosshairVal}
                           </button>
                         )
                         : <span className="text-slate-600">—</span>}
                     </td>
+                    <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${kastVal != null ? getStatColor(kastVal, 'kast') : 'text-slate-600'}`}>
+                      {kastVal != null ? `${(kastVal * 100).toFixed(0)}%` : '—'}
+                    </td>
+                    <td className="px-3 py-2.5 text-center text-xs font-mono tabular-nums text-slate-300">{accVal != null ? `${(accVal * 100).toFixed(1)}%` : '—'}</td>
+                    <td className="px-3 py-2.5 text-center text-xs font-mono tabular-nums text-slate-300">{saccVal != null ? `${(saccVal * 100).toFixed(1)}%` : '—'}</td>
+                    <td className="px-3 py-2.5 text-center text-xs font-mono tabular-nums text-slate-400">{shotsVal != null ? shotsVal : '—'}</td>
+                    <td className="px-3 py-2.5 text-center text-xs font-mono tabular-nums text-slate-400">{hitsVal != null ? hitsVal : '—'}</td>
+                    <td className="px-3 py-2.5 text-center text-xs font-mono tabular-nums text-slate-300">{mkVal != null ? mkVal : '—'}</td>
+                    <td className="px-3 py-2.5 text-center text-xs font-mono tabular-nums text-slate-300">{mkPctVal != null ? `${(mkPctVal * 100).toFixed(1)}%` : '—'}</td>
                   </tr>
                 )
               })}
@@ -587,7 +576,6 @@ function TeamStatsTable({
                   <th className="px-3 py-2 text-center font-medium text-orange-400/70">1v4</th>
                   <th className="px-3 py-2 text-center font-medium text-yellow-400/70">1v3</th>
                   <th className="px-3 py-2 text-center font-medium text-slate-300">1v2</th>
-                  <th className="px-3 py-2 text-center font-medium text-slate-400">1v1</th>
                 </tr>
               </thead>
               <tbody>
@@ -618,7 +606,6 @@ function TeamStatsTable({
                       <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${(v4 ?? 0) > 0 ? 'text-orange-400 font-bold' : 'text-slate-600'}`}>{v4 ?? '—'}</td>
                       <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${(v3 ?? 0) > 0 ? 'text-yellow-400' : 'text-slate-600'}`}>{v3 ?? '—'}</td>
                       <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${(v2 ?? 0) > 0 ? 'text-slate-300' : 'text-slate-600'}`}>{v2 ?? '—'}</td>
-                      <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${(v1 ?? 0) > 0 ? 'text-slate-400' : 'text-slate-600'}`}>{v1 ?? '—'}</td>
                     </tr>
                   )
                 })}

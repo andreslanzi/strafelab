@@ -38,10 +38,10 @@
     "node-cron": "^3.0.3",
     "passport": "^0.7.0",
     "passport-steam": "^1.0.18",
+    "playwright": "^1.60.0",
     "prisma": "^5.14.0",
     "socket.io": "^4.7.5",
     "tsx": "^4.15.5",
     "typescript": "^5.4.5"
-  },
-  "devDependencies": {}
+  }
 }

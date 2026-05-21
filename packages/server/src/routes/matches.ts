@@ -5,8 +5,63 @@ import { getSocketServer } from '../socket'
 import { generatePlayoffMatches, tryGenerateNextSwissRound, assignTeamToDeMatch } from '../services/bracket.service'
 import { assertCanManage } from './tournaments'
 import { notifyMatchResult, type TournamentForNotify } from '../services/discord.service'
+import type { Browser } from 'playwright'
 
 export const matchesRouter = Router()
+
+// ── Playwright browser singleton ─────────────────────────────────────────────
+// Used to bypass Cloudflare on the FACEIT internal stats API.
+// A real Chromium browser has a legitimate TLS fingerprint and passes JS challenges.
+let _pwBrowser: Browser | null = null
+
+async function getPwBrowser(): Promise<Browser> {
+  if (_pwBrowser?.isConnected()) return _pwBrowser
+  const { chromium } = await import('playwright')
+  _pwBrowser = await chromium.launch({
+    headless: true,
+    args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
+  })
+  console.log('[Playwright] Chromium browser launched')
+  return _pwBrowser
+}
+
+/** Fetches a JSON URL through a real Chromium browser (bypasses Cloudflare bot detection). */
+async function fetchJsonViaBrowser(url: string, timeoutMs = 20_000): Promise<any> {
+  const browser = await getPwBrowser()
+  const context = await browser.newContext({
+    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+    extraHTTPHeaders: {
+      'Accept':          'application/json, text/plain, */*',
+      'Accept-Language': 'en-US,en;q=0.9',
+      'Referer':         'https://www.faceit.com/',
+      'Origin':          'https://www.faceit.com',
+    },
+  })
+  const page = await context.newPage()
+  try {
+    const response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: timeoutMs })
+    if (!response) return null
+    const text = await response.text()
+    // Check for Cloudflare challenge (shouldn't happen with real browser but guard anyway)
+    if (text.includes('Just a moment') || text.includes('cf-browser-verification')) {
+      console.warn('[Playwright] Cloudflare challenge on:', url)
+      return null
+    }
+    try {
+      return JSON.parse(text)
+    } catch {
+      // Browser may wrap JSON in <html><body><pre> — extract raw text from pre element
+      const inner = await page.locator('pre').first().textContent().catch(() => null)
+      return inner ? JSON.parse(inner) : null
+    }
+  } catch (err) {
+    console.error('[Playwright] fetchJsonViaBrowser error:', err)
+    return null
+  } finally {
+    await page.close()
+    await context.close()
+  }
+}
 
 // ── Extended stats fetching ───────────────────────────────────────────────────
 //
@@ -46,47 +101,22 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null> {
   ])
 }
 
-// Browser-like headers to reduce Cloudflare bot score on internal FACEIT API
-const FACEIT_BROWSER_HEADERS = {
-  'User-Agent':      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
-  'Accept':          'application/json, text/plain, */*',
-  'Accept-Language': 'en-US,en;q=0.9',
-  'Referer':         'https://www.faceit.com/',
-  'Origin':          'https://www.faceit.com',
-}
-
 async function fetchExtendedStats(
   faceitMatchIds: string[],
   apiKey: string,
 ): Promise<Map<string, ExtendedStat>> {
   const map = new Map<string, ExtendedStat>()
 
-  // ── Attempt 1: FACEIT internal stats API (statsType=2) ──────────────────────
-  // Aggregates all map rounds per match. statsType=2 includes full advanced stats.
+  // ── Attempt 1: FACEIT internal stats API via Playwright (bypasses Cloudflare) ─
+  // Uses a real Chromium browser so the TLS fingerprint and JS challenges pass.
+  // Tries rounds 1–5 per match; 404 rounds return null (normal for BO1).
   const internalResults = await Promise.allSettled(
     faceitMatchIds.flatMap(matchId =>
-      // We don't know ahead of time how many maps — try up to 5, ignore 404s
-      [1, 2, 3, 4, 5].map(round =>
-        withTimeout(
-          fetch(
-            `https://www.faceit.com/api/statistics/v1/cs2/matches/${matchId}/match-rounds/${round}/scoreboard-summary?statsType=2`,
-            { headers: FACEIT_BROWSER_HEADERS },
-          )
-            .then(async r => {
-              if (r.status === 404) return null   // round doesn't exist, normal for BO1
-              if (!r.ok) {
-                const body = await r.text().catch(() => '')
-                if (body.includes('Just a moment')) {
-                  console.warn(`[ExtStats] Cloudflare challenge on internal API for ${matchId}/round${round} — falling back to official API`)
-                }
-                return null
-              }
-              return r.json() as Promise<any>
-            })
-            .catch(() => null),
-          8_000,
-        )
-      )
+      [1, 2, 3, 4, 5].map(async round => {
+        const url = `https://www.faceit.com/api/statistics/v1/cs2/matches/${matchId}/match-rounds/${round}/scoreboard-summary?statsType=2`
+        const data = await fetchJsonViaBrowser(url).catch(() => null)
+        return data   // null for missing rounds or errors — handled below
+      })
     )
   )
 
