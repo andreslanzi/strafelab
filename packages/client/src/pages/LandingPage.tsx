@@ -743,9 +743,6 @@ export function LandingPage() {
               <div>
                 <div className="flex items-center gap-2 mb-2">
                   <span className="text-[10px] font-black uppercase tracking-[0.2em] text-yellow-500/70">Quick Play</span>
-                  <span className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-green-500/15 border border-green-500/30 text-green-400">
-                    <span className="w-1 h-1 rounded-full bg-green-400 animate-pulse inline-block" />Live
-                  </span>
                 </div>
                 <h3 className="text-xl font-black text-white leading-tight"
                   style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif', letterSpacing: '-0.02em' }}>
