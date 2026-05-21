@@ -16,18 +16,30 @@ let _pwBrowser: Browser | null = null
 
 async function getPwBrowser(): Promise<Browser> {
   if (_pwBrowser?.isConnected()) return _pwBrowser
-  const { chromium } = await import('playwright')
+  let chromium: typeof import('playwright')['chromium']
+  try {
+    chromium = (await import('playwright')).chromium
+  } catch (e) {
+    throw new Error(`[Playwright] Module not found — run: pnpm exec playwright install chromium\n${e}`)
+  }
+  console.log('[Playwright] Launching Chromium…')
   _pwBrowser = await chromium.launch({
     headless: true,
     args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
   })
-  console.log('[Playwright] Chromium browser launched')
+  console.log('[Playwright] Chromium launched successfully')
   return _pwBrowser
 }
 
 /** Fetches a JSON URL through a real Chromium browser (bypasses Cloudflare bot detection). */
 async function fetchJsonViaBrowser(url: string, timeoutMs = 20_000): Promise<any> {
-  const browser = await getPwBrowser()
+  let browser: Browser
+  try {
+    browser = await getPwBrowser()
+  } catch (e) {
+    console.error('[Playwright]', (e as Error).message)
+    return null
+  }
   const context = await browser.newContext({
     userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
     extraHTTPHeaders: {
@@ -40,22 +52,24 @@ async function fetchJsonViaBrowser(url: string, timeoutMs = 20_000): Promise<any
   const page = await context.newPage()
   try {
     const response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: timeoutMs })
-    if (!response) return null
+    if (!response) { console.warn('[Playwright] No response for:', url); return null }
+    const status = response.status()
+    if (status === 404) return null   // round doesn't exist (normal for BO1)
     const text = await response.text()
-    // Check for Cloudflare challenge (shouldn't happen with real browser but guard anyway)
     if (text.includes('Just a moment') || text.includes('cf-browser-verification')) {
-      console.warn('[Playwright] Cloudflare challenge on:', url)
+      console.warn('[Playwright] Cloudflare challenge still present for:', url)
       return null
     }
+    if (status !== 200) { console.warn(`[Playwright] HTTP ${status} for:`, url); return null }
     try {
       return JSON.parse(text)
     } catch {
-      // Browser may wrap JSON in <html><body><pre> — extract raw text from pre element
+      // Browser wraps JSON in <html><body><pre>…</pre></body></html> — extract inner text
       const inner = await page.locator('pre').first().textContent().catch(() => null)
       return inner ? JSON.parse(inner) : null
     }
   } catch (err) {
-    console.error('[Playwright] fetchJsonViaBrowser error:', err)
+    console.error('[Playwright] Error fetching', url, err)
     return null
   } finally {
     await page.close()
