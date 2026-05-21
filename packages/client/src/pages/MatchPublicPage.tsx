@@ -432,20 +432,20 @@ function TeamStatsTable({
                 const rwsVal = advNum(s, 'rws')
                 const accVal = advNum(s, 'accuracy')
                 const saccVal = advNum(s, 'sniper_accuracy')
-                const shotsVal = advNum(s, 'shots_fired')
-                const hitsVal = advNum(s, 'shots_hit')
-                const mkVal = advNum(s, 'multikill_rounds')
-                const mkPctVal = advNum(s, 'multikill_pct')
+                const shotsVal = advNum(s, 'shots')          // player.stats.shots
+                const hitsVal = advNum(s, 'hits')            // player.stats.hits
+                const mkVal = advNum(s, 'multi_kills')       // player.stats.multi_kills
+                const mkPctVal = advNum(s, 'multi_kills_rate') // player.stats.multi_kills_rate
                 const rpVal = advNum(s, 'rp')
                 const rsVal = advNum(s, 'rs')
-                const crosshairVal = adv(s, 'crosshair_code') as string | null
+                const crosshairVal = adv(s, 'crosshair') as string | null  // player.crosshair (player-level)
                 return (
                   <tr key={s.id} className={getRowClass(s)}>
                     <PlayerCell stat={s} isMvp={isMvp} isBgAmber={isMvp} />
                     <RankCell stat={s} />
                     <td className="px-3 py-2.5 text-center text-xs font-mono tabular-nums text-slate-300">{rwsVal != null ? rwsVal.toFixed(2) : '—'}</td>
                     <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${kastVal != null ? getStatColor(kastVal, 'kast') : 'text-slate-600'}`}>
-                      {kastVal != null ? `${kastVal.toFixed(0)}%` : '—'}
+                      {kastVal != null ? `${(kastVal * 100).toFixed(0)}%` : '—'}
                     </td>
                     <td className="px-3 py-2.5 text-center text-xs font-mono tabular-nums text-slate-300">{krVal != null ? krVal.toFixed(2) : '—'}</td>
                     <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${getStatColor(s.adr, 'adr')}`}>{s.adr.toFixed(1)}</td>
@@ -454,7 +454,7 @@ function TeamStatsTable({
                     <td className="px-3 py-2.5 text-center text-xs font-mono tabular-nums text-slate-400">{shotsVal != null ? shotsVal : '—'}</td>
                     <td className="px-3 py-2.5 text-center text-xs font-mono tabular-nums text-slate-400">{hitsVal != null ? hitsVal : '—'}</td>
                     <td className="px-3 py-2.5 text-center text-xs font-mono tabular-nums text-slate-300">{mkVal != null ? mkVal : '—'}</td>
-                    <td className="px-3 py-2.5 text-center text-xs font-mono tabular-nums text-slate-300">{mkPctVal != null ? `${mkPctVal.toFixed(1)}%` : '—'}</td>
+                    <td className="px-3 py-2.5 text-center text-xs font-mono tabular-nums text-slate-300">{mkPctVal != null ? `${(mkPctVal * 100).toFixed(1)}%` : '—'}</td>
                     <td className="px-3 py-2.5 text-center text-xs font-mono tabular-nums text-slate-300">{rpVal != null ? Math.round(rpVal) : '—'}</td>
                     <td className="px-3 py-2.5 text-center text-xs font-mono tabular-nums text-slate-300">{rsVal != null ? rsVal.toFixed(1) : '—'}</td>
                     <td className="px-3 py-2.5 text-center">
@@ -500,10 +500,17 @@ function TeamStatsTable({
                 const attempts = advNum(s, 'entry_attempts')
                 const kills = advNum(s, 'entry_kills')
                 const deaths = advNum(s, 'entry_deaths')
+                // Use pre-computed diff/rates if available, else derive
+                const diff = advNum(s, 'entry_diff') ?? ((kills != null && deaths != null) ? kills - deaths : null)
+                const attPctRaw = advNum(s, 'entry_attempts_rate')
                 const roundsPlayed = advNum(s, 'rounds_played')
-                const diff = (kills != null && deaths != null) ? kills - deaths : null
-                const attPct = (attempts != null && roundsPlayed != null && roundsPlayed > 0) ? (attempts / roundsPlayed * 100) : null
-                const successPct = (kills != null && attempts != null && attempts > 0) ? (kills / attempts * 100) : null
+                const attPct = attPctRaw != null
+                  ? attPctRaw * 100
+                  : (attempts != null && roundsPlayed != null && roundsPlayed > 0) ? (attempts / roundsPlayed * 100) : null
+                const successPctRaw = advNum(s, 'entry_success_rate')
+                const successPct = successPctRaw != null
+                  ? successPctRaw * 100
+                  : (kills != null && attempts != null && attempts > 0) ? (kills / attempts * 100) : null
                 return (
                   <tr key={s.id} className={getRowClass(s)}>
                     <PlayerCell stat={s} isMvp={isMvp} isBgAmber={isMvp} />
@@ -554,8 +561,8 @@ function TeamStatsTable({
                       <RankCell stat={s} />
                       <td className="px-3 py-2.5 text-center text-sm font-mono tabular-nums text-slate-300">{advNum(s, 'trade_kills') ?? '—'}</td>
                       <td className="px-3 py-2.5 text-center text-sm font-mono tabular-nums text-slate-300">{advNum(s, 'deaths_traded') ?? '—'}</td>
-                      <td className="px-3 py-2.5 text-center text-sm font-mono tabular-nums text-slate-300">{advNum(s, 'traded_entry_kills') ?? '—'}</td>
-                      <td className="px-3 py-2.5 text-center text-sm font-mono tabular-nums text-slate-300">{advNum(s, 'traded_entry_deaths') ?? '—'}</td>
+                      <td className="px-3 py-2.5 text-center text-sm font-mono tabular-nums text-slate-300">{advNum(s, 'entry_kills_traded') ?? '—'}</td>
+                      <td className="px-3 py-2.5 text-center text-sm font-mono tabular-nums text-slate-300">{advNum(s, 'entry_deaths_traded') ?? '—'}</td>
                     </tr>
                   )
                 })}
@@ -586,16 +593,20 @@ function TeamStatsTable({
               <tbody>
                 {stats.map(s => {
                   const isMvp = s.id === mvpId
-                  const wins = advNum(s, 'clutch_wins')
-                  const losses = advNum(s, 'clutch_losses')
-                  const successPct = (wins != null && losses != null && (wins + losses) > 0)
-                    ? (wins / (wins + losses) * 100)
-                    : null
-                  const v5 = advNum(s, '1v5_wins') ?? advNum(s, 'clutch_1v5')
-                  const v4 = advNum(s, '1v4_wins') ?? advNum(s, 'clutch_1v4')
-                  const v3 = advNum(s, '1v3_wins') ?? advNum(s, 'clutch_1v3')
-                  const v2 = advNum(s, '1v2_wins') ?? advNum(s, 'clutch_1v2')
-                  const v1 = advNum(s, '1v1_wins') ?? advNum(s, 'clutch_1v1')
+                  const wins = advNum(s, 'clutch_rounds_won')
+                  const losses = advNum(s, 'clutch_rounds_lost')
+                  // Use pre-computed rate if available, else derive from wins/losses
+                  const successPctRaw = advNum(s, 'clutch_success_rate')
+                  const successPct = successPctRaw != null
+                    ? successPctRaw * 100
+                    : (wins != null && losses != null && (wins + losses) > 0)
+                      ? (wins / (wins + losses) * 100)
+                      : null
+                  const v5 = advNum(s, 'wins1v5')
+                  const v4 = advNum(s, 'wins1v4')
+                  const v3 = advNum(s, 'wins1v3')
+                  const v2 = advNum(s, 'wins1v2')
+                  const v1 = advNum(s, 'wins1v1')
                   return (
                     <tr key={s.id} className={getRowClass(s)}>
                       <PlayerCell stat={s} isMvp={isMvp} isBgAmber={isMvp} />

@@ -123,6 +123,9 @@ async function fetchExtendedStats(
                 existing.rawStats[k] = v
               }
             }
+            // player-level fields: keep last value (don't sum)
+            if (player.elo       != null) existing.rawStats.elo       = player.elo
+            if (player.crosshair != null) existing.rawStats.crosshair = player.crosshair
           }
         } else {
           map.set(pid, {
@@ -136,7 +139,12 @@ async function fetchExtendedStats(
             tripleKills:  s.triple_kills         ?? 0,
             doubleKills:  s.double_kills         ?? 0,
             _rounds:      rounds,
-            rawStats:     { ...s },
+            // player.elo and player.crosshair are at the player level, NOT inside player.stats
+            rawStats:     {
+              ...s,
+              ...(player.elo        != null && { elo:       player.elo }),
+              ...(player.crosshair  != null && { crosshair: player.crosshair }),
+            },
           })
         }
       }
