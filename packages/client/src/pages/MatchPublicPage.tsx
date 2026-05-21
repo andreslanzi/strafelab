@@ -655,25 +655,7 @@ export function MatchPublicPage() {
                   Ver en FACEIT
                 </a>
               )}
-              {match.demoUrls.filter(u => u?.startsWith('http')).map((url, i) => (
-                <button
-                  key={i}
-                  onClick={() => handleDemoDownload(url, i)}
-                  disabled={demoLoading === i}
-                  className="flex items-center gap-1 text-xs text-slate-500 hover:text-slate-300 transition-colors disabled:opacity-50 disabled:cursor-wait"
-                >
-                  {demoLoading === i
-                    ? <span className="w-2.5 h-2.5 border border-slate-500 border-t-slate-300 rounded-full animate-spin" />
-                    : <FiDownload size={11} />
-                  }
-                  {match.demoUrls.filter(u => u?.startsWith('http')).length > 1
-                    ? `Demo ${i + 1}`
-                    : 'Demo'}
-                </button>
-              ))}
-              {demoError && (
-                <span className="text-xs text-red-400">{demoError}</span>
-              )}
+              {/* Demo download — hidden until FACEIT Downloads API key is approved */}
               <button
                 onClick={handleCopyLink}
                 className="ml-auto flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-300 transition-colors px-3 py-1.5 rounded-lg border border-slate-800 hover:border-slate-600"
