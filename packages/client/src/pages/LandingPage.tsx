@@ -289,26 +289,129 @@ function useReveal(threshold = 0.15) {
 
 // ─── Draft Modal ──────────────────────────────────────────────────────────────
 
+// Mirrors CARD_LEVEL_COLORS + CARD_LEVEL_INTENSITY from TournamentDetailPage
+const DRAFT_LEVEL_HEX: Record<number, string> = {
+  10: '#FF0000', 9: '#FF3A3A', 8: '#FF6309', 7: '#F5A623', 6: '#06B6D4',
+}
+const DRAFT_LEVEL_INT: Record<number, number> = {
+  10: 1.0, 9: 0.85, 8: 0.72, 7: 0.65, 6: 0.60,
+}
+function draftHexToRgb(hex: string): [number, number, number] {
+  const h = hex.replace('#', '')
+  return [parseInt(h.slice(0,2),16), parseInt(h.slice(2,4),16), parseInt(h.slice(4,6),16)]
+}
+const DRAFT_GAUGE_D = 'M 8.5 27.5 A 13.5 13.5 0 1 1 27.5 27.5'
+
+type DraftPickRow = {
+  pick: number
+  team: string
+  teamColor: string
+  player: string
+  initials: string
+  role: string
+  roleClass: string
+  elo: number
+  level: number
+  kd: string
+  wr: string
+}
+
+function DraftPickCard({ row }: { row: DraftPickRow }) {
+  const hex     = DRAFT_LEVEL_HEX[row.level]
+  const [r,g,b] = hex ? draftHexToRgb(hex) : [51, 65, 85]
+  const int     = DRAFT_LEVEL_INT[row.level] ?? 0
+  const has     = !!hex
+
+  return (
+    <div
+      className="relative flex items-center gap-2.5 px-2.5 py-2 rounded-xl border transition-all duration-200"
+      style={{
+        background:  has ? `linear-gradient(135deg, rgba(${r},${g},${b},${0.09*int}) 0%, rgba(10,14,22,0.97) 55%)` : 'rgba(18,24,36,0.9)',
+        borderColor: has ? `rgba(${r},${g},${b},${0.22*int})` : 'rgba(51,65,85,0.55)',
+        boxShadow:   has ? `0 2px 8px rgba(0,0,0,0.45), 0 0 10px rgba(${r},${g},${b},${0.06*int})` : '0 2px 8px rgba(0,0,0,0.35)',
+      }}
+    >
+      {/* Top accent line */}
+      {has && (
+        <div className="absolute top-0 left-5 right-5 h-px rounded-full pointer-events-none"
+          style={{ background: `linear-gradient(90deg, transparent, rgba(${r},${g},${b},${0.45*int}), transparent)` }} />
+      )}
+
+      {/* Pick # */}
+      <span
+        className="shrink-0 text-[10px] font-black tabular-nums w-6 text-center text-slate-500"
+        style={{ fontFamily: '"Barlow Condensed",system-ui,sans-serif' }}
+      >
+        {String(row.pick).padStart(2,'0')}
+      </span>
+
+      {/* Avatar with level radial glow */}
+      <div className="relative shrink-0">
+        {has && (
+          <div className="absolute inset-0 rounded-full pointer-events-none"
+            style={{ background: `radial-gradient(circle, rgba(${r},${g},${b},${0.28*int}) 0%, transparent 70%)`, transform: 'scale(1.8)', filter: 'blur(4px)' }} />
+        )}
+        <div className="relative w-9 h-9 rounded-full bg-slate-700 z-10 flex items-center justify-center text-xs font-bold text-slate-300 border border-slate-600/40">
+          {row.initials}
+        </div>
+      </div>
+
+      {/* Info */}
+      <div className="flex-1 min-w-0">
+        {/* Row 1: level gauge + name + role */}
+        <div className="flex items-center gap-1.5 min-w-0">
+          <svg width={28} height={28} viewBox="0 0 36 36" className="shrink-0">
+            <path d={DRAFT_GAUGE_D} fill="none" stroke="#1e293b" strokeWidth="3.5" strokeLinecap="round" />
+            <path d={DRAFT_GAUGE_D} fill="none" stroke={hex ?? '#888'} strokeWidth="3.5" strokeLinecap="round" />
+            <text x="18" y="21" textAnchor="middle" dominantBaseline="middle"
+              fill={hex ?? '#888'} fontSize="14" fontWeight="700" fontFamily="Inter,Arial,sans-serif">
+              {row.level}
+            </text>
+          </svg>
+          <span className="text-[12px] font-bold text-slate-100 truncate leading-tight">{row.player}</span>
+          <span className={`shrink-0 text-[9px] font-bold px-1.5 py-px rounded border ${row.roleClass}`}>{row.role}</span>
+        </div>
+        {/* Row 2: team + ELO */}
+        <div className="flex items-center justify-between gap-1 mt-0.5">
+          <span className={`text-[10px] font-semibold leading-none ${row.teamColor}`}>{row.team}</span>
+          <span className="text-[10px] font-semibold tabular-nums text-slate-500">ELO {row.elo}</span>
+        </div>
+      </div>
+
+      {/* K/D + WR */}
+      <div className="hidden sm:flex items-center gap-3 shrink-0">
+        <div className="text-center">
+          <div className="text-[11px] font-black text-green-400 tabular-nums leading-none">{row.kd}</div>
+          <div className="text-[8px] uppercase tracking-widest text-slate-600 mt-px">K/D</div>
+        </div>
+        <div className="text-center">
+          <div className="text-[11px] font-black text-brand-400 tabular-nums leading-none">{row.wr}</div>
+          <div className="text-[8px] uppercase tracking-widest text-slate-600 mt-px">WR</div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function DraftModal({ onClose }: { onClose: () => void }) {
-  // Close on Escape
   useEffect(() => {
     const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
   }, [onClose])
 
-  const picks = [
-    { pick: 1, team: 'Capitán A', player: 'devGOD',        role: 'IGL',     elo: 2140, level: 8, kd: '1.38', wr: '62%', roleColor: 'text-purple-400', teamColor: 'text-brand-400' },
-    { pick: 2, team: 'Capitán B', player: 'awpOrNothing',  role: 'AWPer',   elo: 2310, level: 9, kd: '1.51', wr: '65%', roleColor: 'text-red-400',    teamColor: 'text-orange-400' },
-    { pick: 3, team: 'Capitán A', player: 'rushB_cyka',    role: 'Entry',   elo: 1980, level: 7, kd: '1.22', wr: '58%', roleColor: 'text-orange-400', teamColor: 'text-brand-400' },
-    { pick: 4, team: 'Capitán B', player: 'TheSupporter',  role: 'Support', elo: 1860, level: 7, kd: '1.05', wr: '57%', roleColor: 'text-green-400',  teamColor: 'text-orange-400' },
-    { pick: 5, team: 'Capitán A', player: 'lurker420',     role: 'Lurker',  elo: 2050, level: 8, kd: '1.29', wr: '60%', roleColor: 'text-slate-300',  teamColor: 'text-brand-400' },
+  const picks: DraftPickRow[] = [
+    { pick:1, team:'Capitán A', teamColor:'text-brand-400',  player:'devGOD',       initials:'DG', role:'IGL',     roleClass:'bg-purple-500/10 text-purple-400 border-purple-500/20', elo:2140, level:8, kd:'1.38', wr:'62%' },
+    { pick:2, team:'Capitán B', teamColor:'text-orange-400', player:'awpOrNothing', initials:'AW', role:'AWPer',   roleClass:'bg-red-500/10 text-red-400 border-red-500/20',           elo:2310, level:9, kd:'1.51', wr:'65%' },
+    { pick:3, team:'Capitán A', teamColor:'text-brand-400',  player:'rushB_cyka',   initials:'RB', role:'Entry',   roleClass:'bg-orange-500/10 text-orange-400 border-orange-500/20', elo:1980, level:7, kd:'1.22', wr:'58%' },
+    { pick:4, team:'Capitán B', teamColor:'text-orange-400', player:'TheSupporter', initials:'TH', role:'Support', roleClass:'bg-green-500/10 text-green-400 border-green-500/20',    elo:1880, level:7, kd:'1.05', wr:'57%' },
+    { pick:5, team:'Capitán A', teamColor:'text-brand-400',  player:'lurker420',    initials:'LU', role:'Lurker',  roleClass:'bg-slate-500/10 text-slate-300 border-slate-500/20',    elo:2050, level:8, kd:'1.29', wr:'60%' },
   ]
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm" onClick={onClose}>
       <div
-        className="relative w-full max-w-2xl rounded-2xl border border-violet-500/25 overflow-hidden shadow-2xl"
+        className="relative w-full max-w-xl rounded-2xl border border-violet-500/25 overflow-hidden shadow-2xl"
         style={{ background: 'rgba(8,10,20,0.97)' }}
         onClick={e => e.stopPropagation()}
       >
@@ -316,7 +419,7 @@ function DraftModal({ onClose }: { onClose: () => void }) {
         <div className="h-px w-full" style={{ background: 'linear-gradient(90deg, transparent, rgba(139,92,246,0.7) 50%, transparent)' }} />
 
         {/* Header */}
-        <div className="flex items-start justify-between px-6 pt-6 pb-4 border-b border-slate-800/60">
+        <div className="flex items-start justify-between px-6 pt-5 pb-4 border-b border-slate-800/60">
           <div>
             <div className="flex items-center gap-2 mb-1">
               <span className="w-1 h-4 rounded-full bg-violet-500 inline-block" />
@@ -325,9 +428,6 @@ function DraftModal({ onClose }: { onClose: () => void }) {
             <h2 className="text-2xl font-black text-white leading-tight" style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif', letterSpacing: '-0.02em' }}>
               Draft en vivo. Estrategia real.
             </h2>
-            <p className="text-sm text-slate-400 mt-1 leading-relaxed">
-              Capitanes eligen jugadores en tiempo real. Cada pick revela el rol — IGL, AWPer, Entry, Support, Lurker.
-            </p>
           </div>
           <button onClick={onClose} className="shrink-0 ml-4 w-8 h-8 rounded-lg border border-slate-700 text-slate-500 hover:text-slate-300 hover:border-slate-600 transition-colors flex items-center justify-center text-lg leading-none">×</button>
         </div>
@@ -345,7 +445,7 @@ function DraftModal({ onClose }: { onClose: () => void }) {
           ))}
         </div>
 
-        {/* Live draft preview */}
+        {/* Live pick log */}
         <div className="px-6 py-5">
           <div className="flex items-center justify-between mb-3">
             <span className="text-[10px] font-black uppercase tracking-[0.2em] text-violet-400/70">PICK PHASE — EN VIVO</span>
@@ -353,54 +453,9 @@ function DraftModal({ onClose }: { onClose: () => void }) {
               <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse inline-block" />EN CURSO
             </span>
           </div>
-
           <div className="space-y-2">
-            {picks.map((row) => (
-              <div key={row.pick}
-                className="flex items-center gap-3 px-4 py-2.5 rounded-xl border border-slate-800/60 bg-slate-900/30 hover:border-violet-500/20 transition-colors">
-                {/* Pick number */}
-                <span className="text-[10px] font-black px-2 py-0.5 rounded border border-slate-700/70 bg-slate-900 text-slate-500 shrink-0 tabular-nums w-7 text-center"
-                  style={{ fontFamily: '"Barlow Condensed",system-ui,sans-serif' }}>
-                  {String(row.pick).padStart(2, '0')}
-                </span>
-
-                {/* Avatar placeholder */}
-                <div className="w-8 h-8 rounded-lg bg-slate-800 border border-slate-700/60 flex items-center justify-center shrink-0 text-[10px] font-black text-slate-400">
-                  {row.player.slice(0, 2).toUpperCase()}
-                </div>
-
-                {/* Player info */}
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold text-slate-100 truncate">{row.player}</span>
-                    <span className={`text-[10px] font-black shrink-0 px-1.5 py-0.5 rounded bg-slate-800/60 ${row.roleColor}`}>{row.role}</span>
-                  </div>
-                  <span className={`text-[10px] font-semibold ${row.teamColor}`}>{row.team}</span>
-                </div>
-
-                {/* FACEIT stats */}
-                <div className="hidden sm:flex items-center gap-3 shrink-0">
-                  <div className="text-center">
-                    <div className="text-[10px] font-black text-slate-300 tabular-nums">{row.elo}</div>
-                    <div className="text-[8px] uppercase tracking-widest text-slate-600">ELO</div>
-                  </div>
-                  <div className="text-center">
-                    <div className="text-[10px] font-black text-slate-300 tabular-nums">Lv.{row.level}</div>
-                    <div className="text-[8px] uppercase tracking-widest text-slate-600">NIVEL</div>
-                  </div>
-                  <div className="text-center">
-                    <div className="text-[10px] font-black text-green-400 tabular-nums">{row.kd}</div>
-                    <div className="text-[8px] uppercase tracking-widest text-slate-600">K/D</div>
-                  </div>
-                  <div className="text-center">
-                    <div className="text-[10px] font-black text-brand-400 tabular-nums">{row.wr}</div>
-                    <div className="text-[8px] uppercase tracking-widest text-slate-600">WR</div>
-                  </div>
-                </div>
-              </div>
-            ))}
-            {/* Waiting indicator */}
-            <div className="flex items-center gap-2 px-4 pt-1">
+            {picks.map(row => <DraftPickCard key={row.pick} row={row} />)}
+            <div className="flex items-center gap-2 px-1 pt-1">
               <span className="w-1.5 h-1.5 rounded-full bg-yellow-400 animate-pulse inline-block" />
               <span className="text-[11px] text-yellow-300/80 font-semibold">Capitán B eligiendo...</span>
             </div>
@@ -408,12 +463,8 @@ function DraftModal({ onClose }: { onClose: () => void }) {
         </div>
 
         {/* Footer */}
-        <div className="px-6 pb-5 flex items-center justify-between">
+        <div className="px-6 pb-5">
           <p className="text-[11px] text-slate-600">Stats importadas automáticamente desde FACEIT</p>
-          <Link to="/tournaments" onClick={onClose}
-            className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider px-4 py-2 rounded-full bg-violet-500/20 border border-violet-500/30 text-violet-300 hover:bg-violet-500/30 transition-colors">
-            Ver torneos →
-          </Link>
         </div>
 
         {/* Bottom accent */}
