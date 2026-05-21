@@ -552,7 +552,7 @@ export function LandingPage() {
           {/* FACEIT official pill */}
           <div className="flex items-center gap-3 px-5 py-2.5 rounded-full border border-[#FF5500]/25 bg-[#FF5500]/6">
             <FaceitSVG className="w-5 h-5 fill-[#FF5500] shrink-0" />
-            <img src="/faceit-logo.png" alt="FACEIT" className="h-[13px] w-auto opacity-80" />
+            <img src="/faceit-logo.png" alt="FACEIT" className="h-[13px] w-auto brightness-0 invert opacity-70" />
             <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">
               Plataforma oficial integrada
             </span>
@@ -783,7 +783,8 @@ export function LandingPage() {
               style={{ background: 'rgba(255,85,0,0.025)' }}>
               <div className="flex items-center gap-2 pb-2 border-b border-slate-800/60">
                 <FaceitSVG className="w-4 h-4 fill-[#FF5500] shrink-0" />
-                <h3 className="font-bold text-sm text-slate-100">FACEIT Integrado</h3>
+                <img src="/faceit-logo.png" alt="FACEIT" className="h-[11px] w-auto brightness-0 invert opacity-80" />
+                <span className="font-bold text-sm text-slate-100">Integrado</span>
               </div>
               <ul className="space-y-2">
                 {['ELO y nivel sincronizados automáticamente', 'Verificación de cuenta real requerida', 'Stats del historial de partidas importadas'].map(item => (
