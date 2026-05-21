@@ -496,6 +496,7 @@ export function LandingPage() {
   const sub2Ref   = useRef<HTMLParagraphElement>(null)
   const ctaRef    = useRef<HTMLDivElement>(null)
   const statsBarRef = useRef<HTMLDivElement>(null)
+  const faceitStripRef = useRef<HTMLDivElement>(null)
   const tlRef = useRef<HTMLDivElement>(null)
   const trRef = useRef<HTMLDivElement>(null)
   const blRef = useRef<HTMLDivElement>(null)
@@ -523,6 +524,8 @@ export function LandingPage() {
       anime.set(items, { opacity: 0, translateY: 12 })
       anime({ targets: items, opacity: 1, translateY: 0, duration: 500, delay: anime.stagger(90, { start: 1380 }), easing: 'easeOutQuart' })
     }
+    anime.set(faceitStripRef.current, { opacity: 0, translateY: 14 })
+    anime({ targets: faceitStripRef.current, opacity: 1, translateY: 0, duration: 600, delay: 1650, easing: 'easeOutQuart' })
   }, [])
 
   const tourneysReveal = useReveal()
@@ -610,8 +613,9 @@ export function LandingPage() {
 
           {/* FACEIT integration strip — inside hero */}
           <div
+            ref={faceitStripRef}
             className="w-full max-w-lg rounded-xl border border-[#FF5500]/20 overflow-hidden"
-            style={{ background: 'linear-gradient(135deg, rgba(255,85,0,0.04) 0%, transparent 60%)' }}
+            style={{ background: 'linear-gradient(135deg, rgba(255,85,0,0.04) 0%, transparent 60%)', opacity: 0 }}
           >
             <div className="flex flex-col sm:flex-row items-center gap-4 px-5 py-4">
               {/* Logo col */}
