@@ -579,52 +579,28 @@ export function LandingPage() {
             <HUDStat value={stats ? Math.max(stats.totalHeadshots, STAT_FLOORS.totalHeadshots) : null} label="Headshots" />
           </div>
 
-          {/* FACEIT official pill */}
-          <div className="flex items-baseline gap-3 px-5 py-2.5 rounded-full border border-[#FF5500]/25 bg-[#FF5500]/6">
-            <FaceitSVG className="w-5 h-5 fill-[#FF5500] shrink-0" />
-            <img src="/faceit-logo.png" alt="FACEIT" className="h-[11px] w-auto brightness-0 invert opacity-70 translate-y-px" />
-            <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">
-              Plataforma oficial integrada
-            </span>
-          </div>
-
-        </div>
-      </section>
-
-      {/* ══ FACEIT INTEGRATION STRIP ══════════════════════════════════════════ */}
-      <section className="py-8 border-t border-slate-800/40">
-        <div
-          className="rounded-2xl border border-[#FF5500]/20 overflow-hidden"
-          style={{ background: 'linear-gradient(135deg, rgba(255,85,0,0.04) 0%, transparent 60%)' }}
-        >
-          <div className="flex flex-col md:flex-row items-center gap-6 px-6 py-6 md:px-10 md:py-8">
-            {/* Logo + headline */}
-            <div className="flex flex-col items-center md:items-start gap-2 md:min-w-[180px]">
-              <img src="/faceit-logo.png" alt="FACEIT" className="h-8 w-auto brightness-0 invert opacity-90" />
-              <p className="text-[11px] uppercase tracking-[0.2em] text-slate-500 font-semibold">
-                Plataforma oficial integrada
-              </p>
-            </div>
-            {/* Divider */}
-            <div className="hidden md:block w-px self-stretch bg-[#FF5500]/15" />
-            <div className="md:hidden w-full h-px bg-[#FF5500]/15" />
-            {/* Features grid */}
-            <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-4">
-              {[
-                { icon: '🔗', title: 'Jugadores verificados', desc: 'Solo cuentas FACEIT reales. ELO, nivel y stats sincronizados.' },
-                { icon: '⚡', title: 'Resultados automáticos', desc: 'El marcador se importa directo de tu sala de FACEIT. Sin reportes manuales.' },
-                { icon: '🎯', title: 'Rangos reales', desc: 'Matchmaking por nivel FACEIT. Partidas justas, siempre.' },
-              ].map(f => (
-                <div key={f.title} className="flex items-start gap-3">
-                  <span className="text-xl shrink-0 mt-0.5">{f.icon}</span>
-                  <div>
-                    <p className="text-sm font-bold text-slate-100 leading-snug">{f.title}</p>
-                    <p className="text-xs text-slate-400 mt-0.5 leading-snug">{f.desc}</p>
-                  </div>
-                </div>
-              ))}
+          {/* FACEIT integration strip — inside hero */}
+          <div
+            className="w-full max-w-lg rounded-xl border border-[#FF5500]/20 overflow-hidden"
+            style={{ background: 'linear-gradient(135deg, rgba(255,85,0,0.04) 0%, transparent 60%)' }}
+          >
+            <div className="flex flex-col sm:flex-row items-center gap-4 px-5 py-4">
+              {/* Logo col */}
+              <div className="flex flex-col items-center sm:items-start gap-1.5 shrink-0">
+                <img src="/faceit-logo.png" alt="FACEIT" className="h-6 w-auto brightness-0 invert opacity-90" />
+                <p className="text-[10px] uppercase tracking-[0.18em] text-slate-600 font-semibold">Plataforma oficial integrada</p>
+              </div>
+              {/* Divider */}
+              <div className="hidden sm:block w-px self-stretch bg-[#FF5500]/15" />
+              <div className="sm:hidden w-full h-px bg-[#FF5500]/15" />
+              {/* Feature */}
+              <div>
+                <p className="text-sm font-bold text-slate-100 leading-snug">Jugadores verificados</p>
+                <p className="text-xs text-slate-400 mt-0.5 leading-snug">Solo cuentas FACEIT reales. ELO, nivel y stats sincronizados.</p>
+              </div>
             </div>
           </div>
+
         </div>
       </section>
 
