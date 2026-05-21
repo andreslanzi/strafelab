@@ -216,8 +216,14 @@ matchesRouter.get('/:id/demo', async (req: AuthRequest, res: Response) => {
 })
 
 // POST /api/matches/:id/refresh-extended-stats — admin or tournament creator
-// Re-fetches Rating, KAST, K/R, multi-kills and MVPs from the FACEIT statistics API
-// for an already-imported match, without re-doing the full faceit-result import.
+//
+// The FACEIT internal statistics API (www.faceit.com/api/statistics/v1/...) is blocked
+// by Cloudflare when called from a server IP. The browser can access it freely.
+// So the client fetches the round data and POSTs it here to be parsed and saved.
+//
+// Request body: { faceitRoundsData: any[] }  — array of raw FACEIT round responses,
+//   one element per map (round), in order. Each element is the JSON from:
+//   GET www.faceit.com/api/statistics/v1/cs2/matches/{id}/match-rounds/{n}/scoreboard-summary?statsType=2
 matchesRouter.post('/:id/refresh-extended-stats', requireAuth, async (req: AuthRequest, res: Response) => {
   try {
     const match = await prisma.match.findUnique({
@@ -225,72 +231,91 @@ matchesRouter.post('/:id/refresh-extended-stats', requireAuth, async (req: AuthR
       select: {
         tournamentId: true,
         faceitMatchId: true,
-        mapResults: { select: { mapNumber: true } },
         playerStats: { select: { id: true, faceitId: true } },
       },
     })
 
     if (!match) return res.status(404).json({ error: 'Match not found' })
     if (!await assertCanManage(req, res, match.tournamentId)) return
-
-    if (!match.faceitMatchId) return res.status(400).json({ error: 'Este match no tiene faceitMatchId guardado. Re-importá el resultado primero.' })
     if (match.playerStats.length === 0) return res.status(400).json({ error: 'No hay stats de jugadores para este match.' })
 
-    const numMaps = match.mapResults.length || 1
-    const faceitId = match.faceitMatchId  // e.g. "1-bec8ec5d-xxxx"
-    console.log(`[ExtStats] Refreshing match ${req.params.id} → FACEIT ID: ${faceitId}, maps: ${numMaps}`)
-    const extStats = await fetchExtendedStats([faceitId], [numMaps])
-
-    if (extStats.size === 0) {
-      return res.status(502).json({
-        error: 'FACEIT statistics API no devolvió datos.',
-        faceitMatchId: faceitId,
-        hint: 'Verificá que el faceitMatchId sea válido y que el partido haya terminado en FACEIT.',
-      })
+    const { faceitRoundsData } = req.body as { faceitRoundsData?: any[] }
+    if (!Array.isArray(faceitRoundsData) || faceitRoundsData.length === 0) {
+      return res.status(400).json({ error: 'faceitRoundsData (array) is required in request body' })
     }
 
-    // Update each player stat row — use raw SQL to avoid Prisma throwing if
-    // the new columns don't exist yet in production (migration not yet applied).
+    // Parse the per-round FACEIT data into a player → ExtendedStat map.
+    // Rates (rating, KAST, K/R) are weighted by rounds_played across maps;
+    // discrete counts (MVPs, multi-kills) are summed.
+    const extStats = new Map<string, ExtendedStat>()
+    for (const roundData of faceitRoundsData) {
+      if (!roundData?.payload?.cs2) continue
+      for (const team of roundData.payload.cs2.teams ?? []) {
+        for (const player of team.players ?? []) {
+          const pid: string = player.player_id
+          const s = player.stats ?? {}
+          const rounds: number = s.rounds_played ?? 1
+          const existing = extStats.get(pid)
+          if (existing) {
+            const total = existing._rounds + rounds
+            existing.faceitRating = (existing.faceitRating * existing._rounds + (s.faceit_rating       ?? 0) * rounds) / total
+            existing.kr           = (existing.kr           * existing._rounds + (s.kr                  ?? 0) * rounds) / total
+            existing.kast         = (existing.kast         * existing._rounds + (s.kast                ?? 0) * rounds) / total
+            existing.ratingSwing  += s.faceit_rating_swing ?? 0
+            existing.mvps         += s.mvps                ?? 0
+            existing.aces         += s.aces                ?? 0
+            existing.quadKills    += s.quadra_kills         ?? 0
+            existing.tripleKills  += s.triple_kills         ?? 0
+            existing.doubleKills  += s.double_kills         ?? 0
+            existing._rounds       = total
+          } else {
+            extStats.set(pid, {
+              faceitRating: s.faceit_rating        ?? 0,
+              ratingSwing:  s.faceit_rating_swing  ?? 0,
+              kr:           s.kr                   ?? 0,
+              kast:         s.kast                 ?? 0,
+              mvps:         s.mvps                 ?? 0,
+              aces:         s.aces                 ?? 0,
+              quadKills:    s.quadra_kills          ?? 0,
+              tripleKills:  s.triple_kills          ?? 0,
+              doubleKills:  s.double_kills          ?? 0,
+              _rounds:      rounds,
+            })
+          }
+        }
+      }
+    }
+
+    if (extStats.size === 0) {
+      return res.status(422).json({ error: 'Los datos enviados no contienen stats de jugadores válidas. Verificá el formato de faceitRoundsData.' })
+    }
+
+    console.log(`[ExtStats] Parsed ${extStats.size} players from ${faceitRoundsData.length} round(s) for match ${req.params.id}`)
+
     let updated = 0
-    let migrationPending = false
     await Promise.all(
       match.playerStats.map(async ps => {
         const ext = extStats.get(ps.faceitId)
         if (!ext) return
-        try {
-          await prisma.playerMatchStat.update({
-            where: { id: ps.id },
-            data: {
-              kr:           ext.kr,
-              kast:         ext.kast,
-              mvps:         ext.mvps,
-              aces:         ext.aces,
-              quadKills:    ext.quadKills,
-              tripleKills:  ext.tripleKills,
-              doubleKills:  ext.doubleKills,
-              faceitRating: ext.faceitRating,
-              ratingSwing:  ext.ratingSwing,
-            },
-          })
-          updated++
-        } catch (dbErr: any) {
-          // Column doesn't exist yet — migration pending
-          if (dbErr?.code === 'P2009' || String(dbErr).includes('column') || String(dbErr).includes('field')) {
-            migrationPending = true
-          } else {
-            throw dbErr
-          }
-        }
+        await prisma.playerMatchStat.update({
+          where: { id: ps.id },
+          data: {
+            kr:           ext.kr,
+            kast:         ext.kast,
+            mvps:         ext.mvps,
+            aces:         ext.aces,
+            quadKills:    ext.quadKills,
+            tripleKills:  ext.tripleKills,
+            doubleKills:  ext.doubleKills,
+            faceitRating: ext.faceitRating,
+            ratingSwing:  ext.ratingSwing,
+          },
+        })
+        updated++
       })
     )
 
-    if (migrationPending) {
-      return res.status(503).json({
-        error: 'Las columnas de stats extendidas aún no existen en la DB. Reiniciá el servidor para aplicar la migración (prisma db push).',
-      })
-    }
-
-    res.json({ ok: true, updated, total: match.playerStats.length, faceitMatchId: faceitId })
+    res.json({ ok: true, updated, total: match.playerStats.length })
   } catch (err) {
     console.error('[Refresh extended stats] Error:', err)
     res.status(500).json({ error: String(err) })
