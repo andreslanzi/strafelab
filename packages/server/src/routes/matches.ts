@@ -149,7 +149,28 @@ async function fetchExtendedStats(
   }
 
   // ── Fallback: official FACEIT Data API ──────────────────────────────────────
+  // Official API uses Title Case string values ("K/R Ratio": "1.04").
+  // Normalize field names to snake_case so the frontend's adv() helper can read them
+  // with the same keys as the internal API (kr, kast, mvps, triple_kills, etc.).
   console.log('[ExtStats] Internal API unavailable, falling back to official API')
+
+  const OFFICIAL_TO_SNAKE: Record<string, string> = {
+    'Kills': 'kills', 'Deaths': 'deaths', 'Assists': 'assists',
+    'Headshots': 'headshots', 'Headshots %': 'headshot_percentage',
+    'K/D Ratio': 'kd', 'K/R Ratio': 'kr', 'MVPs': 'mvps',
+    'Triple Kills': 'triple_kills', 'Quadro Kills': 'quadra_kills',
+    'Penta Kills': 'aces', 'Double Kills': 'double_kills',
+    'ADR': 'adr', 'KAST': 'kast', 'Result': 'result',
+    'Flash Assists': 'flash_assists', 'Utility Damage': 'utility_damage',
+    'Sniper Kills': 'sniper_kills', 'Sniper Kill Headshots': 'sniper_kill_headshots',
+    'Sniper Kills per Round': 'sniper_kills_per_round',
+    'Sniper Kill Rate': 'sniper_kill_rate',
+    'First Kills': 'entry_kills', 'First Deaths': 'entry_deaths',
+    'Clutch Kills': 'clutch_wins',
+    '1v1Wins': 'clutch_1v1', '1v2Wins': 'clutch_1v2',
+    '1v3Wins': 'clutch_1v3', '1v4Wins': 'clutch_1v4', '1v5Wins': 'clutch_1v5',
+  }
+
   const officialResults = await Promise.allSettled(
     faceitMatchIds.map(matchId =>
       withTimeout(
@@ -175,12 +196,21 @@ async function fetchExtendedStats(
         for (const player of team.players ?? []) {
           const pid: string = player.player_id
           const s = player.player_stats ?? {}
-          const kr          = parseFloat(s['K/R Ratio']   ?? '0') || 0
-          const mvps        = parseInt(s['MVPs']           ?? '0', 10) || 0
-          const aces        = parseInt(s['Penta Kills']    ?? '0', 10) || 0
-          const quadKills   = parseInt(s['Quadro Kills']   ?? '0', 10) || 0
-          const tripleKills = parseInt(s['Triple Kills']   ?? '0', 10) || 0
-          const doubleKills = parseInt(s['Double Kills']   ?? '0', 10) || 0
+
+          // Normalize Title Case keys → snake_case, parse string numbers → float
+          const normalized: Record<string, unknown> = {}
+          for (const [k, v] of Object.entries(s)) {
+            const snakeKey = OFFICIAL_TO_SNAKE[k] ?? k.toLowerCase().replace(/[\s/%-]+/g, '_').replace(/_+/g, '_')
+            normalized[snakeKey] = typeof v === 'string' ? (isNaN(parseFloat(v)) ? v : parseFloat(v)) : v
+          }
+
+          const kr          = (normalized['kr']          as number) || 0
+          const mvps        = (normalized['mvps']         as number) || 0
+          const aces        = (normalized['aces']         as number) || 0
+          const quadKills   = (normalized['quadra_kills'] as number) || 0
+          const tripleKills = (normalized['triple_kills'] as number) || 0
+          const doubleKills = (normalized['double_kills'] as number) || 0
+
           const existing = map.get(pid)
           if (existing) {
             const total = existing._rounds + roundsPlayed
@@ -188,13 +218,25 @@ async function fetchExtendedStats(
             existing.mvps += mvps; existing.aces += aces
             existing.quadKills += quadKills; existing.tripleKills += tripleKills; existing.doubleKills += doubleKills
             existing._rounds = total
+            // Merge normalized stats into rawStats
+            if (existing.rawStats) {
+              for (const [k, v] of Object.entries(normalized)) {
+                const cur = existing.rawStats[k]
+                existing.rawStats[k] = (typeof v === 'number' && typeof cur === 'number') ? cur + v : v
+              }
+            }
           } else {
-            map.set(pid, { kr, mvps, aces, quadKills, tripleKills, doubleKills, _rounds: roundsPlayed })
+            map.set(pid, {
+              kr, mvps, aces, quadKills, tripleKills, doubleKills,
+              _rounds: roundsPlayed,
+              rawStats: { ...normalized },
+            })
           }
         }
       }
     }
   }
+  console.log(`[ExtStats] Official API fallback — got data for ${map.size} players`)
   return map
 }
 
