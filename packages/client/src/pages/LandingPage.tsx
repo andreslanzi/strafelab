@@ -730,7 +730,7 @@ export function LandingPage() {
               Competí por coins y premios reales
             </h2>
             <p className="text-slate-400 text-sm max-w-lg mt-1">
-              Entrá a lobbies competitivos, ganá partidas y llevate el pozo.
+              Jugá lobbies competitivos, ganá partidas y llevate el pozo.
             </p>
           </div>
 
