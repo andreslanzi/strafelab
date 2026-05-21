@@ -181,14 +181,15 @@ matchesRouter.get('/:id/demo', async (req: AuthRequest, res: Response) => {
   }
 })
 
-// POST /api/matches/:id/refresh-extended-stats — admin only
+// POST /api/matches/:id/refresh-extended-stats — admin or tournament creator
 // Re-fetches Rating, KAST, K/R, multi-kills and MVPs from the FACEIT statistics API
 // for an already-imported match, without re-doing the full faceit-result import.
-matchesRouter.post('/:id/refresh-extended-stats', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
+matchesRouter.post('/:id/refresh-extended-stats', requireAuth, async (req: AuthRequest, res: Response) => {
   try {
     const match = await prisma.match.findUnique({
       where: { id: req.params.id },
       select: {
+        tournamentId: true,
         faceitMatchId: true,
         mapResults: { select: { mapNumber: true } },
         playerStats: { select: { id: true, faceitId: true } },
@@ -196,6 +197,8 @@ matchesRouter.post('/:id/refresh-extended-stats', requireAuth, requireAdmin, asy
     })
 
     if (!match) return res.status(404).json({ error: 'Match not found' })
+    if (!await assertCanManage(req, res, match.tournamentId)) return
+
     if (!match.faceitMatchId) return res.status(400).json({ error: 'Este match no tiene faceitMatchId guardado. Re-importá el resultado primero.' })
     if (match.playerStats.length === 0) return res.status(400).json({ error: 'No hay stats de jugadores para este match.' })
 

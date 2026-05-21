@@ -742,7 +742,7 @@ export function MatchPublicPage() {
               )}
               {/* Demo download — hidden until FACEIT Downloads API key is approved */}
               <div className="ml-auto flex items-center gap-2">
-                {/* Admin-only: refresh extended stats */}
+                {/* Admin/creator: refresh extended stats (server enforces permission) */}
                 {user?.isAdmin && (
                   <div className="flex items-center gap-2">
                     <button
