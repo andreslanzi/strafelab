@@ -682,8 +682,11 @@ export function MatchPublicPage() {
     setRefreshResult(null)
     try {
       const { data } = await api.post(`/matches/${matchId}/refresh-extended-stats`)
+      // Fetch fresh match data and push directly into the cache so the table
+      // updates immediately without requiring a manual page reload
+      const fresh = await api.get(`/matches/${matchId}/public`)
+      queryClient.setQueryData(['match-public', matchId], fresh.data)
       setRefreshResult(`✓ ${data.updated}/${data.total} jugadores actualizados`)
-      await queryClient.refetchQueries({ queryKey: ['match-public', matchId] })
     } catch (e: any) {
       setRefreshResult(`✗ ${e?.response?.data?.error ?? 'Error desconocido'}`)
     } finally {
