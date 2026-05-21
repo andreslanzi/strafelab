@@ -612,6 +612,43 @@ export function LandingPage() {
         </div>
       </section>
 
+      {/* ══ FACEIT INTEGRATION STRIP ══════════════════════════════════════════ */}
+      <section className="py-8 border-t border-slate-800/40">
+        <div
+          className="rounded-2xl border border-[#FF5500]/20 overflow-hidden"
+          style={{ background: 'linear-gradient(135deg, rgba(255,85,0,0.04) 0%, transparent 60%)' }}
+        >
+          <div className="flex flex-col md:flex-row items-center gap-6 px-6 py-6 md:px-10 md:py-8">
+            {/* Logo + headline */}
+            <div className="flex flex-col items-center md:items-start gap-2 md:min-w-[180px]">
+              <img src="/faceit-logo.png" alt="FACEIT" className="h-8 w-auto brightness-0 invert opacity-90" />
+              <p className="text-[11px] uppercase tracking-[0.2em] text-slate-500 font-semibold">
+                Plataforma oficial integrada
+              </p>
+            </div>
+            {/* Divider */}
+            <div className="hidden md:block w-px self-stretch bg-[#FF5500]/15" />
+            <div className="md:hidden w-full h-px bg-[#FF5500]/15" />
+            {/* Features grid */}
+            <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-4">
+              {[
+                { icon: '🔗', title: 'Jugadores verificados', desc: 'Solo cuentas FACEIT reales. ELO, nivel y stats sincronizados.' },
+                { icon: '⚡', title: 'Resultados automáticos', desc: 'El marcador se importa directo de tu sala de FACEIT. Sin reportes manuales.' },
+                { icon: '🎯', title: 'Rangos reales', desc: 'Matchmaking por nivel FACEIT. Partidas justas, siempre.' },
+              ].map(f => (
+                <div key={f.title} className="flex items-start gap-3">
+                  <span className="text-xl shrink-0 mt-0.5">{f.icon}</span>
+                  <div>
+                    <p className="text-sm font-bold text-slate-100 leading-snug">{f.title}</p>
+                    <p className="text-xs text-slate-400 mt-0.5 leading-snug">{f.desc}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* ══ FEATURED TOURNAMENT ════════════════════════════════════════════════ */}
       {FEATURED_TOURNAMENT_ID && <div className="mb-2"><FeaturedTournamentBanner /></div>}
 
