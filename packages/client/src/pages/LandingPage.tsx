@@ -876,7 +876,7 @@ export function LandingPage() {
           <div className="text-center mt-8">
             <Link to="/matchmaking"
               className="inline-flex items-center gap-2 text-sm font-bold uppercase tracking-widest px-8 py-3 rounded-full bg-brand-500 text-white hover:bg-brand-400 transition-all duration-200 hover:scale-[1.04]">
-              Ir al matchmaking →
+              Ir a lobbies →
             </Link>
           </div>
         </div>
