@@ -4,6 +4,79 @@ import { prisma } from '../lib/prisma'
 
 export const leaderboardRouter = Router()
 
+// GET /api/leaderboard/showcase — 6 real players with FACEIT data + stats for the landing draft modal
+leaderboardRouter.get('/showcase', async (_req: Request, res: Response) => {
+  try {
+    // Grab up to 30 users with a FACEIT level, ordered by ELO desc
+    const users = await prisma.user.findMany({
+      where: { faceitLevel: { not: null }, faceitElo: { not: null } },
+      orderBy: { faceitElo: 'desc' },
+      take: 30,
+      select: {
+        id: true,
+        steamUsername: true,
+        steamAvatar: true,
+        faceitNickname: true,
+        faceitAvatar: true,
+        faceitLevel: true,
+        faceitElo: true,
+        primaryRole: true,
+      },
+    })
+
+    if (users.length === 0) return res.json([])
+
+    // Aggregate stats from all matches (any tournament, any format)
+    const userIds = users.map(u => u.id)
+    const stats = await prisma.playerMatchStat.findMany({
+      where: { userId: { in: userIds } },
+      select: { userId: true, kills: true, kd: true, hsPercent: true, adr: true },
+    })
+
+    // Aggregate per user
+    const agg = new Map<string, { kdSum: number; hsSum: number; adrSum: number; killsSum: number; count: number }>()
+    for (const s of stats) {
+      if (!s.userId) continue
+      const e = agg.get(s.userId) ?? { kdSum: 0, hsSum: 0, adrSum: 0, killsSum: 0, count: 0 }
+      e.kdSum    += s.kd
+      e.hsSum    += s.hsPercent
+      e.adrSum   += s.adr
+      e.killsSum += s.kills
+      e.count    += 1
+      agg.set(s.userId, e)
+    }
+
+    const result = users
+      .map(u => {
+        const a = agg.get(u.id)
+        return {
+          name:       u.faceitNickname ?? u.steamUsername,
+          avatar:     u.faceitAvatar   ?? u.steamAvatar,
+          level:      u.faceitLevel!,
+          elo:        u.faceitElo!,
+          role:       u.primaryRole ?? null,
+          kills:      a && a.count > 0 ? Math.round(a.killsSum / a.count) : null,
+          kd:         a && a.count > 0 ? Math.round(a.kdSum    / a.count * 100) / 100 : null,
+          adr:        a && a.count > 0 ? Math.round(a.adrSum   / a.count * 10)  / 10  : null,
+          hs:         a && a.count > 0 ? Math.round(a.hsSum    / a.count * 10)  / 10  : null,
+        }
+      })
+      // Prefer players that have stats; among those, sort by elo desc
+      .sort((a, b) => {
+        const aHas = a.kd != null ? 1 : 0
+        const bHas = b.kd != null ? 1 : 0
+        if (aHas !== bHas) return bHas - aHas
+        return b.elo - a.elo
+      })
+      .slice(0, 6)
+
+    res.json(result)
+  } catch (err) {
+    console.error('Showcase error', err)
+    res.status(500).json({ error: 'Internal server error' })
+  }
+})
+
 // GET /api/leaderboard?format=DRAFT|PREMADE|SOLO — stats for official completed tournaments
 leaderboardRouter.get('/', async (req: Request, res: Response) => {
   const rawFormat = (req.query.format as string | undefined)?.toUpperCase()

@@ -305,23 +305,45 @@ function draftStatColor(stat: 'kills'|'kd'|'adr'|'hs', val: number): string {
   return 'text-slate-500'
 }
 
-type PoolMockPlayer = {
-  name: string; initials: string; level: number; elo: number
-  role: string; roleClass: string
-  kills: number; kd: number; adr: number; hs: number
+type PoolPlayer = {
+  name: string; avatar: string | null; level: number; elo: number
+  role: string | null
+  kills: number | null; kd: number | null; adr: number | null; hs: number | null
 }
 
-function PoolCard({ p }: { p: PoolMockPlayer }) {
+const ROLE_CLASS: Record<string, string> = {
+  IGL:     'bg-purple-500/10 text-purple-400 border-purple-500/20',
+  AWPer:   'bg-red-500/10 text-red-400 border-red-500/20',
+  Entry:   'bg-orange-500/10 text-orange-400 border-orange-500/20',
+  Support: 'bg-green-500/10 text-green-400 border-green-500/20',
+  Lurker:  'bg-slate-500/10 text-slate-300 border-slate-500/20',
+}
+
+function playerInitials(name: string) {
+  return name.slice(0, 2).toUpperCase()
+}
+
+function PoolCard({ p }: { p: PoolPlayer }) {
   const lvlColor = FACEIT_LVL_COLOR[p.level] ?? '#CCCCCC'
+  const roleClass = p.role ? (ROLE_CLASS[p.role] ?? 'bg-slate-500/10 text-slate-300 border-slate-500/20') : null
+
+  const stats: { label: string; val: number | null; color: string; fmt: (v: number) => string }[] = [
+    { label: 'KILLS', val: p.kills, color: draftStatColor('kills', p.kills), fmt: (v) => String(Math.round(v)) },
+    { label: 'K/D',   val: p.kd,    color: draftStatColor('kd',    p.kd),    fmt: (v) => v.toFixed(2) },
+    { label: 'ADR',   val: p.adr,   color: draftStatColor('adr',   p.adr),   fmt: (v) => v.toFixed(0) },
+    { label: 'HS%',   val: p.hs,    color: draftStatColor('hs',    p.hs),    fmt: (v) => `${Math.round(v)}%` },
+  ]
+
   return (
     <div className="flex flex-col overflow-hidden rounded-lg border border-slate-700/60 bg-slate-900/80">
       {/* Identity */}
       <div className="flex items-center gap-2 px-3 pt-2.5 pb-1.5">
         {/* Avatar + level badge */}
         <div className="relative shrink-0">
-          <div className="w-7 h-7 rounded-full bg-slate-700 flex items-center justify-center text-[9px] font-bold text-slate-300">
-            {p.initials}
-          </div>
+          {p.avatar
+            ? <img src={p.avatar} alt={p.name} className="w-7 h-7 rounded-full" />
+            : <div className="w-7 h-7 rounded-full bg-slate-700 flex items-center justify-center text-[9px] font-bold text-slate-300">{playerInitials(p.name)}</div>
+          }
           <div className="absolute -bottom-1.5 -right-1.5">
             <svg width={22} height={22} viewBox="0 0 36 36">
               <path d={GAUGE_D} fill="none" stroke="#1e293b" strokeWidth="3.5" strokeLinecap="round" />
@@ -336,24 +358,25 @@ function PoolCard({ p }: { p: PoolMockPlayer }) {
         {/* Name + ELO + role */}
         <div className="min-w-0 flex-1">
           <p className="text-[11px] font-bold text-slate-100 truncate leading-tight">{p.name}</p>
-          <div className="flex items-center gap-1 mt-0.5">
+          <div className="flex items-center gap-1 mt-0.5 flex-wrap">
             <span className="text-[10px] font-semibold text-slate-400 tabular-nums shrink-0">{p.elo} ELO</span>
-            <span className="text-slate-700 text-[9px] shrink-0">·</span>
-            <span className={`text-[8px] px-1 py-0 rounded border font-semibold leading-tight shrink-0 ${p.roleClass}`}>{p.role}</span>
+            {roleClass && p.role && (
+              <>
+                <span className="text-slate-700 text-[9px] shrink-0">·</span>
+                <span className={`text-[8px] px-1 py-0 rounded border font-semibold leading-tight shrink-0 ${roleClass}`}>{p.role}</span>
+              </>
+            )}
           </div>
         </div>
       </div>
       {/* Stats row */}
       <div className="grid grid-cols-4 border-t border-slate-700/30 divide-x divide-slate-700/30">
-        {([
-          { label: 'KILLS', val: p.kills,            color: draftStatColor('kills', p.kills),  fmt: (v: number) => String(v) },
-          { label: 'K/D',   val: p.kd,               color: draftStatColor('kd',    p.kd),     fmt: (v: number) => v.toFixed(2) },
-          { label: 'ADR',   val: p.adr,              color: draftStatColor('adr',   p.adr),    fmt: (v: number) => v.toFixed(0) },
-          { label: 'HS%',   val: p.hs,               color: draftStatColor('hs',    p.hs),     fmt: (v: number) => `${v}%` },
-        ] as const).map(s => (
+        {stats.map(s => (
           <div key={s.label} className="flex flex-col items-center py-1.5">
             <span className="text-[9px] text-slate-400 uppercase tracking-wide leading-none">{s.label}</span>
-            <span className={`text-[11px] font-semibold leading-none mt-0.5 tabular-nums ${s.color}`}>{s.fmt(s.val as number)}</span>
+            <span className={`text-[11px] font-semibold leading-none mt-0.5 tabular-nums ${s.val != null ? s.color : 'text-slate-600'}`}>
+              {s.val != null ? s.fmt(s.val) : '—'}
+            </span>
           </div>
         ))}
       </div>
@@ -368,14 +391,12 @@ function DraftModal({ onClose }: { onClose: () => void }) {
     return () => window.removeEventListener('keydown', handler)
   }, [onClose])
 
-  const pool: PoolMockPlayer[] = [
-    { name:'zywOo_arg',   initials:'ZY', level:9, elo:2280, role:'AWPer',   roleClass:'bg-red-500/10 text-red-400 border-red-500/20',           kills:21, kd:1.48, adr:95,  hs:52 },
-    { name:'snax_latam',  initials:'SN', level:8, elo:2050, role:'IGL',     roleClass:'bg-purple-500/10 text-purple-400 border-purple-500/20', kills:16, kd:1.12, adr:78,  hs:38 },
-    { name:'fl0m_ba',     initials:'FL', level:8, elo:1940, role:'Entry',   roleClass:'bg-orange-500/10 text-orange-400 border-orange-500/20', kills:20, kd:1.25, adr:88,  hs:65 },
-    { name:'krimz_arg',   initials:'KR', level:7, elo:1820, role:'Support', roleClass:'bg-green-500/10 text-green-400 border-green-500/20',    kills:14, kd:0.98, adr:71,  hs:44 },
-    { name:'lurk3r_gg',   initials:'LU', level:8, elo:2010, role:'Lurker',  roleClass:'bg-slate-500/10 text-slate-300 border-slate-500/20',    kills:17, kd:1.19, adr:75,  hs:41 },
-    { name:'n1k0_cs',     initials:'N1', level:7, elo:1760, role:'Entry',   roleClass:'bg-orange-500/10 text-orange-400 border-orange-500/20', kills:15, kd:1.05, adr:74,  hs:49 },
-  ]
+  const { data: pool = [], isLoading } = useQuery<PoolPlayer[]>({
+    queryKey: ['draft-showcase'],
+    queryFn: () => api.get<PoolPlayer[]>('/leaderboard/showcase').then(r => r.data),
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  })
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm" onClick={onClose}>
@@ -436,9 +457,17 @@ function DraftModal({ onClose }: { onClose: () => void }) {
           </div>
 
           {/* Grid de player cards */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
-            {pool.map(p => <PoolCard key={p.name} p={p} />)}
-          </div>
+          {isLoading ? (
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <div key={i} className="h-20 rounded-lg bg-slate-800/50 animate-pulse" />
+              ))}
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+              {pool.map(p => <PoolCard key={p.name} p={p} />)}
+            </div>
+          )}
         </div>
 
         {/* Footer */}
