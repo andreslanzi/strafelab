@@ -24,6 +24,24 @@ const MAP_IMAGES: Record<string, string> = {
   Train:    '/maps/train.jpeg',
 }
 
+// Build avatar list for a team: captain first (with crown), then remaining members
+function buildTeamAvatars(team: DraftTeamPublic) {
+  const captainEntry = {
+    avatar: team.captain.steamAvatar,
+    name: team.captain.faceitNickname ?? team.captain.steamUsername,
+    isCaptain: true,
+  }
+  const others = team.members
+    .filter(m => m.user.steamUsername !== team.captain.steamUsername)
+    .slice(0, 4)
+    .map(m => ({
+      avatar: m.user.steamAvatar,
+      name: m.user.faceitNickname ?? m.user.steamUsername,
+      isCaptain: false,
+    }))
+  return [captainEntry, ...others].slice(0, 5)
+}
+
 // ── Phase labels ──────────────────────────────────────────────────────────────
 const PHASE_LABELS: Record<string, string> = {
   GROUP:       'Fase de Grupos',
@@ -642,13 +660,13 @@ export function MatchPublicPage() {
                   <div className={`transition-opacity ${match.winner && match.winner.id !== t1.id ? 'opacity-50' : ''}`}>
                     <h1 className="text-2xl md:text-3xl font-bold text-white truncate">{t1.name}</h1>
                     <div className="flex flex-wrap gap-1 mt-2">
-                      {t1.members.slice(0, 5).map((m, i) => (
-                        <div key={i} title={m.user.faceitNickname ?? m.user.steamUsername} className="group relative">
-                          {m.user.steamAvatar ? (
-                            <img src={m.user.steamAvatar} alt={m.user.steamUsername} className="w-6 h-6 rounded-full ring-1 ring-slate-700 object-cover" />
-                          ) : (
-                            <div className="w-6 h-6 rounded-full bg-slate-700 ring-1 ring-slate-600" />
-                          )}
+                      {buildTeamAvatars(t1).map((p, i) => (
+                        <div key={i} title={`${p.name}${p.isCaptain ? ' (C)' : ''}`} className="relative">
+                          {p.avatar
+                            ? <img src={p.avatar} alt={p.name} className={`w-6 h-6 rounded-full object-cover ${p.isCaptain ? 'ring-2 ring-brand-400' : 'ring-1 ring-slate-700'}`} />
+                            : <div className={`w-6 h-6 rounded-full bg-slate-700 ${p.isCaptain ? 'ring-2 ring-brand-400' : 'ring-1 ring-slate-600'}`} />
+                          }
+                          {p.isCaptain && <span className="absolute -top-1 -right-1 text-[8px] bg-brand-500 text-white rounded-full w-3 h-3 flex items-center justify-center font-bold leading-none">C</span>}
                         </div>
                       ))}
                     </div>
@@ -680,13 +698,13 @@ export function MatchPublicPage() {
                   <div className={`transition-opacity ${match.winner && match.winner.id !== t2.id ? 'opacity-50' : ''}`}>
                     <h2 className="text-2xl md:text-3xl font-bold text-white truncate">{t2.name}</h2>
                     <div className="flex flex-wrap justify-end gap-1 mt-2">
-                      {t2.members.slice(0, 5).map((m, i) => (
-                        <div key={i} title={m.user.faceitNickname ?? m.user.steamUsername}>
-                          {m.user.steamAvatar ? (
-                            <img src={m.user.steamAvatar} alt={m.user.steamUsername} className="w-6 h-6 rounded-full ring-1 ring-slate-700 object-cover" />
-                          ) : (
-                            <div className="w-6 h-6 rounded-full bg-slate-700 ring-1 ring-slate-600" />
-                          )}
+                      {buildTeamAvatars(t2).map((p, i) => (
+                        <div key={i} title={`${p.name}${p.isCaptain ? ' (C)' : ''}`} className="relative">
+                          {p.avatar
+                            ? <img src={p.avatar} alt={p.name} className={`w-6 h-6 rounded-full object-cover ${p.isCaptain ? 'ring-2 ring-brand-400' : 'ring-1 ring-slate-700'}`} />
+                            : <div className={`w-6 h-6 rounded-full bg-slate-700 ${p.isCaptain ? 'ring-2 ring-brand-400' : 'ring-1 ring-slate-600'}`} />
+                          }
+                          {p.isCaptain && <span className="absolute -top-1 -right-1 text-[8px] bg-brand-500 text-white rounded-full w-3 h-3 flex items-center justify-center font-bold leading-none">C</span>}
                         </div>
                       ))}
                     </div>
@@ -775,7 +793,7 @@ export function MatchPublicPage() {
             <h2 className="text-sm font-semibold text-slate-400 uppercase tracking-widest mb-3">
               Resultados por mapa
             </h2>
-            <div className={`grid gap-3 ${match.mapResults.length === 1 ? 'grid-cols-1 max-w-xs' : match.mapResults.length === 2 ? 'grid-cols-2' : 'grid-cols-3'}`}>
+            <div className="flex flex-col gap-2">
               {match.mapResults.map(mr => {
                 const bg = mr.mapName ? MAP_IMAGES[mr.mapName] : undefined
                 const t1Wins = mr.rounds1 > mr.rounds2
@@ -783,37 +801,31 @@ export function MatchPublicPage() {
                 const winnerName = t1Wins ? t1?.name : t2Wins ? t2?.name : null
 
                 return (
-                  <div
-                    key={mr.mapNumber}
-                    className="relative rounded-xl overflow-hidden border border-slate-800 aspect-[4/3] flex flex-col justify-end"
-                  >
-                    {/* Map background */}
+                  <div key={mr.mapNumber} className="relative flex items-center gap-3 rounded-xl overflow-hidden border border-slate-800 bg-slate-900 px-4 py-3">
+                    {/* Subtle map bg */}
+                    {bg && <div className="absolute inset-0 bg-cover bg-center opacity-[0.08]" style={{ backgroundImage: `url(${bg})` }} />}
+                    <div className="absolute inset-0 bg-gradient-to-r from-slate-900/80 via-transparent to-slate-900/80" />
+                    {/* Thumbnail */}
                     {bg && (
-                      <div
-                        className="absolute inset-0 bg-cover bg-center"
-                        style={{ backgroundImage: `url(${bg})` }}
-                      />
-                    )}
-                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950/95 via-slate-950/50 to-transparent" />
-                    <div className="relative z-10 p-3">
-                      <p className="text-xs text-slate-400 font-medium mb-1">
-                        {mr.mapName ?? `Mapa ${mr.mapNumber}`}
-                      </p>
-                      <div className="flex items-center gap-2">
-                        <span className={`text-xl font-black tabular-nums ${t1Wins ? 'text-white' : 'text-slate-500'}`}>
-                          {mr.rounds1}
-                        </span>
-                        <span className="text-slate-600 text-sm">–</span>
-                        <span className={`text-xl font-black tabular-nums ${t2Wins ? 'text-white' : 'text-slate-500'}`}>
-                          {mr.rounds2}
-                        </span>
+                      <div className="relative shrink-0 w-14 h-9 rounded-lg overflow-hidden border border-slate-700/50">
+                        <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${bg})` }} />
                       </div>
-                      {winnerName && (
-                        <p className="text-[10px] text-brand-400 font-medium mt-0.5">
-                          ✓ {winnerName}
-                        </p>
-                      )}
+                    )}
+                    {/* Map name */}
+                    <span className="relative text-xs font-semibold text-slate-300 w-16 shrink-0">
+                      {mr.mapName ?? `Mapa ${mr.mapNumber}`}
+                    </span>
+                    {/* Score — team1 left, separator, team2 right */}
+                    <div className="relative flex items-center gap-2 flex-1 justify-center">
+                      <span className={`text-lg font-black tabular-nums ${t1Wins ? 'text-white' : 'text-slate-500'}`}>{mr.rounds1}</span>
+                      <span className="text-slate-600 text-sm">–</span>
+                      <span className={`text-lg font-black tabular-nums ${t2Wins ? 'text-white' : 'text-slate-500'}`}>{mr.rounds2}</span>
                     </div>
+                    {/* Winner tag */}
+                    {winnerName
+                      ? <span className="relative text-[10px] text-brand-400 font-semibold shrink-0">✓ {winnerName}</span>
+                      : <span className="relative w-16 shrink-0" />
+                    }
                   </div>
                 )
               })}
@@ -943,17 +955,42 @@ export function MatchPublicPage() {
               {otherMatches.map((m: any) => {
                 const mw1 = m.mapResults.filter((r: any) => r.rounds1 > r.rounds2).length
                 const mw2 = m.mapResults.filter((r: any) => r.rounds2 > r.rounds1).length
+                // BO1: show round score instead of map wins (1–0 is meaningless)
+                const isBO1 = m.format === 'BO1' || m.mapResults.length === 1
+                const scoreLabel = isBO1 && m.mapResults.length > 0
+                  ? `${m.mapResults[0].rounds1}–${m.mapResults[0].rounds2}`
+                  : `${mw1}–${mw2}`
+                const winnerIsT1 = m.winner?.id === m.team1?.id
+                const winnerIsT2 = m.winner?.id === m.team2?.id
+                // Map background from first map played
+                const firstMapName: string | null = m.mapResults[0]?.mapName ?? null
+                const cardBg = firstMapName ? MAP_IMAGES[firstMapName] : undefined
+
                 return (
                   <Link
                     key={m.id}
                     to={`/matches/${m.id}`}
-                    className="flex items-center justify-between gap-3 px-4 py-3 rounded-xl border border-slate-800 bg-slate-900 hover:border-slate-600 hover:bg-slate-800/60 transition-all"
+                    className="relative flex items-center overflow-hidden rounded-xl border border-slate-800 bg-slate-900 hover:border-slate-600 transition-all group"
                   >
-                    <span className="text-sm text-slate-300 font-medium truncate">{m.team1?.name}</span>
-                    <span className="text-sm font-bold tabular-nums text-slate-200 shrink-0">
-                      {mw1}–{mw2}
-                    </span>
-                    <span className="text-sm text-slate-300 font-medium truncate text-right">{m.team2?.name}</span>
+                    {/* Map background */}
+                    {cardBg && (
+                      <div className="absolute inset-0 bg-cover bg-center opacity-[0.07] group-hover:opacity-[0.12] transition-opacity" style={{ backgroundImage: `url(${cardBg})` }} />
+                    )}
+                    <div className="relative z-10 flex items-center w-full px-4 py-3 gap-2">
+                      {/* Team 1 */}
+                      <span className={`flex-1 text-sm font-semibold truncate ${winnerIsT1 ? 'text-white' : winnerIsT2 ? 'text-slate-500' : 'text-slate-300'}`}>
+                        {m.team1?.name}
+                      </span>
+                      {/* Score + format */}
+                      <div className="shrink-0 text-center px-1">
+                        <p className="text-sm font-black tabular-nums text-slate-100 leading-none">{scoreLabel}</p>
+                        <p className="text-[10px] text-slate-600 mt-0.5">{m.format}</p>
+                      </div>
+                      {/* Team 2 */}
+                      <span className={`flex-1 text-sm font-semibold truncate text-right ${winnerIsT2 ? 'text-white' : winnerIsT1 ? 'text-slate-500' : 'text-slate-300'}`}>
+                        {m.team2?.name}
+                      </span>
+                    </div>
                   </Link>
                 )
               })}
