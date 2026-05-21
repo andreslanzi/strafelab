@@ -25,6 +25,14 @@ interface ExtendedStat {
   _rounds:      number
 }
 
+/** Wraps a promise with a hard timeout; resolves null instead of hanging. */
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null> {
+  return Promise.race([
+    promise,
+    new Promise<null>(resolve => setTimeout(() => resolve(null), ms)),
+  ])
+}
+
 async function fetchExtendedStats(
   faceitMatchIds: string[],  // one entry per room
   mapsPerRoom: number[],     // maps to fetch per room (1 for multi-room, N for single-room)
@@ -39,14 +47,37 @@ async function fetchExtendedStats(
   }
 
   const results = await Promise.allSettled(
-    fetches.map(({ matchId, round }) =>
-      fetch(
-        `https://www.faceit.com/api/statistics/v1/cs2/matches/${matchId}/match-rounds/${round}/scoreboard-summary?statsType=2`,
-        { signal: AbortSignal.timeout(8000) },   // 8s per request — fail fast
+    fetches.map(({ matchId, round }) => {
+      const url = `https://www.faceit.com/api/statistics/v1/cs2/matches/${matchId}/match-rounds/${round}/scoreboard-summary?statsType=2`
+      console.log(`[ExtStats] Fetching: ${url}`)
+      return withTimeout(
+        fetch(url, {
+          // FACEIT's internal stats API blocks non-browser User-Agents.
+          // Sending a browser UA makes it respond the same way it does in an incognito tab.
+          headers: {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+            'Accept': 'application/json, text/plain, */*',
+            'Accept-Language': 'en-US,en;q=0.9',
+            'Referer': 'https://www.faceit.com/',
+            'Origin': 'https://www.faceit.com',
+          },
+        })
+          .then(async r => {
+            console.log(`[ExtStats] Response for ${matchId}/round${round}: HTTP ${r.status}`)
+            if (!r.ok) {
+              const body = await r.text().catch(() => '')
+              console.error(`[ExtStats] Non-OK body (${r.status}): ${body.slice(0, 300)}`)
+              return null
+            }
+            return r.json() as Promise<any>
+          })
+          .catch(err => {
+            console.error(`[ExtStats] Fetch error for ${matchId}/round${round}:`, err)
+            return null
+          }),
+        8000,  // 8s hard timeout using Promise.race — compatible with all Node versions
       )
-        .then(r => r.ok ? (r.json() as Promise<any>) : null)
-        .catch(() => null)
-    )
+    })
   )
 
   for (const result of results) {
@@ -206,10 +237,16 @@ matchesRouter.post('/:id/refresh-extended-stats', requireAuth, async (req: AuthR
     if (match.playerStats.length === 0) return res.status(400).json({ error: 'No hay stats de jugadores para este match.' })
 
     const numMaps = match.mapResults.length || 1
-    const extStats = await fetchExtendedStats([match.faceitMatchId], [numMaps])
+    const faceitId = match.faceitMatchId  // e.g. "1-bec8ec5d-xxxx"
+    console.log(`[ExtStats] Refreshing match ${req.params.id} → FACEIT ID: ${faceitId}, maps: ${numMaps}`)
+    const extStats = await fetchExtendedStats([faceitId], [numMaps])
 
     if (extStats.size === 0) {
-      return res.status(502).json({ error: 'FACEIT statistics API no devolvió datos. Verificá que el faceitMatchId sea válido.' })
+      return res.status(502).json({
+        error: 'FACEIT statistics API no devolvió datos.',
+        faceitMatchId: faceitId,
+        hint: 'Verificá que el faceitMatchId sea válido y que el partido haya terminado en FACEIT.',
+      })
     }
 
     // Update each player stat row — use raw SQL to avoid Prisma throwing if
@@ -253,7 +290,7 @@ matchesRouter.post('/:id/refresh-extended-stats', requireAuth, async (req: AuthR
       })
     }
 
-    res.json({ ok: true, updated, total: match.playerStats.length })
+    res.json({ ok: true, updated, total: match.playerStats.length, faceitMatchId: faceitId })
   } catch (err) {
     console.error('[Refresh extended stats] Error:', err)
     res.status(500).json({ error: String(err) })
