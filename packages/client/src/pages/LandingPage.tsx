@@ -588,7 +588,7 @@ export function LandingPage() {
               {/* Logo col */}
               <div className="flex flex-col items-center sm:items-start gap-1.5 shrink-0">
                 <img src="/faceit-logo.png" alt="FACEIT" className="h-6 w-auto brightness-0 invert opacity-90" />
-                <p className="text-[10px] uppercase tracking-[0.18em] text-slate-600 font-semibold">Plataforma oficial integrada</p>
+                <p className="text-[10px] uppercase tracking-[0.18em] text-slate-400 font-semibold">Plataforma oficial integrada</p>
               </div>
               {/* Divider */}
               <div className="hidden sm:block w-px self-stretch bg-[#FF5500]/15" />
