@@ -189,16 +189,16 @@ function DepositsTab({ deposits }: { deposits: Deposit[] }) {
 
       {/* Table */}
       <div className="overflow-x-auto rounded-xl border border-slate-700/50">
-        <table className="w-full text-sm">
+        <table className="w-full text-sm min-w-[480px]">
           <thead>
             <tr className="bg-slate-800/60 text-xs text-slate-400 uppercase tracking-wider">
               <th className="px-4 py-3 text-left">Usuario</th>
-              <th className="px-4 py-3 text-left">Facturación</th>
+              <th className="px-4 py-3 text-left hidden md:table-cell">Facturación</th>
               <th className="px-4 py-3 text-right">ARS</th>
               <th className="px-4 py-3 text-right">Coins</th>
               <th className="px-4 py-3 text-center">Estado</th>
-              <th className="px-4 py-3 text-left">Fecha</th>
-              <th className="px-4 py-3 text-left">MP ID</th>
+              <th className="px-4 py-3 text-left hidden sm:table-cell">Fecha</th>
+              <th className="px-4 py-3 text-left hidden lg:table-cell">MP ID</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-700/40">
@@ -211,11 +211,12 @@ function DepositsTab({ deposits }: { deposits: Deposit[] }) {
               <tr key={d.id} className="hover:bg-slate-800/30 transition-colors">
                 <td className="px-4 py-3">
                   <UserInfo user={d.user} />
+                  <p className="text-[10px] text-slate-600 mt-0.5 sm:hidden">{fmt(d.createdAt)}</p>
                 </td>
-                <td className="px-4 py-3">
+                <td className="px-4 py-3 hidden md:table-cell">
                   <BillingDetail user={d.user} />
                 </td>
-                <td className="px-4 py-3 text-right font-semibold text-slate-200">
+                <td className="px-4 py-3 text-right font-semibold text-slate-200 whitespace-nowrap">
                   ${d.amountARS.toLocaleString('es-AR')}
                 </td>
                 <td className="px-4 py-3 text-right">
@@ -224,8 +225,8 @@ function DepositsTab({ deposits }: { deposits: Deposit[] }) {
                   </span>
                 </td>
                 <td className="px-4 py-3 text-center">{statusBadge(d.status)}</td>
-                <td className="px-4 py-3 text-xs text-slate-500 whitespace-nowrap">{fmt(d.createdAt)}</td>
-                <td className="px-4 py-3 text-xs text-slate-500 font-mono truncate max-w-[140px]">
+                <td className="px-4 py-3 text-xs text-slate-500 whitespace-nowrap hidden sm:table-cell">{fmt(d.createdAt)}</td>
+                <td className="px-4 py-3 text-xs text-slate-500 font-mono truncate max-w-[140px] hidden lg:table-cell">
                   {d.mercadopagoId ?? '—'}
                 </td>
               </tr>
@@ -413,16 +414,16 @@ function OrdersTab({ orders }: { orders: Order[] }) {
 
       {/* Table */}
       <div className="overflow-x-auto rounded-xl border border-slate-700/50">
-        <table className="w-full text-sm">
+        <table className="w-full text-sm min-w-[520px]">
           <thead>
             <tr className="bg-slate-800/60 text-xs text-slate-400 uppercase tracking-wider">
               <th className="px-4 py-3 text-left">Usuario</th>
-              <th className="px-4 py-3 text-left">Facturación</th>
+              <th className="px-4 py-3 text-left hidden md:table-cell">Facturación</th>
               <th className="px-4 py-3 text-left">Item</th>
               <th className="px-4 py-3 text-right">Coins</th>
               <th className="px-4 py-3 text-center">Estado</th>
-              <th className="px-4 py-3 text-left">Trade URL</th>
-              <th className="px-4 py-3 text-left">Fecha</th>
+              <th className="px-4 py-3 text-left hidden lg:table-cell">Trade URL</th>
+              <th className="px-4 py-3 text-left hidden sm:table-cell">Fecha</th>
               <th className="px-4 py-3 text-center">Acción</th>
             </tr>
           </thead>
@@ -436,8 +437,9 @@ function OrdersTab({ orders }: { orders: Order[] }) {
               <tr key={o.id} className="hover:bg-slate-800/30 transition-colors">
                 <td className="px-4 py-3">
                   <UserInfo user={o.user} />
+                  <p className="text-[10px] text-slate-600 mt-0.5 sm:hidden">{fmt(o.createdAt)}</p>
                 </td>
-                <td className="px-4 py-3">
+                <td className="px-4 py-3 hidden md:table-cell">
                   <BillingDetail user={o.user} />
                 </td>
                 <td className="px-4 py-3">
@@ -446,7 +448,7 @@ function OrdersTab({ orders }: { orders: Order[] }) {
                       <img src={o.item.imageUrl} alt="" className="w-8 h-8 object-contain rounded shrink-0" />
                     )}
                     <div>
-                      <p className="font-medium text-slate-200">{o.item.name}</p>
+                      <p className="font-medium text-slate-200 text-xs sm:text-sm">{o.item.name}</p>
                       <p className="text-xs text-slate-500">{o.item.category}</p>
                     </div>
                   </div>
@@ -464,7 +466,7 @@ function OrdersTab({ orders }: { orders: Order[] }) {
                     </p>
                   )}
                 </td>
-                <td className="px-4 py-3">
+                <td className="px-4 py-3 hidden lg:table-cell">
                   {o.tradeUrl ? (
                     <a
                       href={o.tradeUrl}
@@ -478,7 +480,7 @@ function OrdersTab({ orders }: { orders: Order[] }) {
                     <span className="text-xs text-slate-400">—</span>
                   )}
                 </td>
-                <td className="px-4 py-3 text-xs text-slate-500 whitespace-nowrap">
+                <td className="px-4 py-3 text-xs text-slate-500 whitespace-nowrap hidden sm:table-cell">
                   {fmt(o.createdAt)}
                   {o.fulfilledAt && (
                     <p className="text-green-500/70 mt-0.5">↳ {fmt(o.fulfilledAt)}</p>
@@ -489,13 +491,13 @@ function OrdersTab({ orders }: { orders: Order[] }) {
                     <div className="flex flex-col gap-1.5 items-center">
                       <button
                         onClick={() => openAction(o, 'FULFILLED')}
-                        className="text-[11px] font-semibold px-3 py-1 rounded-full bg-green-700/30 text-green-400 border border-green-700/50 hover:bg-green-700/60 transition-colors whitespace-nowrap"
+                        className="text-[11px] font-semibold px-3 py-1.5 rounded-lg bg-green-700/30 text-green-400 border border-green-700/50 hover:bg-green-700/60 transition-colors whitespace-nowrap w-full"
                       >
                         ✓ Entregar
                       </button>
                       <button
                         onClick={() => openAction(o, 'CANCELLED')}
-                        className="text-[11px] font-semibold px-3 py-1 rounded-full bg-red-700/20 text-red-400 border border-red-700/40 hover:bg-red-700/50 transition-colors whitespace-nowrap"
+                        className="text-[11px] font-semibold px-3 py-1.5 rounded-lg bg-red-700/20 text-red-400 border border-red-700/40 hover:bg-red-700/50 transition-colors whitespace-nowrap w-full"
                       >
                         ✕ Cancelar
                       </button>
@@ -775,49 +777,48 @@ export function AdminPage() {
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-8 space-y-6">
+    <div className="max-w-7xl mx-auto px-3 sm:px-4 py-4 sm:py-8 space-y-4 sm:space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between gap-4 flex-wrap">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-100">Panel de Administración</h1>
-          <p className="text-sm text-slate-500 mt-0.5">Herramientas y configuración de la plataforma</p>
+      <div className="space-y-3">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-100">Admin</h1>
+            <p className="text-xs sm:text-sm text-slate-500 mt-0.5 hidden sm:block">Herramientas y configuración de la plataforma</p>
+          </div>
+          <div className="flex items-center gap-2">
+            {section === 'finanzas' && (
+              <>
+                <button
+                  onClick={handleExportCSV}
+                  disabled={exporting}
+                  className="flex items-center gap-1.5 text-xs sm:text-sm font-medium px-3 py-2 rounded-xl border border-emerald-600/40 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 hover:border-emerald-500/60 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {exporting
+                    ? <><span className="w-3 h-3 border-2 border-emerald-400/40 border-t-emerald-400 rounded-full animate-spin shrink-0" /><span className="hidden sm:inline">Exportando...</span></>
+                    : <>↓ <span className="hidden sm:inline">Exportar </span>CSV</>}
+                </button>
+                <button onClick={() => refetch()} className="btn-ghost text-xs sm:text-sm px-2.5">
+                  ↻
+                </button>
+              </>
+            )}
+          </div>
         </div>
-        <div className="flex items-center gap-3">
-          {platformStats != null && (
-            <div className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-yellow-500/20 bg-yellow-500/5">
-              <span className="text-yellow-400 text-sm">⚙️</span>
-              <div>
-                <p className="text-[11px] text-slate-500 leading-none mb-1">Wallet Plataforma</p>
-                <p className="text-sm font-bold text-yellow-400 tabular-nums leading-none">
-                  {totalCoinsInPlatform.toLocaleString()} <span className="text-xs font-normal text-slate-500">coins</span>
-                </p>
-                <div className="flex items-center gap-2 mt-1">
-                  <span className="text-[10px] text-slate-600">MP: <span className="text-slate-400">{platformStats.mpCoinsIssued.toLocaleString()}</span></span>
-                  <span className="text-[10px] text-slate-700">·</span>
-                  <span className="text-[10px] text-slate-600">BT: <span className="text-slate-400">{platformStats.btCoinsIssued.toLocaleString()}</span></span>
-                  <span className="text-[10px] text-slate-700">·</span>
-                  <span className="text-[10px] text-slate-600">Plataforma: <span className="text-slate-400">{platformStats.platformBalance.toLocaleString()}</span></span>
-                </div>
-              </div>
-            </div>
-          )}
-          {section === 'finanzas' && (
-            <div className="flex items-center gap-2">
-              <button
-                onClick={handleExportCSV}
-                disabled={exporting}
-                className="flex items-center gap-1.5 text-sm font-medium px-3.5 py-2 rounded-xl border border-emerald-600/40 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 hover:border-emerald-500/60 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {exporting
-                  ? <><span className="w-3.5 h-3.5 border-2 border-emerald-400/40 border-t-emerald-400 rounded-full animate-spin shrink-0" />Exportando...</>
-                  : <>↓ Exportar CSV</>}
-              </button>
-              <button onClick={() => refetch()} className="btn-ghost text-sm">
-                ↻ Actualizar
-              </button>
-            </div>
-          )}
-        </div>
+        {/* Platform wallet — compact strip */}
+        {platformStats != null && (
+          <div className="flex items-center gap-3 px-3 py-2 rounded-xl border border-yellow-500/20 bg-yellow-500/5 flex-wrap">
+            <span className="text-yellow-400 text-sm">⚙️</span>
+            <span className="text-[11px] text-slate-500">Wallet</span>
+            <span className="text-sm font-bold text-yellow-400 tabular-nums">{totalCoinsInPlatform.toLocaleString()} coins</span>
+            <span className="hidden sm:flex items-center gap-2 text-[10px] text-slate-500">
+              <span>MP: <span className="text-slate-400">{platformStats.mpCoinsIssued.toLocaleString()}</span></span>
+              <span className="text-slate-700">·</span>
+              <span>BT: <span className="text-slate-400">{platformStats.btCoinsIssued.toLocaleString()}</span></span>
+              <span className="text-slate-700">·</span>
+              <span>Plataforma: <span className="text-slate-400">{platformStats.platformBalance.toLocaleString()}</span></span>
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Top-level section tabs */}
@@ -846,8 +847,19 @@ export function AdminPage() {
       {/* ── Finanzas ────────────────────────────────────────────────────────── */}
       {section === 'finanzas' && (
         <div className="space-y-4">
-          {/* Sub-tabs */}
-          <div className="flex gap-1 bg-slate-800/50 rounded-xl p-1 w-fit flex-wrap">
+          {/* Sub-tabs — select on mobile, pills on sm+ */}
+          <select
+            className="sm:hidden input text-sm w-full"
+            value={finanzasTab}
+            onChange={e => setFinanzasTab(e.target.value as FinanzasTab)}
+          >
+            {finanzasTabs.map(t => (
+              <option key={t.id} value={t.id}>
+                {t.label}{t.count !== undefined ? ` (${t.count})` : ''}
+              </option>
+            ))}
+          </select>
+          <div className="hidden sm:flex gap-1 bg-slate-800/50 rounded-xl p-1 w-fit flex-wrap">
             {finanzasTabs.map(t => (
               <button
                 key={t.id}
@@ -1480,108 +1492,169 @@ function BankTransfersTab() {
       )}
 
       {transfers.length > 0 && (
-        <div className="rounded-xl border border-slate-700/60 overflow-hidden">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-slate-700/60 bg-slate-800/40">
-                <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Fecha</th>
-                <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Usuario</th>
-                <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Cuenta pagadora</th>
-                <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Monto</th>
-                <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Tipo</th>
-                <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Estado</th>
-                {statusFilter === 'PENDING' && (
-                  <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Acción</th>
-                )}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-700/40">
-              {transfers.map(bt => (
-                <tr key={bt.id} className="hover:bg-slate-800/30 transition-colors">
-                  <td className="px-4 py-3 text-xs text-slate-400 whitespace-nowrap">
+        <>
+          {/* Mobile: card list */}
+          <div className="sm:hidden space-y-2">
+            {transfers.map(bt => (
+              <div key={bt.id} className="rounded-xl border border-slate-700/60 bg-slate-900 p-3 space-y-2.5">
+                {/* Top row: user + status */}
+                <div className="flex items-center justify-between gap-2">
+                  <Link to={`/profile/${bt.user.steamId}`} className="flex items-center gap-2 min-w-0">
+                    {bt.user.steamAvatar && <img src={bt.user.steamAvatar} className="w-7 h-7 rounded-full shrink-0" alt="" />}
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-slate-200 truncate">{bt.user.steamUsername}</p>
+                      <p className="font-mono text-[10px] text-slate-600">{bt.reference}</p>
+                    </div>
+                  </Link>
+                  <div className="shrink-0">
+                    {bt.status === 'PENDING' && <span className="text-xs text-yellow-400 bg-yellow-500/10 border border-yellow-500/20 px-2 py-0.5 rounded-full">Pendiente</span>}
+                    {bt.status === 'APPROVED' && <span className="text-xs text-green-400 bg-green-500/10 border border-green-500/20 px-2 py-0.5 rounded-full">Aprobada</span>}
+                    {bt.status === 'REJECTED' && <span className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 px-2 py-0.5 rounded-full">Rechazada</span>}
+                  </div>
+                </div>
+
+                {/* Mid row: amount + type + date */}
+                <div className="flex items-center gap-3 text-sm flex-wrap">
+                  <span className="font-bold text-slate-200 tabular-nums">${bt.amountARS.toLocaleString()} ARS</span>
+                  <span className="text-xs text-slate-500">{bt.coinsAwarded.toLocaleString()} coins</span>
+                  <span className="ml-auto text-xs text-slate-500">
                     {new Date(bt.createdAt).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: '2-digit' })}
-                    <br />
-                    <span className="text-slate-600">{new Date(bt.createdAt).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}</span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <Link to={`/profile/${bt.user.steamId}`} className="flex items-center gap-2 group w-fit">
-                      {bt.user.steamAvatar && (
-                        <img src={bt.user.steamAvatar} className="w-6 h-6 rounded-full" alt="" />
-                      )}
-                      <div>
-                        <p className="text-sm font-semibold text-slate-200 group-hover:text-brand-400 transition-colors">{bt.user.steamUsername}</p>
-                        {bt.user.email && <p className="text-[10px] text-slate-500">{bt.user.email}</p>}
-                        <span className="font-mono text-[10px] text-slate-600">{bt.reference}</span>
-                      </div>
-                    </Link>
-                  </td>
-                  <td className="px-4 py-3">
-                    {bt.payerName
-                      ? <p className="text-sm font-semibold text-slate-200">{bt.payerName}</p>
-                      : <p className="text-xs text-slate-600 italic">sin datos</p>
-                    }
-                    {bt.payerCbu && (
-                      <p className="text-xs font-mono text-brand-400 mt-0.5">{bt.payerCbu}</p>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 font-semibold text-slate-200 tabular-nums whitespace-nowrap">
-                    ${bt.amountARS.toLocaleString()} ARS
-                    <br />
-                    <span className="text-xs text-slate-500">{bt.coinsAwarded.toLocaleString()} coins</span>
-                  </td>
-                  <td className="px-4 py-3">
-                    {bt.purpose === 'COINS' ? (
-                      <span className="text-xs text-brand-400 bg-brand-500/10 border border-brand-500/20 px-2 py-0.5 rounded-full">
-                        Coins
-                      </span>
-                    ) : (
-                      <div>
-                        <span className="text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full">
-                          Torneo
-                        </span>
-                        {bt.tournament && (
-                          <p className="text-[10px] text-slate-500 mt-0.5 max-w-[120px] truncate">{bt.tournament.name}</p>
-                        )}
-                      </div>
-                    )}
-                  </td>
-                  <td className="px-4 py-3">
-                    {bt.status === 'PENDING' && (
-                      <span className="text-xs text-yellow-400 bg-yellow-500/10 border border-yellow-500/20 px-2 py-0.5 rounded-full">Pendiente</span>
-                    )}
-                    {bt.status === 'APPROVED' && (
-                      <span className="text-xs text-green-400 bg-green-500/10 border border-green-500/20 px-2 py-0.5 rounded-full">Aprobada</span>
-                    )}
-                    {bt.status === 'REJECTED' && (
-                      <div>
-                        <span className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 px-2 py-0.5 rounded-full">Rechazada</span>
-                        {bt.adminNotes && <p className="text-[10px] text-slate-500 mt-0.5">{bt.adminNotes}</p>}
-                      </div>
-                    )}
-                  </td>
+                  </span>
+                </div>
+
+                {/* Payer info */}
+                {(bt.payerName || bt.payerCbu) && (
+                  <div className="text-xs text-slate-400 bg-slate-800/50 rounded-lg px-2.5 py-1.5">
+                    {bt.payerName && <span className="font-medium text-slate-300">{bt.payerName}</span>}
+                    {bt.payerCbu && <span className="font-mono text-brand-400 ml-2">{bt.payerCbu}</span>}
+                  </div>
+                )}
+
+                {/* Action buttons for PENDING */}
+                {statusFilter === 'PENDING' && bt.status === 'PENDING' && (
+                  <div className="flex gap-2 pt-0.5">
+                    <button
+                      onClick={() => { setActionModal({ bt, action: 'approve' }); setNotes('') }}
+                      className="flex-1 text-sm font-semibold py-2 rounded-xl bg-green-500/15 border border-green-500/30 text-green-400 hover:bg-green-500/25 transition-colors"
+                    >
+                      ✓ Aprobar
+                    </button>
+                    <button
+                      onClick={() => { setActionModal({ bt, action: 'reject' }); setNotes('') }}
+                      className="flex-1 text-sm font-semibold py-2 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 hover:bg-red-500/20 transition-colors"
+                    >
+                      ✗ Rechazar
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop: table */}
+          <div className="hidden sm:block rounded-xl border border-slate-700/60 overflow-hidden">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-slate-700/60 bg-slate-800/40">
+                  <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Fecha</th>
+                  <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Usuario</th>
+                  <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Cuenta pagadora</th>
+                  <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Monto</th>
+                  <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Tipo</th>
+                  <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Estado</th>
                   {statusFilter === 'PENDING' && (
-                    <td className="px-4 py-3">
-                      <div className="flex gap-1.5">
-                        <button
-                          onClick={() => { setActionModal({ bt, action: 'approve' }); setNotes('') }}
-                          className="text-xs px-2.5 py-1 rounded-lg bg-green-500/15 border border-green-500/30 text-green-400 hover:bg-green-500/25 transition-colors font-semibold"
-                        >
-                          ✓ Aprobar
-                        </button>
-                        <button
-                          onClick={() => { setActionModal({ bt, action: 'reject' }); setNotes('') }}
-                          className="text-xs px-2.5 py-1 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 hover:bg-red-500/20 transition-colors font-semibold"
-                        >
-                          ✗
-                        </button>
-                      </div>
-                    </td>
+                    <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Acción</th>
                   )}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-slate-700/40">
+                {transfers.map(bt => (
+                  <tr key={bt.id} className="hover:bg-slate-800/30 transition-colors">
+                    <td className="px-4 py-3 text-xs text-slate-400 whitespace-nowrap">
+                      {new Date(bt.createdAt).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: '2-digit' })}
+                      <br />
+                      <span className="text-slate-600">{new Date(bt.createdAt).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}</span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <Link to={`/profile/${bt.user.steamId}`} className="flex items-center gap-2 group w-fit">
+                        {bt.user.steamAvatar && (
+                          <img src={bt.user.steamAvatar} className="w-6 h-6 rounded-full" alt="" />
+                        )}
+                        <div>
+                          <p className="text-sm font-semibold text-slate-200 group-hover:text-brand-400 transition-colors">{bt.user.steamUsername}</p>
+                          {bt.user.email && <p className="text-[10px] text-slate-500">{bt.user.email}</p>}
+                          <span className="font-mono text-[10px] text-slate-600">{bt.reference}</span>
+                        </div>
+                      </Link>
+                    </td>
+                    <td className="px-4 py-3">
+                      {bt.payerName
+                        ? <p className="text-sm font-semibold text-slate-200">{bt.payerName}</p>
+                        : <p className="text-xs text-slate-600 italic">sin datos</p>
+                      }
+                      {bt.payerCbu && (
+                        <p className="text-xs font-mono text-brand-400 mt-0.5">{bt.payerCbu}</p>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 font-semibold text-slate-200 tabular-nums whitespace-nowrap">
+                      ${bt.amountARS.toLocaleString()} ARS
+                      <br />
+                      <span className="text-xs text-slate-500">{bt.coinsAwarded.toLocaleString()} coins</span>
+                    </td>
+                    <td className="px-4 py-3">
+                      {bt.purpose === 'COINS' ? (
+                        <span className="text-xs text-brand-400 bg-brand-500/10 border border-brand-500/20 px-2 py-0.5 rounded-full">
+                          Coins
+                        </span>
+                      ) : (
+                        <div>
+                          <span className="text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full">
+                            Torneo
+                          </span>
+                          {bt.tournament && (
+                            <p className="text-[10px] text-slate-500 mt-0.5 max-w-[120px] truncate">{bt.tournament.name}</p>
+                          )}
+                        </div>
+                      )}
+                    </td>
+                    <td className="px-4 py-3">
+                      {bt.status === 'PENDING' && (
+                        <span className="text-xs text-yellow-400 bg-yellow-500/10 border border-yellow-500/20 px-2 py-0.5 rounded-full">Pendiente</span>
+                      )}
+                      {bt.status === 'APPROVED' && (
+                        <span className="text-xs text-green-400 bg-green-500/10 border border-green-500/20 px-2 py-0.5 rounded-full">Aprobada</span>
+                      )}
+                      {bt.status === 'REJECTED' && (
+                        <div>
+                          <span className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 px-2 py-0.5 rounded-full">Rechazada</span>
+                          {bt.adminNotes && <p className="text-[10px] text-slate-500 mt-0.5">{bt.adminNotes}</p>}
+                        </div>
+                      )}
+                    </td>
+                    {statusFilter === 'PENDING' && (
+                      <td className="px-4 py-3">
+                        <div className="flex gap-1.5">
+                          <button
+                            onClick={() => { setActionModal({ bt, action: 'approve' }); setNotes('') }}
+                            className="text-xs px-2.5 py-1 rounded-lg bg-green-500/15 border border-green-500/30 text-green-400 hover:bg-green-500/25 transition-colors font-semibold"
+                          >
+                            ✓ Aprobar
+                          </button>
+                          <button
+                            onClick={() => { setActionModal({ bt, action: 'reject' }); setNotes('') }}
+                            className="text-xs px-2.5 py-1 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 hover:bg-red-500/20 transition-colors font-semibold"
+                          >
+                            ✗
+                          </button>
+                        </div>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
 
       {/* Action modal */}
