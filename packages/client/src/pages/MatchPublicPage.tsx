@@ -214,8 +214,6 @@ function StatRow({
   const level = stat.user?.faceitLevel
   const steamId = stat.user?.steamId
   const levelColor = level ? FACEIT_LEVEL_COLORS[level] ?? '#ccc' : '#ccc'
-  const swing = fmtSwing(stat.ratingSwing)
-
   const rowClass = `border-b border-slate-800 transition-colors
     ${isMvp ? 'bg-amber-500/5 border-amber-500/20' : 'hover:bg-slate-800/40'}
     ${!isWinnerTeam ? 'opacity-60' : ''}`
@@ -246,17 +244,6 @@ function StatRow({
   return (
     <tr className={rowClass}>
       {playerCell}
-      {/* Rating + Swing — only when extended stats available */}
-      {hasExtended && (
-        <>
-          <td className={`px-3 py-2.5 text-center text-sm font-mono font-bold ${stat.faceitRating != null ? getStatColor(stat.faceitRating, 'rating') : 'text-slate-600'}`}>
-            {stat.faceitRating != null ? stat.faceitRating.toFixed(2) : '—'}
-          </td>
-          <td className={`px-3 py-2.5 text-center text-xs font-mono ${swing == null ? 'text-slate-600' : swing.startsWith('+') ? 'text-emerald-400' : 'text-red-400'}`}>
-            {swing ?? '—'}
-          </td>
-        </>
-      )}
       <td className="px-3 py-2.5 text-center text-sm font-mono text-slate-200">{stat.kills}</td>
       <td className="px-3 py-2.5 text-center text-sm font-mono text-slate-400">{stat.deaths}</td>
       <td className="px-3 py-2.5 text-center text-sm font-mono text-slate-400">{stat.assists}</td>
@@ -267,19 +254,15 @@ function StatRow({
         {stat.kd.toFixed(2)}
       </td>
       {hasExtended && (
-        <td className="px-3 py-2.5 text-center text-sm font-mono text-slate-400">
+        <td className="px-3 py-2.5 text-center text-sm font-mono text-slate-300">
           {stat.kr != null ? stat.kr.toFixed(2) : '—'}
         </td>
       )}
-      <td className="px-3 py-2.5 text-center text-sm font-mono text-slate-400">{stat.headshots}</td>
       <td className={`px-3 py-2.5 text-center text-sm font-mono ${getStatColor(stat.hsPercent, 'hs')}`}>
         {stat.hsPercent.toFixed(0)}%
       </td>
       {hasExtended && (
         <>
-          <td className={`px-3 py-2.5 text-center text-xs font-mono ${stat.kast != null ? getStatColor(stat.kast, 'kast') : 'text-slate-600'}`}>
-            {stat.kast != null ? `${(stat.kast * 100).toFixed(0)}%` : '—'}
-          </td>
           <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${stat.aces ? 'text-amber-300 font-bold' : 'text-slate-600'}`}>
             {stat.aces ?? '—'}
           </td>
@@ -316,8 +299,8 @@ function TeamStatsTable({
   teamId: string
 }) {
   const isWinner = winnerId === teamId
-  // Show extended columns only if at least one player has rating data
-  const hasExtended = stats.some(s => s.faceitRating != null)
+  // Show extended columns if any player has K/R or rating data
+  const hasExtended = stats.some(s => s.kr != null || s.faceitRating != null)
 
   return (
     <div className="rounded-xl overflow-hidden border border-slate-800">
@@ -329,24 +312,18 @@ function TeamStatsTable({
       </div>
       {/* Scrollable table wrapper */}
       <div className="overflow-x-auto">
-        <table className="w-full" style={{ minWidth: hasExtended ? 780 : 480 }}>
+        <table className="w-full" style={{ minWidth: hasExtended ? 720 : 480 }}>
           <thead>
             <tr className="text-xs text-slate-500 border-b border-slate-800 bg-slate-900/80">
               <th className="px-3 py-2 text-left font-medium sticky left-0 bg-slate-900/80 z-10">Jugador</th>
-              {hasExtended && <>
-                <th className="px-3 py-2 text-center font-medium text-slate-400">Rating</th>
-                <th className="px-3 py-2 text-center font-medium">Swing</th>
-              </>}
               <th className="px-3 py-2 text-center font-medium">K</th>
               <th className="px-3 py-2 text-center font-medium">D</th>
               <th className="px-3 py-2 text-center font-medium">A</th>
               <th className="px-3 py-2 text-center font-medium">ADR</th>
               <th className="px-3 py-2 text-center font-medium">K/D</th>
               {hasExtended && <th className="px-3 py-2 text-center font-medium">K/R</th>}
-              <th className="px-3 py-2 text-center font-medium">HS</th>
               <th className="px-3 py-2 text-center font-medium">HS%</th>
               {hasExtended && <>
-                <th className="px-3 py-2 text-center font-medium">KAST</th>
                 <th className="px-3 py-2 text-center font-medium text-amber-400/70" title="5 kills en un round">5k</th>
                 <th className="px-3 py-2 text-center font-medium text-brand-400/70" title="4 kills en un round">4k</th>
                 <th className="px-3 py-2 text-center font-medium">3k</th>
