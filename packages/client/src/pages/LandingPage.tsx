@@ -128,6 +128,63 @@ function HeroCanvas() {
   return <canvas ref={canvasRef} className="absolute inset-0 w-full h-full pointer-events-none" style={{ opacity: 0.45 }} />
 }
 
+// ─── Canvas: FACEIT strip ember particles ────────────────────────────────────
+
+interface Ember { x: number; y: number; vx: number; vy: number; r: number; a: number; va: number }
+
+function FaceitStripCanvas() {
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+    let w = 0, h = 0, frameId: number
+    const embers: Ember[] = []
+
+    const resize = () => {
+      w = canvas.width  = canvas.offsetWidth
+      h = canvas.height = canvas.offsetHeight
+    }
+    resize()
+    window.addEventListener('resize', resize)
+
+    // Seed initial embers
+    for (let i = 0; i < 28; i++) embers.push(spawnEmber(true))
+
+    function spawnEmber(randomY = false): Ember {
+      return {
+        x:  Math.random() * (w || 400),
+        y:  randomY ? Math.random() * (h || 80) : (h || 80) + 4,
+        vx: (Math.random() - 0.5) * 0.4,
+        vy: -(0.25 + Math.random() * 0.55),
+        r:  0.8 + Math.random() * 1.4,
+        a:  0.15 + Math.random() * 0.55,
+        va: (Math.random() - 0.5) * 0.008,
+      }
+    }
+
+    const draw = () => {
+      ctx.clearRect(0, 0, w, h)
+      for (let i = embers.length - 1; i >= 0; i--) {
+        const e = embers[i]
+        e.x += e.vx; e.y += e.vy; e.a += e.va
+        if (e.a <= 0 || e.y < -6) { embers[i] = spawnEmber(); continue }
+        ctx.beginPath()
+        ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2)
+        ctx.fillStyle = `rgba(255,${80 + Math.round(e.a * 60)},0,${Math.min(e.a, 0.7)})`
+        ctx.fill()
+      }
+      // Occasionally add a new ember
+      if (Math.random() < 0.18 && embers.length < 40) embers.push(spawnEmber())
+      frameId = requestAnimationFrame(draw)
+    }
+    draw()
+    return () => { cancelAnimationFrame(frameId); window.removeEventListener('resize', resize) }
+  }, [])
+  return <canvas ref={canvasRef} className="absolute inset-0 w-full h-full pointer-events-none" style={{ opacity: 0.7 }} />
+}
+
 // ─── SVG Crosshair (animated) ─────────────────────────────────────────────────
 
 function CrosshairSVG() {
@@ -614,9 +671,10 @@ export function LandingPage() {
           {/* FACEIT integration strip — inside hero */}
           <div
             ref={faceitStripRef}
-            className="w-full max-w-lg rounded-xl border border-[#FF5500]/20 overflow-hidden"
+            className="relative w-full max-w-lg rounded-xl border border-[#FF5500]/20 overflow-hidden"
             style={{ background: 'linear-gradient(135deg, rgba(255,85,0,0.04) 0%, transparent 60%)', opacity: 0 }}
           >
+            <FaceitStripCanvas />
             <div className="flex flex-col sm:flex-row items-center gap-4 px-5 py-4">
               {/* Logo col */}
               <div className="flex flex-col items-center sm:items-start gap-1.5 shrink-0">
