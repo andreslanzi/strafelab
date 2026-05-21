@@ -179,6 +179,62 @@ matchesRouter.get('/:id/demo', async (req: AuthRequest, res: Response) => {
   }
 })
 
+// POST /api/matches/:id/refresh-extended-stats — admin only
+// Re-fetches Rating, KAST, K/R, multi-kills and MVPs from the FACEIT statistics API
+// for an already-imported match, without re-doing the full faceit-result import.
+matchesRouter.post('/:id/refresh-extended-stats', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
+  try {
+    const match = await prisma.match.findUnique({
+      where: { id: req.params.id },
+      select: {
+        faceitMatchId: true,
+        mapResults: { select: { mapNumber: true } },
+        playerStats: { select: { id: true, faceitId: true } },
+      },
+    })
+
+    if (!match) return res.status(404).json({ error: 'Match not found' })
+    if (!match.faceitMatchId) return res.status(400).json({ error: 'Este match no tiene faceitMatchId guardado. Re-importá el resultado primero.' })
+    if (match.playerStats.length === 0) return res.status(400).json({ error: 'No hay stats de jugadores para este match.' })
+
+    const numMaps = match.mapResults.length || 1
+    const extStats = await fetchExtendedStats([match.faceitMatchId], [numMaps])
+
+    if (extStats.size === 0) {
+      return res.status(502).json({ error: 'FACEIT statistics API no devolvió datos. Verificá que el faceitMatchId sea válido.' })
+    }
+
+    // Update each player stat row
+    let updated = 0
+    await Promise.all(
+      match.playerStats.map(async ps => {
+        const ext = extStats.get(ps.faceitId)
+        if (!ext) return
+        await prisma.playerMatchStat.update({
+          where: { id: ps.id },
+          data: {
+            kr:           ext.kr,
+            kast:         ext.kast,
+            mvps:         ext.mvps,
+            aces:         ext.aces,
+            quadKills:    ext.quadKills,
+            tripleKills:  ext.tripleKills,
+            doubleKills:  ext.doubleKills,
+            faceitRating: ext.faceitRating,
+            ratingSwing:  ext.ratingSwing,
+          },
+        })
+        updated++
+      })
+    )
+
+    res.json({ ok: true, updated, total: match.playerStats.length })
+  } catch (err) {
+    console.error('[Refresh extended stats] Error:', err)
+    res.status(500).json({ error: 'Internal server error' })
+  }
+})
+
 // GET /api/matches/:id/public — public, no auth required
 matchesRouter.get('/:id/public', async (req: AuthRequest, res: Response) => {
   try {

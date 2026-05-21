@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Helmet } from 'react-helmet-async'
 import { api } from '../lib/api'
+import { useAuthStore } from '../stores/auth.store'
 import { FaceitLevelBadge, FACEIT_LEVEL_COLORS } from '../components/FaceitBadge'
 import {
   FiExternalLink, FiDownload, FiLink, FiCheck,
   FiChevronLeft, FiAward, FiCalendar, FiAlertCircle,
-  FiClock,
+  FiClock, FiRefreshCw,
 } from 'react-icons/fi'
 
 // ── Map images (same as DraftRoomPage) ──────────────────────────────────────
@@ -387,6 +388,10 @@ export function MatchPublicPage() {
   const [sortCol, setSortCol] = useState<'kills' | 'kd' | 'adr' | 'hs' | 'rating'>('kills')
   const [demoLoading, setDemoLoading] = useState<number | null>(null)
   const [demoError, setDemoError] = useState<string | null>(null)
+  const [refreshing, setRefreshing] = useState(false)
+  const [refreshResult, setRefreshResult] = useState<string | null>(null)
+  const { user } = useAuthStore()
+  const queryClient = useQueryClient()
 
   const handleDemoDownload = async (resourceUrl: string, index: number) => {
     setDemoLoading(index)
@@ -422,6 +427,21 @@ export function MatchPublicPage() {
     navigator.clipboard.writeText(window.location.href)
     setLinkCopied(true)
     setTimeout(() => setLinkCopied(false), 2000)
+  }
+
+  const handleRefreshStats = async () => {
+    setRefreshing(true)
+    setRefreshResult(null)
+    try {
+      const { data } = await api.post(`/matches/${matchId}/refresh-extended-stats`)
+      setRefreshResult(`✓ ${data.updated}/${data.total} jugadores actualizados`)
+      queryClient.invalidateQueries({ queryKey: ['match-public', matchId] })
+    } catch (e: any) {
+      setRefreshResult(`✗ ${e?.response?.data?.error ?? 'Error desconocido'}`)
+    } finally {
+      setRefreshing(false)
+      setTimeout(() => setRefreshResult(null), 4000)
+    }
   }
 
   // ── Loading state ──
@@ -703,16 +723,37 @@ export function MatchPublicPage() {
                 </a>
               )}
               {/* Demo download — hidden until FACEIT Downloads API key is approved */}
-              <button
-                onClick={handleCopyLink}
-                className="ml-auto flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-300 transition-colors px-3 py-1.5 rounded-lg border border-slate-800 hover:border-slate-600"
-              >
-                {linkCopied ? (
-                  <><FiCheck size={11} className="text-emerald-400" /> Copiado</>
-                ) : (
-                  <><FiLink size={11} /> Compartir</>
+              <div className="ml-auto flex items-center gap-2">
+                {/* Admin-only: refresh extended stats */}
+                {user?.isAdmin && (
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={handleRefreshStats}
+                      disabled={refreshing}
+                      title="Re-fetch Rating, KAST, K/R, multi-kills desde FACEIT stats API"
+                      className="flex items-center gap-1.5 text-xs text-slate-500 hover:text-violet-400 transition-colors px-3 py-1.5 rounded-lg border border-slate-800 hover:border-violet-500/40 disabled:opacity-50 disabled:cursor-wait"
+                    >
+                      <FiRefreshCw size={11} className={refreshing ? 'animate-spin' : ''} />
+                      {refreshing ? 'Actualizando...' : 'Actualizar stats'}
+                    </button>
+                    {refreshResult && (
+                      <span className={`text-xs ${refreshResult.startsWith('✓') ? 'text-emerald-400' : 'text-red-400'}`}>
+                        {refreshResult}
+                      </span>
+                    )}
+                  </div>
                 )}
-              </button>
+                <button
+                  onClick={handleCopyLink}
+                  className="flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-300 transition-colors px-3 py-1.5 rounded-lg border border-slate-800 hover:border-slate-600"
+                >
+                  {linkCopied ? (
+                    <><FiCheck size={11} className="text-emerald-400" /> Copiado</>
+                  ) : (
+                    <><FiLink size={11} /> Compartir</>
+                  )}
+                </button>
+              </div>
             </div>
           </div>
         </div>
