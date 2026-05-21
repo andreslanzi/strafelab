@@ -550,9 +550,9 @@ export function LandingPage() {
           </div>
 
           {/* FACEIT official pill */}
-          <div className="flex items-center gap-3 px-5 py-2.5 rounded-full border border-[#FF5500]/25 bg-[#FF5500]/6">
+          <div className="flex items-baseline gap-3 px-5 py-2.5 rounded-full border border-[#FF5500]/25 bg-[#FF5500]/6">
             <FaceitSVG className="w-5 h-5 fill-[#FF5500] shrink-0" />
-            <img src="/faceit-logo.png" alt="FACEIT" className="h-[13px] w-auto brightness-0 invert opacity-70" />
+            <img src="/faceit-logo.png" alt="FACEIT" className="h-[11px] w-auto brightness-0 invert opacity-70 translate-y-px" />
             <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">
               Plataforma oficial integrada
             </span>
