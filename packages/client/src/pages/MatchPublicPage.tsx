@@ -345,6 +345,23 @@ export function MatchPublicPage() {
   const { matchId } = useParams<{ matchId: string }>()
   const [linkCopied, setLinkCopied] = useState(false)
   const [sortCol, setSortCol] = useState<'kills' | 'kd' | 'adr' | 'hs'>('kills')
+  const [demoLoading, setDemoLoading] = useState<number | null>(null)
+  const [demoError, setDemoError] = useState<string | null>(null)
+
+  const handleDemoDownload = async (resourceUrl: string, index: number) => {
+    setDemoLoading(index)
+    setDemoError(null)
+    try {
+      // The proxy endpoint validates the URL, exchanges it for a signed URL, and
+      // responds with a 302 redirect. Opening it in a new tab triggers the download.
+      const proxyUrl = `/api/matches/${matchId}/demo?url=${encodeURIComponent(resourceUrl)}`
+      window.open(proxyUrl, '_blank', 'noopener,noreferrer')
+    } catch {
+      setDemoError('No se pudo iniciar la descarga. Intentá de nuevo.')
+    } finally {
+      setDemoLoading(null)
+    }
+  }
 
   const { data: match, isLoading, isError } = useQuery<PublicMatch>({
     queryKey: ['match-public', matchId],
@@ -639,20 +656,24 @@ export function MatchPublicPage() {
                 </a>
               )}
               {match.demoUrls.filter(u => u?.startsWith('http')).map((url, i) => (
-                <a
+                <button
                   key={i}
-                  href={url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  download
-                  className="flex items-center gap-1 text-xs text-slate-500 hover:text-slate-300 transition-colors"
+                  onClick={() => handleDemoDownload(url, i)}
+                  disabled={demoLoading === i}
+                  className="flex items-center gap-1 text-xs text-slate-500 hover:text-slate-300 transition-colors disabled:opacity-50 disabled:cursor-wait"
                 >
-                  <FiDownload size={11} />
+                  {demoLoading === i
+                    ? <span className="w-2.5 h-2.5 border border-slate-500 border-t-slate-300 rounded-full animate-spin" />
+                    : <FiDownload size={11} />
+                  }
                   {match.demoUrls.filter(u => u?.startsWith('http')).length > 1
                     ? `Demo ${i + 1}`
                     : 'Demo'}
-                </a>
+                </button>
               ))}
+              {demoError && (
+                <span className="text-xs text-red-400">{demoError}</span>
+              )}
               <button
                 onClick={handleCopyLink}
                 className="ml-auto flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-300 transition-colors px-3 py-1.5 rounded-lg border border-slate-800 hover:border-slate-600"

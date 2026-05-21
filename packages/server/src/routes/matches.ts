@@ -38,6 +38,67 @@ function buildRoundScore(mapResults: { rounds1: number; rounds2: number }[]): st
   return mapResults.map(r => `${r.rounds1}–${r.rounds2}`).join('  ·  ')
 }
 
+// GET /api/matches/:id/demo — proxy a FACEIT demo download via the Downloads API.
+// FACEIT demo files are private; direct links don't work. This endpoint:
+//   1. Validates the requested URL belongs to this match in our DB
+//   2. Exchanges the resource URL for a signed download URL via FACEIT's Downloads API
+//   3. Redirects the client to the signed URL (triggers browser download)
+//
+// Requires env var: FACEIT_DOWNLOADS_TOKEN (separate from FACEIT_API_KEY —
+// apply at https://fce.gg/downloads-api-application)
+matchesRouter.get('/:id/demo', async (req: AuthRequest, res: Response) => {
+  try {
+    const { url: resourceUrl } = req.query as { url?: string }
+
+    if (!resourceUrl || !resourceUrl.startsWith('http')) {
+      return res.status(400).json({ error: 'Missing or invalid demo URL' })
+    }
+
+    // Validate the URL actually belongs to this match (prevents probing arbitrary URLs)
+    const match = await prisma.match.findUnique({
+      where: { id: req.params.id },
+      select: { demoUrls: true },
+    })
+    if (!match) return res.status(404).json({ error: 'Match not found' })
+    if (!match.demoUrls.includes(resourceUrl)) {
+      return res.status(403).json({ error: 'Demo URL does not belong to this match' })
+    }
+
+    const token = process.env.FACEIT_DOWNLOADS_TOKEN
+    if (!token) {
+      return res.status(503).json({ error: 'Demo downloads not configured on this server' })
+    }
+
+    // Exchange resource URL for a signed download URL
+    const faceitRes = await fetch('https://api.faceit.com/download/v2/demos/download', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ resource_url: resourceUrl }),
+    })
+
+    if (!faceitRes.ok) {
+      const errText = await faceitRes.text().catch(() => '')
+      console.error('[Demo] FACEIT Downloads API error:', faceitRes.status, errText)
+      return res.status(502).json({ error: 'FACEIT could not generate a download URL' })
+    }
+
+    const data = await faceitRes.json() as { payload?: { download_url?: string } }
+    const signedUrl = data.payload?.download_url
+    if (!signedUrl) {
+      return res.status(502).json({ error: 'Invalid response from FACEIT Downloads API' })
+    }
+
+    // Redirect browser to the signed URL — triggers the download
+    res.redirect(302, signedUrl)
+  } catch (err) {
+    console.error('[Demo] Proxy error:', err)
+    res.status(500).json({ error: 'Internal server error' })
+  }
+})
+
 // GET /api/matches/:id/public — public, no auth required
 matchesRouter.get('/:id/public', async (req: AuthRequest, res: Response) => {
   try {
