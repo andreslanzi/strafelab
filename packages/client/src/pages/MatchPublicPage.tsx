@@ -638,17 +638,21 @@ export function MatchPublicPage() {
                   Ver en FACEIT
                 </a>
               )}
-              {match.demoUrls.length > 0 && (
+              {match.demoUrls.filter(u => u?.startsWith('http')).map((url, i) => (
                 <a
-                  href={match.demoUrls[0]}
+                  key={i}
+                  href={url}
                   target="_blank"
                   rel="noopener noreferrer"
+                  download
                   className="flex items-center gap-1 text-xs text-slate-500 hover:text-slate-300 transition-colors"
                 >
                   <FiDownload size={11} />
-                  Demo
+                  {match.demoUrls.filter(u => u?.startsWith('http')).length > 1
+                    ? `Demo ${i + 1}`
+                    : 'Demo'}
                 </a>
-              )}
+              ))}
               <button
                 onClick={handleCopyLink}
                 className="ml-auto flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-300 transition-colors px-3 py-1.5 rounded-lg border border-slate-800 hover:border-slate-600"

@@ -422,10 +422,15 @@ matchesRouter.post('/:id/faceit-result', requireAuth, async (req: AuthRequest, r
 
   const faceitMatchId = (roomData as any[])[0].faceitMatchId
 
-  // Collect demo URLs from all rooms (FACEIT returns demo_url as string[])
-  const demoUrls: string[] = (roomData as any[]).flatMap(({ faceitMatch }) =>
-    Array.isArray(faceitMatch.demo_url) ? faceitMatch.demo_url : []
-  )
+  // Collect demo URLs from all rooms.
+  // FACEIT returns demo_url as string[] in standard matches, but sometimes as a
+  // single string on hub/premade matches. Handle both forms and filter empty values.
+  const demoUrls: string[] = (roomData as any[]).flatMap(({ faceitMatch }) => {
+    const raw = faceitMatch.demo_url
+    if (Array.isArray(raw)) return raw
+    if (typeof raw === 'string' && raw.startsWith('http')) return [raw]
+    return []
+  }).filter((u: string) => u?.startsWith('http'))
 
   // ── Format validation ────────────────────────────────────────────────────────
   // Guard against importing a BO3/BO5 FACEIT room into a BO1 match (and vice versa).
