@@ -1185,6 +1185,10 @@ export function AdminPage() {
   const [section, setSection] = useState<Section>('finanzas')
   const [finanzasTab, setFinanzasTab] = useState<FinanzasTab>('bank-transfers')
   const [exporting, setExporting] = useState(false)
+  const [exportingTournament, setExportingTournament] = useState(false)
+  const [selectedTournamentId, setSelectedTournamentId] = useState<string>('')
+  const [tournamentDropdownOpen, setTournamentDropdownOpen] = useState(false)
+  const [tournamentSearch, setTournamentSearch] = useState('')
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['admin-transactions'],
@@ -1203,6 +1207,13 @@ export function AdminPage() {
   const { data: platformStats } = useQuery<{ mpCoinsIssued: number; btCoinsIssued: number; platformBalance: number }>({
     queryKey: ['admin-platform-stats'],
     queryFn: () => api.get('/payments/admin/platform-stats').then(r => r.data),
+    enabled: !!user?.isAdmin,
+    staleTime: 60_000,
+  })
+
+  const { data: allTournaments = [] } = useQuery<{ id: string; name: string; status: string; createdAt: string }[]>({
+    queryKey: ['admin-tournaments-list'],
+    queryFn: () => api.get('/tournaments').then(r => r.data),
     enabled: !!user?.isAdmin,
     staleTime: 60_000,
   })
@@ -1314,6 +1325,123 @@ export function AdminPage() {
     }
   }
 
+  // ── Tournament export ────────────────────────────────────────────────────────
+  async function handleExportTournamentCSV() {
+    if (!selectedTournamentId) return
+    setExportingTournament(true)
+    try {
+      const [tournament, matches, allBT, allCoinTx] = await Promise.all([
+        api.get(`/tournaments/${selectedTournamentId}`).then(r => r.data),
+        api.get(`/matches?tournamentId=${selectedTournamentId}`).then(r => r.data as any[]),
+        api.get('/bank-transfers/admin/all').then(r => r.data as any[]),
+        api.get('/payments/admin/coin-usage').then(r => r.data as any[]),
+      ])
+
+      const registrations: any[] = tournament.registrations ?? []
+      const tournamentBT  = allBT.filter((t: any) => t.tournamentId === selectedTournamentId)
+      const tournamentCoin = allCoinTx.filter((t: any) => t.tournamentId === selectedTournamentId)
+      const tName = tournament.name ?? selectedTournamentId
+      const sections: string[] = []
+
+      // ── Info del torneo
+      sections.push('=== TORNEO ===')
+      sections.push(['Campo', 'Valor'].join(','))
+      sections.push(['Nombre',    esc(tName)].join(','))
+      sections.push(['Status',    esc(tournament.status)].join(','))
+      sections.push(['Formato',   esc(tournament.format)].join(','))
+      sections.push(['Tipo',      esc(tournament.type)].join(','))
+      sections.push(['Entry fee', esc(tournament.entryFee ?? 0)].join(','))
+      sections.push(['Prize pool',esc(tournament.prizePool ?? 0)].join(','))
+      sections.push(['Inscriptos confirmados', esc(tournament.confirmedCount ?? registrations.filter((r: any) => r.status === 'CONFIRMED').length)].join(','))
+      sections.push(['Inicio programado', esc(fmt(tournament.scheduledStartAt))].join(','))
+
+      // ── Inscripciones
+      sections.push('\n=== INSCRIPCIONES ===')
+      const regHeader = ['#', 'Usuario Steam', 'Nick FACEIT', 'Email', 'Status', 'Check-in', 'Inscripto el', 'KD', 'Win Rate', 'Equipo FACEIT']
+      sections.push(regHeader.join(','))
+      registrations.forEach((r: any, i: number) => {
+        sections.push([
+          i + 1,
+          esc(r.user?.steamUsername),
+          esc(r.user?.faceitNickname ?? ''),
+          esc(r.user?.email ?? ''),
+          esc(r.status),
+          r.checkedIn ? 'Sí' : 'No',
+          esc(fmt(r.registeredAt)),
+          esc(r.user?.kd ?? ''),
+          esc(r.user?.winRate != null ? `${r.user.winRate}%` : ''),
+          esc(r.faceitTeamName ?? ''),
+        ].join(','))
+      })
+
+      // ── Matches
+      sections.push('\n=== PARTIDAS ===')
+      const matchHeader = ['Fase', 'Orden', 'Equipo 1', 'Equipo 2', 'Ganador', 'Status', 'Formato', 'Score', 'Completado', 'FACEIT Room ID']
+      sections.push(matchHeader.join(','))
+      for (const m of (matches as any[])) {
+        const maps = m.mapResults ?? []
+        const mapsWon1 = maps.filter((r: any) => r.rounds1 > r.rounds2).length
+        const mapsWon2 = maps.filter((r: any) => r.rounds2 > r.rounds1).length
+        const score = m.format === 'BO1'
+          ? (maps[0] ? `${maps[0].rounds1}–${maps[0].rounds2}` : '-')
+          : (maps.length ? `${mapsWon1}–${mapsWon2}` : '-')
+        const team1 = m.team1 ? (m.team1.name ?? `Team ${m.team1.teamNumber}`) : 'TBD'
+        const team2 = m.team2 ? (m.team2.name ?? `Team ${m.team2.teamNumber}`) : 'TBD'
+        const winner = m.winnerId === m.team1Id ? team1 : m.winnerId === m.team2Id ? team2 : ''
+        sections.push([
+          esc(m.phase), esc(m.matchOrder),
+          esc(team1), esc(team2), esc(winner),
+          esc(m.status), esc(m.format), esc(score),
+          esc(fmt(m.completedAt)), esc(m.faceitMatchId ?? ''),
+        ].join(','))
+      }
+
+      // ── Transferencias bancarias del torneo
+      if (tournamentBT.length > 0) {
+        sections.push('\n=== TRANSFERENCIAS BANCARIAS ===')
+        sections.push(['Fecha', 'Referencia', 'Usuario', 'Monto ARS', 'Coins', 'Propósito', 'Estado', 'CBU pagador', 'Nombre pagador', 'Notas'].join(','))
+        for (const t of tournamentBT) {
+          sections.push([
+            esc(fmt(t.createdAt)), esc(t.reference), esc(t.user?.steamUsername),
+            esc(t.amountARS), esc(t.coinsAwarded), esc(t.purpose), esc(t.status),
+            esc(t.payerCbu ?? ''), esc(t.payerName ?? ''), esc(t.adminNotes ?? ''),
+          ].join(','))
+        }
+      }
+
+      // ── Movimientos de coins del torneo
+      if (tournamentCoin.length > 0) {
+        sections.push('\n=== MOVIMIENTOS DE COINS ===')
+        sections.push(['Fecha', 'Usuario', 'Tipo', 'Descripción', 'Coins', 'Balance'].join(','))
+        for (const tx of tournamentCoin) {
+          sections.push([
+            esc(fmt(tx.createdAt)), esc(tx.user?.steamUsername),
+            esc(tx.type), esc(tx.description), esc(tx.amount), esc(tx.balance),
+          ].join(','))
+        }
+      }
+
+      const csv = sections.join('\n')
+      const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' })
+      const url  = URL.createObjectURL(blob)
+      const a    = document.createElement('a')
+      const slug = tName.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '').slice(0, 40)
+      const date = new Date().toISOString().slice(0, 10)
+      a.href     = url
+      a.download = `torneo-${slug}-${date}.csv`
+      a.click()
+      URL.revokeObjectURL(url)
+    } finally {
+      setExportingTournament(false)
+    }
+  }
+
+  const selectedTournament = allTournaments.find(t => t.id === selectedTournamentId)
+  const filteredTournaments = allTournaments
+    .filter(t => !tournamentSearch || t.name.toLowerCase().includes(tournamentSearch.toLowerCase()))
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+
+
   return (
     <div className="max-w-7xl mx-auto px-3 sm:px-4 py-4 sm:py-8 space-y-4 sm:space-y-6">
       {/* Header */}
@@ -1357,6 +1485,82 @@ export function AdminPage() {
             </span>
           </div>
         )}
+
+        {/* Tournament export strip */}
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="text-xs text-slate-500 shrink-0">Exportar torneo:</span>
+
+          {/* Dropdown selector */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => { setTournamentDropdownOpen(v => !v); setTournamentSearch('') }}
+              className="flex items-center gap-2 text-xs px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-800 hover:border-slate-600 text-slate-300 hover:text-white transition-colors min-w-[180px] max-w-[260px]"
+            >
+              <span className="truncate flex-1 text-left">
+                {selectedTournament ? selectedTournament.name : 'Seleccionar torneo…'}
+              </span>
+              <svg className={`w-3.5 h-3.5 shrink-0 text-slate-500 transition-transform ${tournamentDropdownOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+              </svg>
+            </button>
+            {tournamentDropdownOpen && (
+              <div className="absolute top-full left-0 mt-1 w-72 rounded-xl border border-slate-700 bg-slate-900 shadow-xl z-50 overflow-hidden">
+                <div className="p-2 border-b border-slate-700/60">
+                  <input
+                    autoFocus
+                    type="text"
+                    placeholder="Buscar torneo…"
+                    value={tournamentSearch}
+                    onChange={e => setTournamentSearch(e.target.value)}
+                    className="w-full text-xs bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-slate-200 placeholder-slate-500 focus:outline-none focus:border-brand-500"
+                  />
+                </div>
+                <div className="max-h-56 overflow-y-auto">
+                  {filteredTournaments.length === 0 && (
+                    <p className="text-xs text-slate-500 px-3 py-3">Sin resultados</p>
+                  )}
+                  {filteredTournaments.map(t => {
+                    const statusColor: Record<string, string> = {
+                      COMPLETED: 'text-yellow-400',
+                      ONGOING: 'text-green-400',
+                      REGISTRATION_OPEN: 'text-blue-400',
+                      UPCOMING: 'text-slate-400',
+                    }
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => { setSelectedTournamentId(t.id); setTournamentDropdownOpen(false) }}
+                        className={`w-full text-left px-3 py-2 text-xs hover:bg-slate-800 transition-colors flex items-center justify-between gap-2 ${selectedTournamentId === t.id ? 'bg-slate-800/80 text-white' : 'text-slate-300'}`}
+                      >
+                        <span className="truncate">{t.name}</span>
+                        <span className={`shrink-0 font-medium ${statusColor[t.status] ?? 'text-slate-500'}`}>{t.status}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Export button */}
+          <button
+            onClick={handleExportTournamentCSV}
+            disabled={!selectedTournamentId || exportingTournament}
+            className="flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg border border-brand-600/40 bg-brand-500/10 text-brand-400 hover:bg-brand-500/20 hover:border-brand-500/60 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            {exportingTournament
+              ? <><span className="w-3 h-3 border-2 border-brand-400/40 border-t-brand-400 rounded-full animate-spin shrink-0" />Exportando...</>
+              : <>↓ CSV</>}
+          </button>
+
+          {selectedTournament && (
+            <span className="text-[10px] text-slate-500">
+              inscripciones · partidas · transferencias · coins
+            </span>
+          )}
+        </div>
       </div>
 
       {/* Top-level section tabs */}
