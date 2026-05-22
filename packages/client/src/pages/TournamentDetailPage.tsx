@@ -763,14 +763,10 @@ export function TournamentDetailPage() {
                 <button
                   onClick={() => {
                     if (isPaid && (user!.coins ?? 0) < tournament.entryFee) { setShowInsufficientCoinsModal(true); return }
-                    !(isFull && isPaid) && setShowRegInfoModal(true)
+                    setShowRegInfoModal(true)
                   }}
-                  disabled={registerMutation.isPending || (isFull && isPaid)}
-                  className={`w-full sm:w-auto font-bold text-base px-10 py-3.5 rounded-2xl border tracking-wide transition-all duration-150 active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed backdrop-blur-sm
-                    ${isFull && isPaid
-                      ? 'border-white/[0.07] text-white/22 bg-white/[0.02]'
-                      : 'bg-brand-500 border-brand-400/60 text-white hover:bg-brand-400 hover:shadow-[0_0_48px_rgba(6,182,212,0.45)]'
-                    }`}
+                  disabled={registerMutation.isPending}
+                  className="w-full sm:w-auto font-bold text-base px-10 py-3.5 rounded-2xl border tracking-wide transition-all duration-150 active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed backdrop-blur-sm bg-brand-500 border-brand-400/60 text-white hover:bg-brand-400 hover:shadow-[0_0_48px_rgba(6,182,212,0.45)]"
                 >
                   {registerMutation.isPending ? '...'
                     : isPaid
@@ -2396,6 +2392,21 @@ export function TournamentDetailPage() {
                   </a>
                 </div>
               </div>
+
+
+              {/* Waitlist note — only shown when tournament is full and paid */}
+              {isFull && isPaid && (
+                <div className="flex gap-3 p-3.5 rounded-xl border border-yellow-600/30 bg-yellow-950/25">
+                  <span className="text-xl shrink-0 mt-0.5">⏳</span>
+                  <div className="space-y-1">
+                    <p className="text-sm font-bold text-yellow-300">El torneo está lleno</p>
+                    <p className="text-xs text-slate-400 leading-relaxed">
+                      Tus coins quedarán reservadas en lista de espera y se devolverán automáticamente si no obtenés un lugar cuando se genere el bracket.
+                    </p>
+                  </div>
+                </div>
+              )}
+
             </div>
 
             {/* Footer */}

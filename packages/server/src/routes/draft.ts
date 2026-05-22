@@ -349,6 +349,36 @@ draftRouter.post('/:id/draft/setup-and-generate', requireAuth, async (req: AuthR
       data: { status: 'ONGOING', startedAt: new Date() },
     })
 
+    // Refund all WAITLISTED players — they paid at registration but didn't get a confirmed spot
+    if (tournament!.entryFee > 0) {
+      const waitlisted = await prisma.tournamentRegistration.findMany({
+        where: { tournamentId: req.params.id, status: 'WAITLISTED' },
+        select: { id: true, userId: true },
+      })
+      if (waitlisted.length > 0) {
+        const { entryFee, name } = tournament!
+        await prisma.$transaction(async (tx) => {
+          for (const reg of waitlisted) {
+            const updatedUser = await tx.user.update({
+              where: { id: reg.userId },
+              data: { coins: { increment: entryFee } },
+              select: { coins: true },
+            })
+            await tx.coinTransaction.create({
+              data: {
+                userId: reg.userId,
+                type: 'TOURNAMENT_ENTRY_REFUND',
+                amount: entryFee,
+                balance: updatedUser.coins,
+                description: `Reembolso lista de espera — ${name}`,
+                tournamentId: req.params.id,
+              },
+            })
+          }
+        })
+      }
+    }
+
     const io = getSocketServer()
     io.to(`tournament:${req.params.id}`).emit('tournament:status_change', {
       tournamentId: req.params.id,

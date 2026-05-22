@@ -712,6 +712,35 @@ tournamentsRouter.post('/:id/start', requireAuth, async (req: AuthRequest, res: 
     data: { status: 'ONGOING', startedAt: new Date() },
   })
 
+  // Refund all WAITLISTED players — they paid at registration but didn't get a confirmed spot
+  if (tournament.entryFee > 0) {
+    const waitlisted = await prisma.tournamentRegistration.findMany({
+      where: { tournamentId: tournament.id, status: 'WAITLISTED' },
+      select: { id: true, userId: true },
+    })
+    if (waitlisted.length > 0) {
+      await prisma.$transaction(async (tx) => {
+        for (const reg of waitlisted) {
+          const updatedUser = await tx.user.update({
+            where: { id: reg.userId },
+            data: { coins: { increment: tournament.entryFee } },
+            select: { coins: true },
+          })
+          await tx.coinTransaction.create({
+            data: {
+              userId: reg.userId,
+              type: 'TOURNAMENT_ENTRY_REFUND',
+              amount: tournament.entryFee,
+              balance: updatedUser.coins,
+              description: `Reembolso lista de espera — ${tournament.name}`,
+              tournamentId: tournament.id,
+            },
+          })
+        }
+      })
+    }
+  }
+
   const io = getSocketServer()
   io.to(`tournament:${tournament.id}`).emit('tournament:started', { tournamentId: tournament.id })
 
@@ -790,12 +819,12 @@ tournamentsRouter.post('/:id/register', requireAuth, async (req: AuthRequest, re
       })
       const isFull = tournament.maxPlayers !== null && confirmedCount >= tournament.maxPlayers
 
-      // Everyone pays at registration (CONFIRMED and WAITLISTED alike).
-      // Check-in is the mechanism that determines final spots — first to check in wins.
-      // Waitlisted players who don't get a spot are refunded by the purge job.
       const regStatus = isFull ? 'WAITLISTED' : 'CONFIRMED'
 
       if (isPaid) {
+        // Charge coins for both CONFIRMED and WAITLISTED.
+        // WAITLISTED coins are held and will be refunded if they don't get a confirmed spot.
+        // Prize pool only grows when the player is CONFIRMED (not on waitlist).
         const updatedPlayer = await tx.user.update({
           where: { id: req.userId! },
           data: { coins: { decrement: tournament.entryFee } },
@@ -807,14 +836,19 @@ tournamentsRouter.post('/:id/register', requireAuth, async (req: AuthRequest, re
             type: 'TOURNAMENT_ENTRY_FEE',
             amount: -tournament.entryFee,
             balance: updatedPlayer.coins,
-            description: `Fee de entrada — ${tournament.name}`,
+            description: isFull
+              ? `Fee de entrada (lista de espera) — ${tournament.name}`
+              : `Fee de entrada — ${tournament.name}`,
             tournamentId: tournament.id,
           },
         })
-        await tx.tournament.update({
-          where: { id: tournament.id },
-          data: { prizePool: { increment: tournament.entryFee } },
-        })
+        if (!isFull) {
+          // Only add to prize pool when confirmed spot is granted immediately.
+          await tx.tournament.update({
+            where: { id: tournament.id },
+            data: { prizePool: { increment: tournament.entryFee } },
+          })
+        }
       }
 
       return tx.tournamentRegistration.create({
@@ -896,7 +930,6 @@ tournamentsRouter.delete('/:id/register', requireAuth, async (req: AuthRequest, 
   }
 
   await prisma.$transaction(async (tx) => {
-    // Always refund — everyone paid at registration regardless of CONFIRMED/WAITLISTED
     if (tournament.entryFee > 0) {
       const updatedPlayer = await tx.user.update({
         where: { id: req.userId! },
@@ -913,10 +946,13 @@ tournamentsRouter.delete('/:id/register', requireAuth, async (req: AuthRequest, 
           tournamentId: tournament.id,
         },
       })
-      await tx.tournament.update({
-        where: { id: tournament.id },
-        data: { prizePool: { decrement: tournament.entryFee } },
-      })
+      // Only decrement prizePool for CONFIRMED players — WAITLISTED never contributed to it
+      if (registration.status === 'CONFIRMED') {
+        await tx.tournament.update({
+          where: { id: tournament.id },
+          data: { prizePool: { decrement: tournament.entryFee } },
+        })
+      }
     }
 
     await tx.tournamentRegistration.delete({ where: { id: registration.id } })
@@ -932,6 +968,13 @@ tournamentsRouter.delete('/:id/register', requireAuth, async (req: AuthRequest, 
           where: { id: firstWaitlisted.id },
           data: { status: 'CONFIRMED' },
         })
+        // The promoted player already paid at registration — add their fee to prizePool now
+        if (tournament.entryFee > 0) {
+          await tx.tournament.update({
+            where: { id: tournament.id },
+            data: { prizePool: { increment: tournament.entryFee } },
+          })
+        }
       }
     }
   })
@@ -953,7 +996,6 @@ tournamentsRouter.delete('/:id/registrations/:registrationId', requireAuth, asyn
   }
 
   await prisma.$transaction(async (tx) => {
-    // Always refund — everyone paid at registration regardless of CONFIRMED/WAITLISTED
     if (tournament.entryFee > 0) {
       const updatedPlayer = await tx.user.update({
         where: { id: registration.userId },
@@ -970,10 +1012,13 @@ tournamentsRouter.delete('/:id/registrations/:registrationId', requireAuth, asyn
           tournamentId: tournament.id,
         },
       })
-      await tx.tournament.update({
-        where: { id: tournament.id },
-        data: { prizePool: { decrement: tournament.entryFee } },
-      })
+      // Only decrement prizePool for CONFIRMED players — WAITLISTED never contributed to it
+      if (registration.status === 'CONFIRMED') {
+        await tx.tournament.update({
+          where: { id: tournament.id },
+          data: { prizePool: { decrement: tournament.entryFee } },
+        })
+      }
     }
 
     await tx.tournamentRegistration.delete({ where: { id: registration.id } })
@@ -989,6 +1034,13 @@ tournamentsRouter.delete('/:id/registrations/:registrationId', requireAuth, asyn
           where: { id: firstWaitlisted.id },
           data: { status: 'CONFIRMED' },
         })
+        // The promoted player already paid at registration — add their fee to prizePool now
+        if (tournament.entryFee > 0) {
+          await tx.tournament.update({
+            where: { id: tournament.id },
+            data: { prizePool: { increment: tournament.entryFee } },
+          })
+        }
       }
     }
   })
@@ -1017,9 +1069,19 @@ tournamentsRouter.patch('/:id/registrations/:registrationId/promote', requireAut
     return res.status(400).json({ error: 'Estado inválido para esta operación' })
   }
 
-  await prisma.tournamentRegistration.update({
-    where: { id: registration.id },
-    data: { status: 'CONFIRMED', checkedIn: true, checkedInAt: new Date() },
+  await prisma.$transaction(async (tx) => {
+    await tx.tournamentRegistration.update({
+      where: { id: registration.id },
+      data: { status: 'CONFIRMED', checkedIn: true, checkedInAt: new Date() },
+    })
+    // If this was a WAITLISTED player in a paid tournament, their coins were already
+    // deducted at registration but prizePool was not incremented. Do it now.
+    if (registration.status === 'WAITLISTED' && tournament.entryFee > 0) {
+      await tx.tournament.update({
+        where: { id: tournament.id },
+        data: { prizePool: { increment: tournament.entryFee } },
+      })
+    }
   })
 
   res.json({ ok: true })
