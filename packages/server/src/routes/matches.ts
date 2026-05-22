@@ -700,7 +700,11 @@ matchesRouter.put('/:id/result', requireAuth, async (req: AuthRequest, res: Resp
       await deletePlayoffBracket(match.tournamentId)
     } else if (prevWinnerId && prevWinnerId !== winnerId) {
       // Non-group winner changed — propagate to downstream bracket slot
-      await propagateWinnerChange(match.tournamentId, prevWinnerId, winnerId)
+      if (['UPPER', 'LOWER', 'GRAND_FINAL'].includes(match.phase)) {
+        await repropagateDeResult(match.id, match.tournamentId, prevWinnerId, winnerId)
+      } else {
+        await propagateWinnerChange(match.tournamentId, prevWinnerId, winnerId)
+      }
     } else if (!prevWinnerId) {
       // First time setting a winner — create downstream matches
       if (match.phase === 'SWISS')  await tryGenerateNextSwissRound(match.tournamentId)
@@ -1153,7 +1157,11 @@ matchesRouter.post('/:id/faceit-result', requireAuth, async (req: AuthRequest, r
       await deletePlayoffBracket(match.tournamentId)
     } else if (prevWinnerId && prevWinnerId !== winnerId) {
       // Non-group winner changed — propagate to downstream bracket slot
-      await propagateWinnerChange(match.tournamentId, prevWinnerId, winnerId)
+      if (['UPPER', 'LOWER', 'GRAND_FINAL'].includes(match.phase)) {
+        await repropagateDeResult(match.id, match.tournamentId, prevWinnerId, winnerId)
+      } else {
+        await propagateWinnerChange(match.tournamentId, prevWinnerId, winnerId)
+      }
     } else if (!prevWinnerId) {
       // First time setting a winner — create downstream matches
       if (match.phase === 'SWISS')  await tryGenerateNextSwissRound(match.tournamentId)
@@ -1326,6 +1334,110 @@ async function propagateWinnerChange(
   // If the cascade propagated further (old winner had won this match too), keep going
   if (cascadeWinner) {
     await propagateWinnerChange(tournamentId, oldWinnerId, newWinnerId, visited)
+  }
+}
+
+// ── Double Elimination re-propagation (result edit) ─────────────────────────
+//
+// When a DE match result is *edited* (prevWinnerId → newWinnerId) we must:
+//  1. Update the winner slot in winnerNextMatchId (replace old winner with new winner)
+//  2. For UPPER bracket matches: also update the loser slot in loserNextMatchId
+//     (the old loser becomes the new winner, and the new loser must take the old
+//     loser's slot — otherwise the LB goes stale)
+//
+// Both paths cascade if the downstream match was already completed.
+
+/**
+ * Swap `oldTeamId` → `newTeamId` inside a specific DE match.
+ * If that match had already been completed with `oldTeamId` as winner,
+ * reset it to PENDING and cascade the swap further downstream (winner path only,
+ * since LOWER bracket matches have no loser path).
+ */
+async function swapTeamInDeMatch(
+  matchId: string,
+  tournamentId: string,
+  oldTeamId: string,
+  newTeamId: string,
+  visited = new Set<string>(),
+): Promise<void> {
+  if (visited.has(matchId)) return
+  visited.add(matchId)
+
+  const rows = await prisma.$queryRawUnsafe<any[]>(
+    `SELECT "id","phase","team1Id","team2Id","winnerId","status","winnerNextMatchId","loserNextMatchId"
+     FROM "Match" WHERE "id" = $1`,
+    matchId,
+  )
+  const match = rows[0]
+  if (!match) return
+
+  const isTeam1 = match.team1Id === oldTeamId
+  const isTeam2 = match.team2Id === oldTeamId
+  if (!isTeam1 && !isTeam2) return // oldTeamId not present in this match
+
+  const wasWinner = match.winnerId === oldTeamId
+
+  // Swap the slot
+  if (isTeam1) {
+    await prisma.$executeRawUnsafe(`UPDATE "Match" SET "team1Id" = $1 WHERE "id" = $2`, newTeamId, matchId)
+  } else {
+    await prisma.$executeRawUnsafe(`UPDATE "Match" SET "team2Id" = $1 WHERE "id" = $2`, newTeamId, matchId)
+  }
+
+  // If the old team had already won this match, roll it back and cascade
+  if (wasWinner) {
+    await prisma.match.update({
+      where: { id: matchId },
+      data: { winnerId: null, status: 'PENDING', completedAt: null },
+    })
+    await prisma.mapResult.deleteMany({ where: { matchId } })
+    await prisma.playerMatchStat.deleteMany({ where: { matchId } })
+
+    // Cascade the winner path swap further downstream
+    if (match.winnerNextMatchId) {
+      await swapTeamInDeMatch(match.winnerNextMatchId, tournamentId, oldTeamId, newTeamId, visited)
+    }
+  }
+
+  const io = getSocketServer()
+  io.to(`tournament:${tournamentId}`).emit('match:result_updated', {
+    matchId,
+    winnerId: wasWinner ? '' : (match.winnerId ?? ''),
+  })
+}
+
+/**
+ * Full DE re-propagation when a match result is edited.
+ * Handles both the winner path and (for UPPER matches) the loser path.
+ */
+async function repropagateDeResult(
+  matchId: string,
+  tournamentId: string,
+  prevWinnerId: string,
+  newWinnerId: string,
+): Promise<void> {
+  const rows = await prisma.$queryRawUnsafe<any[]>(
+    `SELECT "id","phase","team1Id","team2Id","winnerNextMatchId","loserNextMatchId"
+     FROM "Match" WHERE "id" = $1`,
+    matchId,
+  )
+  const match = rows[0]
+  if (!match) return
+
+  // prevLoserId is the team that LOST in the old result (now becomes new winner)
+  // newLoserId  is the team that LOSES in the new result (was old winner)
+  const prevLoserId: string | null = match.team1Id === prevWinnerId ? match.team2Id : match.team1Id
+  const newLoserId: string | null  = match.team1Id === newWinnerId  ? match.team2Id : match.team1Id
+
+  // 1. Winner path: old winner → new winner
+  if (match.winnerNextMatchId) {
+    await swapTeamInDeMatch(match.winnerNextMatchId, tournamentId, prevWinnerId, newWinnerId)
+  }
+
+  // 2. Loser path (UPPER bracket only): old loser → new loser
+  //    prevLoserId was placed in the LB slot; replace with newLoserId (the demoted winner)
+  if (match.phase === 'UPPER' && match.loserNextMatchId && prevLoserId && newLoserId) {
+    await swapTeamInDeMatch(match.loserNextMatchId, tournamentId, prevLoserId, newLoserId)
   }
 }
 
