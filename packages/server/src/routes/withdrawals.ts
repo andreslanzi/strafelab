@@ -1,12 +1,44 @@
 import { Router, Response } from 'express'
+import axios from 'axios'
 import { prisma } from '../lib/prisma'
 import { requireAuth, requireAdmin, AuthRequest } from '../middleware/auth'
-import { sendAlert } from '../lib/alert'
 
 const withdrawalsRouter = Router()
 
 const WITHDRAWAL_FEE_RATE = 0.10 // 10%
 const MIN_WITHDRAWAL_COINS = 5000
+
+// ── Discord webhook dedicado a retiros ────────────────────────────────────────
+const WITHDRAWALS_WEBHOOK = process.env.DISCORD_WITHDRAWALS_WEBHOOK
+
+type EmbedColor = 'info' | 'success' | 'danger' | 'warning'
+const EMBED_COLORS: Record<EmbedColor, number> = {
+  info:    0x5865F2, // blurple
+  success: 0x57F287, // green
+  danger:  0xED4245, // red
+  warning: 0xFEE75C, // yellow
+}
+
+async function notifyWithdrawal(
+  color: EmbedColor,
+  title: string,
+  fields: { name: string; value: string; inline?: boolean }[],
+) {
+  if (!WITHDRAWALS_WEBHOOK) return
+  try {
+    await axios.post(WITHDRAWALS_WEBHOOK, {
+      embeds: [{
+        title,
+        color: EMBED_COLORS[color],
+        fields,
+        timestamp: new Date().toISOString(),
+        footer: { text: 'StrafeLab · Retiros' },
+      }],
+    })
+  } catch {
+    // fire-and-forget — never block the response
+  }
+}
 
 function generateReference(): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
@@ -75,13 +107,14 @@ withdrawalsRouter.post('/request', requireAuth, async (req: AuthRequest, res: Re
       return withdrawal
     })
 
-    // Notify admin via Discord
-    await sendAlert('info', '💸 Nueva solicitud de retiro', `Ref: ${reference}`, [
-      { name: 'Usuario ID', value: userId, inline: true },
-      { name: 'Coins solicitados', value: String(amountCoins), inline: true },
+    // Notify via dedicated withdrawals webhook
+    await notifyWithdrawal('info', '💸 Nueva solicitud de retiro', [
+      { name: 'Referencia', value: reference, inline: true },
+      { name: 'Coins descontados', value: amountCoins.toLocaleString(), inline: true },
       { name: 'ARS a transferir', value: `$${amountARS.toLocaleString('es-AR')}`, inline: true },
       { name: 'CBU', value: String(cbu).trim(), inline: false },
       { name: 'Titular', value: String(holderName).trim(), inline: true },
+      { name: 'Fee (10%)', value: feeCoins.toLocaleString() + ' coins', inline: true },
     ])
 
     res.json({ ok: true, reference: result.reference, amountARS, feeCoins })
@@ -134,9 +167,11 @@ withdrawalsRouter.post('/admin/:id/approve', requireAdmin, async (req, res: Resp
     data: { status: 'APPROVED', completedAt: new Date(), adminNotes: req.body.adminNotes ?? null },
   })
 
-  await sendAlert('info', '✅ Retiro aprobado', `Ref: ${withdrawal.reference}`, [
-    { name: 'Monto ARS', value: `$${withdrawal.amountARS.toLocaleString('es-AR')}`, inline: true },
+  await notifyWithdrawal('success', '✅ Retiro aprobado', [
+    { name: 'Referencia', value: withdrawal.reference, inline: true },
+    { name: 'ARS transferidos', value: `$${withdrawal.amountARS.toLocaleString('es-AR')}`, inline: true },
     { name: 'CBU', value: withdrawal.cbu, inline: false },
+    { name: 'Titular', value: withdrawal.holderName, inline: true },
   ])
 
   res.json(updated)
@@ -156,8 +191,10 @@ withdrawalsRouter.post('/admin/:id/reject', requireAdmin, async (req, res: Respo
     })
   })
 
-  await sendAlert('warn', '❌ Retiro rechazado', `Ref: ${withdrawal.reference} — coins devueltos`, [
-    { name: 'Coins devueltos', value: String(withdrawal.amountCoins), inline: true },
+  await notifyWithdrawal('danger', '❌ Retiro rechazado — coins devueltos', [
+    { name: 'Referencia', value: withdrawal.reference, inline: true },
+    { name: 'Coins devueltos', value: withdrawal.amountCoins.toLocaleString(), inline: true },
+    { name: 'CBU', value: withdrawal.cbu, inline: false },
   ])
 
   res.json({ ok: true })
