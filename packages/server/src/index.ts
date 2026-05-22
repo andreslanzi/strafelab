@@ -17,6 +17,7 @@ import { paymentsRouter } from './routes/payments'
 import { marketplaceRouter } from './routes/marketplace'
 import { skinDepositsRouter } from './routes/skin-deposits'
 import { bankTransfersRouter } from './routes/bank-transfers'
+import withdrawalsRouter from './routes/withdrawals'
 import { statsRouter } from './routes/stats'
 import { leaderboardRouter } from './routes/leaderboard'
 import { prisma } from './lib/prisma'
@@ -108,6 +109,7 @@ app.use('/api/payments', paymentsRouter)
 app.use('/api/marketplace', marketplaceRouter)
 app.use('/api/skin-deposits', skinDepositsRouter)
 app.use('/api/bank-transfers', bankTransfersRouter)
+app.use('/api/withdrawals', withdrawalsRouter)
 app.use('/api/stats', statsRouter)
 app.use('/api/leaderboard', leaderboardRouter)
 

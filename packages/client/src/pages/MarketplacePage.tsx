@@ -803,50 +803,82 @@ function AdminPanel() {
 }
 
 function AdminItemsTable({ onEdit }: { onEdit: (item: MarketplaceItem) => void }) {
+  const queryClient = useQueryClient()
+  const [deleteTarget, setDeleteTarget] = useState<MarketplaceItem | null>(null)
+
   const { data: items } = useQuery<MarketplaceItem[]>({
     queryKey: ['marketplace-items-admin'],
     queryFn: () => api.get('/marketplace/items').then(r => r.data),
   })
 
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => api.delete(`/marketplace/items/${id}`).then(r => r.data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['marketplace-items-admin'] })
+      queryClient.invalidateQueries({ queryKey: ['marketplace-items'] })
+      setDeleteTarget(null)
+    },
+  })
+
   if (!items?.length) return <p className="text-slate-500 text-sm">No hay items creados.</p>
 
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="text-xs text-slate-500 border-b border-slate-800">
-            <th className="text-left py-2 pr-4">Nombre</th>
-            <th className="text-left py-2 pr-4">Categoría</th>
-            <th className="text-right py-2 pr-4">Precio</th>
-            <th className="text-right py-2 pr-4">Stock</th>
-            <th className="text-left py-2 pr-4">Estado</th>
-            <th className="text-left py-2">Acciones</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-800">
-          {items.map(item => (
-            <tr key={item.id} className="text-slate-300 hover:bg-slate-800/40 transition-colors">
-              <td className="py-2.5 pr-4 font-medium text-xs">{item.name}</td>
-              <td className="py-2.5 pr-4">
-                <span className={categoryBadge(item.category)}>{ITEM_CATEGORY_LABELS[item.category]}</span>
-              </td>
-              <td className="py-2.5 pr-4 text-right text-yellow-400 font-mono text-xs">{item.priceCoins.toLocaleString()}</td>
-              <td className={`py-2.5 pr-4 text-right font-mono text-xs ${item.stock <= 3 ? 'text-red-400' : 'text-slate-300'}`}>{item.stock}</td>
-              <td className="py-2.5 pr-4">
-                <span className={`text-xs px-2 py-0.5 rounded-full border ${item.isActive ? 'bg-green-500/10 text-green-400 border-green-500/30' : 'bg-slate-700 text-slate-500 border-slate-600'}`}>
-                  {item.isActive ? 'Activo' : 'Inactivo'}
-                </span>
-              </td>
-              <td className="py-2.5">
-                <button onClick={() => onEdit(item)} className="text-xs px-2 py-1 rounded-md bg-slate-700 text-slate-300 hover:bg-slate-600 transition-colors">
-                  Editar
-                </button>
-              </td>
+    <>
+      <ConfirmModal
+        open={!!deleteTarget}
+        title={`Eliminar "${deleteTarget?.name ?? ''}"`}
+        message="¿Estás seguro? Si el artículo tiene órdenes pendientes, se desactivará en lugar de eliminarse."
+        confirmLabel="Eliminar"
+        variant="danger"
+        onConfirm={() => deleteTarget && deleteMutation.mutate(deleteTarget.id)}
+        onCancel={() => setDeleteTarget(null)}
+        loading={deleteMutation.isPending}
+      />
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-xs text-slate-500 border-b border-slate-800">
+              <th className="text-left py-2 pr-4">Nombre</th>
+              <th className="text-left py-2 pr-4">Categoría</th>
+              <th className="text-right py-2 pr-4">Precio</th>
+              <th className="text-right py-2 pr-4">Stock</th>
+              <th className="text-left py-2 pr-4">Estado</th>
+              <th className="text-left py-2">Acciones</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody className="divide-y divide-slate-800">
+            {items.map(item => (
+              <tr key={item.id} className="text-slate-300 hover:bg-slate-800/40 transition-colors">
+                <td className="py-2.5 pr-4 font-medium text-xs">{item.name}</td>
+                <td className="py-2.5 pr-4">
+                  <span className={categoryBadge(item.category)}>{ITEM_CATEGORY_LABELS[item.category]}</span>
+                </td>
+                <td className="py-2.5 pr-4 text-right text-yellow-400 font-mono text-xs">{item.priceCoins.toLocaleString()}</td>
+                <td className={`py-2.5 pr-4 text-right font-mono text-xs ${item.stock <= 3 ? 'text-red-400' : 'text-slate-300'}`}>{item.stock}</td>
+                <td className="py-2.5 pr-4">
+                  <span className={`text-xs px-2 py-0.5 rounded-full border ${item.isActive ? 'bg-green-500/10 text-green-400 border-green-500/30' : 'bg-slate-700 text-slate-500 border-slate-600'}`}>
+                    {item.isActive ? 'Activo' : 'Inactivo'}
+                  </span>
+                </td>
+                <td className="py-2.5">
+                  <div className="flex items-center gap-2">
+                    <button onClick={() => onEdit(item)} className="text-xs px-2 py-1 rounded-md bg-slate-700 text-slate-300 hover:bg-slate-600 transition-colors">
+                      Editar
+                    </button>
+                    <button
+                      onClick={() => setDeleteTarget(item)}
+                      className="text-xs px-2 py-1 rounded-md bg-red-900/30 text-red-400 border border-red-700/30 hover:bg-red-900/60 transition-colors"
+                    >
+                      Eliminar
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
   )
 }
 

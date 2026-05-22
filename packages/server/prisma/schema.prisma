@@ -141,6 +141,8 @@ model User {
   city           String?
   country        String?
   postalCode     String?
+  withdrawalCbu   String?
+  withdrawalAlias String?
   lastFaceitSync DateTime?
   matchmakingBannedUntil DateTime?  // cooldown after abandoning a match
   faceitHubMember Boolean   @default(false)
@@ -161,6 +163,7 @@ model User {
   skinDeposits        SkinDeposit[]
   skinInventoryItems  SkinInventory[]
   bankTransfers       BankTransfer[]
+  withdrawals         WithdrawalRequest[]
 }
 
 model Tournament {
@@ -672,4 +675,29 @@ model BankTransfer {
 
   @@index([status])
   @@index([userId])
+}
+
+// ── Withdrawal Requests ───────────────────────────────────────────────────────
+
+enum WithdrawalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model WithdrawalRequest {
+  id          String           @id @default(cuid())
+  userId      String
+  user        User             @relation(fields: [userId], references: [id])
+  amountCoins Int              // coins deducted from user (includes fee)
+  amountARS   Float            // what user actually receives (amountCoins * 0.9)
+  feeCoins    Int              // 10% fee in coins
+  cbu         String
+  alias       String?
+  holderName  String
+  reference   String           @unique
+  status      WithdrawalStatus @default(PENDING)
+  adminNotes  String?
+  createdAt   DateTime         @default(now())
+  completedAt DateTime?
 }

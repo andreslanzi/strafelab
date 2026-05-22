@@ -17,6 +17,7 @@ import { DepositMoneyPage } from './pages/DepositMoneyPage'
 import { DepositBankTransferPage } from './pages/DepositBankTransferPage'
 import { LeaderboardPage } from './pages/LeaderboardPage'
 import { MatchPublicPage } from './pages/MatchPublicPage'
+import { WithdrawPage } from './pages/WithdrawPage'
 
 export default function App() {
   return (
@@ -42,6 +43,7 @@ export default function App() {
         <Route path="/admin" element={<AdminPage />} />
         <Route path="/leaderboard" element={<LeaderboardPage />} />
         <Route path="/matches/:matchId" element={<MatchPublicPage />} />
+        <Route path="/withdraw" element={<WithdrawPage />} />
       </Route>
     </Routes>
   )

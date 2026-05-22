@@ -459,6 +459,36 @@ export function WalletPage() {
 
           </div>
         </div>
+
+        {/* Withdraw section */}
+        <div>
+          <p className="text-xs font-semibold text-gray-400 dark:text-slate-500 uppercase tracking-wider mb-3">Retirar coins</p>
+          <Link
+            to="/withdraw"
+            className="relative overflow-hidden rounded-2xl border border-orange-500/25 bg-gradient-to-br from-orange-950/60 to-slate-900 hover:border-orange-400/50 hover:from-orange-900/40 transition-all duration-200 group shadow-lg hover:shadow-orange-500/10 p-5 flex flex-col gap-4"
+          >
+            <div className="flex items-center justify-between">
+              <div className="w-12 h-12 rounded-2xl bg-orange-500/15 border border-orange-500/25 flex items-center justify-center text-2xl shadow-inner">
+                💸
+              </div>
+              <span className="text-orange-400/60 group-hover:text-orange-400 transition-colors text-lg font-light">→</span>
+            </div>
+            <div>
+              <p className="font-bold text-base text-slate-100 group-hover:text-orange-200 transition-colors mb-1">
+                Retiro de Dinero (ARS)
+              </p>
+              <p className="text-xs text-slate-400 leading-relaxed">
+                Convertí tus coins en pesos y recibilos en tu cuenta bancaria.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 pt-1 border-t border-slate-700/50">
+              <span className="text-[11px] font-semibold text-orange-400 bg-orange-500/10 border border-orange-500/20 rounded-full px-2.5 py-0.5">
+                10% comisión · Mín. 5.000 coins
+              </span>
+              <span className="text-[11px] text-slate-500">Acreditación en horas hábiles</span>
+            </div>
+          </Link>
+        </div>
       </div>
 
       {/* Coins en proceso (skin deposits in HELD) */}

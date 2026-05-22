@@ -700,6 +700,218 @@ function OrdersTab({ orders }: { orders: Order[] }) {
   )
 }
 
+// ─── Withdrawals tab ──────────────────────────────────────────────────────────
+
+interface WithdrawalUser {
+  id: string
+  steamId?: string | null
+  steamUsername: string
+  steamAvatar?: string | null
+  faceitNickname?: string | null
+  email?: string | null
+}
+
+interface WithdrawalRow {
+  id: string
+  reference: string
+  amountCoins: number
+  amountARS: number
+  feeCoins: number
+  cbu: string
+  alias: string | null
+  holderName: string
+  status: 'PENDING' | 'APPROVED' | 'REJECTED'
+  adminNotes: string | null
+  createdAt: string
+  completedAt: string | null
+  user: WithdrawalUser
+}
+
+function WithdrawalsTab() {
+  const queryClient = useQueryClient()
+  const [statusFilter, setStatusFilter] = useState('ALL')
+  const [actionModal, setActionModal] = useState<{ row: WithdrawalRow; type: 'approve' | 'reject' } | null>(null)
+  const [deleteModal, setDeleteModal] = useState<string[] | null>(null)
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+
+  const { data: withdrawals = [], isLoading } = useQuery<WithdrawalRow[]>({
+    queryKey: ['admin-withdrawals'],
+    queryFn: () => api.get('/withdrawals/admin/all').then(r => r.data),
+    staleTime: 30_000,
+  })
+
+  const approveMutation = useMutation({
+    mutationFn: (id: string) => api.post(`/withdrawals/admin/${id}/approve`),
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['admin-withdrawals'] }); setActionModal(null) },
+  })
+
+  const rejectMutation = useMutation({
+    mutationFn: (id: string) => api.post(`/withdrawals/admin/${id}/reject`),
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['admin-withdrawals'] }); setActionModal(null) },
+  })
+
+  const deleteMutation = useMutation({
+    mutationFn: (ids: string[]) => api.delete('/withdrawals/admin', { data: { ids } }),
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['admin-withdrawals'] }); setSelectedIds(new Set()); setDeleteModal(null) },
+  })
+
+  function toggleId(id: string) {
+    setSelectedIds(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n })
+  }
+
+  const filtered = withdrawals.filter(w => statusFilter === 'ALL' || w.status === statusFilter)
+  const allFilteredIds = filtered.map(w => w.id)
+  const allSelected = allFilteredIds.length > 0 && allFilteredIds.every(id => selectedIds.has(id))
+
+  const totalPendingARS = filtered.filter(w => w.status === 'PENDING').reduce((s, w) => s + w.amountARS, 0)
+  const totalApprovedARS = filtered.filter(w => w.status === 'APPROVED').reduce((s, w) => s + w.amountARS, 0)
+
+  return (
+    <div className="space-y-4">
+      {/* Action modal */}
+      {actionModal && (
+        <ConfirmModal
+          icon={actionModal.type === 'approve' ? '✅' : '❌'}
+          title={actionModal.type === 'approve' ? 'Aprobar retiro' : 'Rechazar retiro'}
+          description={
+            actionModal.type === 'approve'
+              ? <>Confirmás que ya transferiste <strong className="text-green-400">${actionModal.row.amountARS.toLocaleString()} ARS</strong> al CBU <span className="font-mono text-slate-300">{actionModal.row.cbu}</span> ({actionModal.row.holderName})</>
+              : <>Se rechazará el retiro y se devolverán <strong className="text-yellow-400">{actionModal.row.amountCoins.toLocaleString()} coins</strong> al usuario.</>
+          }
+          confirmLabel={actionModal.type === 'approve' ? '✓ Confirmar transferencia' : '✕ Rechazar y devolver coins'}
+          confirmClass={actionModal.type === 'approve' ? 'bg-green-700 hover:bg-green-600 text-white' : 'bg-red-700 hover:bg-red-600 text-white'}
+          onConfirm={() => actionModal.type === 'approve' ? approveMutation.mutate(actionModal.row.id) : rejectMutation.mutate(actionModal.row.id)}
+          onCancel={() => setActionModal(null)}
+          isPending={approveMutation.isPending || rejectMutation.isPending}
+        />
+      )}
+      {deleteModal && (
+        <DeleteModal
+          count={deleteModal.length}
+          onConfirm={() => deleteMutation.mutate(deleteModal)}
+          onCancel={() => setDeleteModal(null)}
+          isPending={deleteMutation.isPending}
+        />
+      )}
+
+      {/* Filters + bulk */}
+      <div className="flex flex-wrap gap-3 items-center">
+        <select className="input text-sm w-44" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
+          <option value="ALL">Todos los estados</option>
+          <option value="PENDING">Pendiente</option>
+          <option value="APPROVED">Aprobado</option>
+          <option value="REJECTED">Rechazado</option>
+        </select>
+        {selectedIds.size > 0 && (
+          <button
+            onClick={() => setDeleteModal([...selectedIds])}
+            className="flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-xl border border-red-700/50 bg-red-900/20 text-red-400 hover:bg-red-900/40 transition-colors"
+          >
+            <FiTrash2 className="w-3.5 h-3.5" /> Eliminar {selectedIds.size} sel.
+          </button>
+        )}
+      </div>
+
+      {/* Summary */}
+      <div className="grid grid-cols-2 gap-3">
+        <div className="card p-3 text-center">
+          <p className="text-xs text-slate-500 mb-1">Pendientes (a transferir)</p>
+          <p className="text-xl font-bold text-yellow-400">${totalPendingARS.toLocaleString()} ARS</p>
+        </div>
+        <div className="card p-3 text-center">
+          <p className="text-xs text-slate-500 mb-1">Aprobados (transferidos)</p>
+          <p className="text-xl font-bold text-green-400">${totalApprovedARS.toLocaleString()} ARS</p>
+        </div>
+      </div>
+
+      {/* Table */}
+      {isLoading ? (
+        <div className="card text-center text-slate-500 py-8">Cargando retiros...</div>
+      ) : (
+        <div className="overflow-x-auto rounded-xl border border-slate-700/50">
+          <table className="w-full text-sm min-w-[640px]">
+            <thead>
+              <tr className="bg-slate-800/60 text-xs text-slate-400 uppercase tracking-wider">
+                <th className="px-3 py-3 text-center">
+                  <input type="checkbox" className="accent-red-500 cursor-pointer" checked={allSelected}
+                    onChange={() => allSelected ? setSelectedIds(new Set()) : setSelectedIds(new Set(allFilteredIds))} />
+                </th>
+                <th className="px-4 py-3 text-left">Ref.</th>
+                <th className="px-4 py-3 text-left">Usuario</th>
+                <th className="px-4 py-3 text-left">CBU / Alias</th>
+                <th className="px-4 py-3 text-right">Coins</th>
+                <th className="px-4 py-3 text-right">ARS neto</th>
+                <th className="px-4 py-3 text-center">Estado</th>
+                <th className="px-4 py-3 text-left hidden sm:table-cell">Fecha</th>
+                <th className="px-4 py-3 text-center">Acción</th>
+                <th className="px-3 py-3" />
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-700/40">
+              {filtered.length === 0 && (
+                <tr><td colSpan={10} className="px-4 py-8 text-center text-slate-500">Sin resultados</td></tr>
+              )}
+              {filtered.map(w => (
+                <tr key={w.id} className={`hover:bg-slate-800/30 transition-colors ${selectedIds.has(w.id) ? 'bg-red-900/10' : ''}`}>
+                  <td className="px-3 py-3 text-center">
+                    <input type="checkbox" className="accent-red-500 cursor-pointer" checked={selectedIds.has(w.id)} onChange={() => toggleId(w.id)} />
+                  </td>
+                  <td className="px-4 py-3 font-mono text-xs font-bold text-slate-300">{w.reference}</td>
+                  <td className="px-4 py-3">
+                    <UserInfo user={w.user as BillingUser} />
+                  </td>
+                  <td className="px-4 py-3">
+                    <p className="font-mono text-xs text-slate-300 select-all">{w.cbu}</p>
+                    {w.alias && <p className="text-xs text-slate-500 mt-0.5">{w.alias}</p>}
+                    <p className="text-xs text-slate-500 mt-0.5">{w.holderName}</p>
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    <span className="flex items-center justify-end gap-1 text-slate-300 font-semibold text-xs">
+                      <FaCoins className="w-3 h-3 text-yellow-500" /> {w.amountCoins.toLocaleString()}
+                    </span>
+                    <p className="text-[10px] text-slate-600 text-right mt-0.5">−{w.feeCoins.toLocaleString()} fee</p>
+                  </td>
+                  <td className="px-4 py-3 text-right font-bold text-green-400 text-sm">${w.amountARS.toLocaleString()}</td>
+                  <td className="px-4 py-3 text-center">{statusBadge(w.status)}</td>
+                  <td className="px-4 py-3 text-xs text-slate-500 whitespace-nowrap hidden sm:table-cell">
+                    {fmt(w.createdAt)}
+                    {w.completedAt && <p className="text-green-500/70 mt-0.5">↳ {fmt(w.completedAt)}</p>}
+                  </td>
+                  <td className="px-4 py-3 text-center">
+                    {w.status === 'PENDING' ? (
+                      <div className="flex flex-col gap-1.5 items-center">
+                        <button
+                          onClick={() => setActionModal({ row: w, type: 'approve' })}
+                          className="text-[11px] font-semibold px-3 py-1.5 rounded-lg bg-green-700/30 text-green-400 border border-green-700/50 hover:bg-green-700/60 transition-colors whitespace-nowrap w-full"
+                        >
+                          ✓ Transferido
+                        </button>
+                        <button
+                          onClick={() => setActionModal({ row: w, type: 'reject' })}
+                          className="text-[11px] font-semibold px-3 py-1.5 rounded-lg bg-red-700/20 text-red-400 border border-red-700/40 hover:bg-red-700/50 transition-colors whitespace-nowrap w-full"
+                        >
+                          ✕ Rechazar
+                        </button>
+                      </div>
+                    ) : (
+                      <span className="text-xs text-slate-600">—</span>
+                    )}
+                  </td>
+                  <td className="px-3 py-3 text-center">
+                    <button onClick={() => setDeleteModal([w.id])} className="text-slate-600 hover:text-red-400 transition-colors p-1 rounded">
+                      <FiTrash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  )
+}
+
 // ─── Métricas tab ─────────────────────────────────────────────────────────────
 
 function MetricasTab() {
@@ -954,7 +1166,7 @@ function AdministrativasTab() {
 // ─── Main page ────────────────────────────────────────────────────────────────
 
 type Section = 'admin' | 'finanzas' | 'metricas'
-type FinanzasTab = 'bank-transfers' | 'deposits' | 'orders' | 'skin-active' | 'skin-history' | 'skin-inventory' | 'coin-usage'
+type FinanzasTab = 'bank-transfers' | 'withdrawals' | 'deposits' | 'orders' | 'skin-active' | 'skin-history' | 'skin-inventory' | 'coin-usage'
 
 export function AdminPage() {
   const { user, isLoading: authLoading } = useAuth()
@@ -990,6 +1202,7 @@ export function AdminPage() {
 
   const finanzasTabs: { id: FinanzasTab; label: string; count?: number }[] = [
     { id: 'bank-transfers', label: 'Transferencias bancarias' },
+    { id: 'withdrawals', label: 'Retiros de dinero' },
     { id: 'deposits', label: 'Depósitos MercadoPago', count: data?.deposits.length },
     { id: 'orders', label: 'Pedidos Marketplace', count: data?.orders.length },
     { id: 'skin-active', label: 'Skin deposits — Activos', count: actionableSkinCount },
@@ -1201,6 +1414,7 @@ export function AdminPage() {
             <div className="card text-center text-red-400 py-8">Error al cargar los datos.</div>
           )}
           {finanzasTab === 'bank-transfers' && <BankTransfersTab />}
+          {finanzasTab === 'withdrawals' && <WithdrawalsTab />}
           {data && finanzasTab === 'deposits' && <DepositsTab deposits={data.deposits} />}
           {data && finanzasTab === 'orders' && <OrdersTab orders={data.orders} />}
           {finanzasTab === 'skin-active' && <SkinActiveTab deposits={skinActive} />}

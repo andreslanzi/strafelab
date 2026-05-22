@@ -101,6 +101,26 @@ marketplaceRouter.put('/items/:id', requireAuth, requireAdmin, async (req: AuthR
   res.json(item)
 })
 
+// ── DELETE /api/marketplace/items/:id ────────────────────────────────────────
+// Admin — soft-delete (set isActive=false) if pending orders exist, otherwise hard delete
+marketplaceRouter.delete('/items/:id', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
+  const item = await prisma.marketplaceItem.findUnique({ where: { id: req.params.id } })
+  if (!item) return res.status(404).json({ error: 'Artículo no encontrado' })
+
+  // Check if item has pending orders — if so, deactivate only
+  const pendingOrders = await prisma.marketplaceOrder.count({
+    where: { itemId: req.params.id, status: 'PENDING' }
+  })
+
+  if (pendingOrders > 0) {
+    await prisma.marketplaceItem.update({ where: { id: req.params.id }, data: { isActive: false } })
+    return res.json({ ok: true, action: 'deactivated', reason: 'Has pending orders' })
+  }
+
+  await prisma.marketplaceItem.delete({ where: { id: req.params.id } })
+  res.json({ ok: true, action: 'deleted' })
+})
+
 // ── POST /api/marketplace/orders ─────────────────────────────────────────────
 // Auth — purchase an item
 marketplaceRouter.post('/orders', requireAuth, async (req: AuthRequest, res: Response) => {
