@@ -258,20 +258,23 @@ function PlayerCell({ stat, isMvp, isBgAmber }: { stat: PlayerStat; isMvp: boole
 }
 
 // Stats table for one team
+type StatsTab = 'overview' | 'advanced' | 'entry' | 'trade' | 'clutch'
+
 function TeamStatsTable({
   teamName,
   stats,
   mvpId,
   winnerId,
   teamId,
+  activeTab,
 }: {
   teamName: string
   stats: PlayerStat[]
   mvpId: string | null
   winnerId: string | null
   teamId: string
+  activeTab: StatsTab
 }) {
-  const [activeTab, setActiveTab] = useState<'overview' | 'advanced' | 'entry' | 'tradeclutch'>('overview')
   const [copiedCrosshair, setCopiedCrosshair] = useState<string | null>(null)
   const isWinner = winnerId === teamId
 
@@ -279,13 +282,6 @@ function TeamStatsTable({
     const isMvpRow = s.id === mvpId
     return `border-b border-slate-800 transition-colors ${isMvpRow ? 'bg-amber-500/5 border-l-2 border-l-yellow-400/60' : 'hover:bg-slate-800/40'} ${!isWinner ? 'opacity-60' : ''}`
   }
-
-  const tabs: { id: typeof activeTab; label: string }[] = [
-    { id: 'overview', label: 'Overview' },
-    { id: 'advanced', label: 'Advanced' },
-    { id: 'entry', label: 'Entry' },
-    { id: 'tradeclutch', label: 'Trade & Clutch' },
-  ]
 
   const handleCopyCrosshair = (code: string) => {
     navigator.clipboard.writeText(code).then(() => {
@@ -301,23 +297,6 @@ function TeamStatsTable({
         {isWinner && <FiAward size={14} className="text-brand-400 shrink-0" />}
         <span className={`text-sm font-semibold ${isWinner ? 'text-brand-300' : 'text-slate-300'}`}>{teamName}</span>
         {isWinner && <span className="ml-auto text-xs text-brand-400 font-medium">Ganador</span>}
-      </div>
-
-      {/* Tab pills */}
-      <div className="flex items-center gap-1.5 px-3 py-2 bg-slate-900/80 border-b border-slate-800">
-        {tabs.map(tab => (
-          <button
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id)}
-            className={`text-xs px-3 py-1 rounded-full font-medium transition-colors ${
-              activeTab === tab.id
-                ? 'bg-brand-500 text-white'
-                : 'bg-slate-800 text-slate-400 hover:text-slate-200 hover:bg-slate-700'
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
       </div>
 
       {/* ── Overview tab ── */}
@@ -506,96 +485,87 @@ function TeamStatsTable({
         </div>
       )}
 
-      {/* ── Trade & Clutch tab ── */}
-      {activeTab === 'tradeclutch' && (
-        <div className="overflow-x-auto space-y-0 divide-y divide-slate-800">
-          {/* Trade section */}
-          <div>
-            <div className="px-4 py-2 bg-slate-800/40">
-              <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Trade</span>
-            </div>
-            <table className="w-full" style={{ minWidth: 540 }}>
-              <thead>
-                <tr className="text-xs text-slate-500 border-b border-slate-800 bg-slate-900/80">
-                  <th className="px-3 py-2 text-left font-medium sticky left-0 bg-slate-900/80 z-10">Jugador</th>
-                  <th className="px-3 py-2 text-center font-medium">Rank</th>
-                  <th className="px-3 py-2 text-center font-medium" title="Trade kills">Trade K</th>
-                  <th className="px-3 py-2 text-center font-medium" title="Deaths traded">Deaths Traded</th>
-                  <th className="px-3 py-2 text-center font-medium" title="Traded entry kills">Traded Entry K</th>
-                  <th className="px-3 py-2 text-center font-medium" title="Traded entry deaths">Traded Entry D</th>
-                </tr>
-              </thead>
-              <tbody>
-                {stats.map(s => {
-                  const isMvp = s.id === mvpId
-                  return (
-                    <tr key={s.id} className={getRowClass(s)}>
-                      <PlayerCell stat={s} isMvp={isMvp} isBgAmber={isMvp} />
-                      <RankCell stat={s} />
-                      <td className="px-3 py-2.5 text-center text-sm font-mono tabular-nums text-slate-300">{advNum(s, 'trade_kills') ?? '—'}</td>
-                      <td className="px-3 py-2.5 text-center text-sm font-mono tabular-nums text-slate-300">{advNum(s, 'deaths_traded') ?? '—'}</td>
-                      <td className="px-3 py-2.5 text-center text-sm font-mono tabular-nums text-slate-300">{advNum(s, 'entry_kills_traded') ?? '—'}</td>
-                      <td className="px-3 py-2.5 text-center text-sm font-mono tabular-nums text-slate-300">{advNum(s, 'entry_deaths_traded') ?? '—'}</td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
+      {/* ── Trade tab ── */}
+      {activeTab === 'trade' && (
+        <div className="overflow-x-auto">
+          <table className="w-full" style={{ minWidth: 540 }}>
+            <thead>
+              <tr className="text-xs text-slate-500 border-b border-slate-800 bg-slate-900/80">
+                <th className="px-3 py-2 text-left font-medium sticky left-0 bg-slate-900/80 z-10">Jugador</th>
+                <th className="px-3 py-2 text-center font-medium">Rank</th>
+                <th className="px-3 py-2 text-center font-medium" title="Trade kills">Trade K</th>
+                <th className="px-3 py-2 text-center font-medium" title="Deaths traded">Deaths Traded</th>
+                <th className="px-3 py-2 text-center font-medium" title="Traded entry kills">Traded Entry K</th>
+                <th className="px-3 py-2 text-center font-medium" title="Traded entry deaths">Traded Entry D</th>
+              </tr>
+            </thead>
+            <tbody>
+              {stats.map(s => {
+                const isMvp = s.id === mvpId
+                return (
+                  <tr key={s.id} className={getRowClass(s)}>
+                    <PlayerCell stat={s} isMvp={isMvp} isBgAmber={isMvp} />
+                    <RankCell stat={s} />
+                    <td className="px-3 py-2.5 text-center text-sm font-mono tabular-nums text-slate-300">{advNum(s, 'trade_kills') ?? '—'}</td>
+                    <td className="px-3 py-2.5 text-center text-sm font-mono tabular-nums text-slate-300">{advNum(s, 'deaths_traded') ?? '—'}</td>
+                    <td className="px-3 py-2.5 text-center text-sm font-mono tabular-nums text-slate-300">{advNum(s, 'entry_kills_traded') ?? '—'}</td>
+                    <td className="px-3 py-2.5 text-center text-sm font-mono tabular-nums text-slate-300">{advNum(s, 'entry_deaths_traded') ?? '—'}</td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
 
-          {/* Clutch section */}
-          <div>
-            <div className="px-4 py-2 bg-slate-800/40">
-              <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Clutch</span>
-            </div>
-            <table className="w-full" style={{ minWidth: 640 }}>
-              <thead>
-                <tr className="text-xs text-slate-500 border-b border-slate-800 bg-slate-900/80">
-                  <th className="px-3 py-2 text-left font-medium sticky left-0 bg-slate-900/80 z-10">Jugador</th>
-                  <th className="px-3 py-2 text-center font-medium">Rank</th>
-                  <th className="px-3 py-2 text-center font-medium">Wins</th>
-                  <th className="px-3 py-2 text-center font-medium">Lost</th>
-                  <th className="px-3 py-2 text-center font-medium">Success%</th>
-                  <th className="px-3 py-2 text-center font-medium text-red-400/70">1v5</th>
-                  <th className="px-3 py-2 text-center font-medium text-orange-400/70">1v4</th>
-                  <th className="px-3 py-2 text-center font-medium text-yellow-400/70">1v3</th>
-                  <th className="px-3 py-2 text-center font-medium text-slate-300">1v2</th>
-                </tr>
-              </thead>
-              <tbody>
-                {stats.map(s => {
-                  const isMvp = s.id === mvpId
-                  const wins = advNum(s, 'clutch_rounds_won')
-                  const losses = advNum(s, 'clutch_rounds_lost')
-                  // Use pre-computed rate if available, else derive from wins/losses
-                  const successPctRaw = advNum(s, 'clutch_success_rate')
-                  const successPct = successPctRaw != null
-                    ? successPctRaw * 100
-                    : (wins != null && losses != null && (wins + losses) > 0)
-                      ? (wins / (wins + losses) * 100)
-                      : null
-                  const v5 = advNum(s, 'wins1v5')
-                  const v4 = advNum(s, 'wins1v4')
-                  const v3 = advNum(s, 'wins1v3')
-                  const v2 = advNum(s, 'wins1v2')
-                  const v1 = advNum(s, 'wins1v1')
-                  return (
-                    <tr key={s.id} className={getRowClass(s)}>
-                      <PlayerCell stat={s} isMvp={isMvp} isBgAmber={isMvp} />
-                      <RankCell stat={s} />
-                      <td className="px-3 py-2.5 text-center text-sm font-mono tabular-nums text-emerald-400">{wins ?? '—'}</td>
-                      <td className="px-3 py-2.5 text-center text-sm font-mono tabular-nums text-slate-400">{losses ?? '—'}</td>
-                      <td className="px-3 py-2.5 text-center text-xs font-mono tabular-nums text-slate-300">{successPct != null ? `${successPct.toFixed(1)}%` : '—'}</td>
-                      <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${(v5 ?? 0) > 0 ? 'text-red-400 font-bold' : 'text-slate-600'}`}>{v5 ?? '—'}</td>
-                      <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${(v4 ?? 0) > 0 ? 'text-orange-400 font-bold' : 'text-slate-600'}`}>{v4 ?? '—'}</td>
-                      <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${(v3 ?? 0) > 0 ? 'text-yellow-400' : 'text-slate-600'}`}>{v3 ?? '—'}</td>
-                      <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${(v2 ?? 0) > 0 ? 'text-slate-300' : 'text-slate-600'}`}>{v2 ?? '—'}</td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
+      {/* ── Clutch tab ── */}
+      {activeTab === 'clutch' && (
+        <div className="overflow-x-auto">
+          <table className="w-full" style={{ minWidth: 640 }}>
+            <thead>
+              <tr className="text-xs text-slate-500 border-b border-slate-800 bg-slate-900/80">
+                <th className="px-3 py-2 text-left font-medium sticky left-0 bg-slate-900/80 z-10">Jugador</th>
+                <th className="px-3 py-2 text-center font-medium">Rank</th>
+                <th className="px-3 py-2 text-center font-medium">Wins</th>
+                <th className="px-3 py-2 text-center font-medium">Lost</th>
+                <th className="px-3 py-2 text-center font-medium">Success%</th>
+                <th className="px-3 py-2 text-center font-medium text-red-400/70">1v5</th>
+                <th className="px-3 py-2 text-center font-medium text-orange-400/70">1v4</th>
+                <th className="px-3 py-2 text-center font-medium text-yellow-400/70">1v3</th>
+                <th className="px-3 py-2 text-center font-medium text-slate-300">1v2</th>
+              </tr>
+            </thead>
+            <tbody>
+              {stats.map(s => {
+                const isMvp = s.id === mvpId
+                const wins = advNum(s, 'clutch_rounds_won')
+                const losses = advNum(s, 'clutch_rounds_lost')
+                const successPctRaw = advNum(s, 'clutch_success_rate')
+                const successPct = successPctRaw != null
+                  ? successPctRaw * 100
+                  : (wins != null && losses != null && (wins + losses) > 0)
+                    ? (wins / (wins + losses) * 100)
+                    : null
+                const v5 = advNum(s, 'wins1v5')
+                const v4 = advNum(s, 'wins1v4')
+                const v3 = advNum(s, 'wins1v3')
+                const v2 = advNum(s, 'wins1v2')
+                return (
+                  <tr key={s.id} className={getRowClass(s)}>
+                    <PlayerCell stat={s} isMvp={isMvp} isBgAmber={isMvp} />
+                    <RankCell stat={s} />
+                    <td className="px-3 py-2.5 text-center text-sm font-mono tabular-nums text-emerald-400">{wins ?? '—'}</td>
+                    <td className="px-3 py-2.5 text-center text-sm font-mono tabular-nums text-slate-400">{losses ?? '—'}</td>
+                    <td className="px-3 py-2.5 text-center text-xs font-mono tabular-nums text-slate-300">{successPct != null ? `${successPct.toFixed(1)}%` : '—'}</td>
+                    <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${(v5 ?? 0) > 0 ? 'text-red-400 font-bold' : 'text-slate-600'}`}>{v5 ?? '—'}</td>
+                    <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${(v4 ?? 0) > 0 ? 'text-orange-400 font-bold' : 'text-slate-600'}`}>{v4 ?? '—'}</td>
+                    <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${(v3 ?? 0) > 0 ? 'text-yellow-400' : 'text-slate-600'}`}>{v3 ?? '—'}</td>
+                    <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${(v2 ?? 0) > 0 ? 'text-slate-300' : 'text-slate-600'}`}>{v2 ?? '—'}</td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
         </div>
       )}
     </div>
@@ -634,6 +604,7 @@ export function MatchPublicPage() {
   const { matchId } = useParams<{ matchId: string }>()
   const [linkCopied, setLinkCopied] = useState(false)
   const [sortCol, setSortCol] = useState<'kills' | 'kd' | 'adr' | 'hs' | 'rating'>('kills')
+  const [statsTab, setStatsTab] = useState<StatsTab>('overview')
   const [demoLoading, setDemoLoading] = useState<number | null>(null)
   const [demoError, setDemoError] = useState<string | null>(null)
   const [refreshing, setRefreshing] = useState(false)
@@ -1104,6 +1075,29 @@ export function MatchPublicPage() {
               </div>
             </div>
 
+            {/* Shared tab bar — controls both team tables at once */}
+            <div className="flex items-center gap-1.5 mb-2">
+              {([
+                { id: 'overview', label: 'Overview' },
+                { id: 'advanced', label: 'Advanced' },
+                { id: 'entry',    label: 'Entry' },
+                { id: 'trade',    label: 'Trade' },
+                { id: 'clutch',   label: 'Clutch' },
+              ] as { id: StatsTab; label: string }[]).map(tab => (
+                <button
+                  key={tab.id}
+                  onClick={() => setStatsTab(tab.id)}
+                  className={`text-xs px-3 py-1 rounded-full font-medium transition-colors ${
+                    statsTab === tab.id
+                      ? 'bg-brand-500 text-white'
+                      : 'bg-slate-800 text-slate-400 hover:text-slate-200 hover:bg-slate-700'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
             <div className="space-y-4">
               {t1 && team1Stats.length > 0 && (
                 <TeamStatsTable
@@ -1112,6 +1106,7 @@ export function MatchPublicPage() {
                   mvpId={mvp?.id ?? null}
                   winnerId={match.winner?.id ?? null}
                   teamId={t1.id}
+                  activeTab={statsTab}
                 />
               )}
               {t2 && team2Stats.length > 0 && (
@@ -1121,6 +1116,7 @@ export function MatchPublicPage() {
                   mvpId={mvp?.id ?? null}
                   winnerId={match.winner?.id ?? null}
                   teamId={t2.id}
+                  activeTab={statsTab}
                 />
               )}
             </div>
