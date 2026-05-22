@@ -398,6 +398,19 @@ export function BracketPage() {
   const [activeZone, setActiveZone] = useState(0)
   const [deBracketTab, setDeBracketTab] = useState<'upper' | 'lower'>('upper')
 
+  // ── Bulk sync extended stats ─────────────────────────────────────────────
+  const [syncResult, setSyncResult] = useState<{ synced: number; skipped: number; total: number } | null>(null)
+  const syncAllStatsMutation = useMutation({
+    mutationFn: () => api.post(`/matches/sync-all-extended-stats?tournamentId=${tournamentId}`).then(r => r.data),
+    onSuccess: (data) => {
+      setSyncResult({ synced: data.synced, skipped: data.skipped, total: data.total })
+      invalidateAll()
+      setTimeout(() => setSyncResult(null), 6000)
+    },
+  })
+  const isAdminOrCreator = user?.isAdmin || user?.id === tournament?.creatorId
+  const eligibleMatchCount = matches.filter(m => m.faceitMatchId && (m.playerStats?.length ?? 0) > 0).length
+
   if (tournamentLoading || matchesLoading) return <div className="animate-pulse card h-64" />
 
   const isGroupStage = tournament?.type === 'GROUP_STAGE'
@@ -431,6 +444,36 @@ export function BracketPage() {
           <h1 className="text-3xl font-bold">{tournament?.name ?? 'Torneo'}</h1>
         </div>
         <div className="flex items-center gap-3">
+          {isAdminOrCreator && eligibleMatchCount > 0 && (
+            <div className="flex flex-col items-end gap-1">
+              <button
+                onClick={() => syncAllStatsMutation.mutate()}
+                disabled={syncAllStatsMutation.isPending}
+                title={`Sincronizar extended stats de ${eligibleMatchCount} partida${eligibleMatchCount !== 1 ? 's' : ''} con FACEIT`}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 border border-slate-600 hover:border-brand-500 text-slate-300 hover:text-white transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {syncAllStatsMutation.isPending ? (
+                  <>
+                    <svg className="animate-spin h-3 w-3" viewBox="0 0 24 24" fill="none">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
+                    </svg>
+                    Sincronizando…
+                  </>
+                ) : (
+                  <>⚡ Sync stats ({eligibleMatchCount})</>
+                )}
+              </button>
+              {syncResult && (
+                <span className="text-[10px] text-green-400">
+                  ✓ {syncResult.synced} sync · {syncResult.skipped} sin cambios
+                </span>
+              )}
+              {syncAllStatsMutation.isError && (
+                <span className="text-[10px] text-red-400">Error al sincronizar</span>
+              )}
+            </div>
+          )}
           {user?.isAdmin && !isCompleted && (
             <CloseTournamentButton
               tournamentId={tournamentId!}

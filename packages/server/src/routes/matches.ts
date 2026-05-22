@@ -323,6 +323,73 @@ function buildRoundScore(mapResults: { rounds1: number; rounds2: number }[]): st
   return mapResults.map(r => `${r.rounds1}–${r.rounds2}`).join('  ·  ')
 }
 
+// POST /api/matches/sync-all-extended-stats?tournamentId=X — admin or creator
+// Iterates every match in the tournament that has a faceitMatchId and player stats,
+// fetches extended stats from FACEIT for each, and saves them.
+// Returns { ok, total, synced, skipped, errors[] }
+matchesRouter.post('/sync-all-extended-stats', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const { tournamentId } = req.query as { tournamentId?: string }
+    if (!tournamentId) return res.status(400).json({ error: 'tournamentId requerido' })
+    if (!await assertCanManage(req, res, tournamentId)) return
+
+    const apiKey = process.env.FACEIT_API_KEY
+    if (!apiKey) return res.status(503).json({ error: 'FACEIT_API_KEY no configurada en el servidor.' })
+
+    const allMatches = await prisma.match.findMany({
+      where: { tournamentId, faceitMatchId: { not: null } },
+      select: {
+        id:           true,
+        faceitMatchId: true,
+        playerStats:  { select: { id: true, faceitId: true } },
+      },
+    })
+
+    const eligible = allMatches.filter(m => m.faceitMatchId && m.playerStats.length > 0)
+    let synced = 0, skipped = 0
+    const errors: string[] = []
+
+    for (const match of eligible) {
+      try {
+        const extStats = await fetchExtendedStats([match.faceitMatchId!], apiKey)
+        if (extStats.size === 0) { skipped++; continue }
+
+        let updated = 0
+        await Promise.all(
+          match.playerStats.map(async ps => {
+            const ext = extStats.get(ps.faceitId)
+            if (!ext) return
+            await prisma.playerMatchStat.update({
+              where: { id: ps.id },
+              data: {
+                kr:          ext.kr,
+                mvps:        ext.mvps,
+                aces:        ext.aces,
+                quadKills:   ext.quadKills,
+                tripleKills: ext.tripleKills,
+                doubleKills: ext.doubleKills,
+                ...(ext.faceitRating != null && { faceitRating: ext.faceitRating }),
+                ...(ext.ratingSwing  != null && { ratingSwing:  ext.ratingSwing  }),
+                ...(ext.kast         != null && { kast:         ext.kast         }),
+                ...(ext.rawStats     != null && { advancedStats: ext.rawStats as Prisma.InputJsonValue }),
+              },
+            })
+            updated++
+          })
+        )
+        if (updated > 0) synced++; else skipped++
+      } catch (err) {
+        errors.push(`${match.id}: ${String(err)}`)
+      }
+    }
+
+    res.json({ ok: true, total: eligible.length, synced, skipped, errors })
+  } catch (err) {
+    console.error('[Sync all extended stats] Error:', err)
+    res.status(500).json({ error: String(err) })
+  }
+})
+
 // GET /api/matches/:id/demo — proxy a FACEIT demo download via the Downloads API.
 // FACEIT demo files are private; direct links don't work. This endpoint:
 //   1. Validates the requested URL belongs to this match in our DB
