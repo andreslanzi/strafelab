@@ -5,7 +5,7 @@ import { useAuth } from '../hooks/useAuth'
 import { api } from '../lib/api'
 import { FaCoins } from 'react-icons/fa6'
 import { UserPopover } from '../components/UserPopover'
-import { FiSearch, FiUser } from 'react-icons/fi'
+import { FiSearch, FiUser, FiTrash2 } from 'react-icons/fi'
 import { FaceitLevelBadge } from '../components/FaceitBadge'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -124,11 +124,73 @@ function BillingDetail({ user }: { user: BillingUser }) {
   )
 }
 
+// ─── Shared delete confirm modal ──────────────────────────────────────────────
+
+function DeleteModal({
+  count,
+  onConfirm,
+  onCancel,
+  isPending,
+}: {
+  count: number
+  onConfirm: () => void
+  onCancel: () => void
+  isPending: boolean
+}) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4" onClick={onCancel}>
+      <div className="bg-slate-900 border border-red-800/60 rounded-2xl shadow-2xl w-full max-w-sm p-6 space-y-4" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center gap-3">
+          <span className="text-2xl">🗑️</span>
+          <div>
+            <h3 className="font-bold text-slate-100">Confirmar eliminación</h3>
+            <p className="text-sm text-slate-400 mt-0.5">
+              Vas a eliminar <span className="font-semibold text-red-400">{count} {count === 1 ? 'registro' : 'registros'}</span>. Esta acción no se puede deshacer.
+            </p>
+          </div>
+        </div>
+        <div className="flex gap-2 pt-1">
+          <button onClick={onCancel} className="flex-1 py-2 text-sm rounded-xl bg-slate-800 text-slate-300 hover:bg-slate-700 transition-colors">
+            Cancelar
+          </button>
+          <button
+            onClick={onConfirm}
+            disabled={isPending}
+            className="flex-1 py-2 text-sm font-semibold rounded-xl bg-red-700 hover:bg-red-600 text-white transition-colors disabled:opacity-50"
+          >
+            {isPending ? 'Eliminando...' : `Eliminar ${count === 1 ? 'registro' : `${count} registros`}`}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 // ─── Deposits tab ─────────────────────────────────────────────────────────────
 
 function DepositsTab({ deposits }: { deposits: Deposit[] }) {
+  const queryClient = useQueryClient()
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('ALL')
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [deleteModal, setDeleteModal] = useState<string[] | null>(null)
+
+  const deleteMutation = useMutation({
+    mutationFn: (ids: string[]) => api.delete('/payments/admin/deposits', { data: { ids } }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-transactions'] })
+      setSelectedIds(new Set())
+      setDeleteModal(null)
+    },
+  })
+
+  function toggleId(id: string) {
+    setSelectedIds(prev => {
+      const next = new Set(prev)
+      next.has(id) ? next.delete(id) : next.add(id)
+      return next
+    })
+  }
 
   const filtered = deposits.filter(d => {
     if (statusFilter !== 'ALL' && d.status !== statusFilter) return false
@@ -148,8 +210,20 @@ function DepositsTab({ deposits }: { deposits: Deposit[] }) {
   const totalARS = filtered.filter(d => d.status === 'APPROVED').reduce((s, d) => s + d.amountARS, 0)
   const totalCoins = filtered.filter(d => d.status === 'APPROVED').reduce((s, d) => s + d.coinsAwarded, 0)
 
+  const allFilteredIds = filtered.map(d => d.id)
+  const allSelected = allFilteredIds.length > 0 && allFilteredIds.every(id => selectedIds.has(id))
+
   return (
     <div className="space-y-4">
+      {deleteModal && (
+        <DeleteModal
+          count={deleteModal.length}
+          onConfirm={() => deleteMutation.mutate(deleteModal)}
+          onCancel={() => setDeleteModal(null)}
+          isPending={deleteMutation.isPending}
+        />
+      )}
+
       {/* Filters */}
       <div className="flex flex-wrap gap-3 items-center">
         <input
@@ -169,6 +243,14 @@ function DepositsTab({ deposits }: { deposits: Deposit[] }) {
           <option value="REJECTED">Rechazado</option>
           <option value="CANCELLED">Cancelado</option>
         </select>
+        {selectedIds.size > 0 && (
+          <button
+            onClick={() => setDeleteModal([...selectedIds])}
+            className="flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-xl border border-red-700/50 bg-red-900/20 text-red-400 hover:bg-red-900/40 transition-colors"
+          >
+            <FiTrash2 className="w-3.5 h-3.5" /> Eliminar {selectedIds.size} sel.
+          </button>
+        )}
       </div>
 
       {/* Summary */}
@@ -194,6 +276,12 @@ function DepositsTab({ deposits }: { deposits: Deposit[] }) {
         <table className="w-full text-sm min-w-[480px]">
           <thead>
             <tr className="bg-slate-800/60 text-xs text-slate-400 uppercase tracking-wider">
+              <th className="px-3 py-3 text-center">
+                <input type="checkbox" className="accent-red-500 cursor-pointer" checked={allSelected} onChange={() => {
+                  if (allSelected) setSelectedIds(new Set())
+                  else setSelectedIds(new Set(allFilteredIds))
+                }} />
+              </th>
               <th className="px-4 py-3 text-left">Usuario</th>
               <th className="px-4 py-3 text-left hidden md:table-cell">Facturación</th>
               <th className="px-4 py-3 text-right">ARS</th>
@@ -201,16 +289,20 @@ function DepositsTab({ deposits }: { deposits: Deposit[] }) {
               <th className="px-4 py-3 text-center">Estado</th>
               <th className="px-4 py-3 text-left hidden sm:table-cell">Fecha</th>
               <th className="px-4 py-3 text-left hidden lg:table-cell">MP ID</th>
+              <th className="px-3 py-3" />
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-700/40">
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-slate-500">Sin resultados</td>
+                <td colSpan={9} className="px-4 py-8 text-center text-slate-500">Sin resultados</td>
               </tr>
             )}
             {filtered.map(d => (
-              <tr key={d.id} className="hover:bg-slate-800/30 transition-colors">
+              <tr key={d.id} className={`hover:bg-slate-800/30 transition-colors ${selectedIds.has(d.id) ? 'bg-red-900/10' : ''}`}>
+                <td className="px-3 py-3 text-center">
+                  <input type="checkbox" className="accent-red-500 cursor-pointer" checked={selectedIds.has(d.id)} onChange={() => toggleId(d.id)} />
+                </td>
                 <td className="px-4 py-3">
                   <UserInfo user={d.user} />
                   <p className="text-[10px] text-slate-600 mt-0.5 sm:hidden">{fmt(d.createdAt)}</p>
@@ -231,6 +323,11 @@ function DepositsTab({ deposits }: { deposits: Deposit[] }) {
                 <td className="px-4 py-3 text-xs text-slate-500 font-mono truncate max-w-[140px] hidden lg:table-cell">
                   {d.mercadopagoId ?? '—'}
                 </td>
+                <td className="px-3 py-3 text-center">
+                  <button onClick={() => setDeleteModal([d.id])} className="text-slate-600 hover:text-red-400 transition-colors p-1 rounded">
+                    <FiTrash2 className="w-3.5 h-3.5" />
+                  </button>
+                </td>
               </tr>
             ))}
           </tbody>
@@ -248,7 +345,26 @@ function OrdersTab({ orders }: { orders: Order[] }) {
   const [actionOrder, setActionOrder] = useState<Order | null>(null)
   const [actionType, setActionType] = useState<'FULFILLED' | 'CANCELLED' | null>(null)
   const [adminNotes, setAdminNotes] = useState('')
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [deleteModal, setDeleteModal] = useState<string[] | null>(null)
   const queryClient = useQueryClient()
+
+  const deleteMutation = useMutation({
+    mutationFn: (ids: string[]) => api.delete('/marketplace/admin/orders', { data: { ids } }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-transactions'] })
+      setSelectedIds(new Set())
+      setDeleteModal(null)
+    },
+  })
+
+  function toggleId(id: string) {
+    setSelectedIds(prev => {
+      const next = new Set(prev)
+      next.has(id) ? next.delete(id) : next.add(id)
+      return next
+    })
+  }
 
   const updateMutation = useMutation({
     mutationFn: ({ id, status, notes }: { id: string; status: string; notes: string }) =>
@@ -289,10 +405,21 @@ function OrdersTab({ orders }: { orders: Order[] }) {
     return true
   })
 
+  const allFilteredIds = filtered.map(o => o.id)
+  const allSelected = allFilteredIds.length > 0 && allFilteredIds.every(id => selectedIds.has(id))
   const totalCoins = filtered.filter(o => o.status === 'FULFILLED').reduce((s, o) => s + o.coinsSpent, 0)
 
   return (
     <div className="space-y-4">
+      {deleteModal && (
+        <DeleteModal
+          count={deleteModal.length}
+          onConfirm={() => deleteMutation.mutate(deleteModal)}
+          onCancel={() => setDeleteModal(null)}
+          isPending={deleteMutation.isPending}
+        />
+      )}
+
       {/* Confirm action modal */}
       {actionOrder && actionType && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm px-4">
@@ -398,6 +525,14 @@ function OrdersTab({ orders }: { orders: Order[] }) {
           <option value="FULFILLED">Entregado</option>
           <option value="CANCELLED">Cancelado</option>
         </select>
+        {selectedIds.size > 0 && (
+          <button
+            onClick={() => setDeleteModal([...selectedIds])}
+            className="flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-xl border border-red-700/50 bg-red-900/20 text-red-400 hover:bg-red-900/40 transition-colors"
+          >
+            <FiTrash2 className="w-3.5 h-3.5" /> Eliminar {selectedIds.size} sel.
+          </button>
+        )}
       </div>
 
       {/* Summary */}
@@ -419,6 +554,12 @@ function OrdersTab({ orders }: { orders: Order[] }) {
         <table className="w-full text-sm min-w-[520px]">
           <thead>
             <tr className="bg-slate-800/60 text-xs text-slate-400 uppercase tracking-wider">
+              <th className="px-3 py-3 text-center">
+                <input type="checkbox" className="accent-red-500 cursor-pointer" checked={allSelected} onChange={() => {
+                  if (allSelected) setSelectedIds(new Set())
+                  else setSelectedIds(new Set(allFilteredIds))
+                }} />
+              </th>
               <th className="px-4 py-3 text-left">Usuario</th>
               <th className="px-4 py-3 text-left hidden md:table-cell">Facturación</th>
               <th className="px-4 py-3 text-left">Item</th>
@@ -427,16 +568,20 @@ function OrdersTab({ orders }: { orders: Order[] }) {
               <th className="px-4 py-3 text-left hidden lg:table-cell">Trade URL</th>
               <th className="px-4 py-3 text-left hidden sm:table-cell">Fecha</th>
               <th className="px-4 py-3 text-center">Acción</th>
+              <th className="px-3 py-3" />
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-700/40">
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={8} className="px-4 py-8 text-center text-slate-500">Sin resultados</td>
+                <td colSpan={10} className="px-4 py-8 text-center text-slate-500">Sin resultados</td>
               </tr>
             )}
             {filtered.map(o => (
-              <tr key={o.id} className="hover:bg-slate-800/30 transition-colors">
+              <tr key={o.id} className={`hover:bg-slate-800/30 transition-colors ${selectedIds.has(o.id) ? 'bg-red-900/10' : ''}`}>
+                <td className="px-3 py-3 text-center">
+                  <input type="checkbox" className="accent-red-500 cursor-pointer" checked={selectedIds.has(o.id)} onChange={() => toggleId(o.id)} />
+                </td>
                 <td className="px-4 py-3">
                   <UserInfo user={o.user} />
                   <p className="text-[10px] text-slate-600 mt-0.5 sm:hidden">{fmt(o.createdAt)}</p>
@@ -507,6 +652,11 @@ function OrdersTab({ orders }: { orders: Order[] }) {
                   ) : (
                     <span className="text-xs text-slate-600">—</span>
                   )}
+                </td>
+                <td className="px-3 py-3 text-center">
+                  <button onClick={() => setDeleteModal([o.id])} className="text-slate-600 hover:text-red-400 transition-colors p-1 rounded">
+                    <FiTrash2 className="w-3.5 h-3.5" />
+                  </button>
                 </td>
               </tr>
             ))}
@@ -1253,8 +1403,28 @@ interface HistoryResponse {
 }
 
 function SkinHistoryTab() {
+  const queryClient = useQueryClient()
   const [statusFilter, setStatusFilter] = useState('ALL')
   const [search, setSearch] = useState('')
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [deleteModal, setDeleteModal] = useState<string[] | null>(null)
+
+  const deleteMutation = useMutation({
+    mutationFn: (ids: string[]) => api.delete('/skin-deposits/admin/history', { data: { ids } }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-skin-history'] })
+      setSelectedIds(new Set())
+      setDeleteModal(null)
+    },
+  })
+
+  function toggleId(id: string) {
+    setSelectedIds(prev => {
+      const next = new Set(prev)
+      next.has(id) ? next.delete(id) : next.add(id)
+      return next
+    })
+  }
 
   const { data, isLoading } = useQuery<HistoryResponse>({
     queryKey: ['admin-skin-history', statusFilter],
@@ -1273,8 +1443,20 @@ function SkinHistoryTab() {
     return d.user.steamUsername.toLowerCase().includes(q) || d.id.includes(q)
   })
 
+  const allFilteredIds = filtered.map(d => d.id)
+  const allSelected = allFilteredIds.length > 0 && allFilteredIds.every(id => selectedIds.has(id))
+
   return (
     <div className="space-y-4">
+      {deleteModal && (
+        <DeleteModal
+          count={deleteModal.length}
+          onConfirm={() => deleteMutation.mutate(deleteModal)}
+          onCancel={() => setDeleteModal(null)}
+          isPending={deleteMutation.isPending}
+        />
+      )}
+
       {/* KPIs */}
       {data && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -1303,6 +1485,14 @@ function SkinHistoryTab() {
           <option value="EXPIRED">Expired</option>
           <option value="CANCELLED">Cancelled</option>
         </select>
+        {selectedIds.size > 0 && (
+          <button
+            onClick={() => setDeleteModal([...selectedIds])}
+            className="flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-xl border border-red-700/50 bg-red-900/20 text-red-400 hover:bg-red-900/40 transition-colors"
+          >
+            <FiTrash2 className="w-3.5 h-3.5" /> Eliminar {selectedIds.size} sel.
+          </button>
+        )}
       </div>
 
       {/* Table */}
@@ -1310,6 +1500,12 @@ function SkinHistoryTab() {
         <table className="w-full text-sm">
           <thead>
             <tr className="bg-slate-800/60 text-xs text-slate-400 uppercase tracking-wider">
+              <th className="px-3 py-2 text-center">
+                <input type="checkbox" className="accent-red-500 cursor-pointer" checked={allSelected} onChange={() => {
+                  if (allSelected) setSelectedIds(new Set())
+                  else setSelectedIds(new Set(allFilteredIds))
+                }} />
+              </th>
               <th className="px-3 py-2 text-left">Fecha</th>
               <th className="px-3 py-2 text-left">User</th>
               <th className="px-3 py-2 text-center">Items</th>
@@ -1318,13 +1514,17 @@ function SkinHistoryTab() {
               <th className="px-3 py-2 text-right">ARS equiv</th>
               <th className="px-3 py-2 text-center">Status</th>
               <th className="px-3 py-2 text-left">Notas</th>
+              <th className="px-3 py-2" />
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-700/40">
-            {isLoading && <tr><td colSpan={8} className="px-3 py-8 text-center text-slate-500">Cargando...</td></tr>}
-            {!isLoading && filtered.length === 0 && <tr><td colSpan={8} className="px-3 py-8 text-center text-slate-500">Sin resultados</td></tr>}
+            {isLoading && <tr><td colSpan={10} className="px-3 py-8 text-center text-slate-500">Cargando...</td></tr>}
+            {!isLoading && filtered.length === 0 && <tr><td colSpan={10} className="px-3 py-8 text-center text-slate-500">Sin resultados</td></tr>}
             {filtered.map(d => (
-              <tr key={d.id} className="hover:bg-slate-800/30">
+              <tr key={d.id} className={`hover:bg-slate-800/30 ${selectedIds.has(d.id) ? 'bg-red-900/10' : ''}`}>
+                <td className="px-3 py-2 text-center">
+                  <input type="checkbox" className="accent-red-500 cursor-pointer" checked={selectedIds.has(d.id)} onChange={() => toggleId(d.id)} />
+                </td>
                 <td className="px-3 py-2 text-xs text-slate-400 whitespace-nowrap">
                   {new Date(d.createdAt).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })}
                 </td>
@@ -1343,6 +1543,11 @@ function SkinHistoryTab() {
                 <td className="px-3 py-2 text-center">{skinStatusBadge(d.status)}</td>
                 <td className="px-3 py-2 text-xs text-slate-500 truncate max-w-[200px]">
                   {d.rejectionReason ?? (d.releasedAt ? `Liberado ${new Date(d.releasedAt).toLocaleDateString('es-AR')}` : '—')}
+                </td>
+                <td className="px-3 py-2 text-center">
+                  <button onClick={() => setDeleteModal([d.id])} className="text-slate-600 hover:text-red-400 transition-colors p-1 rounded">
+                    <FiTrash2 className="w-3.5 h-3.5" />
+                  </button>
                 </td>
               </tr>
             ))}
@@ -1399,6 +1604,25 @@ function SkinInventoryTab() {
   const [liquidatingId, setLiquidatingId] = useState<string | null>(null)
   const [liquidationPlatform, setLiquidationPlatform] = useState('Skinport')
   const [liquidationUSD, setLiquidationUSD] = useState('')
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [deleteModal, setDeleteModal] = useState<string[] | null>(null)
+
+  const deleteMutation = useMutation({
+    mutationFn: (ids: string[]) => api.delete('/skin-deposits/admin/inventory', { data: { ids } }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-skin-inventory'] })
+      setSelectedIds(new Set())
+      setDeleteModal(null)
+    },
+  })
+
+  function toggleId(id: string) {
+    setSelectedIds(prev => {
+      const next = new Set(prev)
+      next.has(id) ? next.delete(id) : next.add(id)
+      return next
+    })
+  }
 
   const { data } = useQuery<InventoryResponse>({
     queryKey: ['admin-skin-inventory'],
@@ -1417,8 +1641,31 @@ function SkinInventoryTab() {
     },
   })
 
+  const allInventoryIds = (data?.inventory ?? []).map(r => r.id)
+  const allSelected = allInventoryIds.length > 0 && allInventoryIds.every(id => selectedIds.has(id))
+
   return (
     <div className="space-y-4">
+      {deleteModal && (
+        <DeleteModal
+          count={deleteModal.length}
+          onConfirm={() => deleteMutation.mutate(deleteModal)}
+          onCancel={() => setDeleteModal(null)}
+          isPending={deleteMutation.isPending}
+        />
+      )}
+
+      {selectedIds.size > 0 && (
+        <div className="flex justify-end">
+          <button
+            onClick={() => setDeleteModal([...selectedIds])}
+            className="flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-xl border border-red-700/50 bg-red-900/20 text-red-400 hover:bg-red-900/40 transition-colors"
+          >
+            <FiTrash2 className="w-3.5 h-3.5" /> Eliminar {selectedIds.size} sel.
+          </button>
+        </div>
+      )}
+
       {data && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <KpiCard label="Items en stock" value={data.kpis.pendingCount.toString()} />
@@ -1432,6 +1679,12 @@ function SkinInventoryTab() {
         <table className="w-full text-sm">
           <thead>
             <tr className="bg-slate-800/60 text-xs text-slate-400 uppercase tracking-wider">
+              <th className="px-3 py-2 text-center">
+                <input type="checkbox" className="accent-red-500 cursor-pointer" checked={allSelected} onChange={() => {
+                  if (allSelected) setSelectedIds(new Set())
+                  else setSelectedIds(new Set(allInventoryIds))
+                }} />
+              </th>
               <th className="px-3 py-2 text-left">Adquirido</th>
               <th className="px-3 py-2 text-left">Item</th>
               <th className="px-3 py-2 text-left">De</th>
@@ -1440,12 +1693,16 @@ function SkinInventoryTab() {
               <th className="px-3 py-2 text-center">Status</th>
               <th className="px-3 py-2 text-right">Liquidación</th>
               <th className="px-3 py-2 text-center">Acción</th>
+              <th className="px-3 py-2" />
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-700/40">
-            {(data?.inventory ?? []).length === 0 && <tr><td colSpan={8} className="px-3 py-8 text-center text-slate-500">Sin inventario</td></tr>}
+            {(data?.inventory ?? []).length === 0 && <tr><td colSpan={10} className="px-3 py-8 text-center text-slate-500">Sin inventario</td></tr>}
             {(data?.inventory ?? []).map(row => (
-              <tr key={row.id} className="hover:bg-slate-800/30">
+              <tr key={row.id} className={`hover:bg-slate-800/30 ${selectedIds.has(row.id) ? 'bg-red-900/10' : ''}`}>
+                <td className="px-3 py-2 text-center">
+                  <input type="checkbox" className="accent-red-500 cursor-pointer" checked={selectedIds.has(row.id)} onChange={() => toggleId(row.id)} />
+                </td>
                 <td className="px-3 py-2 text-xs text-slate-400 whitespace-nowrap">
                   {new Date(row.acquiredAt).toLocaleDateString('es-AR')}
                 </td>
@@ -1476,6 +1733,11 @@ function SkinInventoryTab() {
                       Marcar liquidado
                     </button>
                   )}
+                </td>
+                <td className="px-3 py-2 text-center">
+                  <button onClick={() => setDeleteModal([row.id])} className="text-slate-600 hover:text-red-400 transition-colors p-1 rounded">
+                    <FiTrash2 className="w-3.5 h-3.5" />
+                  </button>
                 </td>
               </tr>
             ))}
@@ -1543,6 +1805,25 @@ function BankTransfersTab() {
   const [statusFilter, setStatusFilter] = useState<string>('PENDING')
   const [actionModal, setActionModal] = useState<{ bt: BankTransferRow; action: 'approve' | 'reject' } | null>(null)
   const [notes, setNotes] = useState('')
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [deleteModal, setDeleteModal] = useState<string[] | null>(null)
+
+  const deleteMutation = useMutation({
+    mutationFn: (ids: string[]) => api.delete('/bank-transfers/admin', { data: { ids } }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-bank-transfers'] })
+      setSelectedIds(new Set())
+      setDeleteModal(null)
+    },
+  })
+
+  function toggleId(id: string) {
+    setSelectedIds(prev => {
+      const next = new Set(prev)
+      next.has(id) ? next.delete(id) : next.add(id)
+      return next
+    })
+  }
 
   const { data: transfers = [], isLoading, refetch } = useQuery<BankTransferRow[]>({
     queryKey: ['admin-bank-transfers', statusFilter],
@@ -1562,9 +1843,20 @@ function BankTransfersTab() {
   })
 
   const pending = transfers.filter(t => t.status === 'PENDING').length
+  const allFilteredIds = transfers.map(t => t.id)
+  const allSelected = allFilteredIds.length > 0 && allFilteredIds.every(id => selectedIds.has(id))
 
   return (
     <div className="space-y-4">
+      {deleteModal && (
+        <DeleteModal
+          count={deleteModal.length}
+          onConfirm={() => deleteMutation.mutate(deleteModal)}
+          onCancel={() => setDeleteModal(null)}
+          isPending={deleteMutation.isPending}
+        />
+      )}
+
       {/* KPIs */}
       <div className="grid grid-cols-3 gap-3">
         <div className="card py-3 text-center space-y-0.5">
@@ -1586,18 +1878,28 @@ function BankTransfersTab() {
       </div>
 
       {/* Filter */}
-      <div className="flex gap-1 bg-slate-800/50 rounded-xl p-1 w-fit">
-        {['PENDING', 'APPROVED', 'REJECTED'].map(s => (
+      <div className="flex flex-wrap gap-2 items-center">
+        <div className="flex gap-1 bg-slate-800/50 rounded-xl p-1">
+          {['PENDING', 'APPROVED', 'REJECTED'].map(s => (
+            <button
+              key={s}
+              onClick={() => { setStatusFilter(s); setSelectedIds(new Set()) }}
+              className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+                statusFilter === s ? 'bg-slate-700 text-slate-100' : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              {s === 'PENDING' ? 'Pendientes' : s === 'APPROVED' ? 'Aprobadas' : 'Rechazadas'}
+            </button>
+          ))}
+        </div>
+        {selectedIds.size > 0 && (
           <button
-            key={s}
-            onClick={() => setStatusFilter(s)}
-            className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-              statusFilter === s ? 'bg-slate-700 text-slate-100' : 'text-slate-400 hover:text-slate-200'
-            }`}
+            onClick={() => setDeleteModal([...selectedIds])}
+            className="flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-xl border border-red-700/50 bg-red-900/20 text-red-400 hover:bg-red-900/40 transition-colors"
           >
-            {s === 'PENDING' ? 'Pendientes' : s === 'APPROVED' ? 'Aprobadas' : 'Rechazadas'}
+            <FiTrash2 className="w-3.5 h-3.5" /> Eliminar {selectedIds.size} sel.
           </button>
-        ))}
+        )}
       </div>
 
       {isLoading && <div className="card text-center text-slate-500 py-8">Cargando...</div>}
@@ -1671,6 +1973,12 @@ function BankTransfersTab() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-slate-700/60 bg-slate-800/40">
+                  <th className="px-3 py-2.5 text-center">
+                    <input type="checkbox" className="accent-red-500 cursor-pointer" checked={allSelected} onChange={() => {
+                      if (allSelected) setSelectedIds(new Set())
+                      else setSelectedIds(new Set(allFilteredIds))
+                    }} />
+                  </th>
                   <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Fecha</th>
                   <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Usuario</th>
                   <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Cuenta pagadora</th>
@@ -1680,11 +1988,15 @@ function BankTransfersTab() {
                   {statusFilter === 'PENDING' && (
                     <th className="text-left px-4 py-2.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Acción</th>
                   )}
+                  <th className="px-3 py-2.5" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-700/40">
                 {transfers.map(bt => (
-                  <tr key={bt.id} className="hover:bg-slate-800/30 transition-colors">
+                  <tr key={bt.id} className={`hover:bg-slate-800/30 transition-colors ${selectedIds.has(bt.id) ? 'bg-red-900/10' : ''}`}>
+                    <td className="px-3 py-3 text-center">
+                      <input type="checkbox" className="accent-red-500 cursor-pointer" checked={selectedIds.has(bt.id)} onChange={() => toggleId(bt.id)} />
+                    </td>
                     <td className="px-4 py-3 text-xs text-slate-400 whitespace-nowrap">
                       {new Date(bt.createdAt).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: '2-digit' })}
                       <br />
@@ -1764,6 +2076,11 @@ function BankTransfersTab() {
                         </div>
                       </td>
                     )}
+                    <td className="px-3 py-3 text-center">
+                      <button onClick={() => setDeleteModal([bt.id])} className="text-slate-600 hover:text-red-400 transition-colors p-1 rounded">
+                        <FiTrash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -1869,7 +2186,27 @@ interface CoinTx {
 }
 
 function CoinUsageTab() {
+  const queryClient = useQueryClient()
   const [typeFilter, setTypeFilter] = useState<string>('ALL')
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [deleteModal, setDeleteModal] = useState<string[] | null>(null)
+
+  const deleteMutation = useMutation({
+    mutationFn: (ids: string[]) => api.delete('/payments/admin/coin-usage', { data: { ids } }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-coin-usage'] })
+      setSelectedIds(new Set())
+      setDeleteModal(null)
+    },
+  })
+
+  function toggleId(id: string) {
+    setSelectedIds(prev => {
+      const next = new Set(prev)
+      next.has(id) ? next.delete(id) : next.add(id)
+      return next
+    })
+  }
 
   const { data: txs = [], isLoading } = useQuery<CoinTx[]>({
     queryKey: ['admin-coin-usage', typeFilter],
@@ -1897,9 +2234,19 @@ function CoinUsageTab() {
 
   const totalSpent  = txs.filter(t => t.amount < 0).reduce((s, t) => s + Math.abs(t.amount), 0)
   const totalEarned = txs.filter(t => t.amount > 0).reduce((s, t) => s + t.amount, 0)
+  const allTxIds = txs.map(t => t.id)
+  const allSelected = allTxIds.length > 0 && allTxIds.every(id => selectedIds.has(id))
 
   return (
     <div className="space-y-4">
+      {deleteModal && (
+        <DeleteModal
+          count={deleteModal.length}
+          onConfirm={() => deleteMutation.mutate(deleteModal)}
+          onCancel={() => setDeleteModal(null)}
+          isPending={deleteMutation.isPending}
+        />
+      )}
       {/* KPIs */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div className="rounded-xl border border-slate-800/50 bg-slate-900/30 px-4 py-3 text-center">
@@ -1947,7 +2294,7 @@ function CoinUsageTab() {
         {typeOptions.map(o => (
           <button
             key={o.value}
-            onClick={() => setTypeFilter(o.value)}
+            onClick={() => { setTypeFilter(o.value); setSelectedIds(new Set()) }}
             className={`text-xs px-3 py-1.5 rounded-lg border transition-colors ${
               typeFilter === o.value
                 ? 'bg-slate-700 border-slate-500 text-slate-100'
@@ -1957,6 +2304,14 @@ function CoinUsageTab() {
             {o.label}
           </button>
         ))}
+        {selectedIds.size > 0 && (
+          <button
+            onClick={() => setDeleteModal([...selectedIds])}
+            className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-xl border border-red-700/50 bg-red-900/20 text-red-400 hover:bg-red-900/40 transition-colors ml-auto"
+          >
+            <FiTrash2 className="w-3.5 h-3.5" /> Eliminar {selectedIds.size} sel.
+          </button>
+        )}
       </div>
 
       {/* Table */}
@@ -1972,12 +2327,19 @@ function CoinUsageTab() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-slate-800/60 bg-slate-900/40">
+                  <th className="px-3 py-2.5 text-center">
+                    <input type="checkbox" className="accent-red-500 cursor-pointer" checked={allSelected} onChange={() => {
+                      if (allSelected) setSelectedIds(new Set())
+                      else setSelectedIds(new Set(allTxIds))
+                    }} />
+                  </th>
                   <th className="text-left text-[10px] font-semibold uppercase tracking-widest text-slate-500 px-4 py-2.5">Fecha</th>
                   <th className="text-left text-[10px] font-semibold uppercase tracking-widest text-slate-500 px-4 py-2.5">Usuario</th>
                   <th className="text-left text-[10px] font-semibold uppercase tracking-widest text-slate-500 px-4 py-2.5">Tipo</th>
                   <th className="text-left text-[10px] font-semibold uppercase tracking-widest text-slate-500 px-4 py-2.5">Descripción</th>
                   <th className="text-right text-[10px] font-semibold uppercase tracking-widest text-slate-500 px-4 py-2.5">Coins</th>
                   <th className="text-right text-[10px] font-semibold uppercase tracking-widest text-slate-500 px-4 py-2.5">Balance</th>
+                  <th className="px-3 py-2.5" />
                 </tr>
               </thead>
               <tbody>
@@ -1985,7 +2347,10 @@ function CoinUsageTab() {
                   const meta = TX_TYPE_LABELS[tx.type]
                   const isPositive = tx.amount > 0
                   return (
-                    <tr key={tx.id} className={`border-b border-slate-800/30 hover:bg-slate-800/20 transition-colors ${i % 2 !== 0 ? 'bg-slate-900/10' : ''}`}>
+                    <tr key={tx.id} className={`border-b border-slate-800/30 hover:bg-slate-800/20 transition-colors ${selectedIds.has(tx.id) ? 'bg-red-900/10' : i % 2 !== 0 ? 'bg-slate-900/10' : ''}`}>
+                      <td className="px-3 py-2.5 text-center">
+                        <input type="checkbox" className="accent-red-500 cursor-pointer" checked={selectedIds.has(tx.id)} onChange={() => toggleId(tx.id)} />
+                      </td>
                       <td className="px-4 py-2.5 text-xs text-slate-500 whitespace-nowrap">{fmt(tx.createdAt)}</td>
                       <td className="px-4 py-2.5">
                         <div className="flex items-center gap-2 min-w-0">
@@ -2013,6 +2378,11 @@ function CoinUsageTab() {
                       </td>
                       <td className="px-4 py-2.5 text-right whitespace-nowrap">
                         <span className="text-xs text-slate-500 tabular-nums">{tx.balance.toLocaleString()}</span>
+                      </td>
+                      <td className="px-3 py-2.5 text-center">
+                        <button onClick={() => setDeleteModal([tx.id])} className="text-slate-600 hover:text-red-400 transition-colors p-1 rounded">
+                          <FiTrash2 className="w-3.5 h-3.5" />
+                        </button>
                       </td>
                     </tr>
                   )

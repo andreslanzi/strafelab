@@ -299,3 +299,12 @@ marketplaceRouter.put('/orders/:id', requireAuth, requireAdmin, async (req: Auth
 
   res.json(updated)
 })
+
+// DELETE /api/marketplace/admin/orders  [ADMIN] — eliminar órdenes (single o bulk)
+// body: { ids: string[] }
+marketplaceRouter.delete('/admin/orders', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
+  const { ids } = req.body as { ids?: string[] }
+  if (!Array.isArray(ids) || ids.length === 0) return res.status(400).json({ error: 'ids requeridos' })
+  const { count } = await prisma.marketplaceOrder.deleteMany({ where: { id: { in: ids } } })
+  res.json({ ok: true, deleted: count })
+})

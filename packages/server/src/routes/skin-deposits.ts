@@ -608,3 +608,21 @@ skinDepositsRouter.patch('/admin/inventory/:id', requireAuth, requireAdmin, asyn
   })
   res.json(updated)
 })
+
+// DELETE /api/skin-deposits/admin/history  [ADMIN] — eliminar registros del historial (single o bulk)
+// body: { ids: string[] }
+skinDepositsRouter.delete('/admin/history', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
+  const { ids } = req.body as { ids?: string[] }
+  if (!Array.isArray(ids) || ids.length === 0) return res.status(400).json({ error: 'ids requeridos' })
+  const { count } = await prisma.skinDeposit.deleteMany({ where: { id: { in: ids } } })
+  res.json({ ok: true, deleted: count })
+})
+
+// DELETE /api/skin-deposits/admin/inventory  [ADMIN] — eliminar items del inventario (single o bulk)
+// body: { ids: string[] }
+skinDepositsRouter.delete('/admin/inventory', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
+  const { ids } = req.body as { ids?: string[] }
+  if (!Array.isArray(ids) || ids.length === 0) return res.status(400).json({ error: 'ids requeridos' })
+  const { count } = await prisma.skinInventory.deleteMany({ where: { id: { in: ids } } })
+  res.json({ ok: true, deleted: count })
+})

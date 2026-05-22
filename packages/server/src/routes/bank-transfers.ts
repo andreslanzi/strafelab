@@ -311,3 +311,12 @@ bankTransfersRouter.post('/admin/:id/reject', requireAuth, requireAdmin, async (
 
   res.json({ ok: true })
 })
+
+// DELETE /api/bank-transfers/admin  [ADMIN] — eliminar transferencias bancarias (single o bulk)
+// body: { ids: string[] }
+bankTransfersRouter.delete('/admin', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
+  const { ids } = req.body as { ids?: string[] }
+  if (!Array.isArray(ids) || ids.length === 0) return res.status(400).json({ error: 'ids requeridos' })
+  const { count } = await prisma.bankTransfer.deleteMany({ where: { id: { in: ids } } })
+  res.json({ ok: true, deleted: count })
+})

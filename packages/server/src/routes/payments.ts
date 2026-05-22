@@ -352,3 +352,21 @@ paymentsRouter.get('/admin/coin-usage', requireAuth, requireAdmin, async (req: A
   })
   res.json(txs)
 })
+
+// DELETE /api/payments/admin/deposits  [ADMIN] — eliminar depósitos (single o bulk)
+// body: { ids: string[] }
+paymentsRouter.delete('/admin/deposits', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
+  const { ids } = req.body as { ids?: string[] }
+  if (!Array.isArray(ids) || ids.length === 0) return res.status(400).json({ error: 'ids requeridos' })
+  const { count } = await prisma.payment.deleteMany({ where: { id: { in: ids } } })
+  res.json({ ok: true, deleted: count })
+})
+
+// DELETE /api/payments/admin/coin-usage  [ADMIN] — eliminar coin transactions
+// body: { ids: string[] }
+paymentsRouter.delete('/admin/coin-usage', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {
+  const { ids } = req.body as { ids?: string[] }
+  if (!Array.isArray(ids) || ids.length === 0) return res.status(400).json({ error: 'ids requeridos' })
+  const { count } = await prisma.coinTransaction.deleteMany({ where: { id: { in: ids } } })
+  res.json({ ok: true, deleted: count })
+})
