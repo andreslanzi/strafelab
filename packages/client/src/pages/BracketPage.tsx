@@ -181,7 +181,7 @@ function HubSyncButton({ tournamentId }: { tournamentId: string }) {
   })
 
   return (
-    <div className="flex flex-col items-end gap-1">
+    <div className="flex flex-col items-end gap-1.5">
       <button
         onClick={() => mutation.mutate()}
         disabled={mutation.isPending}
@@ -198,16 +198,37 @@ function HubSyncButton({ tournamentId }: { tournamentId: string }) {
           </>
         ) : '🎯 Sync hub'}
       </button>
+
       {mutation.isError && (
-        <span className="text-[10px] text-red-400">Error al sincronizar</span>
+        <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300 max-w-[240px] text-right">
+          Error al sincronizar con el hub
+        </div>
       )}
+
       {result && (
-        <span className="text-[10px] text-right leading-snug flex flex-col items-end gap-0.5">
-          {result.imported > 0 && <span className="text-emerald-400">✓ {result.imported} importado{result.imported !== 1 ? 's' : ''}</span>}
-          {result.alreadyDone > 0 && <span className="text-slate-500">{result.alreadyDone} ya cargados</span>}
-          {result.skipped > 0 && <span className="text-slate-600">{result.skipped} omitidos</span>}
-          {result.errors.length > 0 && <span className="text-red-400">{result.errors.length} error{result.errors.length !== 1 ? 'es' : ''}</span>}
-        </span>
+        <div className={`rounded-lg border px-3 py-2 text-xs max-w-[260px] space-y-0.5 text-right ${
+          result.imported > 0
+            ? 'border-emerald-500/30 bg-emerald-500/10'
+            : 'border-slate-600/40 bg-slate-800/60'
+        }`}>
+          {result.imported > 0 && (
+            <p className="font-semibold text-emerald-300">
+              ✓ {result.imported} resultado{result.imported !== 1 ? 's' : ''} importado{result.imported !== 1 ? 's' : ''}
+            </p>
+          )}
+          {result.imported === 0 && (
+            <p className="font-medium text-slate-300">Sin resultados nuevos</p>
+          )}
+          {result.alreadyDone > 0 && (
+            <p className="text-slate-400">{result.alreadyDone} ya estaban cargados</p>
+          )}
+          {result.skipped > 0 && (
+            <p className="text-slate-400">{result.skipped} omitidos (sin coincidencia de equipos)</p>
+          )}
+          {result.errors.length > 0 && (
+            <p className="text-red-400">{result.errors.length} error{result.errors.length !== 1 ? 'es' : ''} al importar</p>
+          )}
+        </div>
       )}
     </div>
   )
