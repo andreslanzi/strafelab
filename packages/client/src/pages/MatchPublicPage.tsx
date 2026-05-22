@@ -234,7 +234,7 @@ function PlayerCell({ stat, isMvp, isBgAmber }: { stat: PlayerStat; isMvp: boole
   const levelColor = level ? FACEIT_LEVEL_COLORS[level] ?? '#ccc' : '#ccc'
   const bgClass = isBgAmber ? 'bg-amber-500/5' : 'bg-slate-900'
   return (
-    <td className={`px-3 py-2.5 sticky left-0 z-10 ${bgClass}`}>
+    <td className={`px-3 py-2.5 sticky left-0 z-10 ${bgClass}`} style={{ width: 195, minWidth: 195 }}>
       <div className={`flex items-center gap-2 min-w-0 ${bgClass}`}>
         {isMvp && <span title="MVP da partida" className="text-amber-400 shrink-0"><FiAward size={12} /></span>}
         {avatar && steamId
@@ -245,8 +245,8 @@ function PlayerCell({ stat, isMvp, isBgAmber }: { stat: PlayerStat; isMvp: boole
             ? <img src={avatar} alt={displayName} className="w-6 h-6 rounded-full shrink-0 object-cover" />
             : <div className="w-6 h-6 rounded-full bg-slate-700 shrink-0" />}
         {steamId
-          ? <Link to={`/profile/${steamId}`} className="text-sm font-medium text-slate-100 truncate max-w-[110px] hover:text-brand-400 transition-colors">{displayName}</Link>
-          : <span className="text-sm font-medium text-slate-100 truncate max-w-[110px]">{displayName}</span>}
+          ? <Link to={`/profile/${steamId}`} className="text-sm font-medium text-slate-100 truncate max-w-[150px] hover:text-brand-400 transition-colors">{displayName}</Link>
+          : <span className="text-sm font-medium text-slate-100 truncate max-w-[150px]">{displayName}</span>}
         {level && (
           <div className="shrink-0">
             <svg width={16} height={16} viewBox="0 0 36 36">
@@ -309,7 +309,7 @@ function TeamStatsTable({
           <table className="w-full" style={{ minWidth: 860 }}>
             <thead>
               <tr className="text-xs text-slate-500 border-b border-slate-800 bg-slate-900/80">
-                <th className="px-3 py-2 text-left font-medium sticky left-0 bg-slate-900/80 z-10">Jugador</th>
+                <th className="px-3 py-2 text-left font-medium sticky left-0 bg-slate-900/80 z-10" style={{ width: 195, minWidth: 195 }}>Jugador</th>
                 <th className="px-3 py-2 text-center font-medium">Rank</th>
                 <th className="px-3 py-2 text-center font-medium">Rating</th>
                 <th className="px-3 py-2 text-center font-medium">Swing</th>
@@ -374,7 +374,7 @@ function TeamStatsTable({
           <table className="w-full" style={{ minWidth: 820 }}>
             <thead>
               <tr className="text-xs text-slate-500 border-b border-slate-800 bg-slate-900/80">
-                <th className="px-3 py-2 text-left font-medium sticky left-0 bg-slate-900/80 z-10">Jugador</th>
+                <th className="px-3 py-2 text-left font-medium sticky left-0 bg-slate-900/80 z-10" style={{ width: 195, minWidth: 195 }}>Jugador</th>
                 <th className="px-3 py-2 text-center font-medium">Rank</th>
                 <th className="px-3 py-2 text-center font-medium" title="Round Win Share">RWS</th>
                 <th className="px-3 py-2 text-center font-medium">Crosshair</th>
@@ -440,7 +440,7 @@ function TeamStatsTable({
           <table className="w-full" style={{ minWidth: 560 }}>
             <thead>
               <tr className="text-xs text-slate-500 border-b border-slate-800 bg-slate-900/80">
-                <th className="px-3 py-2 text-left font-medium sticky left-0 bg-slate-900/80 z-10">Jugador</th>
+                <th className="px-3 py-2 text-left font-medium sticky left-0 bg-slate-900/80 z-10" style={{ width: 195, minWidth: 195 }}>Jugador</th>
                 <th className="px-3 py-2 text-center font-medium">Rank</th>
                 <th className="px-3 py-2 text-center font-medium" title="Entry attempts">Attempts</th>
                 <th className="px-3 py-2 text-center font-medium">Kills</th>
@@ -495,7 +495,7 @@ function TeamStatsTable({
           <table className="w-full" style={{ minWidth: 540 }}>
             <thead>
               <tr className="text-xs text-slate-500 border-b border-slate-800 bg-slate-900/80">
-                <th className="px-3 py-2 text-left font-medium sticky left-0 bg-slate-900/80 z-10">Jugador</th>
+                <th className="px-3 py-2 text-left font-medium sticky left-0 bg-slate-900/80 z-10" style={{ width: 195, minWidth: 195 }}>Jugador</th>
                 <th className="px-3 py-2 text-center font-medium">Rank</th>
                 <th className="px-3 py-2 text-center font-medium" title="Trade kills">Trade K</th>
                 <th className="px-3 py-2 text-center font-medium" title="Deaths traded">Deaths Traded</th>
@@ -528,7 +528,7 @@ function TeamStatsTable({
           <table className="w-full" style={{ minWidth: 640 }}>
             <thead>
               <tr className="text-xs text-slate-500 border-b border-slate-800 bg-slate-900/80">
-                <th className="px-3 py-2 text-left font-medium sticky left-0 bg-slate-900/80 z-10">Jugador</th>
+                <th className="px-3 py-2 text-left font-medium sticky left-0 bg-slate-900/80 z-10" style={{ width: 195, minWidth: 195 }}>Jugador</th>
                 <th className="px-3 py-2 text-center font-medium">Rank</th>
                 <th className="px-3 py-2 text-center font-medium">Wins</th>
                 <th className="px-3 py-2 text-center font-medium">Lost</th>
