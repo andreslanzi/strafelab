@@ -70,21 +70,52 @@ tournamentsRouter.get('/', optionalAuth, async (req: AuthRequest, res: Response)
       : [{ scheduledStartAt: 'asc' }, { createdAt: 'asc' }],  // próximos: fecha más cercana primero (nulls last por defecto en Prisma)
   })
 
-  // Batch-fetch medals for completed tournaments
+  // Batch-fetch medals (champions only) + final matches (for runner-up) for completed tournaments
   const tournamentIds = tournaments.map(t => t.id)
-  const medals = tournamentIds.length
-    ? await prisma.medal.findMany({
-        where: { tournamentId: { in: tournamentIds } },
-        include: { user: { select: { id: true, steamId: true, steamUsername: true, steamAvatar: true } } },
-      })
-    : []
+  const completedIds  = tournaments.filter(t => t.status === 'COMPLETED').map(t => t.id)
+  const TEAM_USER_SELECT = { id: true, steamId: true, steamUsername: true, steamAvatar: true }
 
-  // Batch-fetch team info from registrations for PREMADE tournaments (to show team avatar/name in cards)
-  const premadeIds = tournaments.filter(t => t.format === 'PREMADE' && t.status === 'COMPLETED').map(t => t.id)
+  const [medals, finalMatches] = await Promise.all([
+    tournamentIds.length
+      ? prisma.medal.findMany({
+          where: { tournamentId: { in: tournamentIds } },
+          include: { user: { select: TEAM_USER_SELECT } },
+        })
+      : Promise.resolve([]),
+    completedIds.length
+      ? prisma.match.findMany({
+          where: { tournamentId: { in: completedIds }, phase: { in: ['FINAL', 'GRAND_FINAL'] }, status: 'COMPLETED' },
+          select: {
+            tournamentId: true, team1Id: true, team2Id: true, winnerId: true,
+            team1: { select: { captainId: true, captain: { select: TEAM_USER_SELECT }, members: { select: { user: { select: TEAM_USER_SELECT } } } } },
+            team2: { select: { captainId: true, captain: { select: TEAM_USER_SELECT }, members: { select: { user: { select: TEAM_USER_SELECT } } } } },
+          },
+        })
+      : Promise.resolve([]),
+  ])
+
+  type RuUser = { id: string; steamId: string; steamUsername: string; steamAvatar: string | null }
+  // Map tournamentId → runner-up team users (DRAFT: all members; PREMADE/SOLO: captain only)
+  const ruUsersMap = new Map<string, RuUser[]>()
+  for (const fm of finalMatches) {
+    if (!fm.winnerId) continue
+    const ruTeam = fm.winnerId === fm.team1Id ? fm.team2 : fm.team1
+    if (!ruTeam) continue
+    const t = tournaments.find(t => t.id === fm.tournamentId)
+    const users: RuUser[] = t?.format === 'DRAFT'
+      ? [ruTeam.captain, ...ruTeam.members.map(m => m.user)].filter(Boolean) as RuUser[]
+      : [ruTeam.captain].filter(Boolean) as RuUser[]
+    ruUsersMap.set(fm.tournamentId, users)
+  }
+
+  // Batch-fetch team info from registrations for PREMADE tournaments
+  const premadeIds   = tournaments.filter(t => t.format === 'PREMADE' && t.status === 'COMPLETED').map(t => t.id)
   const medalUserIds = medals.map(m => m.user.id)
-  const teamRegs = premadeIds.length && medalUserIds.length
+  const ruUserIds    = [...ruUsersMap.values()].flatMap(us => us.map((u: any) => u.id))
+  const allUserIds   = [...new Set([...medalUserIds, ...ruUserIds])]
+  const teamRegs = premadeIds.length && allUserIds.length
     ? await prisma.tournamentRegistration.findMany({
-        where: { tournamentId: { in: premadeIds }, userId: { in: medalUserIds } },
+        where: { tournamentId: { in: premadeIds }, userId: { in: allUserIds } },
         select: { tournamentId: true, userId: true, faceitTeamName: true, faceitTeamAvatar: true },
       })
     : []
@@ -144,12 +175,12 @@ tournamentsRouter.get('/', optionalAuth, async (req: AuthRequest, res: Response)
     const confirmedCount  = confirmedCountMap.get(t.id)  ?? 0
     const waitlistedCount = waitlistedCountMap.get(t.id) ?? 0
     const tMedals = medals.filter(m => m.tournamentId === t.id)
-    const enrichUser = (u: typeof medals[0]['user']) => {
+    const enrichUser = (u: { id: string; steamId: string; steamUsername: string; steamAvatar: string | null }) => {
       const reg = teamRegMap.get(`${t.id}:${u.id}`)
       return { ...u, faceitTeamName: reg?.faceitTeamName ?? null, faceitTeamAvatar: reg?.faceitTeamAvatar ?? null }
     }
-    const winners      = tMedals.filter(m => m.placement === 1).map(m => enrichUser(m.user))
-    const runnerUp     = tMedals.filter(m => m.placement === 2).map(m => enrichUser(m.user))
+    const winners  = tMedals.filter(m => m.placement === 1).map(m => enrichUser(m.user))
+    const runnerUp = (ruUsersMap.get(t.id) ?? []).map(enrichUser)
     const participants = participantsMap.get(t.id) ?? []
     return { ...t, confirmedCount, waitlistedCount, winners, runnerUp, isRegistered: myTournamentIds.has(t.id), participants }
   })
@@ -212,12 +243,32 @@ tournamentsRouter.get('/:id', optionalAuth, async (req: AuthRequest, res: Respon
   let actualPrizeCreator = 0
 
   if (tournament.status === 'COMPLETED') {
-    const medals = await prisma.medal.findMany({
-      where: { tournamentId: tournament.id },
-      include: { user: { select: { steamId: true, steamUsername: true, steamAvatar: true, faceitLevel: true } } },
-    })
+    const USER_SEL = { steamId: true, steamUsername: true, steamAvatar: true, faceitLevel: true }
+    const [medals, finalMatch] = await Promise.all([
+      prisma.medal.findMany({
+        where: { tournamentId: tournament.id },
+        include: { user: { select: USER_SEL } },
+      }),
+      prisma.match.findFirst({
+        where: { tournamentId: tournament.id, phase: { in: ['FINAL', 'GRAND_FINAL'] }, status: 'COMPLETED' },
+        select: {
+          team1Id: true, team2Id: true, winnerId: true,
+          team1: { select: { captain: { select: USER_SEL }, members: { select: { user: { select: USER_SEL } } } } },
+          team2: { select: { captain: { select: USER_SEL }, members: { select: { user: { select: USER_SEL } } } } },
+        },
+      }),
+    ])
     winners = medals.filter(m => m.placement === 1).map(m => m.user)
-    runnerUp = medals.filter(m => m.placement === 2).map(m => m.user)
+
+    // Derive runner-up from the final match (loser team) instead of medals
+    if (finalMatch?.winnerId) {
+      const ruTeam = finalMatch.winnerId === finalMatch.team1Id ? finalMatch.team2 : finalMatch.team1
+      if (ruTeam) {
+        runnerUp = tournament.format === 'DRAFT'
+          ? [ruTeam.captain, ...ruTeam.members.map(m => m.user)].filter(Boolean) as typeof runnerUp
+          : [ruTeam.captain].filter(Boolean) as typeof runnerUp
+      }
+    }
 
     // Read actual amounts from the coin transactions created at close time
     const [championTx, runnerUpTx, creatorTx] = await Promise.all([
