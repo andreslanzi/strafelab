@@ -124,8 +124,56 @@ function BillingDetail({ user }: { user: BillingUser }) {
   )
 }
 
-// ─── Shared delete confirm modal ──────────────────────────────────────────────
+// ─── Shared confirm modals ────────────────────────────────────────────────────
 
+/** Generic confirm modal — use for any irreversible admin action */
+function ConfirmModal({
+  icon = '⚠️',
+  title,
+  description,
+  confirmLabel,
+  confirmClass = 'bg-brand-600 hover:bg-brand-500 text-white',
+  onConfirm,
+  onCancel,
+  isPending,
+}: {
+  icon?: string
+  title: string
+  description: React.ReactNode
+  confirmLabel: string
+  confirmClass?: string
+  onConfirm: () => void
+  onCancel: () => void
+  isPending: boolean
+}) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4" onClick={onCancel}>
+      <div className="bg-slate-900 border border-slate-700/60 rounded-2xl shadow-2xl w-full max-w-sm p-6 space-y-4" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center gap-3">
+          <span className="text-2xl">{icon}</span>
+          <div>
+            <h3 className="font-bold text-slate-100">{title}</h3>
+            <p className="text-sm text-slate-400 mt-0.5">{description}</p>
+          </div>
+        </div>
+        <div className="flex gap-2 pt-1">
+          <button onClick={onCancel} className="flex-1 py-2 text-sm rounded-xl bg-slate-800 text-slate-300 hover:bg-slate-700 transition-colors">
+            Cancelar
+          </button>
+          <button
+            onClick={onConfirm}
+            disabled={isPending}
+            className={`flex-1 py-2 text-sm font-semibold rounded-xl transition-colors disabled:opacity-50 ${confirmClass}`}
+          >
+            {isPending ? 'Procesando...' : confirmLabel}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** Specialized modal for delete operations */
 function DeleteModal({
   count,
   onConfirm,
@@ -138,31 +186,16 @@ function DeleteModal({
   isPending: boolean
 }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4" onClick={onCancel}>
-      <div className="bg-slate-900 border border-red-800/60 rounded-2xl shadow-2xl w-full max-w-sm p-6 space-y-4" onClick={e => e.stopPropagation()}>
-        <div className="flex items-center gap-3">
-          <span className="text-2xl">🗑️</span>
-          <div>
-            <h3 className="font-bold text-slate-100">Confirmar eliminación</h3>
-            <p className="text-sm text-slate-400 mt-0.5">
-              Vas a eliminar <span className="font-semibold text-red-400">{count} {count === 1 ? 'registro' : 'registros'}</span>. Esta acción no se puede deshacer.
-            </p>
-          </div>
-        </div>
-        <div className="flex gap-2 pt-1">
-          <button onClick={onCancel} className="flex-1 py-2 text-sm rounded-xl bg-slate-800 text-slate-300 hover:bg-slate-700 transition-colors">
-            Cancelar
-          </button>
-          <button
-            onClick={onConfirm}
-            disabled={isPending}
-            className="flex-1 py-2 text-sm font-semibold rounded-xl bg-red-700 hover:bg-red-600 text-white transition-colors disabled:opacity-50"
-          >
-            {isPending ? 'Eliminando...' : `Eliminar ${count === 1 ? 'registro' : `${count} registros`}`}
-          </button>
-        </div>
-      </div>
-    </div>
+    <ConfirmModal
+      icon="🗑️"
+      title="Confirmar eliminación"
+      description={<>Vas a eliminar <span className="font-semibold text-red-400">{count} {count === 1 ? 'registro' : 'registros'}</span>. Esta acción no se puede deshacer.</>}
+      confirmLabel={isPending ? 'Eliminando...' : `Eliminar ${count === 1 ? 'registro' : `${count} registros`}`}
+      confirmClass="bg-red-700 hover:bg-red-600 text-white"
+      onConfirm={onConfirm}
+      onCancel={onCancel}
+      isPending={isPending}
+    />
   )
 }
 
@@ -855,8 +888,10 @@ function UserSearchBox() {
 function AdministrativasTab() {
   const [syncState, setSyncState] = useState<'idle' | 'pending' | 'done' | 'error'>('idle')
   const [syncResult, setSyncResult] = useState<{ queued: number } | null>(null)
+  const [showSyncConfirm, setShowSyncConfirm] = useState(false)
 
   async function handleSyncAll() {
+    setShowSyncConfirm(false)
     setSyncState('pending')
     try {
       const { data } = await api.post<{ ok: boolean; queued: number }>('/users/sync-all')
@@ -869,6 +904,19 @@ function AdministrativasTab() {
 
   return (
     <div className="space-y-6">
+      {showSyncConfirm && (
+        <ConfirmModal
+          icon="↻"
+          title="Sincronizar todos los perfiles"
+          description="Vas a lanzar un sync masivo de FACEIT para todos los usuarios vinculados. El proceso corre en background y puede tardar varios minutos."
+          confirmLabel="↻ Iniciar sync"
+          confirmClass="bg-brand-600 hover:bg-brand-500 text-white"
+          onConfirm={handleSyncAll}
+          onCancel={() => setShowSyncConfirm(false)}
+          isPending={syncState === 'pending'}
+        />
+      )}
+
       {/* User search */}
       <UserSearchBox />
 
@@ -883,7 +931,7 @@ function AdministrativasTab() {
         </div>
         <div className="flex items-center gap-3">
           <button
-            onClick={handleSyncAll}
+            onClick={() => setShowSyncConfirm(true)}
             disabled={syncState === 'pending'}
             className="btn-primary text-sm disabled:opacity-60"
           >
@@ -1237,6 +1285,7 @@ function SkinActiveTab({ deposits }: { deposits: SkinDepositRow[] }) {
   const queryClient = useQueryClient()
   const [rejectingId, setRejectingId] = useState<string | null>(null)
   const [rejectionReason, setRejectionReason] = useState('')
+  const [confirmAcceptId, setConfirmAcceptId] = useState<string | null>(null)
 
   const actionMutation = useMutation({
     mutationFn: ({ id, action, rejectionReason: reason }: { id: string; action: string; rejectionReason?: string }) =>
@@ -1245,6 +1294,7 @@ function SkinActiveTab({ deposits }: { deposits: SkinDepositRow[] }) {
       queryClient.invalidateQueries({ queryKey: ['admin-skin-deposits-active'] })
       setRejectingId(null)
       setRejectionReason('')
+      setConfirmAcceptId(null)
     },
   })
 
@@ -1252,8 +1302,29 @@ function SkinActiveTab({ deposits }: { deposits: SkinDepositRow[] }) {
     return <div className="card text-center text-slate-500 py-12">No hay depósitos accionables actualmente.</div>
   }
 
+  const confirmDeposit = deposits.find(d => d.id === confirmAcceptId)
+
   return (
     <div className="space-y-3">
+      {confirmAcceptId && confirmDeposit && (
+        <ConfirmModal
+          icon="✅"
+          title="Confirmar aceptación de trade"
+          description={
+            <>
+              ¿Confirmás que aceptaste la trade de <span className="font-semibold text-slate-200">{confirmDeposit.user.steamUsername}</span> en Steam?
+              {' '}Se acreditarán <span className="font-semibold text-brand-400">{confirmDeposit.totalCoinsOffer.toLocaleString()} coins</span> al usuario
+              {confirmDeposit.status === 'AWAITING_ACCEPT' ? ' (con hold si aplica)' : ''}.
+            </>
+          }
+          confirmLabel="✅ Confirmar"
+          confirmClass="bg-green-700 hover:bg-green-600 text-white"
+          onConfirm={() => actionMutation.mutate({ id: confirmAcceptId, action: 'MARK_TRADE_ACCEPTED' })}
+          onCancel={() => setConfirmAcceptId(null)}
+          isPending={actionMutation.isPending}
+        />
+      )}
+
       {deposits.map(d => (
         <div key={d.id} className="card space-y-3">
           <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -1310,7 +1381,7 @@ function SkinActiveTab({ deposits }: { deposits: SkinDepositRow[] }) {
             {d.status === 'AWAITING_ACCEPT' && (
               <>
                 <button
-                  onClick={() => actionMutation.mutate({ id: d.id, action: 'MARK_TRADE_ACCEPTED' })}
+                  onClick={() => setConfirmAcceptId(d.id)}
                   disabled={actionMutation.isPending}
                   className="btn-primary text-xs"
                 >
