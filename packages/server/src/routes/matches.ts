@@ -332,9 +332,10 @@ function buildRoundScore(mapResults: { rounds1: number; rounds2: number }[]): st
 }
 
 // POST /api/matches/sync-all-extended-stats?tournamentId=X — admin or creator
-// Iterates every match in the tournament that has a faceitMatchId and player stats,
-// fetches extended stats from FACEIT for each, and saves them.
-// Returns { ok, total, synced, skipped, errors[] }
+// Skips matches that already have advanced stats (faceitRating set on any playerStat).
+// Each press makes incremental progress — Playwright succeeds for the first ~3 matches
+// before FACEIT rate-limits; subsequent presses pick up where the last left off.
+// Returns { ok, total, alreadyAdvanced, advanced, basicOnly, skipped, errors[] }
 matchesRouter.post('/sync-all-extended-stats', requireAuth, async (req: AuthRequest, res: Response) => {
   try {
     const { tournamentId } = req.query as { tournamentId?: string }
@@ -349,27 +350,36 @@ matchesRouter.post('/sync-all-extended-stats', requireAuth, async (req: AuthRequ
       select: {
         id:           true,
         faceitMatchId: true,
-        playerStats:  { select: { id: true, faceitId: true } },
+        // Include faceitRating so we can skip matches that already have advanced stats
+        playerStats:  { select: { id: true, faceitId: true, faceitRating: true } },
       },
     })
 
-    const eligible = allMatches.filter(m => m.faceitMatchId && m.playerStats.length > 0)
-    let synced = 0, skipped = 0
+    // A match already has advanced stats if ANY of its players has faceitRating set
+    const matchHasAdvanced = (m: typeof allMatches[0]) =>
+      m.playerStats.some(ps => ps.faceitRating != null)
+
+    const withStats      = allMatches.filter(m => m.faceitMatchId && m.playerStats.length > 0)
+    const alreadyAdvanced = withStats.filter(matchHasAdvanced).length
+    // Only process matches that don't have advanced stats yet — preserves Playwright slots
+    const eligible       = withStats.filter(m => !matchHasAdvanced(m))
+
+    let advanced = 0, basicOnly = 0, skipped = 0
     const errors: string[] = []
 
+    console.log(`[BulkSync] Start — total=${withStats.length} alreadyAdvanced=${alreadyAdvanced} pending=${eligible.length}`)
+
     for (const match of eligible) {
-      // Small pause between matches so Playwright requests don't stack up and trigger
-      // aggressive rate-limiting on FACEIT's internal API. 429s that arrive immediately
-      // are fast (<0.5 s); this gap keeps the IP from being flagged mid-batch.
-      if (synced + skipped + errors.length > 0) await new Promise(r => setTimeout(r, 600))
+      // Small pause between matches to avoid triggering FACEIT rate-limiting mid-batch
+      if (advanced + basicOnly + skipped + errors.length > 0) await new Promise(r => setTimeout(r, 600))
 
       try {
         // Try internal API first (Playwright, 8 s timeout) — gives faceitRating, KAST, advancedStats.
         // Falls back to official FACEIT Data API automatically when Playwright gets 429.
-        // Shorter timeout than single-match (8 s vs 20 s) so hung requests don't stall the batch.
         const extStats = await fetchExtendedStats([match.faceitMatchId!], apiKey, false, 8_000)
         if (extStats.size === 0) { skipped++; continue }
 
+        const gotAdvanced = [...extStats.values()].some(e => e.faceitRating != null)
         let updated = 0
         await Promise.all(
           match.playerStats.map(async ps => {
@@ -393,10 +403,11 @@ matchesRouter.post('/sync-all-extended-stats', requireAuth, async (req: AuthRequ
             updated++
           })
         )
-        if (updated > 0) synced++
-        else {
+        if (updated > 0) {
+          if (gotAdvanced) advanced++; else basicOnly++
+        } else {
           skipped++
-          console.log(`[BulkSync] Match ${match.faceitMatchId} skipped — extStats.size=${extStats.size}, playerStats=${match.playerStats.length}, updated=0`)
+          console.log(`[BulkSync] Match ${match.faceitMatchId} skipped — extStats.size=${extStats.size} updated=0`)
         }
       } catch (err) {
         errors.push(`${match.faceitMatchId ?? match.id}: ${String(err)}`)
@@ -404,8 +415,8 @@ matchesRouter.post('/sync-all-extended-stats', requireAuth, async (req: AuthRequ
       }
     }
 
-    console.log(`[BulkSync] Done — total=${eligible.length} synced=${synced} skipped=${skipped} errors=${errors.length}`)
-    res.json({ ok: true, total: eligible.length, synced, skipped, errors })
+    console.log(`[BulkSync] Done — pending=${eligible.length} advanced=${advanced} basicOnly=${basicOnly} skipped=${skipped} errors=${errors.length}`)
+    res.json({ ok: true, total: withStats.length, alreadyAdvanced, advanced, basicOnly, skipped, errors })
   } catch (err) {
     console.error('[Sync all extended stats] Error:', err)
     res.status(500).json({ error: String(err) })

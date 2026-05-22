@@ -399,13 +399,19 @@ export function BracketPage() {
   const [deBracketTab, setDeBracketTab] = useState<'upper' | 'lower'>('upper')
 
   // ── Bulk sync extended stats ─────────────────────────────────────────────
-  const [syncResult, setSyncResult] = useState<{ synced: number; skipped: number; total: number } | null>(null)
+  type SyncResult = { advanced: number; basicOnly: number; alreadyAdvanced: number; total: number }
+  const [syncResult, setSyncResult] = useState<SyncResult | null>(null)
   const syncAllStatsMutation = useMutation({
     mutationFn: () => api.post(`/matches/sync-all-extended-stats?tournamentId=${tournamentId}`).then(r => r.data),
     onSuccess: (data) => {
-      setSyncResult({ synced: data.synced, skipped: data.skipped, total: data.total })
+      setSyncResult({
+        advanced:       data.advanced,
+        basicOnly:      data.basicOnly,
+        alreadyAdvanced: data.alreadyAdvanced,
+        total:          data.total,
+      })
       invalidateAll()
-      setTimeout(() => setSyncResult(null), 6000)
+      setTimeout(() => setSyncResult(null), 8000)
     },
   })
   const isAdminOrCreator = user?.isAdmin || user?.id === tournament?.creatorId
@@ -465,8 +471,10 @@ export function BracketPage() {
                 )}
               </button>
               {syncResult && (
-                <span className="text-[10px] text-green-400">
-                  ✓ {syncResult.synced} sync · {syncResult.skipped} sin cambios
+                <span className="text-[10px] text-green-400 text-right leading-snug">
+                  {syncResult.advanced > 0 && <span className="text-emerald-400">⚡ {syncResult.advanced} advanced</span>}
+                  {syncResult.basicOnly > 0 && <span className="text-slate-400"> · {syncResult.basicOnly} básicas</span>}
+                  {syncResult.alreadyAdvanced > 0 && <span className="text-slate-500"> · {syncResult.alreadyAdvanced} ya OK</span>}
                 </span>
               )}
               {syncAllStatsMutation.isError && (
