@@ -119,13 +119,18 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null> {
 async function fetchExtendedStats(
   faceitMatchIds: string[],
   apiKey: string,
+  skipInternal = false,
 ): Promise<Map<string, ExtendedStat>> {
   const map = new Map<string, ExtendedStat>()
 
   // ── Attempt 1: FACEIT internal stats API via Playwright (bypasses Cloudflare) ─
   // Uses a real Chromium browser so the TLS fingerprint and JS challenges pass.
   // Tries rounds 1–5 per match; 404 rounds return null (normal for BO1).
-  const internalResults = await Promise.allSettled(
+  // Skipped when skipInternal=true (e.g. bulk sync — avoids 20s timeouts × N matches).
+  if (skipInternal) {
+    console.log('[ExtStats] Skipping internal API (bulk mode), going straight to official API')
+  }
+  const internalResults = skipInternal ? [] : await Promise.allSettled(
     faceitMatchIds.flatMap(matchId =>
       [1, 2, 3, 4, 5].map(async round => {
         const url = `https://www.faceit.com/api/statistics/v1/cs2/matches/${matchId}/match-rounds/${round}/scoreboard-summary?statsType=2`
@@ -351,7 +356,9 @@ matchesRouter.post('/sync-all-extended-stats', requireAuth, async (req: AuthRequ
 
     for (const match of eligible) {
       try {
-        const extStats = await fetchExtendedStats([match.faceitMatchId!], apiKey)
+        // skipInternal=true: bypass Playwright (20s timeout × 5 rounds × N matches = huge delay).
+        // The official FACEIT Data API is always available and sufficient for bulk backfills.
+        const extStats = await fetchExtendedStats([match.faceitMatchId!], apiKey, true)
         if (extStats.size === 0) { skipped++; continue }
 
         let updated = 0
