@@ -1184,16 +1184,18 @@ export function MatchPublicPage() {
               {otherMatches.map((m: any) => {
                 const mw1 = m.mapResults.filter((r: any) => r.rounds1 > r.rounds2).length
                 const mw2 = m.mapResults.filter((r: any) => r.rounds2 > r.rounds1).length
-                // BO1: show round score instead of map wins (1–0 is meaningless)
+                // BO1: show round score of the single map instead of map-win count
                 const isBO1 = m.format === 'BO1' || m.mapResults.length === 1
                 const scoreLabel = isBO1 && m.mapResults.length > 0
                   ? `${m.mapResults[0].rounds1}–${m.mapResults[0].rounds2}`
                   : `${mw1}–${mw2}`
                 const winnerIsT1 = m.winner?.id === m.team1?.id
                 const winnerIsT2 = m.winner?.id === m.team2?.id
-                // Map background from first map played
+                // Map background + display label from first map played
                 const firstMapName: string | null = m.mapResults[0]?.mapName ?? null
                 const cardBg = firstMapName ? MAP_IMAGES[firstMapName] : undefined
+                const mapLabel = firstMapName ? `de_${firstMapName.toLowerCase()}` : null
+                const metaLabel = [m.format, mapLabel].filter(Boolean).join(' · ')
 
                 return (
                   <Link
@@ -1205,20 +1207,26 @@ export function MatchPublicPage() {
                     {cardBg && (
                       <div className="absolute inset-0 bg-cover bg-center opacity-[0.07] group-hover:opacity-[0.12] transition-opacity" style={{ backgroundImage: `url(${cardBg})` }} />
                     )}
-                    <div className="relative z-10 flex items-center w-full px-4 py-3 gap-2">
-                      {/* Team 1 */}
-                      <span className={`flex-1 text-sm font-semibold truncate ${winnerIsT1 ? 'text-white' : winnerIsT2 ? 'text-slate-500' : 'text-slate-300'}`}>
-                        {m.team1?.name}
+                    <div className="relative z-10 flex flex-col w-full px-4 pt-2 pb-3 gap-1.5">
+                      {/* Format · map label — top left */}
+                      <span className="text-[10px] font-medium text-slate-500 uppercase tracking-wide leading-none">
+                        {metaLabel || m.format}
                       </span>
-                      {/* Score + format */}
-                      <div className="shrink-0 text-center px-1">
-                        <p className="text-sm font-black tabular-nums text-slate-100 leading-none">{scoreLabel}</p>
-                        <p className="text-[10px] text-slate-600 mt-0.5">{m.format}</p>
+                      {/* Teams + score row */}
+                      <div className="flex items-center gap-2">
+                        {/* Team 1 */}
+                        <span className={`flex-1 text-sm truncate ${winnerIsT1 ? 'font-bold text-emerald-400' : winnerIsT2 ? 'font-medium text-slate-500' : 'font-medium text-slate-300'}`}>
+                          {m.team1?.name}
+                        </span>
+                        {/* Score — always centered */}
+                        <span className="shrink-0 text-sm font-black tabular-nums text-slate-100 px-1">
+                          {scoreLabel}
+                        </span>
+                        {/* Team 2 */}
+                        <span className={`flex-1 text-sm truncate text-right ${winnerIsT2 ? 'font-bold text-emerald-400' : winnerIsT1 ? 'font-medium text-slate-500' : 'font-medium text-slate-300'}`}>
+                          {m.team2?.name}
+                        </span>
                       </div>
-                      {/* Team 2 */}
-                      <span className={`flex-1 text-sm font-semibold truncate text-right ${winnerIsT2 ? 'text-white' : winnerIsT1 ? 'text-slate-500' : 'text-slate-300'}`}>
-                        {m.team2?.name}
-                      </span>
                     </div>
                   </Link>
                 )
