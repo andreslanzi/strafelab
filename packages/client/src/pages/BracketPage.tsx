@@ -627,11 +627,13 @@ export function BracketPage() {
   const playoffMatches = matches.filter(m => m.phase !== 'GROUP')
   const finalMatch = matches.find(m => (m.phase === 'FINAL' || m.phase === 'GRAND_FINAL') && m.status === 'COMPLETED')
 
-  function invalidateAll() {
-    queryClient.invalidateQueries({ queryKey: ['matches', tournamentId] })
-    queryClient.invalidateQueries({ queryKey: ['standings', tournamentId] })
-    queryClient.invalidateQueries({ queryKey: ['tournament', tournamentId] })
-    queryClient.invalidateQueries({ queryKey: ['player-stats', tournamentId] })
+  async function invalidateAll(): Promise<void> {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['matches', tournamentId] }),
+      queryClient.invalidateQueries({ queryKey: ['standings', tournamentId] }),
+      queryClient.invalidateQueries({ queryKey: ['tournament', tournamentId] }),
+      queryClient.invalidateQueries({ queryKey: ['player-stats', tournamentId] }),
+    ])
   }
 
   // Pick a sensible default tab when tournament has no group stage

@@ -202,7 +202,7 @@ const CARD_W = 260   // width of each bracket match card (px)
 const COL_GAP = 100  // horizontal space between rounds (where connector lines go)
 const FIRST_SLOT = CARD_H + 36  // slot height in round 0: card + gap
 
-export function BracketMatchCard({ match, isAdmin, onSaved }: { match: Match; isAdmin: boolean; onSaved: () => void }) {
+export function BracketMatchCard({ match, isAdmin, onSaved }: { match: Match; isAdmin: boolean; onSaved: () => void | Promise<void> }) {
   const team1Won = match.winnerId === match.team1Id
   const team2Won = match.winnerId === match.team2Id
   const t1 = match.team1 ? (match.team1.name ?? `Team ${match.team1.teamNumber}`) : 'TBD'
@@ -460,7 +460,7 @@ export function MatchCard({
 }: {
   match: Match
   isAdmin: boolean
-  onSaved: () => void
+  onSaved: () => void | Promise<void>
 }) {
   const mapsCount = { BO1: 1, BO3: 3, BO5: 5 }[match.format]
   const isBO1 = match.format === 'BO1'
@@ -489,27 +489,34 @@ export function MatchCard({
   }
 
   const faceitMut = useMutation({
-    mutationFn: (force = false) => {
+    mutationFn: async (force: boolean) => {
       if (isBO1) {
-        return api.post(`/matches/${match.id}/faceit-result`, { faceitMatchUrl: faceitUrl, force })
+        await api.post(`/matches/${match.id}/faceit-result`, { faceitMatchUrl: faceitUrl, force })
+      } else {
+        const filled = faceitUrls.filter(u => u.trim())
+        await api.post(`/matches/${match.id}/faceit-result`, { faceitMatchUrls: filled, force })
       }
-      const filled = faceitUrls.filter(u => u.trim())
-      return api.post(`/matches/${match.id}/faceit-result`, { faceitMatchUrls: filled, force })
+      await onSaved()
     },
-    onSuccess: () => { setShowForm(false); setFaceitUrl(''); setFaceitUrls(['', '']); onSaved() },
+    onSuccess: () => { setShowForm(false); setFaceitUrl(''); setFaceitUrls(['', '']) },
   })
 
   const manualMut = useMutation({
-    mutationFn: () =>
-      api.put(`/matches/${match.id}/result`, {
+    mutationFn: async () => {
+      await api.put(`/matches/${match.id}/result`, {
         mapResults: mapInputs.map((m, i) => ({ mapNumber: i + 1, ...m })),
-      }),
-    onSuccess: () => { setShowForm(false); onSaved() },
+      })
+      await onSaved()
+    },
+    onSuccess: () => { setShowForm(false) },
   })
 
   const clearMut = useMutation({
-    mutationFn: () => api.delete(`/matches/${match.id}/result`),
-    onSuccess: () => { setShowForm(false); onSaved() },
+    mutationFn: async () => {
+      await api.delete(`/matches/${match.id}/result`)
+      await onSaved()
+    },
+    onSuccess: () => { setShowForm(false) },
   })
 
   const isCompleted = match.status === 'COMPLETED'
