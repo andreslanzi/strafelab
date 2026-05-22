@@ -210,7 +210,9 @@ async function fetchExtendedStats(
   // Official API uses Title Case string values ("K/R Ratio": "1.04").
   // Normalize field names to snake_case so the frontend's adv() helper can read them
   // with the same keys as the internal API (kr, kast, mvps, triple_kills, etc.).
-  console.log('[ExtStats] Internal API unavailable, falling back to official API')
+  if (!skipInternal) {
+    console.log('[ExtStats] Internal API unavailable, falling back to official API')
+  }
 
   const OFFICIAL_TO_SNAKE: Record<string, string> = {
     'Kills': 'kills', 'Deaths': 'deaths', 'Assists': 'assists',
@@ -361,6 +363,13 @@ matchesRouter.post('/sync-all-extended-stats', requireAuth, async (req: AuthRequ
         const extStats = await fetchExtendedStats([match.faceitMatchId!], apiKey, true)
         if (extStats.size === 0) { skipped++; continue }
 
+        // Diagnostic: log first match to catch any ID format mismatch
+        if (synced === 0 && skipped === 0) {
+          const sampleExtKey = [...extStats.keys()][0] ?? '(empty)'
+          const samplePsId   = match.playerStats[0]?.faceitId ?? '(null)'
+          console.log(`[BulkSync] ID sample — extStats key: "${sampleExtKey}" | playerStat.faceitId: "${samplePsId}"`)
+        }
+
         let updated = 0
         await Promise.all(
           match.playerStats.map(async ps => {
@@ -384,12 +393,18 @@ matchesRouter.post('/sync-all-extended-stats', requireAuth, async (req: AuthRequ
             updated++
           })
         )
-        if (updated > 0) synced++; else skipped++
+        if (updated > 0) synced++
+        else {
+          skipped++
+          console.log(`[BulkSync] Match ${match.faceitMatchId} skipped — extStats.size=${extStats.size}, playerStats=${match.playerStats.length}, updated=0`)
+        }
       } catch (err) {
-        errors.push(`${match.id}: ${String(err)}`)
+        errors.push(`${match.faceitMatchId ?? match.id}: ${String(err)}`)
+        console.error(`[BulkSync] Error on ${match.faceitMatchId}:`, err)
       }
     }
 
+    console.log(`[BulkSync] Done — total=${eligible.length} synced=${synced} skipped=${skipped} errors=${errors.length}`)
     res.json({ ok: true, total: eligible.length, synced, skipped, errors })
   } catch (err) {
     console.error('[Sync all extended stats] Error:', err)
