@@ -235,7 +235,7 @@ function PlayerCell({ stat, isMvp, isBgAmber }: { stat: PlayerStat; isMvp: boole
   const bgClass = isBgAmber ? 'bg-amber-500/5' : 'bg-slate-900'
   return (
     <td className={`px-3 py-2.5 sticky left-0 z-10 ${bgClass}`} style={{ width: 195, minWidth: 195 }}>
-      <div className={`flex items-center gap-2 min-w-0 ${bgClass}`}>
+      <div className="flex items-center gap-2 min-w-0 bg-transparent">
         {isMvp && <span title="MVP da partida" className="text-amber-400 shrink-0"><FiAward size={12} /></span>}
         {avatar && steamId
           ? <Link to={`/profile/${steamId}`} className="shrink-0">
