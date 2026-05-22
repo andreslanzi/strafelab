@@ -223,6 +223,15 @@ export function TournamentDetailPage() {
     retry: false,
   })
 
+  // Helper: update cached user coins immediately (optimistic) then background-sync with server
+  function patchUserCoins(delta: number) {
+    if (!delta) return
+    queryClient.setQueryData<any>(['me'], (old: any) =>
+      old ? { ...old, coins: Math.max(0, (old.coins ?? 0) + delta) } : old
+    )
+    queryClient.invalidateQueries({ queryKey: ['me'] })
+  }
+
   const registerMutation = useMutation({
     mutationFn: () => {
       const body = tournament?.format === 'PREMADE'
@@ -232,7 +241,7 @@ export function TournamentDetailPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tournament', id] })
-      queryClient.invalidateQueries({ queryKey: ['me'] })
+      patchUserCoins(-(tournament?.entryFee ?? 0))
       setShowPremadeRegModal(false)
     },
   })
@@ -241,7 +250,7 @@ export function TournamentDetailPage() {
     mutationFn: () => api.delete(`/tournaments/${id}/register`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tournament', id] })
-      queryClient.invalidateQueries({ queryKey: ['me'] })
+      patchUserCoins(tournament?.entryFee ?? 0)
     },
   })
 
