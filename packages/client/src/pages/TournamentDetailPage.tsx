@@ -3434,6 +3434,7 @@ function WaitlistToggleButton({
 
 function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId: string; tournament: any; isGlobalAdmin: boolean }) {
   const queryClient = useQueryClient()
+  const [collapsed, setCollapsed] = useState(true)
   const [editOpen, setEditOpen] = useState(false)
   const [editTab, setEditTab] = useState<'info' | 'estructura' | 'calendario'>('info')
   const [showCloseConfirm, setShowCloseConfirm] = useState(false)
@@ -3651,10 +3652,20 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
   }
 
   return (
-    <div className="card border-brand-700 space-y-3">
-      <h2 className="font-semibold text-brand-400 text-sm uppercase tracking-wider">
-        {isGlobalAdmin ? 'Panel Admin' : 'Panel Organizador'}
-      </h2>
+    <div className="rounded-xl border border-amber-700/60 bg-amber-950/30">
+      {/* Header — always visible, toggles collapse */}
+      <button
+        onClick={() => setCollapsed(v => !v)}
+        className="w-full flex items-center justify-between px-4 py-3 hover:bg-amber-900/20 transition-colors rounded-xl"
+      >
+        <span className="font-semibold text-amber-400 text-sm uppercase tracking-wider flex items-center gap-2">
+          <span>⚙</span>
+          {isGlobalAdmin ? 'Panel Admin' : 'Panel Organizador'}
+        </span>
+        <span className={`text-amber-600 text-xs transition-transform duration-200 ${collapsed ? '' : 'rotate-180'}`}>▼</span>
+      </button>
+
+      {collapsed ? null : <div className="px-4 pb-4 space-y-3 border-t border-amber-800/40 pt-3">
       <div className="flex flex-wrap gap-2">
         {tournament.status === 'UPCOMING' && (
           <button
@@ -4499,6 +4510,7 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
         }}
         loading={deleteTournamentMutation.isPending}
       />
+      </div>}
     </div>
   )
 }
