@@ -2321,28 +2321,39 @@ export function TournamentDetailPage() {
             {/* Body */}
             <div className="px-6 py-5 space-y-4">
 
-              {/* Check-in warning */}
-              <div className="flex gap-3 p-3.5 rounded-xl border border-yellow-600/30 bg-yellow-950/25">
-                <span className="text-xl shrink-0 mt-0.5">⏰</span>
-                <div className="space-y-1">
-                  <p className="text-sm font-bold text-yellow-300">Check-in obligatorio</p>
-                  <p className="text-xs text-slate-400 leading-relaxed">
-                    El check-in abre <strong className="text-slate-200">1 hora antes del inicio</strong>. Si no lo hacés a tiempo, quedás removido del torneo y <strong className="text-slate-200">no podrás jugar</strong>.
-                  </p>
-                </div>
-              </div>
+              {/* Check-in warning — solo si el torneo tiene check-in configurado */}
+              {checkInOpenAt && scheduledStartAt && (() => {
+                const diffMs   = scheduledStartAt.getTime() - checkInOpenAt.getTime()
+                const diffMins = Math.round(diffMs / 60_000)
+                const timeStr  = diffMins >= 60
+                  ? `${Math.round(diffMins / 60)} hora${Math.round(diffMins / 60) !== 1 ? 's' : ''}`
+                  : `${diffMins} minuto${diffMins !== 1 ? 's' : ''}`
+                return (
+                  <>
+                    <div className="flex gap-3 p-3.5 rounded-xl border border-yellow-600/30 bg-yellow-950/25">
+                      <span className="text-xl shrink-0 mt-0.5">⏰</span>
+                      <div className="space-y-1">
+                        <p className="text-sm font-bold text-yellow-300">Check-in obligatorio</p>
+                        <p className="text-xs text-slate-400 leading-relaxed">
+                          El check-in abre <strong className="text-slate-200">{timeStr} antes del inicio</strong>. Si no lo hacés a tiempo, quedás removido del torneo y <strong className="text-slate-200">no podrás jugar</strong>.
+                        </p>
+                      </div>
+                    </div>
 
-              {/* Early check-in tip */}
-              <div className="flex gap-3 p-3.5 rounded-xl border border-brand-600/30 bg-brand-950/20">
-                <span className="text-xl shrink-0 mt-0.5">⚡</span>
-                <div className="space-y-1">
-                  <p className="text-sm font-bold text-brand-300">Hacelo lo antes posible</p>
-                  <p className="text-xs text-slate-400 leading-relaxed">
-                    Los <strong className="text-slate-200">inscriptos tienen prioridad</strong> de cupo al hacer check-in.{' '}
-                    Los lugares restantes se asignan a la lista de espera en orden de check-in.
-                  </p>
-                </div>
-              </div>
+                    {/* Early check-in tip */}
+                    <div className="flex gap-3 p-3.5 rounded-xl border border-brand-600/30 bg-brand-950/20">
+                      <span className="text-xl shrink-0 mt-0.5">⚡</span>
+                      <div className="space-y-1">
+                        <p className="text-sm font-bold text-brand-300">Hacelo lo antes posible</p>
+                        <p className="text-xs text-slate-400 leading-relaxed">
+                          Los <strong className="text-slate-200">inscriptos tienen prioridad</strong> de cupo al hacer check-in.{' '}
+                          Los lugares restantes se asignan a la lista de espera en orden de check-in.
+                        </p>
+                      </div>
+                    </div>
+                  </>
+                )
+              })()}
 
               {/* FACEIT Hub */}
               <div className="flex gap-3 p-3.5 rounded-xl border border-orange-600/30 bg-orange-950/20">
@@ -2395,15 +2406,6 @@ export function TournamentDetailPage() {
               >
                 {registerMutation.isPending ? 'Inscribiendo...' : isFull ? 'Entendido, a la lista de espera →' : 'Entendido, inscribirme →'}
               </button>
-              {isPaid && !isFull && (
-                <Link
-                  to={`/wallet?tournament=${tournament.id}`}
-                  className="w-full flex items-center justify-center gap-2 font-semibold text-sm py-2.5 rounded-xl border border-slate-700/50 text-slate-300 hover:text-slate-100 hover:border-slate-500 transition-colors"
-                  onClick={() => setShowRegInfoModal(false)}
-                >
-                  🏦 Pagar con transferencia / MercadoPago
-                </Link>
-              )}
               <button
                 onClick={() => setShowRegInfoModal(false)}
                 className="w-full py-2 text-sm text-slate-500 hover:text-slate-400 transition-colors"
