@@ -743,12 +743,11 @@ export function TournamentDetailPage() {
                 </div>
               ) : isPremade ? (
                 <button
-                  onClick={() => {
-                    if (isPaid && (user!.coins ?? 0) < tournament.entryFee) { setShowInsufficientCoinsModal(true); return }
-                    setShowPremadeRegModal(true)
-                  }}
+                  onClick={() => setShowPremadeRegModal(true)}
                   className="w-full sm:w-auto font-bold text-base px-10 py-3.5 rounded-2xl bg-brand-500 border border-brand-400/60 text-white tracking-wide hover:bg-brand-400 hover:shadow-[0_0_48px_rgba(6,182,212,0.45)] active:scale-[0.97] transition-all duration-150 backdrop-blur-sm">
-                  Inscribir equipo →
+                  {isPaid
+                    ? <span className="flex items-center gap-2.5">Inscribir equipo <span className="opacity-35">·</span> {tournament.entryFee.toLocaleString()} <FaCoins className="w-3.5 h-3.5 text-yellow-300" /></span>
+                    : 'Inscribir equipo →'}
                 </button>
               ) : (
                 <button
@@ -2480,12 +2479,12 @@ export function TournamentDetailPage() {
 
       {/* PREMADE register modal */}
       {showPremadeRegModal && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4" onClick={() => setShowPremadeRegModal(false)}>
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4" onClick={() => { setShowPremadeRegModal(false); setSelectedTeamId('') }}>
           <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-2xl shadow-2xl w-full max-w-md p-6 space-y-4" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold text-gray-900 dark:text-slate-100">Inscribir equipo</h2>
               <button
-                onClick={() => setShowPremadeRegModal(false)}
+                onClick={() => { setShowPremadeRegModal(false); setSelectedTeamId('') }}
                 className="w-8 h-8 flex items-center justify-center rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors text-xl"
               >
                 ×
@@ -2500,6 +2499,9 @@ export function TournamentDetailPage() {
               onRegister={() => registerMutation.mutate()}
               isPending={registerMutation.isPending}
               error={registerMutation.isError ? (registerMutation.error as any)?.response?.data?.error : null}
+              entryFee={tournament.entryFee ?? 0}
+              userCoins={user?.coins ?? 0}
+              tournamentId={id!}
             />
           </div>
         </div>
@@ -2796,14 +2798,8 @@ function TeamStatsTable({ stats }: { stats: TournamentTeamStat[] }) {
 }
 
 function PremadeRegistration({
-  isFull,
-  faceitTeams,
-  loadingTeams,
-  selectedTeamId,
-  onSelectTeam,
-  onRegister,
-  isPending,
-  error,
+  isFull, faceitTeams, loadingTeams, selectedTeamId, onSelectTeam,
+  onRegister, isPending, error, entryFee, userCoins, tournamentId,
 }: {
   isFull: boolean
   faceitTeams: { teamId: string; name: string; avatar: string | null }[]
@@ -2813,47 +2809,129 @@ function PremadeRegistration({
   onRegister: () => void
   isPending: boolean
   error: string | null
+  entryFee: number
+  userCoins: number
+  tournamentId: string
 }) {
+  const [step, setStep] = useState<'pick' | 'confirm'>('pick')
+  const isPaid = entryFee > 0
+  const canAfford = userCoins >= entryFee
+  const shortfall = entryFee - userCoins
+
+  // Reset to pick step if team is deselected
+  const selectedTeam = faceitTeams.find(t => t.teamId === selectedTeamId)
+
   return (
-    <div className="space-y-3">
-      <p className="text-slate-300 text-sm">
-        {isFull
-          ? 'Torneo lleno — podés anotarte a la lista de espera con tu equipo'
-          : 'Seleccioná tu equipo de FACEIT para inscribirte'}
-      </p>
+    <div className="space-y-4">
+      {step === 'pick' ? (
+        <>
+          <p className="text-slate-300 text-sm">
+            {isFull
+              ? 'Torneo lleno — podés anotarte a la lista de espera con tu equipo'
+              : 'Seleccioná tu equipo de FACEIT para inscribirte'}
+          </p>
 
-      <FaceitTeamPicker
-        teams={faceitTeams}
-        loading={loadingTeams}
-        selectedTeamId={selectedTeamId}
-        onSelect={(id, name, avatar) => onSelectTeam(id, name, avatar)}
-      />
+          <FaceitTeamPicker
+            teams={faceitTeams}
+            loading={loadingTeams}
+            selectedTeamId={selectedTeamId}
+            onSelect={(id, name, avatar) => onSelectTeam(id, name, avatar)}
+          />
 
-      <p className="text-yellow-600 text-xs">
-        Solo los miembros del equipo con cuenta en Strafe Lab recibirán premios en caso de ganar.
-      </p>
+          <p className="text-yellow-600 text-xs">
+            Solo los miembros del equipo con cuenta en Strafe Lab recibirán premios en caso de ganar.
+          </p>
 
-      {error && (
-        <div className="text-red-400 text-sm space-y-0.5">
-          <p>{error}</p>
-          {error.includes('Sincronizar FACEIT') && (
-            <Link
-              to="/profile"
-              className="inline-flex items-center gap-1 text-xs font-semibold underline underline-offset-2 hover:opacity-80"
+          <button
+            onClick={() => setStep('confirm')}
+            disabled={!selectedTeamId}
+            className="btn-primary text-sm w-full disabled:opacity-40"
+          >
+            Siguiente →
+          </button>
+        </>
+      ) : (
+        <>
+          {/* Selected team summary */}
+          <div className="flex items-center gap-3 p-3 rounded-xl bg-slate-800 border border-slate-700">
+            {selectedTeam?.avatar
+              ? <img src={selectedTeam.avatar} alt={selectedTeam.name} className="w-10 h-10 rounded-lg object-cover shrink-0" />
+              : <div className="w-10 h-10 rounded-lg bg-slate-700 shrink-0 flex items-center justify-center text-slate-400 text-sm font-bold">{selectedTeam?.name?.[0] ?? 'T'}</div>
+            }
+            <div className="flex-1 min-w-0">
+              <p className="font-semibold text-slate-100 truncate">{selectedTeam?.name ?? '—'}</p>
+              <p className="text-xs text-slate-500">Equipo seleccionado</p>
+            </div>
+            <button
+              onClick={() => { setStep('pick') }}
+              className="text-xs text-slate-500 hover:text-brand-400 transition-colors shrink-0"
             >
-              Ir a mi perfil →
-            </Link>
-          )}
-        </div>
-      )}
+              Cambiar
+            </button>
+          </div>
 
-      <button
-        onClick={onRegister}
-        disabled={isPending || !selectedTeamId}
-        className="btn-primary text-sm"
-      >
-        {isPending ? '...' : isFull ? 'Anotarme a espera' : 'Inscribir equipo'}
-      </button>
+          {/* Fee / balance block */}
+          {isPaid && (
+            <div className="rounded-xl border border-slate-700 bg-slate-800/50 divide-y divide-slate-700/60">
+              <div className="flex items-center justify-between px-4 py-3">
+                <span className="text-sm text-slate-400">Entry fee</span>
+                <span className="font-bold text-slate-100 flex items-center gap-1.5 tabular-nums">
+                  {entryFee.toLocaleString()} <FaCoins className="w-3.5 h-3.5 text-yellow-400" />
+                </span>
+              </div>
+              <div className="flex items-center justify-between px-4 py-3">
+                <span className="text-sm text-slate-400">Tu saldo</span>
+                <span className={`font-bold flex items-center gap-1.5 tabular-nums ${canAfford ? 'text-green-400' : 'text-red-400'}`}>
+                  {userCoins.toLocaleString()} <FaCoins className="w-3.5 h-3.5 text-yellow-400" />
+                </span>
+              </div>
+              {!canAfford && (
+                <div className="px-4 py-3 flex items-center gap-2 bg-red-950/30">
+                  <span className="text-red-400 text-sm flex-1">
+                    Te faltan <strong className="tabular-nums">{shortfall.toLocaleString()} coins</strong>
+                  </span>
+                  <Link
+                    to={`/wallet?tournament=${tournamentId}`}
+                    className="text-xs font-semibold text-brand-400 hover:text-brand-300 underline underline-offset-2 shrink-0"
+                  >
+                    Recargar →
+                  </Link>
+                </div>
+              )}
+            </div>
+          )}
+
+          {error && (
+            <div className="text-red-400 text-sm space-y-0.5">
+              <p>{error}</p>
+              {error.includes('Sincronizar FACEIT') && (
+                <Link to="/profile" className="inline-flex items-center gap-1 text-xs font-semibold underline underline-offset-2 hover:opacity-80">
+                  Ir a mi perfil →
+                </Link>
+              )}
+            </div>
+          )}
+
+          <div className="flex gap-2">
+            <button onClick={() => setStep('pick')} className="btn-secondary text-sm px-4">
+              ← Volver
+            </button>
+            <button
+              onClick={onRegister}
+              disabled={isPending || (isPaid && !canAfford)}
+              className="btn-primary text-sm flex-1 disabled:opacity-40"
+            >
+              {isPending
+                ? '...'
+                : isPaid
+                  ? isFull
+                    ? `Lista de espera · ${entryFee.toLocaleString()} coins`
+                    : `Confirmar · ${entryFee.toLocaleString()} coins`
+                  : isFull ? 'Anotarme a lista de espera' : 'Confirmar inscripción'}
+            </button>
+          </div>
+        </>
+      )}
     </div>
   )
 }
