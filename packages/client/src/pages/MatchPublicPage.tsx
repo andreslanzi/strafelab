@@ -209,7 +209,7 @@ function advNum(stat: PlayerStat, field: string): number | null {
 
 // Rating badge
 function RatingBadge({ val }: { val: number | null }) {
-  if (val == null) return <span className="text-slate-600">—</span>
+  if (val == null) return <span className="text-slate-500">—</span>
   const color = val >= 1.2 ? 'bg-emerald-500' : val >= 1.0 ? 'bg-yellow-500' : val >= 0.85 ? 'bg-slate-500' : 'bg-red-500'
   return <span className={`inline-block px-1.5 py-0.5 rounded text-xs font-bold text-white ${color} tabular-nums`}>{val.toFixed(2)}</span>
 }
@@ -217,7 +217,7 @@ function RatingBadge({ val }: { val: number | null }) {
 // Rank cell: FACEIT level badge + ELO
 function RankCell({ stat }: { stat: PlayerStat }) {
   const elo = stat.user?.faceitElo
-  if (!elo) return <td className="px-3 py-2.5 text-center text-slate-600">—</td>
+  if (!elo) return <td className="px-3 py-2.5 text-center text-slate-500">—</td>
   return (
     <td className="px-3 py-2.5 text-center">
       <span className="text-xs text-slate-300 tabular-nums font-mono">{elo}</span>
@@ -237,9 +237,13 @@ function PlayerCell({ stat, isMvp, isBgAmber }: { stat: PlayerStat; isMvp: boole
     <td className={`px-3 py-2.5 sticky left-0 z-10 ${bgClass}`}>
       <div className={`flex items-center gap-2 min-w-0 ${bgClass}`}>
         {isMvp && <span title="MVP da partida" className="text-amber-400 shrink-0"><FiAward size={12} /></span>}
-        {avatar
-          ? <img src={avatar} alt={displayName} className="w-6 h-6 rounded-full shrink-0 object-cover" />
-          : <div className="w-6 h-6 rounded-full bg-slate-700 shrink-0" />}
+        {avatar && steamId
+          ? <Link to={`/profile/${steamId}`} className="shrink-0">
+              <img src={avatar} alt={displayName} className="w-6 h-6 rounded-full object-cover hover:ring-2 hover:ring-brand-400 transition-all" />
+            </Link>
+          : avatar
+            ? <img src={avatar} alt={displayName} className="w-6 h-6 rounded-full shrink-0 object-cover" />
+            : <div className="w-6 h-6 rounded-full bg-slate-700 shrink-0" />}
         {steamId
           ? <Link to={`/profile/${steamId}`} className="text-sm font-medium text-slate-100 truncate max-w-[110px] hover:text-brand-400 transition-colors">{displayName}</Link>
           : <span className="text-sm font-medium text-slate-100 truncate max-w-[110px]">{displayName}</span>}
@@ -341,7 +345,7 @@ function TeamStatsTable({
                     <td className="px-3 py-2.5 text-center text-xs font-mono tabular-nums">
                       {swingPct != null
                         ? <span className={swingRaw! >= 0 ? 'text-emerald-400' : 'text-red-400'}>{swingRaw! >= 0 ? '+' : ''}{swingPct}%</span>
-                        : <span className="text-slate-600">—</span>}
+                        : <span className="text-slate-500">—</span>}
                     </td>
                     <td className="px-3 py-2.5 text-center text-sm font-mono text-slate-200">{s.kills}</td>
                     <td className="px-3 py-2.5 text-center text-sm font-mono text-slate-400">{s.deaths}</td>
@@ -351,11 +355,11 @@ function TeamStatsTable({
                     <td className="px-3 py-2.5 text-center text-sm font-mono text-slate-300">{krVal != null ? krVal.toFixed(2) : '—'}</td>
                     <td className="px-3 py-2.5 text-center text-sm font-mono text-slate-300">{s.headshots}</td>
                     <td className={`px-3 py-2.5 text-center text-sm font-mono ${getStatColor(s.hsPercent, 'hs')}`}>{s.hsPercent.toFixed(0)}%</td>
-                    <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${s.aces ? 'text-amber-300 font-bold' : 'text-slate-600'}`}>{s.aces ?? '—'}</td>
-                    <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${s.quadKills ? 'text-brand-300' : 'text-slate-600'}`}>{s.quadKills ?? '—'}</td>
-                    <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${(s.tripleKills ?? 0) > 0 ? 'text-slate-200' : 'text-slate-600'}`}>{s.tripleKills ?? '—'}</td>
-                    <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${(s.doubleKills ?? 0) > 0 ? 'text-slate-400' : 'text-slate-600'}`}>{s.doubleKills ?? '—'}</td>
-                    <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${(s.mvps ?? 0) > 0 ? 'text-yellow-400' : 'text-slate-600'}`}>{s.mvps ?? '—'}</td>
+                    <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${s.aces ? 'text-amber-300 font-bold' : 'text-slate-500'}`}>{s.aces ?? '—'}</td>
+                    <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${s.quadKills ? 'text-brand-300' : 'text-slate-500'}`}>{s.quadKills ?? '—'}</td>
+                    <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${(s.tripleKills ?? 0) > 0 ? 'text-slate-200' : 'text-slate-500'}`}>{s.tripleKills ?? '—'}</td>
+                    <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${(s.doubleKills ?? 0) > 0 ? 'text-slate-400' : 'text-slate-500'}`}>{s.doubleKills ?? '—'}</td>
+                    <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${(s.mvps ?? 0) > 0 ? 'text-yellow-400' : 'text-slate-500'}`}>{s.mvps ?? '—'}</td>
                   </tr>
                 )
               })}
@@ -411,9 +415,9 @@ function TeamStatsTable({
                             {copiedCrosshair === crosshairVal ? <FiCheck size={10} className="inline text-emerald-400" /> : crosshairVal}
                           </button>
                         )
-                        : <span className="text-slate-600">—</span>}
+                        : <span className="text-slate-500">—</span>}
                     </td>
-                    <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${kastVal != null ? getStatColor(kastVal, 'kast') : 'text-slate-600'}`}>
+                    <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${kastVal != null ? getStatColor(kastVal, 'kast') : 'text-slate-500'}`}>
                       {kastVal != null ? `${(kastVal * 100).toFixed(0)}%` : '—'}
                     </td>
                     <td className="px-3 py-2.5 text-center text-xs font-mono tabular-nums text-slate-300">{accVal != null ? `${(accVal * 100).toFixed(1)}%` : '—'}</td>
@@ -473,7 +477,7 @@ function TeamStatsTable({
                     <td className="px-3 py-2.5 text-center text-sm font-mono tabular-nums font-semibold">
                       {diff != null
                         ? <span className={diff >= 0 ? 'text-emerald-400' : 'text-red-400'}>{diff >= 0 ? '+' : ''}{diff}</span>
-                        : <span className="text-slate-600">—</span>}
+                        : <span className="text-slate-500">—</span>}
                     </td>
                     <td className="px-3 py-2.5 text-center text-xs font-mono tabular-nums text-slate-300">{attPct != null ? `${attPct.toFixed(1)}%` : '—'}</td>
                     <td className="px-3 py-2.5 text-center text-xs font-mono tabular-nums text-slate-300">{successPct != null ? `${successPct.toFixed(1)}%` : '—'}</td>
@@ -557,10 +561,10 @@ function TeamStatsTable({
                     <td className="px-3 py-2.5 text-center text-sm font-mono tabular-nums text-emerald-400">{wins ?? '—'}</td>
                     <td className="px-3 py-2.5 text-center text-sm font-mono tabular-nums text-slate-400">{losses ?? '—'}</td>
                     <td className="px-3 py-2.5 text-center text-xs font-mono tabular-nums text-slate-300">{successPct != null ? `${successPct.toFixed(1)}%` : '—'}</td>
-                    <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${(v5 ?? 0) > 0 ? 'text-red-400 font-bold' : 'text-slate-600'}`}>{v5 ?? '—'}</td>
-                    <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${(v4 ?? 0) > 0 ? 'text-orange-400 font-bold' : 'text-slate-600'}`}>{v4 ?? '—'}</td>
-                    <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${(v3 ?? 0) > 0 ? 'text-yellow-400' : 'text-slate-600'}`}>{v3 ?? '—'}</td>
-                    <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${(v2 ?? 0) > 0 ? 'text-slate-300' : 'text-slate-600'}`}>{v2 ?? '—'}</td>
+                    <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${(v5 ?? 0) > 0 ? 'text-red-400 font-bold' : 'text-slate-500'}`}>{v5 ?? '—'}</td>
+                    <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${(v4 ?? 0) > 0 ? 'text-orange-400 font-bold' : 'text-slate-500'}`}>{v4 ?? '—'}</td>
+                    <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${(v3 ?? 0) > 0 ? 'text-yellow-400' : 'text-slate-500'}`}>{v3 ?? '—'}</td>
+                    <td className={`px-3 py-2.5 text-center text-xs font-mono tabular-nums ${(v2 ?? 0) > 0 ? 'text-slate-300' : 'text-slate-500'}`}>{v2 ?? '—'}</td>
                   </tr>
                 )
               })}
@@ -684,7 +688,7 @@ export function MatchPublicPage() {
           <meta name="robots" content="noindex, nofollow" />
         </Helmet>
         <div className="max-w-4xl mx-auto px-4 py-16 text-center">
-          <FiAlertCircle size={40} className="text-slate-600 mx-auto mb-4" />
+          <FiAlertCircle size={40} className="text-slate-500 mx-auto mb-4" />
           <h1 className="text-xl font-bold text-slate-200 mb-2">Partida no encontrada</h1>
           <p className="text-slate-500 mb-6">Esta partida no existe o fue eliminada.</p>
           <Link to="/tournaments" className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-sm font-medium transition-colors">
@@ -885,14 +889,14 @@ export function MatchPublicPage() {
                 {isCompleted && match.mapResults.length > 0 ? (
                   <>
                     <div className="text-4xl md:text-5xl font-black tabular-nums text-white">
-                      {w1}<span className="text-slate-600 mx-1">–</span>{w2}
+                      {w1}<span className="text-slate-500 mx-1">–</span>{w2}
                     </div>
                     <div className="text-xs text-slate-500 mt-1">Series</div>
                   </>
                 ) : isPending ? (
-                  <div className="text-2xl text-slate-600 font-bold">vs</div>
+                  <div className="text-2xl text-slate-500 font-bold">vs</div>
                 ) : (
-                  <div className="text-4xl font-black text-slate-600">vs</div>
+                  <div className="text-4xl font-black text-slate-500">vs</div>
                 )}
               </div>
 
@@ -983,7 +987,7 @@ export function MatchPublicPage() {
         {/* ── Pending state ── */}
         {isPending && (
           <div className="rounded-xl border border-slate-800 bg-slate-900 px-6 py-10 text-center">
-            <FiClock size={28} className="text-slate-600 mx-auto mb-3" />
+            <FiClock size={28} className="text-slate-500 mx-auto mb-3" />
             <p className="text-slate-400 font-medium">Partida programada</p>
             {match.scheduledAt && (
               <p className="text-slate-500 text-sm mt-1">{formatDate(match.scheduledAt)}</p>
@@ -1022,7 +1026,7 @@ export function MatchPublicPage() {
                     {/* Score — team1 left, separator, team2 right */}
                     <div className="relative flex items-center gap-2 flex-1 justify-center">
                       <span className={`text-lg font-black tabular-nums ${t1Wins ? 'text-white' : 'text-slate-500'}`}>{mr.rounds1}</span>
-                      <span className="text-slate-600 text-sm">–</span>
+                      <span className="text-slate-500 text-sm">–</span>
                       <span className={`text-lg font-black tabular-nums ${t2Wins ? 'text-white' : 'text-slate-500'}`}>{mr.rounds2}</span>
                     </div>
                     {/* Winner tag */}
@@ -1187,8 +1191,8 @@ export function MatchPublicPage() {
                 // BO1: show round score of the single map instead of map-win count
                 const isBO1 = m.format === 'BO1' || m.mapResults.length === 1
                 const scoreLabel = isBO1 && m.mapResults.length > 0
-                  ? `${m.mapResults[0].rounds1}–${m.mapResults[0].rounds2}`
-                  : `${mw1}–${mw2}`
+                  ? `${m.mapResults[0].rounds1} – ${m.mapResults[0].rounds2}`
+                  : `${mw1} – ${mw2}`
                 const winnerIsT1 = m.winner?.id === m.team1?.id
                 const winnerIsT2 = m.winner?.id === m.team2?.id
                 // Map background + display label from first map played
