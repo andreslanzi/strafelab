@@ -358,136 +358,73 @@ export function WalletPage() {
           )
         })()}
 
-        {/* Deposit options */}
-        <div>
-          <p className="text-xs font-semibold text-gray-400 dark:text-slate-500 uppercase tracking-wider mb-3">Cargar coins</p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {/* Action tiles — compact rows */}
+        <div className="rounded-2xl border border-slate-700/60 bg-slate-900/60 overflow-hidden divide-y divide-slate-700/50">
 
-            {/* Transferencia bancaria — primero, sin comisión */}
-            <Link
-              to={depositLinkBase('/wallet/deposit-bank-transfer')}
-              className="relative overflow-hidden rounded-2xl border border-emerald-500/25 bg-gradient-to-br from-emerald-950/60 to-slate-900 hover:border-emerald-400/50 hover:from-emerald-900/40 transition-all duration-200 group shadow-lg hover:shadow-emerald-500/10 p-5 flex flex-col gap-4"
-            >
-              <div className="flex items-center justify-between">
-                <div className="w-12 h-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-2xl shadow-inner">
-                  🏦
-                </div>
-                <span className="text-emerald-400/60 group-hover:text-emerald-400 transition-colors text-lg font-light">→</span>
-              </div>
-
-              <div>
-                <p className="font-bold text-base text-slate-100 group-hover:text-emerald-200 transition-colors mb-1">
-                  Transferencia bancaria
-                </p>
-                <p className="text-xs text-slate-400 leading-relaxed">
-                  Pagá por CBU o alias directamente desde tu banco.
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2 pt-1 border-t border-slate-700/50">
-                <span className="text-[11px] font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 rounded-full px-2.5 py-0.5">
-                  Sin comisión · 1 ARS = 1 coin
-                </span>
-                <span className="text-[11px] text-slate-500">Suele acreditarse en pocas horas</span>
-              </div>
-            </Link>
-
-            {/* CS2 Skins */}
-            <Link
-              to="/wallet/deposit-skins"
-              className="relative overflow-hidden rounded-2xl border border-violet-500/25 bg-gradient-to-br from-violet-950/60 to-slate-900 hover:border-violet-400/50 hover:from-violet-900/40 transition-all duration-200 group shadow-lg hover:shadow-violet-500/10 p-5 flex flex-col gap-4"
-            >
-              {/* Decorative glow */}
-              <div className="pointer-events-none absolute -top-8 -right-8 w-32 h-32 rounded-full bg-violet-500/10 blur-2xl group-hover:bg-violet-500/20 transition-all" />
-
-              <div className="flex items-center justify-between">
-                <div className="w-12 h-12 rounded-2xl bg-violet-500/15 border border-violet-500/25 flex items-center justify-center text-2xl shadow-inner">
-                  💎
-                </div>
-                <span className="text-violet-400/60 group-hover:text-violet-400 transition-colors text-lg font-light">→</span>
-              </div>
-
-              <div>
-                <p className="font-bold text-base text-slate-100 group-hover:text-violet-200 transition-colors mb-1">
-                  Skins de CS2
-                </p>
-                <p className="text-xs text-slate-400 leading-relaxed">
-                  Convertí tus skins en coins al instante.
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2 pt-1 border-t border-slate-700/50">
-                <span className="text-[11px] text-slate-500">Hold 8 días</span>
-              </div>
-            </Link>
-
-            {/* MercadoPago — último, con aclaración de comisión */}
-            <Link
-              to={depositLinkBase('/wallet/deposit-money')}
-              className="relative overflow-hidden rounded-2xl border border-brand-500/25 bg-gradient-to-br from-brand-950/60 to-slate-900 hover:border-brand-400/50 hover:from-brand-900/50 transition-all duration-200 group shadow-lg hover:shadow-brand-500/10 p-5 flex flex-col gap-4"
-            >
-              {/* Decorative depth corner */}
-              <div className="pointer-events-none absolute inset-0 rounded-2xl" style={{ boxShadow: 'inset 0 0.5px 0 rgba(255,255,255,0.06)' }} />
-
-              <div className="flex items-center justify-between">
-                <div className="w-12 h-12 rounded-2xl bg-brand-500/15 border border-brand-500/25 flex items-center justify-center text-2xl shadow-inner">
-                  💳
-                </div>
-                <span className="text-brand-400/60 group-hover:text-brand-400 transition-colors text-lg font-light">→</span>
-              </div>
-
-              <div>
-                <p className="font-bold text-base text-slate-100 group-hover:text-brand-200 transition-colors mb-1">
-                  MercadoPago
-                </p>
-                <p className="text-xs text-slate-400 leading-relaxed">
-                  Tarjeta de crédito/débito o billetera virtual. Acreditación inmediata.
-                </p>
-              </div>
-
-              <div className="flex flex-col gap-1.5 pt-1 border-t border-slate-700/50">
-                <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-semibold text-brand-400 bg-brand-500/10 border border-brand-500/20 rounded-full px-2.5 py-0.5">
-                    1 ARS neto = 1 coin
-                  </span>
-                </div>
-                <p className="text-[11px] text-amber-400/60 leading-snug">
-                  ⚠️ MercadoPago aplica ~8% de comisión · Ej: 1.000 coins → ~$1.087 ARS
-                </p>
-              </div>
-            </Link>
-
+          {/* Section label: cargar */}
+          <div className="px-4 py-2 bg-slate-800/40">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Cargar coins</p>
           </div>
-        </div>
 
-        {/* Withdraw section */}
-        <div>
-          <p className="text-xs font-semibold text-gray-400 dark:text-slate-500 uppercase tracking-wider mb-3">Retirar coins</p>
+          {/* Transferencia bancaria */}
+          <Link
+            to={depositLinkBase('/wallet/deposit-bank-transfer')}
+            className="flex items-center gap-3 px-4 py-3.5 hover:bg-slate-800/60 transition-colors group"
+          >
+            <span className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/20 flex items-center justify-center text-lg shrink-0">🏦</span>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-semibold text-slate-100 group-hover:text-emerald-200 transition-colors">Transferencia bancaria</p>
+              <p className="text-xs text-slate-500 mt-0.5">Sin comisión · 1 ARS = 1 coin · pocas horas</p>
+            </div>
+            <span className="text-[11px] font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 rounded-full px-2 py-0.5 shrink-0 hidden sm:block">Sin comisión</span>
+            <span className="text-slate-600 group-hover:text-slate-400 transition-colors shrink-0">›</span>
+          </Link>
+
+          {/* CS2 Skins */}
+          <Link
+            to="/wallet/deposit-skins"
+            className="flex items-center gap-3 px-4 py-3.5 hover:bg-slate-800/60 transition-colors group"
+          >
+            <span className="w-9 h-9 rounded-xl bg-violet-500/15 border border-violet-500/20 flex items-center justify-center text-lg shrink-0">💎</span>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-semibold text-slate-100 group-hover:text-violet-200 transition-colors">Skins de CS2</p>
+              <p className="text-xs text-slate-500 mt-0.5">Convertí skins en coins · Hold 8 días</p>
+            </div>
+            <span className="text-slate-600 group-hover:text-slate-400 transition-colors shrink-0">›</span>
+          </Link>
+
+          {/* MercadoPago */}
+          <Link
+            to={depositLinkBase('/wallet/deposit-money')}
+            className="flex items-center gap-3 px-4 py-3.5 hover:bg-slate-800/60 transition-colors group"
+          >
+            <span className="w-9 h-9 rounded-xl bg-brand-500/15 border border-brand-500/20 flex items-center justify-center text-lg shrink-0">💳</span>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-semibold text-slate-100 group-hover:text-brand-200 transition-colors">MercadoPago</p>
+              <p className="text-xs text-slate-500 mt-0.5">Débito / crédito / billetera · Inmediato · ~8% comisión</p>
+            </div>
+            <span className="text-slate-600 group-hover:text-slate-400 transition-colors shrink-0">›</span>
+          </Link>
+
+          {/* Section label: retirar */}
+          <div className="px-4 py-2 bg-slate-800/40">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Retirar dinero</p>
+          </div>
+
+          {/* Retiro ARS */}
           <Link
             to="/withdraw"
-            className="relative overflow-hidden rounded-2xl border border-orange-500/25 bg-gradient-to-br from-orange-950/60 to-slate-900 hover:border-orange-400/50 hover:from-orange-900/40 transition-all duration-200 group shadow-lg hover:shadow-orange-500/10 p-5 flex flex-col gap-4"
+            className="flex items-center gap-3 px-4 py-3.5 hover:bg-slate-800/60 transition-colors group"
           >
-            <div className="flex items-center justify-between">
-              <div className="w-12 h-12 rounded-2xl bg-orange-500/15 border border-orange-500/25 flex items-center justify-center text-2xl shadow-inner">
-                💸
-              </div>
-              <span className="text-orange-400/60 group-hover:text-orange-400 transition-colors text-lg font-light">→</span>
+            <span className="w-9 h-9 rounded-xl bg-orange-500/15 border border-orange-500/20 flex items-center justify-center text-lg shrink-0">💸</span>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-semibold text-slate-100 group-hover:text-orange-200 transition-colors">Retiro de Dinero (ARS)</p>
+              <p className="text-xs text-slate-500 mt-0.5">Coins → pesos en tu cuenta bancaria · 10% comisión · mín. 5.000</p>
             </div>
-            <div>
-              <p className="font-bold text-base text-slate-100 group-hover:text-orange-200 transition-colors mb-1">
-                Retiro de Dinero (ARS)
-              </p>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Convertí tus coins en pesos y recibilos en tu cuenta bancaria.
-              </p>
-            </div>
-            <div className="flex items-center gap-2 pt-1 border-t border-slate-700/50">
-              <span className="text-[11px] font-semibold text-orange-400 bg-orange-500/10 border border-orange-500/20 rounded-full px-2.5 py-0.5">
-                10% comisión · Mín. 5.000 coins
-              </span>
-              <span className="text-[11px] text-slate-500">Acreditación en horas hábiles</span>
-            </div>
+            <span className="text-[11px] font-semibold text-orange-400 bg-orange-500/10 border border-orange-500/20 rounded-full px-2 py-0.5 shrink-0 hidden sm:block">10% fee</span>
+            <span className="text-slate-600 group-hover:text-slate-400 transition-colors shrink-0">›</span>
           </Link>
+
         </div>
       </div>
 
