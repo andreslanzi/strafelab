@@ -504,7 +504,7 @@ function TournamentCard({ tournament: t, highlight = false }: { tournament: Tour
 
               {/* ENTRADA */}
               <div className="flex flex-col gap-[3px]">
-                <span className="text-[9px] font-semibold text-slate-500 uppercase tracking-widest leading-none">Entrada</span>
+                <span className="text-[9px] font-semibold text-slate-500 uppercase tracking-widest leading-none">Costo de entrada</span>
                 {isPaid ? (
                   <span className="text-[13px] font-extrabold tabular-nums leading-none text-slate-100 flex items-center gap-0.5">
                     <FaCoins className="w-2.5 h-2.5 text-yellow-400 shrink-0" />
