@@ -734,10 +734,11 @@ function WithdrawalsTab() {
   const [deleteModal, setDeleteModal] = useState<string[] | null>(null)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
 
-  const { data: withdrawals = [], isLoading } = useQuery<WithdrawalRow[]>({
+  const { data: withdrawals = [], isLoading, isError, error } = useQuery<WithdrawalRow[]>({
     queryKey: ['admin-withdrawals'],
     queryFn: () => api.get('/withdrawals/admin/all').then(r => r.data),
     staleTime: 30_000,
+    retry: 1,
   })
 
   const approveMutation = useMutation({
@@ -827,6 +828,17 @@ function WithdrawalsTab() {
       {/* Table */}
       {isLoading ? (
         <div className="card text-center text-slate-500 py-8">Cargando retiros...</div>
+      ) : isError ? (
+        <div className="card text-center py-8 space-y-2">
+          <p className="text-red-400 font-semibold">Error al cargar los retiros</p>
+          <p className="text-xs text-slate-500 font-mono">
+            {(error as any)?.response?.data?.error ?? (error as any)?.message ?? 'Error desconocido'}
+          </p>
+          <p className="text-xs text-slate-600">
+            Probablemente la migración de base de datos no se corrió en producción.<br />
+            Corré: <span className="font-mono text-slate-400">npx prisma migrate deploy</span>
+          </p>
+        </div>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-slate-700/50">
           <table className="w-full text-sm min-w-[640px]">
