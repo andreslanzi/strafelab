@@ -3081,19 +3081,19 @@ function PremadeTeamCard({ reg, tournamentId, isAdmin }: { reg: RegistrationWith
       {!loadingMembers && members.length > 0 && (
         <div className="flex gap-2 flex-wrap border-t border-slate-700/50 pt-2">
           {members.map((m, i) => (
-            <div key={m.playerId ?? i} className="flex flex-col items-center gap-0.5" style={{ width: 44 }}>
-              {m.avatar ? (
-                <img src={m.avatar} alt={m.nickname ?? ''} className="w-8 h-8 rounded-full object-cover ring-1 ring-slate-600 shrink-0" />
-              ) : (
-                <div className="w-8 h-8 rounded-full bg-slate-700 shrink-0 flex items-center justify-center text-[10px] font-bold text-slate-400">
-                  {(m.nickname ?? '?')[0].toUpperCase()}
-                </div>
-              )}
-              {m.faceitLevel != null
-                ? <FaceitLevelBadge level={m.faceitLevel} size="xs" />
-                : <span className="h-[22px]" />
-              }
-              <span className="text-[9px] text-slate-400 truncate w-full text-center leading-tight -mt-0.5">{m.nickname ?? '—'}</span>
+            <div key={m.playerId ?? i} className="flex flex-col items-center gap-1" style={{ width: 36 }}>
+              <div className="relative shrink-0">
+                {m.avatar
+                  ? <img src={m.avatar} alt={m.nickname ?? ''} className="w-8 h-8 rounded-full object-cover ring-1 ring-slate-600" />
+                  : <div className="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center text-[10px] font-bold text-slate-400">{(m.nickname ?? '?')[0].toUpperCase()}</div>
+                }
+                {m.faceitLevel != null && (
+                  <span className="absolute -bottom-1 -right-1">
+                    <FaceitLevelBadge level={m.faceitLevel} size="xs" />
+                  </span>
+                )}
+              </div>
+              <span className="text-[9px] text-slate-400 truncate w-full text-center leading-tight">{m.nickname ?? '—'}</span>
             </div>
           ))}
         </div>
