@@ -299,10 +299,18 @@ bankTransfersRouter.post('/admin/:id/reject', requireAuth, requireAdmin, async (
   if (!bt) return res.status(404).json({ error: 'Transferencia no encontrada' })
   if (bt.status !== 'PENDING') return res.status(400).json({ error: 'La transferencia ya fue procesada' })
 
-  await prisma.bankTransfer.update({
+  const btWithUser = await prisma.bankTransfer.update({
     where: { id: bt.id },
     data: { status: 'REJECTED', completedAt: new Date(), adminNotes: adminNotes ?? null },
+    include: { user: { select: { steamUsername: true } } },
   })
+
+  notifyDeposit('warning', '❌ Transferencia bancaria rechazada', [
+    { name: 'Usuario', value: btWithUser.user.steamUsername ?? bt.userId, inline: true },
+    { name: 'Monto',   value: `$${bt.amountARS.toLocaleString()} ARS`, inline: true },
+    { name: 'Ref',     value: bt.reference, inline: true },
+    ...(adminNotes ? [{ name: 'Motivo', value: adminNotes, inline: false }] : []),
+  ])
 
   res.json({ ok: true })
 })

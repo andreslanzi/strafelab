@@ -34,6 +34,22 @@ export async function assertCanManage(req: AuthRequest, res: Response, tournamen
   return true
 }
 
+/**
+ * Authorization helper for match result editing.
+ * Allows: global admin, tournament creator, OR tournament moderator.
+ * Moderators can edit results and run syncs but NOT manage tournament settings/registrations.
+ */
+export async function assertCanManageMatches(req: AuthRequest, res: Response, tournamentId: string): Promise<boolean> {
+  if (req.isAdmin) return true
+  const t = await prisma.tournament.findUnique({
+    where: { id: tournamentId },
+    select: { creatorId: true, moderatorIds: true },
+  })
+  if (!t) { res.status(404).json({ error: 'Tournament not found' }); return false }
+  if (t.creatorId === req.userId || t.moderatorIds.includes(req.userId!)) return true
+  res.status(403).json({ error: 'Forbidden' }); return false
+}
+
 const PLAYER_SELECT = {
   id: true,
   steamId: true,
@@ -204,6 +220,26 @@ tournamentsRouter.get('/mine', requireAuth, async (req: AuthRequest, res: Respon
     orderBy: { registeredAt: 'asc' },
   })
   res.json(regs.map(r => r.tournament))
+})
+
+// GET /api/tournaments/users/search?q=  — search users by username (for moderator picker, accessible to admins/organizers)
+tournamentsRouter.get('/users/search', requireAuth, async (req: AuthRequest, res: Response) => {
+  const dbUser = await prisma.user.findUnique({ where: { id: req.userId! }, select: { canOrganize: true } })
+  if (!req.isAdmin && !dbUser?.canOrganize) return res.status(403).json({ error: 'Forbidden' })
+  const q = String(req.query.q ?? '').trim()
+  if (q.length < 2) return res.json([])
+  const users = await prisma.user.findMany({
+    where: {
+      OR: [
+        { steamUsername: { contains: q, mode: 'insensitive' } },
+        { faceitNickname: { contains: q, mode: 'insensitive' } },
+      ],
+    },
+    select: { id: true, steamUsername: true, steamAvatar: true, faceitNickname: true, faceitLevel: true },
+    take: 8,
+    orderBy: { steamUsername: 'asc' },
+  })
+  res.json(users)
 })
 
 // GET /api/tournaments/:id
@@ -408,6 +444,8 @@ tournamentsRouter.post('/', requireAuth, async (req: AuthRequest, res: Response)
         checkInOpenAt,
         discordWebhookUrl: (req.body.discordWebhookUrl as string)?.trim() || null,
         faceitHubUrl: (req.body.faceitHubUrl as string)?.trim() || null,
+        hubQueueIds: Array.isArray(req.body.hubQueueIds) ? req.body.hubQueueIds.filter(Boolean) : [],
+        moderatorIds: Array.isArray(req.body.moderatorIds) ? req.body.moderatorIds.filter(Boolean) : [],
         discordUrl: (req.body.discordUrl as string)?.trim() || null,
         minFaceitLevel: req.body.minFaceitLevel != null ? Number(req.body.minFaceitLevel) || null : null,
         maxFaceitLevel: req.body.maxFaceitLevel != null ? Number(req.body.maxFaceitLevel) || null : null,
@@ -936,8 +974,8 @@ tournamentsRouter.get('/:id/standings', optionalAuth, async (req: AuthRequest, r
     include: {
       teams: {
         include: {
-          captain: { select: { steamUsername: true, faceitNickname: true } },
-          members: { include: { user: { select: { steamUsername: true, faceitNickname: true } } } },
+          captain: { select: { steamUsername: true, faceitNickname: true, steamAvatar: true, faceitLevel: true } },
+          members: { include: { user: { select: { steamUsername: true, faceitNickname: true, steamAvatar: true, faceitLevel: true } } } },
         },
       },
       matches: {
@@ -967,11 +1005,20 @@ tournamentsRouter.get('/:id/standings', optionalAuth, async (req: AuthRequest, r
       }
 
       // Build player list: captain first, then members in pick order
-      const captainName = team.captain.faceitNickname ?? team.captain.steamUsername
-      const memberNames = team.members
+      const captainObj = {
+        name:        team.captain.faceitNickname ?? team.captain.steamUsername,
+        avatar:      team.captain.steamAvatar ?? null,
+        faceitLevel: team.captain.faceitLevel ?? null,
+        isCaptain:   true,
+      }
+      const memberObjs = team.members
         .sort((a, b) => a.pickOrder - b.pickOrder)
-        .map(m => m.user.faceitNickname ?? m.user.steamUsername)
-      const playerNames = [captainName, ...memberNames]
+        .map(m => ({
+          name:        m.user.faceitNickname ?? m.user.steamUsername,
+          avatar:      m.user.steamAvatar ?? null,
+          faceitLevel: m.user.faceitLevel ?? null,
+          isCaptain:   false,
+        }))
 
       return {
         teamId: team.id,
@@ -984,7 +1031,7 @@ tournamentsRouter.get('/:id/standings', optionalAuth, async (req: AuthRequest, r
         roundsFor,
         roundsAgainst,
         roundDiff: roundsFor - roundsAgainst,
-        members: playerNames,
+        members: [captainObj, ...memberObjs],
       }
     })
 

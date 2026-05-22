@@ -208,6 +208,8 @@ model Tournament {
   testMode                   Boolean          @default(false) // hidden from all users except admin
   faceitChampionshipId       String?          // FACEIT Championship UUID for hybrid auto-sync (Path A)
   faceitHubUrl               String?          // URL del hub de FACEIT para este torneo
+  hubQueueIds                String[]         @default([])
+  moderatorIds               String[]         @default([])
   discordUrl                 String?          // URL de invitación al Discord del torneo
   useFixedPrizes             Boolean          @default(false) // paid tournament but prizes are fixed (coins or real money) instead of pool %
   status                     TournamentStatus @default(UPCOMING)

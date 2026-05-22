@@ -468,6 +468,28 @@ async function getMapStats(faceitId: string): Promise<MapStat[]> {
     .sort((a, b) => b.matches - a.matches)
 }
 
+async function getHubMatches(
+  hubId: string,
+  type: 'past' | 'ongoing' | 'upcoming' = 'past',
+  limit = 100,
+  offset = 0,
+): Promise<any[]> {
+  try {
+    const { data } = await axios.get(
+      `${FACEIT_API}/hubs/${hubId}/matches`,
+      {
+        params: { type, limit, offset },
+        headers: faceitHeaders(),
+        timeout: 15000,
+      },
+    )
+    return data?.items ?? []
+  } catch (err: any) {
+    console.error(`[FACEIT Hub] getHubMatches ${hubId}:`, err?.response?.status, err?.message)
+    return []
+  }
+}
+
 export const faceitService = {
   syncPlayer,
   syncAllUsers,
@@ -478,5 +500,6 @@ export const faceitService = {
   getPlayerByNickname,
   getMapStats,
   isHubMember,
+  getHubMatches,
   forceSyncPlayer: (steamId: string, userId: string) => syncPlayer(steamId, userId, true),
 }

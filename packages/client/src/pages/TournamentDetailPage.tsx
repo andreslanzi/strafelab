@@ -13,6 +13,7 @@ import { ConfirmModal } from '../components/ConfirmModal'
 import { UserPopover } from '../components/UserPopover'
 import { NumberInput } from '../components/NumberInput'
 import { RangeSlider } from '../components/RangeSlider'
+import { ModeratorPicker } from '../components/ModeratorPicker'
 import { Spinner } from '../components/Spinner'
 import { PlayerStatsTable } from './BracketPage'
 import type { TournamentPlayerStat, TournamentTeamStat } from '@drxft/shared'
@@ -3628,6 +3629,8 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
     formatFinal: tournament.formatFinal ?? 'BO3',
     discordWebhookUrl: tournament.discordWebhookUrl ?? '',
     faceitHubUrl: tournament.faceitHubUrl ?? '',
+    hubQueueIds: (tournament.hubQueueIds ?? []) as string[],
+    moderatorIds: (tournament.moderatorIds ?? []) as string[],
     discordUrl: tournament.discordUrl ?? '',
     minFaceitLevel: tournament.minFaceitLevel ?? '',
     maxFaceitLevel: tournament.maxFaceitLevel ?? '',
@@ -3763,6 +3766,8 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
       formatElimination: editForm.formatElimination || null,
       discordWebhookUrl: editForm.discordWebhookUrl.trim() || null,
       faceitHubUrl: editForm.faceitHubUrl.trim() || null,
+      hubQueueIds: editForm.hubQueueIds.filter(Boolean),
+      moderatorIds: editForm.moderatorIds,
       discordUrl: editForm.discordUrl.trim() || null,
       minFaceitLevel: editForm.minFaceitLevel !== '' ? Number(editForm.minFaceitLevel) : null,
       maxFaceitLevel: editForm.maxFaceitLevel !== '' ? Number(editForm.maxFaceitLevel) : null,
@@ -3997,6 +4002,8 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
                 formatFinal: tournament.formatFinal ?? 'BO3',
                 discordWebhookUrl: tournament.discordWebhookUrl ?? '',
                 faceitHubUrl: tournament.faceitHubUrl ?? '',
+                hubQueueIds: (tournament.hubQueueIds ?? []) as string[],
+                moderatorIds: (tournament.moderatorIds ?? []) as string[],
                 discordUrl: tournament.discordUrl ?? '',
                 minFaceitLevel: tournament.minFaceitLevel ?? '',
                 maxFaceitLevel: tournament.maxFaceitLevel ?? '',
@@ -4233,6 +4240,49 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
                     onChange={e => setEditForm(f => ({ ...f, discordUrl: e.target.value }))}
                   />
                 </div>
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-slate-400">Hub Queue IDs <span className="text-slate-600">(opcional)</span></label>
+                <div className="space-y-2">
+                  {editForm.hubQueueIds.map((qid: string, idx: number) => (
+                    <div key={idx} className="flex gap-2">
+                      <input
+                        className="input text-sm flex-1 font-mono"
+                        placeholder="893f5be2-4ee6-4896-a82e-3dc054fe2c5f"
+                        value={qid}
+                        onChange={e => {
+                          const next = [...editForm.hubQueueIds]
+                          next[idx] = e.target.value.trim()
+                          setEditForm((f: any) => ({ ...f, hubQueueIds: next }))
+                        }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setEditForm((f: any) => ({ ...f, hubQueueIds: editForm.hubQueueIds.filter((_: string, i: number) => i !== idx) }))}
+                        className="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-red-900/40 text-slate-400 hover:text-red-400 border border-slate-700 transition-colors text-xs"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => setEditForm((f: any) => ({ ...f, hubQueueIds: [...editForm.hubQueueIds, ''] }))}
+                    className="text-xs text-brand-400 hover:text-brand-300 flex items-center gap-1"
+                  >
+                    + Agregar queue ID
+                  </button>
+                </div>
+                <p className="text-xs text-slate-500 mt-1">UUID del queue del hub de FACEIT para sync de resultados.</p>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-slate-400">Moderadores <span className="text-slate-600">(opcional)</span></label>
+                <ModeratorPicker
+                  value={editForm.moderatorIds}
+                  onChange={ids => setEditForm((f: any) => ({ ...f, moderatorIds: ids }))}
+                />
+                <p className="text-xs text-slate-500">Pueden editar resultados y hacer sync de hub. No pueden gestionar inscripciones ni editar el torneo.</p>
               </div>
             </div>
           )}

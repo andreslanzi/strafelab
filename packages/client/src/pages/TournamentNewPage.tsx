@@ -5,6 +5,7 @@ import { api } from '../lib/api'
 import { useAuth } from '../hooks/useAuth'
 import { NumberInput } from '../components/NumberInput'
 import { RangeSlider } from '../components/RangeSlider'
+import { ModeratorPicker } from '../components/ModeratorPicker'
 import type { MatchFormat, TournamentFormat, TournamentType } from '@drxft/shared'
 
 const FORMAT_OPTIONS: MatchFormat[] = ['BO1', 'BO3', 'BO5']
@@ -79,6 +80,8 @@ export function TournamentNewPage() {
     trophyImageUrl:         '',
     discordWebhookUrl:      '',
     faceitHubUrl:           '',
+    hubQueueIds:            [] as string[],
+    moderatorIds:           [] as string[],
     discordUrl:             '',
     format:                 'DRAFT' as TournamentFormat,
     type:                   'GROUP_STAGE' as TournamentType,
@@ -668,6 +671,52 @@ export function TournamentNewPage() {
                 </p>
               </Field>
             </div>
+
+            <Field label="Hub Queue IDs de FACEIT" optional>
+              <div className="space-y-2">
+                {form.hubQueueIds.map((qid, idx) => (
+                  <div key={idx} className="flex gap-2">
+                    <input
+                      className="input text-sm flex-1 font-mono"
+                      placeholder="893f5be2-4ee6-4896-a82e-3dc054fe2c5f"
+                      value={qid}
+                      onChange={e => {
+                        const next = [...form.hubQueueIds]
+                        next[idx] = e.target.value.trim()
+                        set('hubQueueIds', next)
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => set('hubQueueIds', form.hubQueueIds.filter((_, i) => i !== idx))}
+                      className="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-red-900/40 text-slate-400 hover:text-red-400 border border-slate-700 transition-colors text-xs"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => set('hubQueueIds', [...form.hubQueueIds, ''])}
+                  className="text-xs text-brand-400 hover:text-brand-300 flex items-center gap-1"
+                >
+                  + Agregar queue ID
+                </button>
+              </div>
+              <p className="text-xs text-slate-500 mt-1">
+                UUID del queue del hub (visible en la URL de FACEIT). Permite sync automático de resultados desde el bracket.
+              </p>
+            </Field>
+
+            <Field label="Moderadores del torneo" optional>
+              <ModeratorPicker
+                value={form.moderatorIds}
+                onChange={ids => set('moderatorIds', ids)}
+              />
+              <p className="text-xs text-slate-500 mt-1">
+                Pueden editar resultados de partidos y hacer sync desde el hub de FACEIT.
+              </p>
+            </Field>
 
           </div>
         )}

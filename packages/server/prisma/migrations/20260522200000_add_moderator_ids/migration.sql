@@ -1,0 +1,1 @@
+ALTER TABLE "Tournament" ADD COLUMN IF NOT EXISTS "moderatorIds" TEXT[] NOT NULL DEFAULT '{}';

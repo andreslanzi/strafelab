@@ -3,7 +3,7 @@ import { prisma, Prisma } from '../lib/prisma'
 import { requireAuth, requireAdmin, optionalAuth, AuthRequest } from '../middleware/auth'
 import { getSocketServer } from '../socket'
 import { generatePlayoffMatches, tryGenerateNextSwissRound, assignTeamToDeMatch } from '../services/bracket.service'
-import { assertCanManage } from './tournaments'
+import { assertCanManage, assertCanManageMatches } from './tournaments'
 import { notifyMatchResult, type TournamentForNotify } from '../services/discord.service'
 import type { Browser } from 'playwright'
 
@@ -340,7 +340,7 @@ matchesRouter.post('/sync-all-extended-stats', requireAuth, async (req: AuthRequ
   try {
     const { tournamentId } = req.query as { tournamentId?: string }
     if (!tournamentId) return res.status(400).json({ error: 'tournamentId requerido' })
-    if (!await assertCanManage(req, res, tournamentId)) return
+    if (!await assertCanManageMatches(req, res, tournamentId)) return
 
     const apiKey = process.env.FACEIT_API_KEY
     if (!apiKey) return res.status(503).json({ error: 'FACEIT_API_KEY no configurada en el servidor.' })
@@ -486,7 +486,7 @@ matchesRouter.get('/:id/demo', async (req: AuthRequest, res: Response) => {
   }
 })
 
-// POST /api/matches/:id/refresh-extended-stats — admin or tournament creator
+// POST /api/matches/:id/refresh-extended-stats — admin, tournament creator, or moderator
 // Tries FACEIT internal stats API first (full data: Rating, KAST, Entry, Clutch…),
 // falls back to official FACEIT Data API (K/R, MVPs, multi-kills).
 // Raw internal stats object is saved as advancedStats JSON for display in the UI.
@@ -502,7 +502,7 @@ matchesRouter.post('/:id/refresh-extended-stats', requireAuth, async (req: AuthR
     })
 
     if (!match) return res.status(404).json({ error: 'Match not found' })
-    if (!await assertCanManage(req, res, match.tournamentId)) return
+    if (!await assertCanManageMatches(req, res, match.tournamentId)) return
     if (!match.faceitMatchId) return res.status(400).json({ error: 'Este match no tiene faceitMatchId. Re-importá el resultado primero.' })
     if (match.playerStats.length === 0) return res.status(400).json({ error: 'No hay stats de jugadores para este match.' })
 
@@ -658,7 +658,7 @@ matchesRouter.put('/:id/result', requireAuth, async (req: AuthRequest, res: Resp
     include: { mapResults: true },
   })
   if (!match) return res.status(404).json({ error: 'Match not found' })
-  if (!await assertCanManage(req, res, match.tournamentId)) return
+  if (!await assertCanManageMatches(req, res, match.tournamentId)) return
 
   // Calculate winner from map results
   const required = { BO1: 1, BO3: 2, BO5: 3 }[match.format]
@@ -789,7 +789,7 @@ matchesRouter.post('/:id/faceit-result', requireAuth, async (req: AuthRequest, r
     },
   })
   if (!match) return res.status(404).json({ error: 'Match not found' })
-  if (!await assertCanManage(req, res, match.tournamentId)) return
+  if (!await assertCanManageMatches(req, res, match.tournamentId)) return
 
   const headers = { Authorization: `Bearer ${process.env.FACEIT_API_KEY}` }
 
@@ -1205,12 +1205,12 @@ matchesRouter.post('/:id/faceit-result', requireAuth, async (req: AuthRequest, r
   res.json(updated)
 })
 
-// DELETE /api/matches/:id/result [ADMIN or TOURNAMENT CREATOR]
+// DELETE /api/matches/:id/result [ADMIN, TOURNAMENT CREATOR, or MODERATOR]
 // Clears map results, player stats, winner and resets status to ONGOING.
 matchesRouter.delete('/:id/result', requireAuth, async (req: AuthRequest, res: Response) => {
   const match = await prisma.match.findUnique({ where: { id: req.params.id } })
   if (!match) return res.status(404).json({ error: 'Match not found' })
-  if (!await assertCanManage(req, res, match.tournamentId)) return
+  if (!await assertCanManageMatches(req, res, match.tournamentId)) return
 
   await prisma.$transaction([
     prisma.mapResult.deleteMany({ where: { matchId: match.id } }),
@@ -1549,3 +1549,289 @@ async function tryCreateSemifinals(tournamentId: string) {
     })
   }
 }
+
+// POST /api/matches/sync-hub-matches?tournamentId=X  [admin, creator, or moderator]
+// Fetches finished matches from all hubQueueIds linked to the tournament,
+// cross-references player faceitIds against DraftTeam members, and
+// imports results for matching pending matches.
+matchesRouter.post('/sync-hub-matches', requireAuth, async (req: AuthRequest, res: Response) => {
+  const { tournamentId } = req.query as { tournamentId?: string }
+  if (!tournamentId) return res.status(400).json({ error: 'tournamentId required' })
+  if (!await assertCanManageMatches(req, res, tournamentId)) return
+
+  const tournament = await prisma.tournament.findUnique({
+    where: { id: tournamentId },
+    select: { id: true, hubQueueIds: true },
+  })
+  if (!tournament) return res.status(404).json({ error: 'Tournament not found' })
+  if (!tournament.hubQueueIds.length) return res.status(400).json({ error: 'Este torneo no tiene hub queue IDs configurados' })
+
+  // Load all draft teams with their members' faceitIds
+  const draftTeams = await prisma.draftTeam.findMany({
+    where: { tournamentId },
+    include: {
+      captain: { select: { id: true, faceitId: true } },
+      members: { include: { user: { select: { id: true, faceitId: true } } } },
+    },
+  })
+
+  // Build faceitId → teamId lookup
+  const faceitToTeam = new Map<string, string>()
+  for (const team of draftTeams) {
+    if (team.captain.faceitId) faceitToTeam.set(team.captain.faceitId, team.id)
+    for (const m of team.members) {
+      if (m.user.faceitId) faceitToTeam.set(m.user.faceitId, team.id)
+    }
+  }
+
+  if (faceitToTeam.size === 0) {
+    return res.status(400).json({ error: 'Ningún jugador tiene FACEIT vinculado. Verificá los equipos primero.' })
+  }
+
+  // Load all pending/ongoing matches for this tournament
+  const pendingMatches = await prisma.match.findMany({
+    where: { tournamentId, status: { in: ['PENDING', 'ONGOING'] } },
+    select: { id: true, team1Id: true, team2Id: true, faceitMatchId: true, format: true, phase: true, matchOrder: true },
+  })
+
+  // Also track already-imported faceitMatchIds to skip duplicates
+  const importedFaceitIds = new Set(
+    (await prisma.match.findMany({
+      where: { tournamentId, faceitMatchId: { not: null } },
+      select: { faceitMatchId: true },
+    })).map(m => m.faceitMatchId!)
+  )
+
+  const headers = { Authorization: `Bearer ${process.env.FACEIT_API_KEY}` }
+  const FACEIT_API_BASE = 'https://open.faceit.com/data/v4'
+  const MIN_OVERLAP = 3
+
+  let imported = 0
+  let skipped = 0
+  let alreadyDone = 0
+  const errors: string[] = []
+
+  function prettifyMap(raw: string): string | null {
+    if (!raw) return null
+    return raw.replace(/^de_/, '').replace(/^(.)/, (c: string) => c.toUpperCase())
+  }
+
+  for (const queueId of tournament.hubQueueIds) {
+    let offset = 0
+    const limit = 100
+    let hasMore = true
+
+    while (hasMore) {
+      const { faceitService } = await import('../services/faceit.service')
+      const items: any[] = await faceitService.getHubMatches(queueId, 'past', limit, offset)
+      if (items.length < limit) hasMore = false
+      offset += limit
+
+      for (const hubMatch of items) {
+        if (hubMatch.status !== 'FINISHED') { skipped++; continue }
+        const faceitMatchId: string = hubMatch.match_id
+        if (!faceitMatchId) { skipped++; continue }
+        if (importedFaceitIds.has(faceitMatchId)) { alreadyDone++; continue }
+
+        // Extract player IDs from both factions
+        const rosterPlayerId = (p: any): string => p.player_id ?? p.id ?? ''
+        const f1Roster: any[] = hubMatch.teams?.faction1?.roster ?? hubMatch.teams?.faction1?.players ?? []
+        const f2Roster: any[] = hubMatch.teams?.faction2?.roster ?? hubMatch.teams?.faction2?.players ?? []
+        const f1Ids = f1Roster.map(rosterPlayerId).filter(Boolean)
+        const f2Ids = f2Roster.map(rosterPlayerId).filter(Boolean)
+
+        if (f1Ids.length < 5 || f2Ids.length < 5) { skipped++; continue }
+
+        // Map factions to tournament teams via overlap
+        const teamOverlap = new Map<string, { f1: number; f2: number }>()
+        for (const fid of f1Ids) {
+          const tid = faceitToTeam.get(fid)
+          if (tid) { const e = teamOverlap.get(tid) ?? { f1: 0, f2: 0 }; e.f1++; teamOverlap.set(tid, e) }
+        }
+        for (const fid of f2Ids) {
+          const tid = faceitToTeam.get(fid)
+          if (tid) { const e = teamOverlap.get(tid) ?? { f1: 0, f2: 0 }; e.f2++; teamOverlap.set(tid, e) }
+        }
+
+        // Find the two teams: one dominant in f1, other dominant in f2
+        let f1TeamId: string | null = null
+        let f2TeamId: string | null = null
+        let bestF1 = 0, bestF2 = 0
+
+        for (const [tid, { f1, f2 }] of teamOverlap) {
+          if (f1 >= MIN_OVERLAP && f1 > bestF1) { bestF1 = f1; f1TeamId = tid }
+          if (f2 >= MIN_OVERLAP && f2 > bestF2) { bestF2 = f2; f2TeamId = tid }
+        }
+
+        if (!f1TeamId || !f2TeamId || f1TeamId === f2TeamId) { skipped++; continue }
+
+        // Find the pending drxft match for this team pair (order-agnostic)
+        const drxftMatch = pendingMatches.find(m =>
+          (m.team1Id === f1TeamId && m.team2Id === f2TeamId) ||
+          (m.team1Id === f2TeamId && m.team2Id === f1TeamId)
+        )
+
+        if (!drxftMatch) { skipped++; continue }
+
+        // Determine which team is team1 in drxft
+        const team1IsFaction1 = drxftMatch.team1Id === f1TeamId
+
+        try {
+          // Fetch full match data and stats from FACEIT
+          const [matchRes, statsRes] = await Promise.all([
+            fetch(`${FACEIT_API_BASE}/matches/${faceitMatchId}`, { headers }),
+            fetch(`${FACEIT_API_BASE}/matches/${faceitMatchId}/stats`, { headers }),
+          ])
+          if (!matchRes.ok) throw new Error(`FACEIT match fetch failed: ${matchRes.status}`)
+
+          const faceitMatchData: any = await matchRes.json()
+          const faceitStats: any = statsRes.ok ? await statsRes.json() : { rounds: [] }
+          const rounds: any[] = faceitStats.rounds ?? []
+
+          const f1FactionId: string = faceitMatchData.teams?.faction1?.faction_id ?? faceitMatchData.teams?.faction1?.id ?? ''
+          const f2FactionId: string = faceitMatchData.teams?.faction2?.faction_id ?? faceitMatchData.teams?.faction2?.id ?? ''
+          const team1FactionId = team1IsFaction1 ? f1FactionId : f2FactionId
+          const team2FactionId = team1IsFaction1 ? f2FactionId : f1FactionId
+
+          // Build map results
+          const mapResults: { mapNumber: number; rounds1: number; rounds2: number; mapName: string | null }[] = []
+          for (let i = 0; i < rounds.length; i++) {
+            const round = rounds[i]
+            const t1Team = (round.teams ?? []).find((t: any) => t.team_id === team1FactionId)
+            const t2Team = (round.teams ?? []).find((t: any) => t.team_id === team2FactionId)
+            const rawMap: string = round.round_stats?.['Map'] ?? ''
+            mapResults.push({
+              mapNumber: i + 1,
+              rounds1: Number(t1Team?.team_stats?.['Final Score'] ?? 0),
+              rounds2: Number(t2Team?.team_stats?.['Final Score'] ?? 0),
+              mapName: prettifyMap(rawMap),
+            })
+          }
+
+          // Fallback: if stats rounds empty, use results.score
+          if (mapResults.length === 0) {
+            const score = faceitMatchData.results?.score ?? faceitMatchData.summaryResults?.score ?? {}
+            const s1 = Number(team1IsFaction1 ? score.faction1 : score.faction2) || 0
+            const s2 = Number(team1IsFaction1 ? score.faction2 : score.faction1) || 0
+            mapResults.push({ mapNumber: 1, rounds1: s1, rounds2: s2, mapName: null })
+          }
+
+          // Calculate winner
+          const required = ({ BO1: 1, BO3: 2, BO5: 3 } as Record<string, number>)[drxftMatch.format] ?? 1
+          const mapsT1 = mapResults.filter(r => r.rounds1 > r.rounds2).length
+          const mapsT2 = mapResults.filter(r => r.rounds2 > r.rounds1).length
+          const winnerId = mapsT1 >= required ? drxftMatch.team1Id : mapsT2 >= required ? drxftMatch.team2Id : null
+
+          // Build player stat map
+          const playerStatMap = new Map<string, {
+            faceitId: string; nickname: string; teamId: string
+            kills: number; deaths: number; assists: number; headshots: number
+            _maps: number; _hsSum: number; _adrSum: number; faceitAvatar: string | null
+          }>()
+
+          for (const round of rounds) {
+            for (const team of (round.teams ?? [])) {
+              const isTeam1 = team.team_id === team1FactionId
+              const teamId = (isTeam1 ? drxftMatch.team1Id : drxftMatch.team2Id)!
+              for (const player of (team.players ?? [])) {
+                const ps = player.player_stats ?? {}
+                const pid: string = player.player_id ?? player.id ?? ''
+                if (!pid) continue
+                const existing = playerStatMap.get(pid)
+                if (existing) {
+                  existing.kills     += Number(ps['Kills'] ?? 0)
+                  existing.deaths    += Number(ps['Deaths'] ?? 0)
+                  existing.assists   += Number(ps['Assists'] ?? 0)
+                  existing.headshots += Number(ps['Headshots'] ?? 0)
+                  existing._maps++
+                  existing._hsSum  += Number(ps['Headshots %'] ?? 0)
+                  existing._adrSum += Number(ps['ADR'] ?? ps['Average Damage per Round'] ?? 0)
+                } else {
+                  playerStatMap.set(pid, {
+                    faceitId: pid,
+                    nickname: player.nickname ?? pid,
+                    teamId,
+                    kills:     Number(ps['Kills'] ?? 0),
+                    deaths:    Number(ps['Deaths'] ?? 0),
+                    assists:   Number(ps['Assists'] ?? 0),
+                    headshots: Number(ps['Headshots'] ?? 0),
+                    _maps: 1,
+                    _hsSum:  Number(ps['Headshots %'] ?? 0),
+                    _adrSum: Number(ps['ADR'] ?? ps['Average Damage per Round'] ?? 0),
+                    faceitAvatar: player.avatar ?? null,
+                  })
+                }
+              }
+            }
+          }
+
+          // Write to DB in a transaction
+          await prisma.$transaction(async (tx) => {
+            // Delete old map results and stats for this match
+            await tx.mapResult.deleteMany({ where: { matchId: drxftMatch.id } })
+            await tx.playerMatchStat.deleteMany({ where: { matchId: drxftMatch.id } })
+
+            // Insert map results
+            for (const mr of mapResults) {
+              await tx.mapResult.create({
+                data: { matchId: drxftMatch.id, mapNumber: mr.mapNumber, rounds1: mr.rounds1, rounds2: mr.rounds2, mapName: mr.mapName },
+              })
+            }
+
+            // Insert player stats
+            for (const [, s] of playerStatMap) {
+              const maps = s._maps || 1
+              const kd = s.deaths > 0 ? Math.round((s.kills / s.deaths) * 100) / 100 : s.kills
+              await tx.playerMatchStat.create({
+                data: {
+                  matchId: drxftMatch.id,
+                  faceitId: s.faceitId,
+                  nickname: s.nickname,
+                  teamId: s.teamId,
+                  kills: s.kills,
+                  deaths: s.deaths,
+                  assists: s.assists,
+                  headshots: s.headshots,
+                  hsPercent: Math.round(s._hsSum / maps * 10) / 10,
+                  adr: Math.round(s._adrSum / maps * 10) / 10,
+                  kd,
+                  faceitAvatar: s.faceitAvatar,
+                },
+              })
+            }
+
+            // Update the match
+            await tx.match.update({
+              where: { id: drxftMatch.id },
+              data: {
+                status: winnerId ? 'COMPLETED' : 'ONGOING',
+                winnerId,
+                faceitMatchId,
+                completedAt: winnerId ? new Date() : null,
+              },
+            })
+          })
+
+          importedFaceitIds.add(faceitMatchId)
+          imported++
+
+          // Advance bracket if winner determined and phase is SWISS
+          if (winnerId && drxftMatch.phase === 'SWISS') {
+            await tryGenerateNextSwissRound(tournamentId).catch(() => {})
+          }
+
+          // Socket notify
+          const io = getSocketServer()
+          io.to(`tournament:${tournamentId}`).emit('match:result_updated', { matchId: drxftMatch.id, winnerId: winnerId ?? '' })
+
+        } catch (err: any) {
+          errors.push(`${faceitMatchId}: ${err.message ?? String(err)}`)
+        }
+      }
+
+      if (items.length === 0) break
+    }
+  }
+
+  return res.json({ ok: true, imported, skipped, alreadyDone, errors })
+})

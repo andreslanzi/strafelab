@@ -5,6 +5,7 @@ import { api } from '../lib/api'
 import { useAuth } from '../hooks/useAuth'
 import { socket } from '../lib/socket'
 import type { Match, ZoneStandingsRow, TournamentPlayerStat } from '@drxft/shared'
+import { FaceitLevelBadge } from '../components/FaceitBadge'
 import {
   MatchCard,
   BracketTree,
@@ -14,6 +15,203 @@ import {
   PlayoffBracketEditor,
   CloseTournamentButton,
 } from './DraftRoomPage'
+
+// ─── Types ────────────────────────────────────────────────────────────────────
+
+interface TeamMember {
+  id: string
+  steamUsername: string | null
+  steamAvatar: string | null
+  faceitLevel: number | null
+  faceitNickname: string | null
+  isCaptain: boolean
+  pickOrder: number
+}
+
+interface TournamentTeam {
+  id: string
+  teamNumber: number
+  name: string | null
+  avatar: string | null
+  placement: number | null
+  members: TeamMember[]
+  wins: number
+  losses: number
+}
+
+// ─── TeamsTab ─────────────────────────────────────────────────────────────────
+
+function TeamsTab({ tournamentId }: { tournamentId: string }) {
+  const { data: teams = [], isLoading } = useQuery<TournamentTeam[]>({
+    queryKey: ['teams', tournamentId],
+    queryFn: () => api.get(`/tournaments/${tournamentId}/teams`).then(r => r.data),
+  })
+
+  if (isLoading) {
+    return (
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        {Array.from({ length: 6 }).map((_, i) => (
+          <div key={i} className="card animate-pulse h-52" />
+        ))}
+      </div>
+    )
+  }
+
+  if (teams.length === 0) {
+    return (
+      <div className="card text-center py-10 text-slate-500">
+        No hay equipos formados todavía.
+      </div>
+    )
+  }
+
+  const placementLabel: Record<number, string> = { 1: '🥇 Campeón', 2: '🥈 Finalista', 3: '🥉 3er lugar' }
+
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      {teams.map(team => {
+        const displayName = team.name ?? `Team ${team.teamNumber}`
+        return (
+          <div
+            key={team.id}
+            className={[
+              'rounded-xl border bg-slate-900/60 overflow-hidden',
+              team.placement === 1
+                ? 'border-yellow-500/50 shadow-lg shadow-yellow-900/20'
+                : team.placement === 2
+                  ? 'border-slate-400/40'
+                  : 'border-slate-700/60',
+            ].join(' ')}
+          >
+            {/* Header */}
+            <div className={[
+              'flex items-center gap-3 px-4 py-3',
+              team.placement === 1
+                ? 'bg-yellow-900/20'
+                : 'bg-slate-800/50',
+            ].join(' ')}>
+              {team.avatar ? (
+                <img src={team.avatar} className="w-8 h-8 rounded-lg object-cover shrink-0" />
+              ) : (
+                <div className="w-8 h-8 rounded-lg bg-slate-700 shrink-0 flex items-center justify-center text-slate-500 text-xs font-bold">
+                  {team.teamNumber}
+                </div>
+              )}
+              <div className="flex-1 min-w-0">
+                <p className="font-semibold text-slate-100 text-sm truncate">{displayName}</p>
+                <p className="text-[11px] text-slate-500">
+                  {team.wins}W – {team.losses}L
+                </p>
+              </div>
+              {team.placement != null && (
+                <span className={[
+                  'text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0',
+                  team.placement === 1
+                    ? 'bg-yellow-500/20 text-yellow-300'
+                    : team.placement === 2
+                      ? 'bg-slate-500/20 text-slate-300'
+                      : 'bg-orange-900/30 text-orange-400',
+                ].join(' ')}>
+                  {placementLabel[team.placement] ?? `#${team.placement}`}
+                </span>
+              )}
+            </div>
+
+            {/* Players */}
+            <div className="divide-y divide-slate-800/60">
+              {team.members.map(member => {
+                const nick = member.faceitNickname ?? member.steamUsername ?? '—'
+                return (
+                  <div
+                    key={member.id}
+                    className={[
+                      'flex items-center gap-2.5 px-4 py-2',
+                      member.isCaptain ? 'bg-brand-950/30' : '',
+                    ].join(' ')}
+                  >
+                    {/* Avatar */}
+                    {member.steamAvatar ? (
+                      <img src={member.steamAvatar} className="w-7 h-7 rounded-full shrink-0" />
+                    ) : (
+                      <div className="w-7 h-7 rounded-full bg-slate-700 shrink-0" />
+                    )}
+
+                    {/* FACEIT level */}
+                    {member.faceitLevel != null ? (
+                      <FaceitLevelBadge level={member.faceitLevel} size="xs" />
+                    ) : (
+                      <span className="w-[22px] shrink-0" />
+                    )}
+
+                    {/* Nick */}
+                    <span className="flex-1 text-xs text-slate-200 truncate">{nick}</span>
+
+                    {/* Captain badge */}
+                    {member.isCaptain && (
+                      <span className="text-[9px] font-bold uppercase tracking-wide text-brand-400 bg-brand-500/10 border border-brand-500/20 px-1.5 py-0.5 rounded shrink-0">
+                        Cap
+                      </span>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+// ─── HubSyncButton ───────────────────────────────────────────────────────────
+
+function HubSyncButton({ tournamentId }: { tournamentId: string }) {
+  const queryClient = useQueryClient()
+  const [result, setResult] = useState<{ imported: number; skipped: number; alreadyDone: number; errors: string[] } | null>(null)
+
+  const mutation = useMutation({
+    mutationFn: () => api.post(`/matches/sync-hub-matches?tournamentId=${tournamentId}`).then(r => r.data),
+    onSuccess: (data) => {
+      setResult(data)
+      queryClient.invalidateQueries({ queryKey: ['matches', tournamentId] })
+      queryClient.invalidateQueries({ queryKey: ['standings', tournamentId] })
+      queryClient.invalidateQueries({ queryKey: ['player-stats', tournamentId] })
+      setTimeout(() => setResult(null), 10000)
+    },
+  })
+
+  return (
+    <div className="flex flex-col items-end gap-1">
+      <button
+        onClick={() => mutation.mutate()}
+        disabled={mutation.isPending}
+        title="Importar resultados desde el hub de FACEIT"
+        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 border border-slate-600 hover:border-emerald-500 text-slate-300 hover:text-white transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+      >
+        {mutation.isPending ? (
+          <>
+            <svg className="animate-spin h-3 w-3" viewBox="0 0 24 24" fill="none">
+              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
+            </svg>
+            Sincronizando hub…
+          </>
+        ) : '🎯 Sync hub'}
+      </button>
+      {mutation.isError && (
+        <span className="text-[10px] text-red-400">Error al sincronizar</span>
+      )}
+      {result && (
+        <span className="text-[10px] text-right leading-snug flex flex-col items-end gap-0.5">
+          {result.imported > 0 && <span className="text-emerald-400">✓ {result.imported} importado{result.imported !== 1 ? 's' : ''}</span>}
+          {result.alreadyDone > 0 && <span className="text-slate-500">{result.alreadyDone} ya cargados</span>}
+          {result.skipped > 0 && <span className="text-slate-600">{result.skipped} omitidos</span>}
+          {result.errors.length > 0 && <span className="text-red-400">{result.errors.length} error{result.errors.length !== 1 ? 'es' : ''}</span>}
+        </span>
+      )}
+    </div>
+  )
+}
 
 // ─── DEBracketTree ───────────────────────────────────────────────────────────
 // Double elimination bracket renderer — groups matches by bracketRound.
@@ -394,7 +592,7 @@ export function BracketPage() {
     enabled: !!tournamentId,
   })
 
-  const [activeTab, setActiveTab] = useState<'grupos' | 'bracket' | 'stats'>('grupos')
+  const [activeTab, setActiveTab] = useState<'grupos' | 'bracket' | 'stats' | 'equipos'>('grupos')
   const [activeZone, setActiveZone] = useState(0)
   const [deBracketTab, setDeBracketTab] = useState<'upper' | 'lower'>('upper')
 
@@ -415,6 +613,8 @@ export function BracketPage() {
     },
   })
   const isAdminOrCreator = user?.isAdmin || user?.id === tournament?.creatorId
+  const isModerator = !!(user && tournament?.moderatorIds?.includes(user.id))
+  const canEditResults = isAdminOrCreator || isModerator
   const eligibleMatchCount = matches.filter(m => m.faceitMatchId && (m.playerStats?.length ?? 0) > 0).length
 
   if (tournamentLoading || matchesLoading) return <div className="animate-pulse card h-64" />
@@ -437,6 +637,8 @@ export function BracketPage() {
   // Pick a sensible default tab when tournament has no group stage
   const effectiveTab = (activeTab === 'grupos' && !isGroupStage) ? 'bracket' : activeTab
 
+  const hasTeams = matches.some(m => m.team1 || m.team2)
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
@@ -450,7 +652,7 @@ export function BracketPage() {
           <h1 className="text-3xl font-bold">{tournament?.name ?? 'Torneo'}</h1>
         </div>
         <div className="flex items-center gap-3">
-          {isAdminOrCreator && eligibleMatchCount > 0 && (
+          {canEditResults && eligibleMatchCount > 0 && (
             <div className="flex flex-col items-end gap-1">
               <button
                 onClick={() => syncAllStatsMutation.mutate()}
@@ -486,6 +688,9 @@ export function BracketPage() {
                 <span className="text-[10px] text-red-400">Error al sincronizar</span>
               )}
             </div>
+          )}
+          {canEditResults && (tournament?.hubQueueIds?.length ?? 0) > 0 && (
+            <HubSyncButton tournamentId={tournamentId!} />
           )}
           {user?.isAdmin && !isCompleted && (
             <CloseTournamentButton
@@ -531,6 +736,18 @@ export function BracketPage() {
             {tab === 'bracket' ? 'Playoffs' : 'Estadísticas'}
           </button>
         ))}
+        {hasTeams && (
+          <button
+            onClick={() => setActiveTab('equipos')}
+            className={`px-5 py-2 text-sm font-medium transition-colors ${
+              effectiveTab === 'equipos'
+                ? 'text-brand-400 border-b-2 border-brand-500'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            Equipos
+          </button>
+        )}
       </div>
 
       {/* ── Grupos tab ──────────────────────────────────────────────────────── */}
@@ -621,19 +838,32 @@ export function BracketPage() {
                                     <span>{row.name ?? `Team ${row.teamNumber}`}</span>
                                     {/* Hover tooltip with player list */}
                                     {row.members && row.members.length > 0 && (
-                                      <div className="absolute left-0 top-full mt-1.5 z-50 hidden group-hover/team:block w-max max-w-[200px] bg-slate-900 border border-slate-700 rounded-lg shadow-xl px-3 py-2 pointer-events-none">
-                                        <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Jugadores</p>
-                                        {row.members.map((name, idx) => (
-                                          <div key={idx} className="flex items-center gap-1.5 py-0.5">
-                                            {idx === 0 && (
-                                              <span className="text-[9px] font-bold text-brand-400 uppercase tracking-wide shrink-0">C</span>
-                                            )}
-                                            {idx > 0 && (
-                                              <span className="w-3 shrink-0" />
-                                            )}
-                                            <span className="text-xs text-slate-200 truncate">{name}</span>
-                                          </div>
-                                        ))}
+                                      <div className="absolute left-0 top-full mt-1.5 z-50 hidden group-hover/team:block w-56 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl px-3 py-2.5 pointer-events-none">
+                                        <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-2">Jugadores</p>
+                                        <div className="space-y-1">
+                                          {row.members.map((member, idx) => (
+                                            <div key={idx} className="flex items-center gap-2">
+                                              {/* Avatar */}
+                                              {member.avatar ? (
+                                                <img src={member.avatar} className="w-6 h-6 rounded-full shrink-0" />
+                                              ) : (
+                                                <div className="w-6 h-6 rounded-full bg-slate-700 shrink-0" />
+                                              )}
+                                              {/* FACEIT level */}
+                                              {member.faceitLevel != null ? (
+                                                <FaceitLevelBadge level={member.faceitLevel} size="xs" />
+                                              ) : (
+                                                <span className="w-[22px] shrink-0" />
+                                              )}
+                                              {/* Nick */}
+                                              <span className="text-xs text-slate-200 truncate flex-1">{member.name ?? '—'}</span>
+                                              {/* Captain */}
+                                              {member.isCaptain && (
+                                                <span className="text-[9px] font-bold text-brand-400 shrink-0">Cap</span>
+                                              )}
+                                            </div>
+                                          ))}
+                                        </div>
                                       </div>
                                     )}
                                   </div>
@@ -665,7 +895,7 @@ export function BracketPage() {
                         <MatchCard
                           key={m.id}
                           match={m}
-                          isAdmin={user?.isAdmin ?? false}
+                          isAdmin={canEditResults}
                           onSaved={invalidateAll}
                         />
                       ))}
@@ -727,7 +957,7 @@ export function BracketPage() {
                 <DEBracketTree
                   matches={matches.filter(m => m.phase === 'UPPER')}
                   phase="UPPER"
-                  isAdmin={user?.isAdmin ?? false}
+                  isAdmin={canEditResults}
                   onSaved={invalidateAll}
                 />
               )}
@@ -737,7 +967,7 @@ export function BracketPage() {
                   <DEBracketTree
                     matches={matches.filter(m => m.phase === 'LOWER')}
                     phase="LOWER"
-                    isAdmin={user?.isAdmin ?? false}
+                    isAdmin={canEditResults}
                     onSaved={invalidateAll}
                   />
 
@@ -760,7 +990,7 @@ export function BracketPage() {
                           >
                             <BracketMatchCard
                               match={m}
-                              isAdmin={user?.isAdmin ?? false}
+                              isAdmin={canEditResults}
                               onSaved={invalidateAll}
                             />
                           </div>
@@ -772,8 +1002,8 @@ export function BracketPage() {
               )}
             </div>
           ) : (
-            /* Visual bracket tree — click any card to enter result (admin) */
-            <BracketTree matches={playoffMatches} isAdmin={user?.isAdmin ?? false} onSaved={invalidateAll} />
+            /* Visual bracket tree — click any card to enter result (admin/moderator) */
+            <BracketTree matches={playoffMatches} isAdmin={canEditResults} onSaved={invalidateAll} />
           )}
         </div>
       )}
@@ -781,6 +1011,11 @@ export function BracketPage() {
       {/* ── Stats tab ───────────────────────────────────────────────────────── */}
       {effectiveTab === 'stats' && (
         <DraftPlayerStatsTable stats={playerStats} />
+      )}
+
+      {/* ── Equipos tab ─────────────────────────────────────────────────────── */}
+      {effectiveTab === 'equipos' && (
+        <TeamsTab tournamentId={tournamentId!} />
       )}
     </div>
   )
