@@ -338,9 +338,11 @@ export function DepositBankTransferPage() {
           <div className="space-y-2">
             <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Monto a transferir</p>
             <div className="rounded-xl border border-slate-700 bg-slate-800/40 px-4 py-3 flex items-center justify-between">
-              <span className="text-slate-400 text-sm">Fee de entrada</span>
+              <span className="text-slate-400 text-sm">
+                {amountNum < selectedTournament.entryFee ? 'Monto a transferir (saldo parcial)' : 'Fee de entrada'}
+              </span>
               <span className="text-xl font-black text-yellow-300 flex items-center gap-1.5">
-                ${selectedTournament.entryFee.toLocaleString()} ARS
+                ${amountNum.toLocaleString()} ARS
                 <FaCoins className="w-4 h-4 text-yellow-500" />
               </span>
             </div>
