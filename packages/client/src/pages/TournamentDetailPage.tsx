@@ -3739,7 +3739,7 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
     },
   })
 
-  const canEdit = tournament.status === 'UPCOMING' || tournament.status === 'REGISTRATION_OPEN'
+  const isStarted = !['UPCOMING', 'REGISTRATION_OPEN'].includes(tournament.status)
   const isPremade = editForm.format === 'PREMADE'
   const isEditSolo = editForm.format === 'SOLO'
   const isEditSwiss = editForm.type === 'SWISS'
@@ -3981,8 +3981,7 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
           </div>
         )}
 
-        {canEdit && (
-          <button
+        <button
             onClick={() => {
               setEditForm({
                 name: tournament.name ?? '',
@@ -4028,7 +4027,6 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
           >
             {editOpen ? 'Cancelar edición' : 'Editar torneo'}
           </button>
-        )}
       </div>
 
       {/* ── FACEIT Championship integration ─────────────────────────────────── */}
@@ -4108,7 +4106,7 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
         )}
       </div>
 
-      {editOpen && canEdit && (
+      {editOpen && (
         <form onSubmit={handleEditSubmit} className="pt-2 border-t border-brand-700 space-y-4">
 
           {/* ── Tab bar ─────────────────────────────────────────────────── */}
@@ -4290,6 +4288,14 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
           {/* ── Tab: Estructura ─────────────────────────────────────────── */}
           {editTab === 'estructura' && (
             <div className="space-y-3">
+              {isStarted && (
+                <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/8 px-3 py-2">
+                  <span className="text-amber-400 text-sm shrink-0 mt-0.5">⚠</span>
+                  <p className="text-xs text-amber-300/80 leading-snug">
+                    El torneo ya inició. Modificar formato, tipo de bracket, cupos o fees puede afectar el bracket y las inscripciones activas.
+                  </p>
+                </div>
+              )}
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs text-zinc-400 mb-1">Formato</label>
