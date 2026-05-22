@@ -474,6 +474,7 @@ export const faceitService = {
   getPlayerTeams,
   getTeamAvgElo,
   getTeamById,
+  getPlayerById,
   getPlayerByNickname,
   getMapStats,
   isHubMember,

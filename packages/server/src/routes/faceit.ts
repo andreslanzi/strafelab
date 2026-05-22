@@ -5,18 +5,33 @@ import { faceitService } from '../services/faceit.service'
 
 export const faceitRouter = Router()
 
-// GET /api/faceit/teams/:teamId/members — devuelve los miembros de un equipo FACEIT (público)
+// GET /api/faceit/teams/:teamId/members — devuelve los miembros de un equipo FACEIT con nivel (público)
+// /teams/{id} no incluye skill_level en los miembros, así que fetcheamos cada player individualmente.
 faceitRouter.get('/teams/:teamId/members', async (req, res: Response) => {
   try {
     const team = await faceitService.getTeamById(req.params.teamId)
     if (!team) return res.json([])
-    const members = (team.members ?? []).map((m: any) => ({
-      playerId:    m.player_id  ?? null,
-      nickname:    m.nickname   ?? null,
-      avatar:      m.avatar     ?? null,
-      faceitLevel: m.game_skill_level ?? m.skill_level ?? null,
-    }))
-    res.setHeader('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=300')
+
+    const members = await Promise.all(
+      (team.members ?? []).map(async (m: any) => {
+        const playerId = m.player_id ?? m.user_id ?? null
+        let faceitLevel: number | null = m.game_skill_level ?? m.skill_level ?? null
+        let avatar: string | null = m.avatar ?? null
+
+        // The /teams endpoint doesn't include skill_level — fetch per player
+        if (faceitLevel == null && playerId) {
+          try {
+            const player = await faceitService.getPlayerById(playerId)
+            faceitLevel = player?.games?.cs2?.skill_level ?? null
+            if (!avatar) avatar = player?.avatar ?? null
+          } catch { /* skip if individual fetch fails */ }
+        }
+
+        return { playerId, nickname: m.nickname ?? null, avatar, faceitLevel }
+      })
+    )
+
+    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600')
     res.json(members)
   } catch (err: any) {
     if (err?.response?.status === 404) return res.json([])
