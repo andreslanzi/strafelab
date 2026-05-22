@@ -1,7 +1,7 @@
 import { Router, Response } from 'express'
 import { prisma } from '../lib/prisma'
 import { requireAuth, requireAdmin, AuthRequest } from '../middleware/auth'
-import { sendAlert } from '../lib/alert'
+import { notifyDeposit } from '../lib/depositNotify'
 
 export const bankTransfersRouter = Router()
 
@@ -133,12 +133,7 @@ bankTransfersRouter.post('/:id/confirm-sent', requireAuth, async (req: AuthReque
     fields.push({ name: 'Torneo vinculado', value: `${bt.tournament.name} (fee: ${bt.tournament.entryFee.toLocaleString()} coins)`, inline: false })
   }
 
-  sendAlert('info', '🏦 Transferencia enviada — revisión pendiente',
-    bt.tournament
-      ? 'El usuario confirmó la transferencia e incluye inscripción a torneo.'
-      : 'Un usuario confirmó que ya realizó la transferencia. Revisá el panel de admin para aprobarla.',
-    fields,
-  )
+  notifyDeposit('info', '🏦 Transferencia enviada — revisión pendiente', fields)
 
   res.json({ ok: true })
 })
@@ -291,7 +286,7 @@ bankTransfersRouter.post('/admin/:id/approve', requireAuth, requireAdmin, async 
       inline: false,
     })
   }
-  sendAlert('info', 'Transferencia bancaria aprobada', 'Coins acreditados por transferencia manual.', alertFields)
+  notifyDeposit('success', '✅ Transferencia bancaria aprobada — coins acreditados', alertFields)
 
   return res.json({ ok: true, autoRegistered, registrationSkipReason })
 })
