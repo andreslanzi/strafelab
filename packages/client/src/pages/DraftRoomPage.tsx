@@ -488,6 +488,20 @@ export function MatchCard({
     setShowForm(true)
   }
 
+  const formatMut = useMutation({
+    mutationFn: async (newFormat: string) => {
+      await api.patch(`/matches/${match.id}/format`, { format: newFormat })
+      // Resize mapInputs to new map count without closing the form
+      const newCount = { BO1: 1, BO3: 3, BO5: 5 }[newFormat] ?? 1
+      setMapInputs(Array.from({ length: newCount }, (_, i) => ({
+        rounds1: mapInputs[i]?.rounds1 ?? 0,
+        rounds2: mapInputs[i]?.rounds2 ?? 0,
+      })))
+      setFaceitUrls(Array.from({ length: newCount }, (_, i) => faceitUrls[i] ?? ''))
+      await onSaved()
+    },
+  })
+
   const faceitMut = useMutation({
     mutationFn: async (force: boolean) => {
       if (isBO1) {
@@ -763,6 +777,31 @@ export function MatchCard({
                   className={`flex-1 py-1.5 transition-colors ${inputMode === 'manual' ? 'bg-slate-600 text-white' : 'text-slate-400 hover:text-slate-200'}`}>
                   Manual
                 </button>
+              </div>
+
+              {/* Format selector */}
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] text-slate-500 shrink-0">Formato:</span>
+                <div className="flex rounded overflow-hidden border border-slate-700 text-[10px]">
+                  {(['BO1', 'BO3', 'BO5'] as const).map(fmt => (
+                    <button
+                      key={fmt}
+                      type="button"
+                      disabled={formatMut.isPending}
+                      onClick={() => { if (fmt !== match.format) formatMut.mutate(fmt) }}
+                      className={`px-2.5 py-1 transition-colors disabled:opacity-50 ${
+                        match.format === fmt
+                          ? 'bg-brand-600 text-white font-semibold'
+                          : 'text-slate-400 hover:text-slate-200 hover:bg-slate-700'
+                      }`}
+                    >
+                      {fmt}
+                    </button>
+                  ))}
+                </div>
+                {formatMut.isPending && (
+                  <span className="w-3 h-3 border border-slate-400 border-t-transparent rounded-full animate-spin shrink-0" />
+                )}
               </div>
 
               {inputMode === 'faceit' ? (

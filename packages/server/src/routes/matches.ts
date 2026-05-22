@@ -645,6 +645,23 @@ matchesRouter.get('/', optionalAuth, async (req: AuthRequest, res: Response) => 
   res.json(matches)
 })
 
+// PATCH /api/matches/:id/format — change BO format without touching results [ADMIN/CREATOR/MOD]
+matchesRouter.patch('/:id/format', requireAuth, async (req: AuthRequest, res: Response) => {
+  const { format } = req.body as { format: string }
+  if (!['BO1', 'BO3', 'BO5'].includes(format)) {
+    return res.status(400).json({ error: 'format must be BO1, BO3 or BO5' })
+  }
+  const match = await prisma.match.findUnique({ where: { id: req.params.id } })
+  if (!match) return res.status(404).json({ error: 'Match not found' })
+  if (!await assertCanManageMatches(req, res, match.tournamentId)) return
+
+  const updated = await prisma.match.update({
+    where: { id: req.params.id },
+    data: { format: format as 'BO1' | 'BO3' | 'BO5' },
+  })
+  res.json(updated)
+})
+
 // PUT /api/matches/:id/result [ADMIN or TOURNAMENT CREATOR]
 matchesRouter.put('/:id/result', requireAuth, async (req: AuthRequest, res: Response) => {
   const { mapResults } = req.body as {
