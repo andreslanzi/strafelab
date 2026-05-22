@@ -471,10 +471,15 @@ export function BracketPage() {
                 )}
               </button>
               {syncResult && (
-                <span className="text-[10px] text-green-400 text-right leading-snug">
-                  {syncResult.advanced > 0 && <span className="text-emerald-400">⚡ {syncResult.advanced} advanced</span>}
-                  {syncResult.basicOnly > 0 && <span className="text-slate-400"> · {syncResult.basicOnly} básicas</span>}
-                  {syncResult.alreadyAdvanced > 0 && <span className="text-slate-500"> · {syncResult.alreadyAdvanced} ya OK</span>}
+                <span className="text-[10px] text-right leading-snug flex flex-col items-end gap-0.5">
+                  <span>
+                    {syncResult.advanced > 0 && <span className="text-emerald-400">⚡ {syncResult.advanced} advanced</span>}
+                    {syncResult.basicOnly > 0 && <span className="text-slate-400">{syncResult.advanced > 0 ? ' · ' : ''}{syncResult.basicOnly} básicas</span>}
+                    {syncResult.alreadyAdvanced > 0 && <span className="text-slate-500"> · {syncResult.alreadyAdvanced} ya OK</span>}
+                  </span>
+                  {syncResult.basicOnly > 0 && (
+                    <span className="text-yellow-600/80">↻ {syncResult.basicOnly} pend. — esperá unos min</span>
+                  )}
                 </span>
               )}
               {syncAllStatsMutation.isError && (

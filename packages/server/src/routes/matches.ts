@@ -370,8 +370,10 @@ matchesRouter.post('/sync-all-extended-stats', requireAuth, async (req: AuthRequ
     console.log(`[BulkSync] Start — total=${withStats.length} alreadyAdvanced=${alreadyAdvanced} pending=${eligible.length}`)
 
     for (const match of eligible) {
-      // Small pause between matches to avoid triggering FACEIT rate-limiting mid-batch
-      if (advanced + basicOnly + skipped + errors.length > 0) await new Promise(r => setTimeout(r, 600))
+      // Pause between matches — first match gets a longer gap so the IP rate-limit
+      // has time to partially reset if the user pressed the button again quickly.
+      const delay = (advanced + basicOnly + skipped + errors.length === 0) ? 1500 : 800
+      await new Promise(r => setTimeout(r, delay))
 
       try {
         // Try internal API first (Playwright, 8 s timeout) — gives faceitRating, KAST, advancedStats.
