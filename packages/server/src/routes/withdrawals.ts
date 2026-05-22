@@ -135,7 +135,7 @@ withdrawalsRouter.get('/my-history', requireAuth, async (req: AuthRequest, res: 
 })
 
 // GET /withdrawals/admin/pending — admin: all pending
-withdrawalsRouter.get('/admin/pending', requireAdmin, async (_req, res: Response) => {
+withdrawalsRouter.get('/admin/pending', requireAuth, requireAdmin, async (_req, res: Response) => {
   const withdrawals = await prisma.withdrawalRequest.findMany({
     where: { status: 'PENDING' },
     include: { user: { select: { id: true, steamUsername: true, faceitNickname: true, steamAvatar: true, email: true } } },
@@ -145,7 +145,7 @@ withdrawalsRouter.get('/admin/pending', requireAdmin, async (_req, res: Response
 })
 
 // GET /withdrawals/admin/all — admin: all with optional status filter
-withdrawalsRouter.get('/admin/all', requireAdmin, async (req, res: Response) => {
+withdrawalsRouter.get('/admin/all', requireAuth, requireAdmin, async (req, res: Response) => {
   const { status } = req.query
   const withdrawals = await prisma.withdrawalRequest.findMany({
     where: status ? { status: status as any } : {},
@@ -157,7 +157,7 @@ withdrawalsRouter.get('/admin/all', requireAdmin, async (req, res: Response) => 
 })
 
 // POST /withdrawals/admin/:id/approve — admin approves (marks processed, sends alert)
-withdrawalsRouter.post('/admin/:id/approve', requireAdmin, async (req, res: Response) => {
+withdrawalsRouter.post('/admin/:id/approve', requireAuth, requireAdmin, async (req, res: Response) => {
   const withdrawal = await prisma.withdrawalRequest.findUnique({ where: { id: req.params.id } })
   if (!withdrawal) return res.status(404).json({ error: 'Solicitud no encontrada' })
   if (withdrawal.status !== 'PENDING') return res.status(400).json({ error: 'Solo se pueden aprobar solicitudes pendientes' })
@@ -178,7 +178,7 @@ withdrawalsRouter.post('/admin/:id/approve', requireAdmin, async (req, res: Resp
 })
 
 // POST /withdrawals/admin/:id/reject — admin rejects, refunds coins
-withdrawalsRouter.post('/admin/:id/reject', requireAdmin, async (req, res: Response) => {
+withdrawalsRouter.post('/admin/:id/reject', requireAuth, requireAdmin, async (req, res: Response) => {
   const withdrawal = await prisma.withdrawalRequest.findUnique({ where: { id: req.params.id } })
   if (!withdrawal) return res.status(404).json({ error: 'Solicitud no encontrada' })
   if (withdrawal.status !== 'PENDING') return res.status(400).json({ error: 'Solo se pueden rechazar solicitudes pendientes' })
@@ -201,7 +201,7 @@ withdrawalsRouter.post('/admin/:id/reject', requireAdmin, async (req, res: Respo
 })
 
 // DELETE /withdrawals/admin — bulk delete by ids (admin)
-withdrawalsRouter.delete('/admin', requireAdmin, async (req, res: Response) => {
+withdrawalsRouter.delete('/admin', requireAuth, requireAdmin, async (req, res: Response) => {
   const { ids } = req.body
   if (!Array.isArray(ids) || ids.length === 0) {
     return res.status(400).json({ error: 'ids array requerido' })
