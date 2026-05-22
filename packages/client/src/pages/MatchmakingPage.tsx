@@ -3016,8 +3016,8 @@ export function MatchmakingPage() {
                 <p className="text-gray-400 dark:text-slate-500 text-xs max-w-xs mx-auto leading-relaxed">
                   Podés crear uno en segundos: elegí el modo (1v1, 5v5 Mix o TEAM PCW), el fee de entrada — o jugá gratis en Quick Play — y el formato de mapa.
                 </p>
-                <button onClick={() => setShowCreateModal(true)} className="btn-primary text-sm inline-flex items-center gap-2 mt-1">
-                  <IoAddCircle className="w-4 h-4" />
+                <button onClick={() => setShowCreateModal(true)} className="btn-primary text-sm inline-flex items-center gap-1.5 mt-1">
+                  <span className="text-base leading-none font-light">+</span>
                   Crea tu lobby
                 </button>
               </div>

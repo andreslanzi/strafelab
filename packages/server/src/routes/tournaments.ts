@@ -1165,6 +1165,28 @@ tournamentsRouter.post('/:id/admin/register-team', requireAuth, async (req: Auth
     })
 
     res.json({ ok: true, registration })
+
+    // Discord notification — only for new registrations (not updates)
+    if (!existing && tournament.discordWebhookUrl) {
+      const isWaitlisted = registration.status === 'WAITLISTED'
+      if (!registration.discordNotified) {
+        const [confirmedCount, waitlistedCount] = await Promise.all([
+          prisma.tournamentRegistration.count({ where: { tournamentId: req.params.id, status: 'CONFIRMED' } }),
+          prisma.tournamentRegistration.count({ where: { tournamentId: req.params.id, status: 'WAITLISTED' } }),
+        ])
+        await prisma.tournamentRegistration.update({
+          where: { id: registration.id },
+          data: { discordNotified: true },
+        })
+        const t: TournamentForNotify = {
+          id: tournament.id, name: tournament.name, format: tournament.format,
+          type: tournament.type, maxPlayers: tournament.maxPlayers,
+          entryFee: tournament.entryFee, prizePool: tournament.prizePool,
+          discordWebhookUrl: tournament.discordWebhookUrl,
+        }
+        void notifyNewRegistration(t, faceitTeamName, confirmedCount, isWaitlisted, waitlistedCount)
+      }
+    }
   } catch (err) {
     if (err instanceof ClientError) return res.status(400).json({ error: err.clientMessage })
     throw err
