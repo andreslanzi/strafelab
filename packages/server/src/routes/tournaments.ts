@@ -74,8 +74,13 @@ tournamentsRouter.get('/', optionalAuth, async (req: AuthRequest, res: Response)
   const { tab } = req.query
   const isPast = tab === 'past'
 
-  // Non-admin users never see test-mode tournaments
-  const testModeFilter = req.isAdmin ? {} : { testMode: false }
+  // Non-admin users never see test-mode tournaments in the list,
+  // UNLESS they are a moderator (or creator) of that specific tournament.
+  const testModeFilter = req.isAdmin
+    ? {}
+    : req.userId
+      ? { OR: [{ testMode: false }, { testMode: true, moderatorIds: { has: req.userId } }, { testMode: true, creatorId: req.userId }] }
+      : { testMode: false }
 
   const tournaments = await prisma.tournament.findMany({
     where: isPast
@@ -248,7 +253,13 @@ tournamentsRouter.get('/:id', optionalAuth, async (req: AuthRequest, res: Respon
     where: { id: req.params.id },
   })
   if (!tournament) return res.status(404).json({ error: 'Tournament not found' })
-  if (tournament.testMode && !req.isAdmin) return res.status(404).json({ error: 'Tournament not found' })
+  if (tournament.testMode && !req.isAdmin) {
+    const isAllowed = req.userId && (
+      tournament.creatorId === req.userId ||
+      (tournament.moderatorIds as string[]).includes(req.userId)
+    )
+    if (!isAllowed) return res.status(404).json({ error: 'Tournament not found' })
+  }
 
   const [confirmedCount, waitlistedCount, checkedInCount] = await Promise.all([
     prisma.tournamentRegistration.count({ where: { tournamentId: tournament.id, status: 'CONFIRMED' } }),
