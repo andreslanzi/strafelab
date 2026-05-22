@@ -3,7 +3,7 @@ import { prisma, Prisma } from '../lib/prisma'
 import { requireAuth, requireAdmin, optionalAuth, AuthRequest } from '../middleware/auth'
 import { getSocketServer } from '../socket'
 import { generatePlayoffMatches, tryGenerateNextSwissRound, assignTeamToDeMatch } from '../services/bracket.service'
-import { assertCanManage, assertCanManageMatches } from './tournaments'
+import { assertCanManage, assertCanManageMatches, assertTestModeVisible } from './tournaments'
 import { notifyMatchResult, type TournamentForNotify } from '../services/discord.service'
 import type { Browser } from 'playwright'
 
@@ -627,6 +627,8 @@ matchesRouter.get('/:id/public', async (req: AuthRequest, res: Response) => {
 matchesRouter.get('/', optionalAuth, async (req: AuthRequest, res: Response) => {
   const { tournamentId } = req.query
   if (!tournamentId) return res.status(400).json({ error: 'tournamentId required' })
+
+  if (!await assertTestModeVisible(req, res, String(tournamentId))) return
 
   const matches = await prisma.match.findMany({
     where: { tournamentId: String(tournamentId) },

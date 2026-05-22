@@ -586,10 +586,11 @@ export function BracketPage() {
     return null
   }
 
-  const { data: tournament, isLoading: tournamentLoading } = useQuery({
+  const { data: tournament, isLoading: tournamentLoading, isError: tournamentError } = useQuery({
     queryKey: ['tournament', tournamentId],
     queryFn: () => api.get(`/tournaments/${tournamentId}`).then(r => r.data),
     enabled: !!tournamentId,
+    retry: false,
   })
 
   const { data: matches = [], isLoading: matchesLoading } = useQuery<Match[]>({
@@ -639,6 +640,16 @@ export function BracketPage() {
   const eligibleMatchCount = matches.filter(m => m.faceitMatchId && (m.playerStats?.length ?? 0) > 0).length
 
   if (tournamentLoading || matchesLoading) return <div className="animate-pulse card h-64" />
+  if (tournamentError || !tournament) return (
+    <div className="card text-center py-16 space-y-3">
+      <p className="text-4xl">🔒</p>
+      <p className="text-slate-200 font-semibold text-lg">Torneo no encontrado</p>
+      <p className="text-slate-500 text-sm">Este torneo no existe o no tenés acceso para verlo.</p>
+      <Link to="/tournaments" className="inline-block mt-2 text-sm text-brand-400 hover:text-brand-300">
+        ← Ver torneos
+      </Link>
+    </div>
+  )
 
   const isGroupStage = tournament?.type === 'GROUP_STAGE'
   const isCompleted = tournament?.status === 'COMPLETED'

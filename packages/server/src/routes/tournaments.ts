@@ -50,6 +50,32 @@ export async function assertCanManageMatches(req: AuthRequest, res: Response, to
   res.status(403).json({ error: 'Forbidden' }); return false
 }
 
+/**
+ * For public/optionalAuth endpoints: if the tournament is in test mode,
+ * deny access to anyone who isn't the admin, creator, or a moderator.
+ * Returns true if access is allowed; sends 404 and returns false otherwise.
+ * Pass `tournament` directly if you already fetched it, otherwise pass the id string.
+ */
+export async function assertTestModeVisible(
+  req: AuthRequest,
+  res: Response,
+  tournamentId: string,
+): Promise<boolean> {
+  const t = await prisma.tournament.findUnique({
+    where: { id: tournamentId },
+    select: { testMode: true, creatorId: true, moderatorIds: true },
+  })
+  if (!t) { res.status(404).json({ error: 'Tournament not found' }); return false }
+  if (!t.testMode) return true            // not test mode — always public
+  if (req.isAdmin) return true
+  const allowed = req.userId && (
+    t.creatorId === req.userId ||
+    t.moderatorIds.includes(req.userId)
+  )
+  if (!allowed) { res.status(404).json({ error: 'Tournament not found' }); return false }
+  return true
+}
+
 const PLAYER_SELECT = {
   id: true,
   steamId: true,
@@ -980,6 +1006,7 @@ tournamentsRouter.get('/:id/registrations', requireAuth, async (req: AuthRequest
 
 // GET /api/tournaments/:id/standings
 tournamentsRouter.get('/:id/standings', optionalAuth, async (req: AuthRequest, res: Response) => {
+  if (!await assertTestModeVisible(req, res, req.params.id)) return
   const zones = await prisma.zone.findMany({
     where: { tournamentId: req.params.id },
     include: {
@@ -1585,6 +1612,7 @@ tournamentsRouter.get('/:id/swiss-standings', optionalAuth, async (req: AuthRequ
 
 // GET /api/tournaments/:id/player-stats
 tournamentsRouter.get('/:id/player-stats', optionalAuth, async (req: AuthRequest, res: Response) => {
+  if (!await assertTestModeVisible(req, res, req.params.id)) return
   const stats = await prisma.playerMatchStat.findMany({
     where: { match: { tournamentId: req.params.id } },
     include: {
@@ -1744,6 +1772,7 @@ tournamentsRouter.get('/:id/team-stats', optionalAuth, async (req: AuthRequest, 
 
 // GET /api/tournaments/:id/teams — public, returns all teams with members and placement
 tournamentsRouter.get('/:id/teams', optionalAuth, async (req: AuthRequest, res: Response) => {
+  if (!await assertTestModeVisible(req, res, req.params.id)) return
   const tournamentId = req.params.id
 
   const [tournament, medals] = await Promise.all([
