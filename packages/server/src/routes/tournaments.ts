@@ -1006,7 +1006,7 @@ tournamentsRouter.get('/:id/admin/search-users', requireAuth, async (req: AuthRe
 
   const users = await prisma.user.findMany({
     where: { steamUsername: { contains: q, mode: 'insensitive' } },
-    select: { id: true, steamUsername: true, steamAvatar: true, faceitNickname: true },
+    select: { id: true, steamId: true, steamUsername: true, steamAvatar: true, faceitNickname: true },
     take: 8,
     orderBy: { steamUsername: 'asc' },
   })
@@ -1061,58 +1061,114 @@ tournamentsRouter.post('/:id/admin/register', requireAuth, async (req: AuthReque
 })
 
 // POST /api/tournaments/:id/admin/register-team [ADMIN or CREATOR]
-// Registers a player + their premade team (for PREMADE format tournaments).
+// Registers a captain + their selected FACEIT team for a PREMADE tournament.
+// Charges the captain's coins if the tournament has an entry fee.
 tournamentsRouter.post('/:id/admin/register-team', requireAuth, async (req: AuthRequest, res: Response) => {
   if (!await assertCanManage(req, res, req.params.id)) return
 
-  const { userId, faceitTeamName, faceitTeamId, faceitTeamAvatar } = req.body as {
+  const { userId, faceitTeamId, faceitTeamName, faceitTeamAvatar } = req.body as {
     userId: string
+    faceitTeamId: string
     faceitTeamName: string
-    faceitTeamId?: string
     faceitTeamAvatar?: string
   }
 
-  if (!userId) return res.status(400).json({ error: 'userId required' })
-  if (!faceitTeamName?.trim()) return res.status(400).json({ error: 'faceitTeamName required' })
+  if (!userId)          return res.status(400).json({ error: 'userId required' })
+  if (!faceitTeamId)    return res.status(400).json({ error: 'faceitTeamId required' })
+  if (!faceitTeamName)  return res.status(400).json({ error: 'faceitTeamName required' })
 
   const [tournament, user] = await Promise.all([
     prisma.tournament.findUnique({ where: { id: req.params.id } }),
-    prisma.user.findUnique({ where: { id: userId }, select: { id: true, steamUsername: true } }),
+    prisma.user.findUnique({ where: { id: userId }, select: { id: true, steamUsername: true, faceitId: true, coins: true } }),
   ])
   if (!tournament) return res.status(404).json({ error: 'Tournament not found' })
-  if (!user) return res.status(404).json({ error: 'User not found' })
+  if (!user)       return res.status(404).json({ error: 'User not found' })
   if (tournament.format !== 'PREMADE') return res.status(400).json({ error: 'Este endpoint es solo para torneos PREMADE' })
 
+  const isPaid = tournament.entryFee > 0
+
+  // Balance check
+  if (isPaid && (user.coins ?? 0) < tournament.entryFee) {
+    return res.status(400).json({
+      error: `Saldo insuficiente. ${user.steamUsername} necesita ${tournament.entryFee.toLocaleString()} coins (tiene ${(user.coins ?? 0).toLocaleString()}).`,
+    })
+  }
+
+  // Check if already registered
   const existing = await prisma.tournamentRegistration.findFirst({
     where: { tournamentId: req.params.id, userId },
   })
 
-  if (existing) {
-    // Update team info and promote to CONFIRMED if needed
-    const updated = await prisma.tournamentRegistration.update({
-      where: { id: existing.id },
-      data: {
-        status: 'CONFIRMED',
-        faceitTeamName: faceitTeamName.trim(),
-        faceitTeamId: faceitTeamId ?? existing.faceitTeamId,
-        faceitTeamAvatar: faceitTeamAvatar ?? existing.faceitTeamAvatar,
-      },
-    })
-    return res.json({ ok: true, registration: updated })
+  // Calculate avg ELO (non-blocking)
+  let faceitTeamAvgElo: number | null = null
+  if (user.faceitId) {
+    faceitTeamAvgElo = await faceitService.getTeamAvgElo(user.faceitId, faceitTeamId).catch(() => null)
   }
 
-  const registration = await prisma.tournamentRegistration.create({
-    data: {
-      tournamentId: req.params.id,
-      userId,
-      status: 'CONFIRMED',
-      faceitTeamName: faceitTeamName.trim(),
-      faceitTeamId: faceitTeamId ?? null,
-      faceitTeamAvatar: faceitTeamAvatar ?? null,
-    },
-  })
+  class ClientError extends Error { constructor(public clientMessage: string) { super(clientMessage) } }
 
-  res.json({ ok: true, registration })
+  try {
+    const registration = await prisma.$transaction(async (tx) => {
+      if (existing) {
+        // If already registered: update team info, ensure CONFIRMED, no charge again
+        return tx.tournamentRegistration.update({
+          where: { id: existing.id },
+          data: {
+            status: 'CONFIRMED',
+            faceitTeamId,
+            faceitTeamName,
+            faceitTeamAvatar: faceitTeamAvatar ?? null,
+            faceitTeamAvgElo,
+          },
+        })
+      }
+
+      const confirmedCount = await tx.tournamentRegistration.count({
+        where: { tournamentId: req.params.id, status: 'CONFIRMED' },
+      })
+      const isFull = tournament.maxPlayers !== null && confirmedCount >= tournament.maxPlayers
+      const regStatus = isFull ? 'WAITLISTED' : 'CONFIRMED'
+
+      if (isPaid) {
+        const updatedPlayer = await tx.user.update({
+          where: { id: userId },
+          data: { coins: { decrement: tournament.entryFee } },
+          select: { coins: true },
+        })
+        await tx.coinTransaction.create({
+          data: {
+            userId,
+            type: 'TOURNAMENT_ENTRY_FEE',
+            amount: -tournament.entryFee,
+            balance: updatedPlayer.coins,
+            description: `Fee de entrada (admin) — ${tournament.name}`,
+            tournamentId: tournament.id,
+          },
+        })
+        await tx.tournament.update({
+          where: { id: tournament.id },
+          data: { prizePool: { increment: tournament.entryFee } },
+        })
+      }
+
+      return tx.tournamentRegistration.create({
+        data: {
+          tournamentId: req.params.id,
+          userId,
+          status: regStatus,
+          faceitTeamId,
+          faceitTeamName,
+          faceitTeamAvatar: faceitTeamAvatar ?? null,
+          faceitTeamAvgElo,
+        },
+      })
+    })
+
+    res.json({ ok: true, registration })
+  } catch (err) {
+    if (err instanceof ClientError) return res.status(400).json({ error: err.clientMessage })
+    throw err
+  }
 })
 
 // POST /api/tournaments/:id/close [ADMIN or CREATOR]

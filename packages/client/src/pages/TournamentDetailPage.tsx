@@ -3443,11 +3443,19 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
   const [addPlayerLoading, setAddPlayerLoading] = useState(false)
   // Premade team registration state
   const [addTeamQuery, setAddTeamQuery] = useState('')
-  const [addTeamResults, setAddTeamResults] = useState<{ id: string; steamUsername: string; steamAvatar: string | null; faceitNickname: string | null; registrationStatus: string | null }[]>([])
+  const [addTeamResults, setAddTeamResults] = useState<{ id: string; steamId: string; steamUsername: string; steamAvatar: string | null; faceitNickname: string | null; registrationStatus: string | null }[]>([])
   const [addTeamLoading, setAddTeamLoading] = useState(false)
-  const [addTeamSelectedUser, setAddTeamSelectedUser] = useState<{ id: string; steamUsername: string; steamAvatar: string | null; faceitNickname: string | null } | null>(null)
-  const [addTeamName, setAddTeamName] = useState('')
+  const [addTeamSelectedUser, setAddTeamSelectedUser] = useState<{ id: string; steamId: string; steamUsername: string; steamAvatar: string | null; faceitNickname: string | null } | null>(null)
+  const [addTeamSelectedFaceit, setAddTeamSelectedFaceit] = useState<{ teamId: string; name: string; avatar: string | null } | null>(null)
   const [addTeamResult, setAddTeamResult] = useState<string | null>(null)
+
+  // FACEIT teams for the admin-selected captain (fetched automatically on captain selection)
+  const { data: captainFaceitTeams = [], isFetching: loadingCaptainTeams } = useQuery<{ teamId: string; name: string; avatar: string | null }[]>({
+    queryKey: ['admin-captain-faceit-teams', addTeamSelectedUser?.steamId],
+    queryFn: () => api.get(`/users/${addTeamSelectedUser!.steamId}/faceit-teams`).then(r => r.data),
+    enabled: !!addTeamSelectedUser,
+    staleTime: 2 * 60 * 1000,
+  })
   const [championshipInput, setChampionshipInput] = useState(tournament.faceitChampionshipId ?? '')
   const [championshipResult, setChampionshipResult] = useState<{ name: string; status: string } | null>(null)
   // Converts a UTC ISO string → "YYYY-MM-DDTHH:mm" in Argentina time (UTC-3, no DST)
@@ -3520,14 +3528,15 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
   })
 
   const adminRegisterTeamMutation = useMutation({
-    mutationFn: ({ userId, faceitTeamName }: { userId: string; faceitTeamName: string }) =>
-      api.post(`/tournaments/${tournamentId}/admin/register-team`, { userId, faceitTeamName }),
+    mutationFn: ({ userId, faceitTeamId, faceitTeamName, faceitTeamAvatar }: {
+      userId: string; faceitTeamId: string; faceitTeamName: string; faceitTeamAvatar?: string | null
+    }) => api.post(`/tournaments/${tournamentId}/admin/register-team`, { userId, faceitTeamId, faceitTeamName, faceitTeamAvatar }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tournament', tournamentId] })
       setAddTeamQuery('')
       setAddTeamResults([])
       setAddTeamSelectedUser(null)
-      setAddTeamName('')
+      setAddTeamSelectedFaceit(null)
       setAddTeamResult('✓ Equipo registrado')
       setTimeout(() => setAddTeamResult(null), 3000)
     },
@@ -3727,6 +3736,7 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
 
             {/* Step 1: pick captain */}
             {!addTeamSelectedUser ? (
+              /* Step 1 — buscar capitán */
               <>
                 <div className="relative">
                   <input
@@ -3765,8 +3775,9 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
                 )}
               </>
             ) : (
-              /* Step 2: enter team name and confirm */
+              /* Step 2 — capitán seleccionado → mostrar sus equipos FACEIT */
               <div className="space-y-2">
+                {/* Capitán chip */}
                 <div className="flex items-center gap-2 p-2 rounded-lg bg-slate-800/60 border border-slate-700">
                   {addTeamSelectedUser.steamAvatar
                     ? <img src={addTeamSelectedUser.steamAvatar} alt="" className="w-7 h-7 rounded-full shrink-0" />
@@ -3777,30 +3788,39 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
                     {addTeamSelectedUser.faceitNickname && <p className="text-[10px] text-slate-500 truncate">{addTeamSelectedUser.faceitNickname}</p>}
                   </div>
                   <button
-                    onClick={() => { setAddTeamSelectedUser(null); setAddTeamName('') }}
-                    className="text-xs text-slate-500 hover:text-slate-300 shrink-0"
+                    onClick={() => { setAddTeamSelectedUser(null); setAddTeamSelectedFaceit(null) }}
+                    className="text-xs text-slate-500 hover:text-slate-300 shrink-0 px-1"
                   >
                     ✕
                   </button>
                 </div>
-                <input
-                  type="text"
-                  value={addTeamName}
-                  onChange={e => setAddTeamName(e.target.value)}
-                  placeholder="Nombre del equipo FACEIT..."
-                  className="input w-full text-sm"
+
+                {/* FACEIT teams picker */}
+                <p className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">Seleccioná el equipo</p>
+                <FaceitTeamPicker
+                  teams={captainFaceitTeams}
+                  loading={loadingCaptainTeams}
+                  selectedTeamId={addTeamSelectedFaceit?.teamId ?? ''}
+                  onSelect={(teamId, name, avatar) => setAddTeamSelectedFaceit({ teamId, name, avatar })}
                 />
-                <button
-                  onClick={() => {
-                    if (!addTeamSelectedUser || !addTeamName.trim()) return
-                    adminRegisterTeamMutation.mutate({ userId: addTeamSelectedUser.id, faceitTeamName: addTeamName.trim() })
-                  }}
-                  disabled={!addTeamName.trim() || adminRegisterTeamMutation.isPending}
-                  className="btn-secondary text-sm w-full disabled:opacity-50 flex items-center justify-center gap-2"
-                >
-                  {adminRegisterTeamMutation.isPending && <span className="w-3.5 h-3.5 border border-slate-400 border-t-transparent rounded-full animate-spin" />}
-                  {adminRegisterTeamMutation.isPending ? 'Registrando...' : 'Registrar equipo'}
-                </button>
+
+                {addTeamSelectedFaceit && (
+                  <button
+                    onClick={() => adminRegisterTeamMutation.mutate({
+                      userId: addTeamSelectedUser.id,
+                      faceitTeamId: addTeamSelectedFaceit.teamId,
+                      faceitTeamName: addTeamSelectedFaceit.name,
+                      faceitTeamAvatar: addTeamSelectedFaceit.avatar,
+                    })}
+                    disabled={adminRegisterTeamMutation.isPending}
+                    className="btn-secondary text-sm w-full disabled:opacity-50 flex items-center justify-center gap-2"
+                  >
+                    {adminRegisterTeamMutation.isPending && <span className="w-3.5 h-3.5 border border-slate-400 border-t-transparent rounded-full animate-spin" />}
+                    {adminRegisterTeamMutation.isPending
+                      ? 'Registrando...'
+                      : `Registrar "${addTeamSelectedFaceit.name}"`}
+                  </button>
+                )}
               </div>
             )}
 
