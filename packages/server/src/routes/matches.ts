@@ -120,6 +120,7 @@ async function fetchExtendedStats(
   faceitMatchIds: string[],
   apiKey: string,
   skipInternal = false,
+  playwrightTimeoutMs = 20_000,
 ): Promise<Map<string, ExtendedStat>> {
   const map = new Map<string, ExtendedStat>()
 
@@ -134,7 +135,7 @@ async function fetchExtendedStats(
     faceitMatchIds.flatMap(matchId =>
       [1, 2, 3, 4, 5].map(async round => {
         const url = `https://www.faceit.com/api/statistics/v1/cs2/matches/${matchId}/match-rounds/${round}/scoreboard-summary?statsType=2`
-        const data = await fetchJsonViaBrowser(url).catch(() => null)
+        const data = await fetchJsonViaBrowser(url, playwrightTimeoutMs).catch(() => null)
         return data   // null for missing rounds or errors — handled below
       })
     )
@@ -357,10 +358,16 @@ matchesRouter.post('/sync-all-extended-stats', requireAuth, async (req: AuthRequ
     const errors: string[] = []
 
     for (const match of eligible) {
+      // Small pause between matches so Playwright requests don't stack up and trigger
+      // aggressive rate-limiting on FACEIT's internal API. 429s that arrive immediately
+      // are fast (<0.5 s); this gap keeps the IP from being flagged mid-batch.
+      if (synced + skipped + errors.length > 0) await new Promise(r => setTimeout(r, 600))
+
       try {
-        // skipInternal=true: bypass Playwright (20s timeout × 5 rounds × N matches = huge delay).
-        // The official FACEIT Data API is always available and sufficient for bulk backfills.
-        const extStats = await fetchExtendedStats([match.faceitMatchId!], apiKey, true)
+        // Try internal API first (Playwright, 8 s timeout) — gives faceitRating, KAST, advancedStats.
+        // Falls back to official FACEIT Data API automatically when Playwright gets 429.
+        // Shorter timeout than single-match (8 s vs 20 s) so hung requests don't stall the batch.
+        const extStats = await fetchExtendedStats([match.faceitMatchId!], apiKey, false, 8_000)
         if (extStats.size === 0) { skipped++; continue }
 
         let updated = 0
