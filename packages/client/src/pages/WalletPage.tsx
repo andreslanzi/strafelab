@@ -277,6 +277,15 @@ export function WalletPage() {
 
   const filtered = applyFilter(txs, filter)
 
+  // Coins needed to register for the linked tournament (difference, not full fee)
+  const neededCoins = linkedTournament
+    ? Math.max(0, linkedTournament.entryFee - (user.coins ?? 0))
+    : 0
+  const depositLinkBase = (path: string) =>
+    tournamentParam
+      ? `${path}?tournament=${tournamentParam}&amount=${neededCoins}`
+      : path
+
   // Stats
   const totalWon  = txs.filter(t => t.type === 'MATCH_WIN').reduce((s, t) => s + t.amount, 0)
   const totalLost = txs.filter(t => t.type === 'MATCH_ENTRY').reduce((s, t) => s + Math.abs(t.amount), 0)
@@ -318,20 +327,36 @@ export function WalletPage() {
         </div>
 
         {/* Tournament registration intent banner */}
-        {linkedTournament && (
-          <div className="rounded-2xl border border-brand-500/30 bg-brand-950/30 px-5 py-4 flex items-start gap-4">
-            <span className="text-2xl shrink-0 mt-0.5">🎮</span>
-            <div className="flex-1 min-w-0">
-              <p className="text-xs font-bold uppercase tracking-widest text-brand-400 mb-1">Inscripción pendiente</p>
-              <p className="text-sm font-semibold text-slate-100 truncate">{linkedTournament.name}</p>
-              <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-                Elegí un método de pago. Al acreditarse{' '}
-                <strong className="text-yellow-300">{linkedTournament.entryFee.toLocaleString()} coins</strong>,
-                te inscribiremos automáticamente.
-              </p>
+        {linkedTournament && (() => {
+          const userCoins   = user.coins ?? 0
+          const hasShortfall = neededCoins < linkedTournament.entryFee && neededCoins > 0
+          return (
+            <div className="rounded-2xl border border-brand-500/30 bg-brand-950/30 px-5 py-4 flex items-start gap-4">
+              <span className="text-2xl shrink-0 mt-0.5">🎮</span>
+              <div className="flex-1 min-w-0">
+                <p className="text-xs font-bold uppercase tracking-widest text-brand-400 mb-1">Inscripción pendiente</p>
+                <p className="text-sm font-semibold text-slate-100 truncate">{linkedTournament.name}</p>
+                <p className="text-xs text-slate-400 mt-1 leading-relaxed">
+                  {hasShortfall ? (
+                    <>
+                      Te faltan{' '}
+                      <strong className="text-yellow-300">{neededCoins.toLocaleString()} coins</strong>{' '}
+                      para inscribirte{' '}
+                      <span className="text-slate-500">(tenés {userCoins.toLocaleString()} · fee {linkedTournament.entryFee.toLocaleString()})</span>.
+                      {' '}Elegí un método de recarga y te inscribimos automáticamente.
+                    </>
+                  ) : (
+                    <>
+                      Elegí un método de pago. Al acreditarse{' '}
+                      <strong className="text-yellow-300">{neededCoins.toLocaleString()} coins</strong>,
+                      te inscribiremos automáticamente.
+                    </>
+                  )}
+                </p>
+              </div>
             </div>
-          </div>
-        )}
+          )
+        })()}
 
         {/* Deposit options */}
         <div>
@@ -340,7 +365,7 @@ export function WalletPage() {
 
             {/* Transferencia bancaria — primero, sin comisión */}
             <Link
-              to={tournamentParam ? `/wallet/deposit-bank-transfer?tournament=${tournamentParam}` : '/wallet/deposit-bank-transfer'}
+              to={depositLinkBase('/wallet/deposit-bank-transfer')}
               className="relative overflow-hidden rounded-2xl border border-emerald-500/25 bg-gradient-to-br from-emerald-950/60 to-slate-900 hover:border-emerald-400/50 hover:from-emerald-900/40 transition-all duration-200 group shadow-lg hover:shadow-emerald-500/10 p-5 flex flex-col gap-4"
             >
               <div className="flex items-center justify-between">
@@ -398,7 +423,7 @@ export function WalletPage() {
 
             {/* MercadoPago — último, con aclaración de comisión */}
             <Link
-              to={tournamentParam ? `/wallet/deposit-money?tournament=${tournamentParam}` : '/wallet/deposit-money'}
+              to={depositLinkBase('/wallet/deposit-money')}
               className="relative overflow-hidden rounded-2xl border border-brand-500/25 bg-gradient-to-br from-brand-950/60 to-slate-900 hover:border-brand-400/50 hover:from-brand-900/50 transition-all duration-200 group shadow-lg hover:shadow-brand-500/10 p-5 flex flex-col gap-4"
             >
               {/* Decorative depth corner */}

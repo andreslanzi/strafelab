@@ -12,6 +12,7 @@ export function DepositMoneyPage() {
   const { user } = useAuth()
   const [searchParams] = useSearchParams()
   const tournamentParam = searchParams.get('tournament')
+  const amountParam = searchParams.get('amount') ? Number(searchParams.get('amount')) : null
   const [rechargeRaw, setRechargeRaw] = useState('1000')
 
   // Fetch linked tournament if coming from registration intent
@@ -27,10 +28,11 @@ export function DepositMoneyPage() {
     enabled: !!tournamentParam,
   })
 
-  // Pre-fill amount with entry fee when tournament is linked
+  // Pre-fill amount when tournament is linked.
+  // If an explicit amount param was passed (e.g. shortfall from /wallet), use that instead of full fee.
   useEffect(() => {
     if (linkedTournament?.entryFee) {
-      setRechargeRaw(String(linkedTournament.entryFee))
+      setRechargeRaw(String(amountParam && amountParam > 0 ? amountParam : linkedTournament.entryFee))
     }
   }, [linkedTournament?.entryFee])
 

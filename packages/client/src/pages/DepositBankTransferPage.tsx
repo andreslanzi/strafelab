@@ -47,6 +47,7 @@ export function DepositBankTransferPage() {
   const { user } = useAuth()
   const [searchParams] = useSearchParams()
   const preselectedTournamentId = searchParams.get('tournament')
+  const amountParam = searchParams.get('amount') ? Number(searchParams.get('amount')) : null
 
   const [amountRaw, setAmountRaw]           = useState('1000')
   const [payerCbu, setPayerCbu]             = useState('')
@@ -77,10 +78,11 @@ export function DepositBankTransferPage() {
 
   const selectedTournament = allTournaments.find(t => t.id === selectedTournamentId) ?? null
 
-  // When a tournament is selected from query param or dropdown, pre-fill amount
+  // When a tournament is selected from query param or dropdown, pre-fill amount.
+  // If an explicit amount param was passed (e.g. shortfall from /wallet), use that instead of full fee.
   useEffect(() => {
     if (selectedTournament) {
-      setAmountRaw(String(selectedTournament.entryFee))
+      setAmountRaw(String(amountParam && amountParam > 0 ? amountParam : selectedTournament.entryFee))
       setAmountLocked(true)
     } else {
       setAmountLocked(false)
