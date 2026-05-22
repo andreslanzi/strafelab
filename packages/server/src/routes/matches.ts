@@ -363,13 +363,6 @@ matchesRouter.post('/sync-all-extended-stats', requireAuth, async (req: AuthRequ
         const extStats = await fetchExtendedStats([match.faceitMatchId!], apiKey, true)
         if (extStats.size === 0) { skipped++; continue }
 
-        // Diagnostic: log first match to catch any ID format mismatch
-        if (synced === 0 && skipped === 0) {
-          const sampleExtKey = [...extStats.keys()][0] ?? '(empty)'
-          const samplePsId   = match.playerStats[0]?.faceitId ?? '(null)'
-          console.log(`[BulkSync] ID sample — extStats key: "${sampleExtKey}" | playerStat.faceitId: "${samplePsId}"`)
-        }
-
         let updated = 0
         await Promise.all(
           match.playerStats.map(async ps => {
