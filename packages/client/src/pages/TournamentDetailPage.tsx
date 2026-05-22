@@ -3722,6 +3722,12 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
     onSuccess: () => { window.location.href = '/tournaments' },
   })
 
+  const [cloneResult, setCloneResult] = useState<{ id: string; name: string; registrationsCopied: number } | null>(null)
+  const cloneMutation = useMutation({
+    mutationFn: () => api.post(`/tournaments/${tournamentId}/clone`).then(r => r.data),
+    onSuccess: (data) => setCloneResult(data),
+  })
+
   const editMutation = useMutation({
     mutationFn: (data: Record<string, any>) => api.put(`/tournaments/${tournamentId}`, data),
     onSuccess: () => {
@@ -3828,6 +3834,36 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
             Cerrar torneo
           </button>
         )}
+        {/* Clone tournament */}
+        <div className="w-full border-t border-slate-700/50 pt-3 space-y-2">
+          <p className="text-xs text-slate-400 font-semibold uppercase tracking-wider">Backup / Copia</p>
+          <button
+            onClick={() => { setCloneResult(null); cloneMutation.mutate() }}
+            disabled={cloneMutation.isPending}
+            className="btn-secondary text-sm w-full flex items-center justify-center gap-2 disabled:opacity-50"
+          >
+            {cloneMutation.isPending
+              ? <><span className="w-3.5 h-3.5 border border-slate-400 border-t-transparent rounded-full animate-spin" />Clonando...</>
+              : '📋 Duplicar torneo'}
+          </button>
+          {cloneMutation.isError && (
+            <p className="text-xs text-red-400">Error al clonar el torneo.</p>
+          )}
+          {cloneResult && (
+            <div className="rounded-lg border border-emerald-600/30 bg-emerald-500/8 px-3 py-2.5 space-y-1.5">
+              <p className="text-xs font-semibold text-emerald-300">✓ Copia creada</p>
+              <p className="text-xs text-slate-300 truncate">{cloneResult.name}</p>
+              <p className="text-xs text-slate-500">{cloneResult.registrationsCopied} participante{cloneResult.registrationsCopied !== 1 ? 's' : ''} copiado{cloneResult.registrationsCopied !== 1 ? 's' : ''} · modo test · sin cobros</p>
+              <Link
+                to={`/tournaments/${cloneResult.id}`}
+                className="block text-xs text-brand-400 hover:text-brand-300 underline underline-offset-2"
+              >
+                Abrir copia →
+              </Link>
+            </div>
+          )}
+        </div>
+
         <button
           onClick={() => setShowDeleteConfirm(true)}
           disabled={deleteTournamentMutation.isPending}

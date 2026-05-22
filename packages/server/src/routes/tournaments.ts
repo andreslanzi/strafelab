@@ -578,6 +578,87 @@ tournamentsRouter.put('/:id', requireAuth, async (req: AuthRequest, res: Respons
   res.json(updated)
 })
 
+// POST /api/tournaments/:id/clone — duplicate tournament + copy registrations [ADMIN or CREATOR]
+// Creates a test-mode copy with entryFee=0, status=UPCOMING, and all CONFIRMED
+// registrations pre-loaded as CONFIRMED without charging coins.
+tournamentsRouter.post('/:id/clone', requireAuth, async (req: AuthRequest, res: Response) => {
+  if (!await assertCanManage(req, res, req.params.id)) return
+
+  const src = await prisma.tournament.findUnique({
+    where: { id: req.params.id },
+    include: {
+      registrations: {
+        where: { status: 'CONFIRMED' },
+        select: {
+          userId: true,
+          faceitTeamId: true,
+          faceitTeamName: true,
+          faceitTeamAvatar: true,
+        },
+      },
+    },
+  })
+  if (!src) return res.status(404).json({ error: 'Tournament not found' })
+
+  // Strip runtime/financial fields — carry over configuration only
+  const clone = await prisma.tournament.create({
+    data: {
+      creatorId:              src.creatorId,
+      name:                   `${src.name} (Copia)`,
+      description:            src.description,
+      rules:                  src.rules,
+      bannerImageUrl:         src.bannerImageUrl,
+      trophyImageUrl:         src.trophyImageUrl,
+      format:                 src.format,
+      type:                   src.type,
+      status:                 'UPCOMING',
+      testMode:               true,   // always hidden until manually opened
+      isOfficial:             false,
+      maxPlayers:             src.maxPlayers,
+      minPlayers:             src.minPlayers,
+      entryFee:               0,      // never charge coins for a backup
+      prizePool:              0,
+      coinsWinner:            0,
+      coinsRunnerUp:          0,
+      useFixedPrizes:         false,
+      creatorPct:             src.creatorPct,
+      championPct:            src.championPct,
+      runnerUpPct:            src.runnerUpPct,
+      minFaceitLevel:         src.minFaceitLevel,
+      maxFaceitLevel:         src.maxFaceitLevel,
+      scheduledStartAt:       src.scheduledStartAt,
+      checkInMinutesBefore:   src.checkInMinutesBefore,
+      checkInOpenAt:          src.checkInOpenAt,
+      discordWebhookUrl:      null,   // don't spam discord channels
+      faceitHubUrl:           src.faceitHubUrl,
+      discordUrl:             src.discordUrl,
+      hubQueueIds:            src.hubQueueIds,
+      moderatorIds:           src.moderatorIds,
+      formatElimination:      src.formatElimination,
+      formatSemiFinal:        src.formatSemiFinal,
+      formatFinal:            src.formatFinal,
+    },
+  })
+
+  // Copy all confirmed registrations without touching coins
+  if (src.registrations.length > 0) {
+    await prisma.tournamentRegistration.createMany({
+      data: src.registrations.map(r => ({
+        tournamentId:   clone.id,
+        userId:         r.userId,
+        status:         'CONFIRMED' as const,
+        checkedIn:      false,
+        faceitTeamId:   r.faceitTeamId,
+        faceitTeamName: r.faceitTeamName,
+        faceitTeamAvatar: r.faceitTeamAvatar,
+      })),
+      skipDuplicates: true,
+    })
+  }
+
+  res.json({ id: clone.id, name: clone.name, registrationsCopied: src.registrations.length })
+})
+
 // POST /api/tournaments/:id/start — generate bracket for SOLO tournaments [ADMIN or CREATOR]
 tournamentsRouter.post('/:id/start', requireAuth, async (req: AuthRequest, res: Response) => {
   if (!await assertCanManage(req, res, req.params.id)) return
