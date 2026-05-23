@@ -103,18 +103,6 @@ function TeamsTab({ tournamentId }: { tournamentId: string }) {
                   {team.wins}W – {team.losses}L
                 </p>
               </div>
-              {team.placement != null && (
-                <span className={[
-                  'text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0',
-                  team.placement === 1
-                    ? 'bg-yellow-500/20 text-yellow-300'
-                    : team.placement === 2
-                      ? 'bg-slate-500/20 text-slate-300'
-                      : 'bg-orange-900/30 text-orange-400',
-                ].join(' ')}>
-                  {placementLabel[team.placement] ?? `#${team.placement}`}
-                </span>
-              )}
             </div>
 
             {/* Players */}
