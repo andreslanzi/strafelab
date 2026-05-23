@@ -1107,8 +1107,8 @@ export function DraftPlayerStatsTable({ stats }: { stats: import('@drxft/shared'
                       {(p.user?.steamAvatar || p.faceitAvatar) && (
                         <img src={p.user?.steamAvatar ?? p.faceitAvatar!} alt="" className="w-5 h-5 rounded-full shrink-0" />
                       )}
-                      {p.user?.faceitLevel && <FaceitLevelBadge level={p.user.faceitLevel} elo={null} size="xs" />}
                       <span className={`font-medium hover:text-brand-400 transition-colors ${i === 0 ? 'text-yellow-300' : 'text-slate-200'}`}>{p.nickname}</span>
+                      {p.user?.faceitLevel && <FaceitLevelBadge level={p.user.faceitLevel} elo={null} size="xs" />}
                     </div>
                   </UserPopover>
                 ) : (
