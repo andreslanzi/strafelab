@@ -1099,7 +1099,7 @@ export function DraftPlayerStatsTable({ stats }: { stats: import('@drxft/shared'
         <tbody>
           {sorted.map((p, i) => (
             <tr key={p.faceitId} className="border-t border-slate-800">
-              <td className="py-2 pr-2 text-slate-600 font-mono text-[11px] w-6 select-none">{i + 1}</td>
+              <td className="py-2 pr-2 text-slate-400 font-mono text-[11px] w-6 select-none">{i + 1}</td>
               <td className="py-2">
                 {p.user?.steamId ? (
                   <UserPopover steamId={p.user.steamId} steamUsername={p.user.steamUsername} steamAvatar={p.user.steamAvatar}>
