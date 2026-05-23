@@ -1234,10 +1234,13 @@ matchesRouter.post('/:id/faceit-result', requireAuth, async (req: AuthRequest, r
 
 // DELETE /api/matches/:id/result [ADMIN, TOURNAMENT CREATOR, or MODERATOR]
 // Clears map results, player stats, winner and resets status to ONGOING.
+// Also propagates the clearing downstream: removes the old winner from their next bracket slot.
 matchesRouter.delete('/:id/result', requireAuth, async (req: AuthRequest, res: Response) => {
   const match = await prisma.match.findUnique({ where: { id: req.params.id } })
   if (!match) return res.status(404).json({ error: 'Match not found' })
   if (!await assertCanManageMatches(req, res, match.tournamentId)) return
+
+  const oldWinnerId = match.winnerId
 
   await prisma.$transaction([
     prisma.mapResult.deleteMany({ where: { matchId: match.id } }),
@@ -1247,6 +1250,16 @@ matchesRouter.delete('/:id/result', requireAuth, async (req: AuthRequest, res: R
       data: { status: 'ONGOING', winnerId: null, completedAt: null, faceitMatchId: null },
     }),
   ])
+
+  // Propagate clearing downstream — remove the old winner (and loser for UPPER DE) from their next slots
+  if (oldWinnerId && match.phase !== 'GROUP') {
+    if (['UPPER', 'LOWER', 'GRAND_FINAL'].includes(match.phase)) {
+      const oldLoserId = match.team1Id === oldWinnerId ? match.team2Id : match.team1Id
+      await clearDeResultPropagation(match.id, match.tournamentId, oldWinnerId, oldLoserId)
+    } else {
+      await clearTeamFromBracket(match.tournamentId, oldWinnerId, match.id)
+    }
+  }
 
   // If a group match result is cleared, the playoff bracket seeding is now stale — delete it.
   // It will regenerate automatically once all group matches have a result again.
@@ -1353,6 +1366,123 @@ async function propagateWinnerChange(
   // If the cascade propagated further (old winner had won this match too), keep going
   if (cascadeWinner) {
     await propagateWinnerChange(tournamentId, oldWinnerId, newWinnerId, visited)
+  }
+}
+
+// ── Clear-result propagation ─────────────────────────────────────────────────
+//
+// When a match result is *deleted* (cleared), the old winner is still sitting
+// in the next bracket slot. These functions remove it (null out the slot),
+// reset the downstream match to PENDING, and cascade further if the team had
+// already won there too.
+
+/**
+ * Non-DE brackets (ELIMINATION, SEMI_FINAL, FINAL, SWISS…):
+ * Find the downstream match where `teamId` was placed as team1/team2,
+ * null that slot, reset the match to PENDING, and recurse if needed.
+ */
+async function clearTeamFromBracket(
+  tournamentId: string,
+  teamId: string,
+  excludeMatchId: string,
+): Promise<void> {
+  const downstream = await prisma.match.findFirst({
+    where: {
+      tournamentId,
+      id: { not: excludeMatchId },
+      OR: [{ team1Id: teamId }, { team2Id: teamId }],
+    },
+  })
+  if (!downstream) return
+
+  const wasWinner = downstream.winnerId === teamId
+  const slotUpdate = downstream.team1Id === teamId ? { team1Id: null } : { team2Id: null }
+
+  await prisma.match.update({
+    where: { id: downstream.id },
+    data: { ...slotUpdate, status: 'PENDING', winnerId: null, completedAt: null },
+  })
+  await prisma.mapResult.deleteMany({ where: { matchId: downstream.id } })
+  await prisma.playerMatchStat.deleteMany({ where: { matchId: downstream.id } })
+
+  const io = getSocketServer()
+  io.to(`tournament:${tournamentId}`).emit('match:result_updated', { matchId: downstream.id, winnerId: '' })
+
+  // If the team had also won the downstream match, continue cascading
+  if (wasWinner) {
+    await clearTeamFromBracket(tournamentId, teamId, downstream.id)
+  }
+}
+
+/**
+ * DE brackets: clear the old winner from the winner-path slot and
+ * (for UPPER matches) the old loser from the loser-path slot.
+ */
+async function clearDeResultPropagation(
+  matchId: string,
+  tournamentId: string,
+  oldWinnerId: string,
+  oldLoserId: string | null,
+): Promise<void> {
+  const rows = await prisma.$queryRawUnsafe<any[]>(
+    `SELECT "id","phase","winnerNextMatchId","loserNextMatchId" FROM "Match" WHERE "id" = $1`,
+    matchId,
+  )
+  const match = rows[0]
+  if (!match) return
+
+  if (match.winnerNextMatchId) {
+    await clearTeamFromDeMatch(match.winnerNextMatchId, tournamentId, oldWinnerId)
+  }
+  if (match.phase === 'UPPER' && match.loserNextMatchId && oldLoserId) {
+    await clearTeamFromDeMatch(match.loserNextMatchId, tournamentId, oldLoserId)
+  }
+}
+
+/**
+ * Nulls out a team's slot in a DE match, resets it to PENDING, and cascades
+ * further down the winner path if the team had already won there too.
+ */
+async function clearTeamFromDeMatch(
+  matchId: string,
+  tournamentId: string,
+  teamId: string,
+  visited = new Set<string>(),
+): Promise<void> {
+  if (visited.has(matchId)) return
+  visited.add(matchId)
+
+  const rows = await prisma.$queryRawUnsafe<any[]>(
+    `SELECT "id","team1Id","team2Id","winnerId","winnerNextMatchId" FROM "Match" WHERE "id" = $1`,
+    matchId,
+  )
+  const match = rows[0]
+  if (!match) return
+
+  const isTeam1 = match.team1Id === teamId
+  const isTeam2 = match.team2Id === teamId
+  if (!isTeam1 && !isTeam2) return
+
+  const wasWinner = match.winnerId === teamId
+
+  if (isTeam1) {
+    await prisma.$executeRawUnsafe(`UPDATE "Match" SET "team1Id" = NULL WHERE "id" = $1`, matchId)
+  } else {
+    await prisma.$executeRawUnsafe(`UPDATE "Match" SET "team2Id" = NULL WHERE "id" = $1`, matchId)
+  }
+
+  await prisma.match.update({
+    where: { id: matchId },
+    data: { winnerId: null, status: 'PENDING', completedAt: null },
+  })
+  await prisma.mapResult.deleteMany({ where: { matchId } })
+  await prisma.playerMatchStat.deleteMany({ where: { matchId } })
+
+  const io = getSocketServer()
+  io.to(`tournament:${tournamentId}`).emit('match:result_updated', { matchId, winnerId: '' })
+
+  if (wasWinner && match.winnerNextMatchId) {
+    await clearTeamFromDeMatch(match.winnerNextMatchId, tournamentId, teamId, visited)
   }
 }
 
