@@ -1104,31 +1104,19 @@ export function DraftPlayerStatsTable({ stats }: { stats: import('@drxft/shared'
                 {p.user?.steamId ? (
                   <UserPopover steamId={p.user.steamId} steamUsername={p.user.steamUsername} steamAvatar={p.user.steamAvatar}>
                     <div className="flex items-center gap-2">
-                      <div className="relative shrink-0">
-                        {(p.user?.steamAvatar || p.faceitAvatar) && (
-                          <img src={p.user?.steamAvatar ?? p.faceitAvatar!} alt="" className="w-6 h-6 rounded-full" />
-                        )}
-                        {p.user?.faceitLevel && (
-                          <div className="absolute -bottom-1 -right-1">
-                            <FaceitLevelBadge level={p.user.faceitLevel} elo={null} size="sm" />
-                          </div>
-                        )}
-                      </div>
+                      {(p.user?.steamAvatar || p.faceitAvatar) && (
+                        <img src={p.user?.steamAvatar ?? p.faceitAvatar!} alt="" className="w-5 h-5 rounded-full shrink-0" />
+                      )}
+                      {p.user?.faceitLevel && <FaceitLevelBadge level={p.user.faceitLevel} elo={null} size="xs" />}
                       <span className={`font-medium hover:text-brand-400 transition-colors ${i === 0 ? 'text-yellow-300' : 'text-slate-200'}`}>{p.nickname}</span>
                     </div>
                   </UserPopover>
                 ) : (
                   <div className="flex items-center gap-2">
-                    <div className="relative shrink-0">
-                      {(p.user?.steamAvatar || p.faceitAvatar) && (
-                        <img src={p.user?.steamAvatar ?? p.faceitAvatar!} alt="" className="w-6 h-6 rounded-full" />
-                      )}
-                      {p.user?.faceitLevel && (
-                        <div className="absolute -bottom-1 -right-1">
-                          <FaceitLevelBadge level={p.user.faceitLevel} elo={null} size="sm" />
-                        </div>
-                      )}
-                    </div>
+                    {(p.user?.steamAvatar || p.faceitAvatar) && (
+                      <img src={p.user?.steamAvatar ?? p.faceitAvatar!} alt="" className="w-5 h-5 rounded-full shrink-0" />
+                    )}
+                    {p.user?.faceitLevel && <FaceitLevelBadge level={p.user.faceitLevel} elo={null} size="xs" />}
                     <span className={`font-medium ${i === 0 ? 'text-yellow-300' : 'text-slate-200'}`}>{p.nickname}</span>
                   </div>
                 )}
