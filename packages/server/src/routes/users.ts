@@ -285,3 +285,19 @@ usersRouter.post('/me/sync-faceit', requireAuth, async (req: AuthRequest, res: R
   // Tell the client whether FACEIT was actually found so it can show a useful message
   res.json({ ...updated, _faceitSyncStatus: syncResult })
 })
+
+// GET /api/users/by-faceit/:faceitPlayerId — resolve FACEIT UUID → platform user (public)
+usersRouter.get('/by-faceit/:faceitPlayerId', async (req, res: Response) => {
+  const user = await prisma.user.findFirst({
+    where: { faceitId: req.params.faceitPlayerId },
+    select: {
+      steamId: true,
+      steamUsername: true,
+      steamAvatar: true,
+      faceitNickname: true,
+      faceitLevel: true,
+    },
+  })
+  if (!user) return res.status(404).json({ error: 'User not found' })
+  res.json(user)
+})

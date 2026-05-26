@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, Fragment } from 'react'
 import { createPortal } from 'react-dom'
 import { useParams, Link } from 'react-router-dom'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueries, useMutation, useQueryClient } from '@tanstack/react-query'
 import { FaCoins, FaChevronRight, FaDiscord } from 'react-icons/fa6'
 import { api } from '../lib/api'
 import { useAuth } from '../hooks/useAuth'
@@ -3046,6 +3046,8 @@ function RemoveButton({ tournamentId, registrationId, name }: { tournamentId: st
   )
 }
 
+type PlatformUser = { steamId: string; steamUsername: string | null; steamAvatar: string | null; faceitNickname: string | null; faceitLevel: number | null }
+
 function PremadeTeamCard({ reg, tournamentId, isAdmin }: { reg: RegistrationWithUser; tournamentId: string; isAdmin: boolean }) {
   const [open, setOpen] = useState(false)
   const teamAvatar  = reg.faceitTeamAvatar || reg.user.steamAvatar
@@ -3066,6 +3068,28 @@ function PremadeTeamCard({ reg, tournamentId, isAdmin }: { reg: RegistrationWith
     enabled:  !!reg.faceitTeamId,
     staleTime: 5 * 60 * 1000,
   })
+
+  // Resolve non-captain FACEIT playerIds → platform users (for UserPopover)
+  const nonCaptainPlayerIds = members
+    .filter(m => m.playerId && m.nickname?.toLowerCase() !== captainNick)
+    .map(m => m.playerId!)
+
+  const platformUserQueries = useQueries({
+    queries: nonCaptainPlayerIds.map(pid => ({
+      queryKey: ['user-by-faceit', pid],
+      queryFn: (): Promise<PlatformUser | null> =>
+        api.get(`/users/by-faceit/${pid}`)
+          .then(r => r.data as PlatformUser)
+          .catch(() => null),
+      staleTime: 10 * 60 * 1000,
+      enabled: open && members.length > 0,
+    })),
+  })
+
+  // Map: faceitPlayerId → platform user (or null if not on platform)
+  const platformUserMap: Record<string, PlatformUser | null> = Object.fromEntries(
+    nonCaptainPlayerIds.map((pid, i) => [pid, platformUserQueries[i]?.data ?? null])
+  )
 
   const memberCount = members.length || (reg.faceitTeamId ? 5 : 0)
 
@@ -3146,20 +3170,57 @@ function PremadeTeamCard({ reg, tournamentId, isAdmin }: { reg: RegistrationWith
                   const avatarEl = m.avatar
                     ? <img src={m.avatar} className="w-5 h-5 rounded-full object-cover shrink-0" />
                     : <div className="w-5 h-5 rounded-full bg-slate-800 flex items-center justify-center text-[8px] font-bold text-slate-500 shrink-0">{(m.nickname ?? '?')[0].toUpperCase()}</div>
+
+                  // Captain: always has platform account → UserPopover
+                  if (isCaptain) {
+                    return (
+                      <div key={m.playerId ?? i} className="flex items-center gap-2 px-3 py-1.5 group/row">
+                        <UserPopover
+                          steamId={reg.user.steamId}
+                          steamUsername={reg.user.steamUsername ?? m.nickname ?? ''}
+                          steamAvatar={m.avatar}
+                          className="flex items-center gap-2 flex-1 min-w-0"
+                        >
+                          {avatarEl}
+                          <span className="text-[12px] text-slate-200 font-medium truncate hover:text-brand-400 transition-colors">{m.nickname ?? '—'}</span>
+                        </UserPopover>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <span className="text-[8px] font-black text-brand-500/60 uppercase tracking-widest">cap</span>
+                          {m.faceitLevel != null && <FaceitLevelBadge level={m.faceitLevel} size="xs" elo={null} />}
+                        </div>
+                      </div>
+                    )
+                  }
+
+                  // Non-captain: check if resolved as platform user
+                  const pu = m.playerId ? platformUserMap[m.playerId] ?? null : null
+                  if (pu) {
+                    return (
+                      <div key={m.playerId ?? i} className="flex items-center gap-2 px-3 py-1.5 group/row">
+                        <UserPopover
+                          steamId={pu.steamId}
+                          steamUsername={pu.steamUsername ?? m.nickname ?? ''}
+                          steamAvatar={m.avatar}
+                          className="flex items-center gap-2 flex-1 min-w-0"
+                        >
+                          {avatarEl}
+                          <span className="text-[12px] text-slate-300 truncate hover:text-brand-400 transition-colors">{m.nickname ?? '—'}</span>
+                        </UserPopover>
+                        <div className="flex items-center gap-1 shrink-0">
+                          {m.faceitLevel != null && <FaceitLevelBadge level={m.faceitLevel} size="xs" elo={null} />}
+                        </div>
+                      </div>
+                    )
+                  }
+
+                  // Fallback: not on platform → FACEIT external link
                   return (
                     <div key={m.playerId ?? i} className="flex items-center gap-2 px-3 py-1.5 group/row">
-                      {isCaptain
-                        ? <Link to={`/profile/${reg.user.steamId}`} className="flex items-center gap-2 flex-1 min-w-0 hover:opacity-80 transition-opacity">
-                            {avatarEl}
-                            <span className="text-[12px] text-slate-200 font-medium truncate">{m.nickname ?? '—'}</span>
-                          </Link>
-                        : <a href={faceitUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 flex-1 min-w-0 hover:opacity-80 transition-opacity">
-                            {avatarEl}
-                            <span className="text-[12px] text-slate-300 truncate">{m.nickname ?? '—'}</span>
-                          </a>
-                      }
+                      <a href={faceitUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 flex-1 min-w-0 hover:opacity-80 transition-opacity">
+                        {avatarEl}
+                        <span className="text-[12px] text-slate-300 truncate">{m.nickname ?? '—'}</span>
+                      </a>
                       <div className="flex items-center gap-1 shrink-0">
-                        {isCaptain && <span className="text-[8px] font-black text-brand-500/60 uppercase tracking-widest">cap</span>}
                         {m.faceitLevel != null && <FaceitLevelBadge level={m.faceitLevel} size="xs" elo={null} />}
                       </div>
                     </div>
