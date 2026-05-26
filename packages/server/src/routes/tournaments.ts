@@ -1064,6 +1064,42 @@ tournamentsRouter.delete('/:id/registrations/:registrationId', requireAuth, asyn
   res.json({ ok: true })
 })
 
+// PATCH /api/tournaments/:id/registrations/:registrationId/change-team [ADMIN or CREATOR]
+// Swaps the FACEIT team on an existing PREMADE registration. No coin movement.
+tournamentsRouter.patch('/:id/registrations/:registrationId/change-team', requireAuth, async (req: AuthRequest, res: Response) => {
+  if (!await assertCanManage(req, res, req.params.id)) return
+
+  const { faceitTeamId, faceitTeamName, faceitTeamAvatar } = req.body as {
+    faceitTeamId: string; faceitTeamName: string; faceitTeamAvatar?: string | null
+  }
+  if (!faceitTeamId || !faceitTeamName) return res.status(400).json({ error: 'faceitTeamId and faceitTeamName required' })
+
+  const [tournament, registration] = await Promise.all([
+    prisma.tournament.findUnique({ where: { id: req.params.id }, select: { id: true, status: true, format: true } }),
+    prisma.tournamentRegistration.findUnique({ where: { id: req.params.registrationId }, select: { id: true, tournamentId: true, userId: true } }),
+  ])
+  if (!tournament) return res.status(404).json({ error: 'Tournament not found' })
+  if (!registration || registration.tournamentId !== req.params.id) return res.status(404).json({ error: 'Registration not found' })
+  if (tournament.format !== 'PREMADE') return res.status(400).json({ error: 'Solo disponible para torneos PREMADE' })
+  if (tournament.status === 'ONGOING' || tournament.status === 'COMPLETED') {
+    return res.status(400).json({ error: 'No se puede cambiar el equipo una vez iniciado el torneo' })
+  }
+
+  // Recalculate avg ELO for the new team
+  const captain = await prisma.user.findUnique({ where: { id: registration.userId }, select: { faceitId: true } })
+  let faceitTeamAvgElo: number | null = null
+  if (captain?.faceitId) {
+    faceitTeamAvgElo = await faceitService.getTeamAvgElo(captain.faceitId, faceitTeamId).catch(() => null)
+  }
+
+  const updated = await prisma.tournamentRegistration.update({
+    where: { id: req.params.registrationId },
+    data: { faceitTeamId, faceitTeamName, faceitTeamAvatar: faceitTeamAvatar ?? null, faceitTeamAvgElo },
+  })
+
+  res.json({ ok: true, registration: updated })
+})
+
 // PATCH /api/tournaments/:id/registrations/:registrationId/promote [ADMIN or CREATOR]
 // Promotes a WAITLISTED player to CONFIRMED. Charges entry fee if paid tournament.
 tournamentsRouter.patch('/:id/registrations/:registrationId/promote', requireAuth, async (req: AuthRequest, res: Response) => {
