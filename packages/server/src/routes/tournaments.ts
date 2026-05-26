@@ -906,6 +906,12 @@ tournamentsRouter.post('/:id/register', requireAuth, async (req: AuthRequest, re
     }
   }
 
+  // Auto-remove "Buscando Team" interest if user registers with a team
+  // (prisma as any) used until migration + prisma generate runs for TournamentInterest model
+  await (prisma as any).tournamentInterest.deleteMany({
+    where: { tournamentId: req.params.id, userId: req.userId! },
+  }).catch(() => { /* ignore if model doesn't exist yet */ })
+
   res.status(201).json(registration)
 })
 
@@ -2624,6 +2630,83 @@ tournamentsRouter.patch('/:id/championship', requireAuth, async (req: AuthReques
       : null,
   })
 })
+
+// ─── TOURNAMENT INTEREST ("Buscando Team") ────────────────────────────────────
+
+// GET /api/tournaments/:id/interest — list players looking for a team (public)
+// NOTE: (prisma as any) used until migration + prisma generate runs for TournamentInterest model
+tournamentsRouter.get('/:id/interest', optionalAuth, async (req: AuthRequest, res: Response) => {
+  const interests = await (prisma as any).tournamentInterest.findMany({
+    where: { tournamentId: req.params.id },
+    orderBy: { createdAt: 'asc' },
+    select: {
+      id: true,
+      createdAt: true,
+      userId: true,
+      user: {
+        select: {
+          id: true,
+          steamId: true,
+          steamUsername: true,
+          steamAvatar: true,
+          faceitNickname: true,
+          faceitLevel: true,
+          faceitElo: true,
+          faceitAvatar: true,
+          primaryRole: true,
+          secondaryRole: true,
+          kd: true,
+          winRate: true,
+          hsPercent: true,
+        },
+      },
+    },
+  })
+  res.json(interests)
+})
+
+// POST /api/tournaments/:id/interest — express interest (auth, PREMADE only)
+tournamentsRouter.post('/:id/interest', requireAuth, async (req: AuthRequest, res: Response) => {
+  const tournament = await prisma.tournament.findUnique({
+    where: { id: req.params.id },
+    select: { id: true, format: true, status: true },
+  })
+  if (!tournament) return res.status(404).json({ error: 'Tournament not found' })
+  if (tournament.format !== 'PREMADE') return res.status(400).json({ error: 'Only available for PREMADE tournaments' })
+  if (!['UPCOMING', 'REGISTRATION_OPEN'].includes(tournament.status)) {
+    return res.status(400).json({ error: 'Tournament is not open for registration' })
+  }
+
+  // Check if user is already registered as part of a team
+  const existing = await prisma.teamMember.findFirst({
+    where: {
+      userId: req.userId!,
+      team: { tournamentId: req.params.id },
+    },
+  })
+  if (existing) return res.status(400).json({ error: 'You are already registered with a team' })
+
+  try {
+    const interest = await (prisma as any).tournamentInterest.create({
+      data: { tournamentId: req.params.id, userId: req.userId! },
+      select: { id: true, createdAt: true, userId: true },
+    })
+    res.status(201).json(interest)
+  } catch {
+    // Unique constraint violation — already interested
+    res.status(409).json({ error: 'Already registered as interested' })
+  }
+})
+
+// DELETE /api/tournaments/:id/interest — remove interest (auth)
+tournamentsRouter.delete('/:id/interest', requireAuth, async (req: AuthRequest, res: Response) => {
+  await (prisma as any).tournamentInterest.deleteMany({
+    where: { tournamentId: req.params.id, userId: req.userId! },
+  })
+  res.json({ ok: true })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
 
 // GET /api/tournaments/:id/championship [ADMIN or CREATOR]
 // Returns live status of the linked FACEIT championship (from FACEIT API).

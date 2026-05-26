@@ -224,6 +224,24 @@ export function TournamentDetailPage() {
     retry: false,
   })
 
+  // "Buscando Team" interest list — only for PREMADE tournaments
+  const { data: interestedPlayers = [], isLoading: isInterestLoading } = useQuery<any[]>({
+    queryKey: ['tournament-interest', id],
+    queryFn: () => api.get(`/tournaments/${id}/interest`).then(r => r.data),
+    enabled: !!id && tournament?.format === 'PREMADE',
+    staleTime: 30_000,
+  })
+
+  const addInterestMutation = useMutation({
+    mutationFn: () => api.post(`/tournaments/${id}/interest`),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament-interest', id] }),
+  })
+
+  const removeInterestMutation = useMutation({
+    mutationFn: () => api.delete(`/tournaments/${id}/interest`),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tournament-interest', id] }),
+  })
+
   // Helper: update cached user coins immediately (optimistic) then background-sync with server
   function patchUserCoins(delta: number) {
     if (!delta) return
@@ -357,6 +375,7 @@ export function TournamentDetailPage() {
   // canManage: global admin always can; organizer can only manage their own tournaments
   const canManage = !!(user?.isAdmin || (user && tournament.creatorId === user.id))
   const isRegistered = !!tournament.myRegistration
+  const isInterested = interestedPlayers.some((p: any) => p.userId === user?.id)
   const isWaitlisted = tournament.myRegistration?.status === 'WAITLISTED'
   const isConfirmed = tournament.myRegistration?.status === 'CONFIRMED'
   const isFull = tournament.maxPlayers !== null && tournament.confirmedCount >= tournament.maxPlayers
@@ -1162,6 +1181,115 @@ export function TournamentDetailPage() {
                 </div>
               )
             })()}
+
+            {/* ── "Buscando Team" section (PREMADE only, below participants) ── */}
+            {activeTab === 'participants' && isPremade && (
+              <div className="mt-8">
+                {/* Divider */}
+                <div className="flex items-center gap-3 mb-4">
+                  <div className="flex-1 h-px bg-slate-800/60" />
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] font-black uppercase tracking-widest text-amber-400/80">Buscando Team</span>
+                    {!isInterestLoading && (
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-500/10 text-amber-400/80">
+                        {interestedPlayers.length}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex-1 h-px bg-slate-800/60" />
+                </div>
+
+                <p className="text-[11px] text-slate-500 text-center mb-4">
+                  Jugadores que buscan unirse a un equipo para este torneo. Visitá su perfil para coordinar.
+                </p>
+
+                {/* CTA for eligible logged-in users */}
+                {user && !isRegistered && canRegister && isPremade && (
+                  <div className="flex justify-center mb-5">
+                    {isInterested ? (
+                      <button
+                        onClick={() => removeInterestMutation.mutate()}
+                        disabled={removeInterestMutation.isPending}
+                        className="flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold bg-amber-500/10 border border-amber-500/30 text-amber-400 hover:bg-red-500/10 hover:border-red-500/30 hover:text-red-400 transition-colors disabled:opacity-50"
+                      >
+                        {removeInterestMutation.isPending ? '...' : '✓ Anotado — Salir de la lista'}
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => addInterestMutation.mutate()}
+                        disabled={addInterestMutation.isPending}
+                        className="flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold bg-amber-500/10 border border-amber-500/30 text-amber-400 hover:bg-amber-500/20 hover:border-amber-500/50 transition-colors disabled:opacity-50"
+                      >
+                        {addInterestMutation.isPending ? '...' : '🔍 Anotarme como Buscando Team'}
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {/* List */}
+                {isInterestLoading ? (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                    {[0,1,2,3].map(i => (
+                      <div key={i} className="animate-pulse rounded-xl border border-slate-800/40 bg-slate-900/15 p-3 h-24" />
+                    ))}
+                  </div>
+                ) : interestedPlayers.length === 0 ? (
+                  <p className="text-xs text-slate-500 text-center py-6">
+                    Nadie anotado todavía.
+                    {user && !isRegistered && canRegister && ' ¡Sé el primero!'}
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                    {interestedPlayers.map((entry: any) => {
+                      const u = entry.user
+                      const nick = u.faceitNickname || u.steamUsername || 'Jugador'
+                      const avatar = u.faceitAvatar || u.steamAvatar || '/default-avatar.png'
+                      const isMe = entry.userId === user?.id
+                      return (
+                        <UserPopover
+                          key={entry.id}
+                          steamId={u.steamId}
+                          steamUsername={u.steamUsername}
+                          steamAvatar={u.steamAvatar}
+                        >
+                          <div className={`group relative flex flex-col items-center gap-2 rounded-xl border p-3 cursor-pointer transition-colors ${
+                            isMe
+                              ? 'border-amber-500/40 bg-amber-500/5 hover:bg-amber-500/10'
+                              : 'border-slate-800/40 bg-slate-900/15 hover:border-slate-700/60 hover:bg-slate-800/20'
+                          }`}>
+                            <img
+                              src={avatar}
+                              alt={nick}
+                              className="w-10 h-10 rounded-full object-cover ring-1 ring-slate-700/50"
+                              onError={e => { (e.target as HTMLImageElement).src = '/default-avatar.png' }}
+                            />
+                            <div className="text-center min-w-0 w-full">
+                              <p className="text-[11px] font-semibold text-slate-200 truncate">{nick}</p>
+                              <div className="flex items-center justify-center gap-1 mt-0.5 flex-wrap">
+                                {u.faceitLevel && (
+                                  <FaceitLevelBadge level={u.faceitLevel} elo={u.faceitElo} size="xs" />
+                                )}
+                                {u.primaryRole && (
+                                  <span className={`text-[9px] font-bold uppercase px-1 py-0.5 rounded ${ROLE_COLORS[u.primaryRole as keyof typeof ROLE_COLORS] || 'bg-slate-700/40 text-slate-400'}`}>
+                                    {u.primaryRole}
+                                  </span>
+                                )}
+                              </div>
+                              {u.kd && (
+                                <p className="text-[9px] text-slate-500 mt-0.5">K/D {Number(u.kd).toFixed(2)}</p>
+                              )}
+                            </div>
+                            {isMe && (
+                              <span className="absolute top-1.5 right-1.5 text-[8px] font-bold text-amber-400/80">tú</span>
+                            )}
+                          </div>
+                        </UserPopover>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* ── Tab: Equipos ─────────────────────────────────────────── */}
             {activeTab === 'teams' && (() => {

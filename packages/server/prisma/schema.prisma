@@ -149,6 +149,7 @@ model User {
   createdAt      DateTime    @default(now())
 
   registrations       TournamentRegistration[]
+  tournamentInterests TournamentInterest[]
   tournamentsCreated  Tournament[]             @relation("TournamentCreator")
   captainOf           DraftTeam[]              @relation("CaptainRelation")
   teamMemberships     TeamMember[]
@@ -221,6 +222,7 @@ model Tournament {
 
   creator          User?                    @relation("TournamentCreator", fields: [creatorId], references: [id])
   registrations    TournamentRegistration[]
+  interests        TournamentInterest[]
   teams            DraftTeam[]
   zones            Zone[]
   matches          Match[]
@@ -247,6 +249,19 @@ model TournamentRegistration {
   tournament Tournament @relation(fields: [tournamentId], references: [id])
 
   @@unique([userId, tournamentId])
+}
+
+model TournamentInterest {
+  id           String     @id @default(cuid())
+  tournamentId String
+  userId       String
+  createdAt    DateTime   @default(now())
+
+  tournament   Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tournamentId, userId])
+  @@index([tournamentId])
 }
 
 model DraftTeam {
