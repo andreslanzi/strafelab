@@ -3047,9 +3047,10 @@ function RemoveButton({ tournamentId, registrationId, name }: { tournamentId: st
 }
 
 function PremadeTeamCard({ reg, tournamentId, isAdmin }: { reg: RegistrationWithUser; tournamentId: string; isAdmin: boolean }) {
-  const avatar   = reg.faceitTeamAvatar || reg.user.steamAvatar
-  const regTime  = reg.registeredAt ? new Date(reg.registeredAt).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : null
+  const teamAvatar = reg.faceitTeamAvatar || reg.user.steamAvatar
+  const regTime   = reg.registeredAt ? new Date(reg.registeredAt).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : null
   const checkTime = reg.checkedInAt  ? new Date(reg.checkedInAt).toLocaleString('es-AR',  { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : null
+  const captainNick = (reg.user.faceitNickname ?? reg.user.steamUsername ?? '').toLowerCase()
 
   const { data: members = [], isLoading: loadingMembers } = useQuery<{ playerId: string | null; nickname: string | null; avatar: string | null; faceitLevel: number | null }[]>({
     queryKey: ['faceit-team-members', reg.faceitTeamId],
@@ -3058,69 +3059,77 @@ function PremadeTeamCard({ reg, tournamentId, isAdmin }: { reg: RegistrationWith
     staleTime: 5 * 60 * 1000,
   })
 
+  const showStatus = isAdmin || reg.status === 'WAITLISTED'
+
   return (
-    <div className="p-3 rounded-lg bg-slate-800 border border-slate-700 space-y-2.5">
-      {/* Header row */}
-      <div className="flex items-center gap-3">
-        {avatar ? (
-          <img src={avatar} alt={reg.faceitTeamName ?? reg.user.steamUsername} className="w-10 h-10 rounded-lg shrink-0 object-cover" />
+    <div className="rounded-xl border border-slate-700/50 bg-slate-900/60 overflow-hidden">
+      {/* Header */}
+      <div className="flex items-center gap-3 px-4 py-3">
+        {teamAvatar ? (
+          <img src={teamAvatar} className="w-11 h-11 rounded-lg object-cover shrink-0 ring-1 ring-slate-700/80" />
         ) : (
-          <div className="w-10 h-10 rounded-lg bg-slate-700 shrink-0 flex items-center justify-center text-slate-400 text-sm font-bold">T</div>
+          <div className="w-11 h-11 rounded-lg bg-slate-800 shrink-0 flex items-center justify-center text-slate-400 text-base font-bold">
+            {(reg.faceitTeamName ?? '?')[0].toUpperCase()}
+          </div>
         )}
         <div className="flex-1 min-w-0">
-          <p className="font-semibold text-slate-100 truncate leading-tight">{reg.faceitTeamName ?? '—'}</p>
-          <Link to={`/profile/${reg.user.steamId}`} className="text-xs text-slate-500 truncate hover:text-brand-400 transition-colors">
-            cap. {reg.user.faceitNickname ?? reg.user.steamUsername}
-          </Link>
-          <div className="flex items-center gap-2 flex-wrap mt-0.5">
-            {isAdmin && regTime && <span className="text-[10px] text-slate-400">📝 {regTime}</span>}
-            {isAdmin && (checkTime
-              ? <span className="text-[10px] text-green-600">✓ {checkTime}</span>
-              : reg.checkedIn === false && <span className="text-[10px] text-red-700">Sin check-in</span>
-            )}
-            {reg.status === 'WAITLISTED' && <span className="text-[10px] text-yellow-500">Lista de espera</span>}
-          </div>
+          <p className="font-bold text-slate-100 text-sm leading-tight truncate">{reg.faceitTeamName ?? '—'}</p>
+          {reg.faceitTeamAvgElo != null && (
+            <p className="text-[11px] text-brand-400 font-semibold mt-0.5">{reg.faceitTeamAvgElo} avg elo</p>
+          )}
         </div>
-        {reg.faceitTeamAvgElo != null && (
-          <div className="shrink-0 text-right">
-            <div className="text-sm font-bold text-brand-400 leading-none">{reg.faceitTeamAvgElo}</div>
-            <div className="text-[10px] text-slate-500 mt-0.5">avg elo</div>
-          </div>
-        )}
-        {isAdmin && <RemoveButton tournamentId={tournamentId} registrationId={reg.id} name={reg.faceitTeamName ?? reg.user.steamUsername} />}
+        <div className="flex items-center gap-2 shrink-0">
+          {reg.status === 'WAITLISTED' && (
+            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-yellow-500/10 text-yellow-400 border border-yellow-500/20">Espera</span>
+          )}
+          {isAdmin && <RemoveButton tournamentId={tournamentId} registrationId={reg.id} name={reg.faceitTeamName ?? reg.user.steamUsername} />}
+        </div>
       </div>
 
-      {/* Members row */}
-      {loadingMembers && (
-        <div className="flex gap-2">
-          {[0,1,2,3,4].map(i => (
-            <div key={i} className="flex flex-col items-center gap-1 animate-pulse">
-              <div className="w-8 h-8 rounded-full bg-slate-700" />
-              <div className="w-5 h-2.5 rounded bg-slate-700" />
-            </div>
-          ))}
+      {/* Admin meta */}
+      {isAdmin && (regTime || checkTime != null || reg.checkedIn === false) && (
+        <div className="px-4 pb-2 flex items-center gap-3">
+          {regTime && <span className="text-[10px] text-slate-600">📝 {regTime}</span>}
+          {checkTime
+            ? <span className="text-[10px] text-green-600">✓ {checkTime}</span>
+            : reg.checkedIn === false && <span className="text-[10px] text-red-500/70">Sin check-in</span>
+          }
         </div>
       )}
-      {!loadingMembers && members.length > 0 && (
-        <div className="flex gap-2 flex-wrap border-t border-slate-700/50 pt-2">
-          {members.map((m, i) => (
-            <div key={m.playerId ?? i} className="flex flex-col items-center gap-1" style={{ width: 36 }}>
-              <div className="relative shrink-0">
-                {m.avatar
-                  ? <img src={m.avatar} alt={m.nickname ?? ''} className="w-8 h-8 rounded-full object-cover ring-1 ring-slate-600" />
-                  : <div className="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center text-[10px] font-bold text-slate-400">{(m.nickname ?? '?')[0].toUpperCase()}</div>
-                }
-                {m.faceitLevel != null && (
-                  <span className="absolute -bottom-1 -right-1">
-                    <FaceitLevelBadge level={m.faceitLevel} size="xs" />
-                  </span>
-                )}
+
+      {/* Members list */}
+      <div className="border-t border-slate-800/60 divide-y divide-slate-800/40">
+        {loadingMembers
+          ? [0,1,2,3,4].map(i => (
+              <div key={i} className="flex items-center gap-3 px-4 py-2 animate-pulse">
+                <div className="w-7 h-7 rounded-full bg-slate-800 shrink-0" />
+                <div className="h-2.5 w-24 rounded bg-slate-800" />
+                <div className="h-4 w-6 rounded bg-slate-800 ml-auto" />
               </div>
-              <span className="text-[9px] text-slate-400 truncate w-full text-center leading-tight">{m.nickname ?? '—'}</span>
-            </div>
-          ))}
-        </div>
-      )}
+            ))
+          : members.map((m, i) => {
+              const isCaptain = m.nickname != null && m.nickname.toLowerCase() === captainNick
+              return (
+                <div key={m.playerId ?? i} className="flex items-center gap-3 px-4 py-2">
+                  {m.avatar
+                    ? <img src={m.avatar} className="w-7 h-7 rounded-full object-cover shrink-0 ring-1 ring-slate-700/60" />
+                    : <div className="w-7 h-7 rounded-full bg-slate-800 flex items-center justify-center text-[10px] font-bold text-slate-500 shrink-0">{(m.nickname ?? '?')[0].toUpperCase()}</div>
+                  }
+                  {isCaptain
+                    ? <Link to={`/profile/${reg.user.steamId}`} className="text-sm text-slate-200 hover:text-brand-400 transition-colors font-medium flex-1 min-w-0 truncate">
+                        {m.nickname}
+                      </Link>
+                    : <span className="text-sm text-slate-300 flex-1 min-w-0 truncate">{m.nickname ?? '—'}</span>
+                  }
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {isCaptain && <span className="text-[9px] font-bold text-brand-400/50 uppercase tracking-widest">cap</span>}
+                    {m.faceitLevel != null && <FaceitLevelBadge level={m.faceitLevel} size="xs" elo={null} />}
+                  </div>
+                </div>
+              )
+            })
+        }
+      </div>
     </div>
   )
 }
