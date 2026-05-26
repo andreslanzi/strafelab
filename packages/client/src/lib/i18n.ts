@@ -14,7 +14,8 @@ const t = {
     // ── Nav ──────────────────────────────────────────────────────────────────
     nav: {
       tournaments: 'Torneos',
-      matchmaking: 'Lobbies',
+      matchmaking: 'Quick Play',
+      lobbies: 'Lobbies',
       login: 'Login con Steam',
       logout: 'Salir',
     },
@@ -153,7 +154,8 @@ const t = {
   pt: {
     nav: {
       tournaments: 'Torneios',
-      matchmaking: 'Lobbies',
+      matchmaking: 'Quick Play',
+      lobbies: 'Lobbies',
       login: 'Login com Steam',
       logout: 'Sair',
     },
@@ -284,7 +286,8 @@ const t = {
   en: {
     nav: {
       tournaments: 'Tournaments',
-      matchmaking: 'Lobbies',
+      matchmaking: 'Quick Play',
+      lobbies: 'Lobbies',
       login: 'Login with Steam',
       logout: 'Sign out',
     },
