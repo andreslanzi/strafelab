@@ -755,11 +755,16 @@ export async function generateDoubleEliminationBracket(
       const match = ubMatches[r][s]
       const winnerNext = r < R ? ubMatches[r + 1][Math.floor(s / 2)] : grandFinal
 
-      // UB round k losers → LB integration round 2*(k-1)
+      // UB round k losers → LB integration round 2*(k-1).
+      // Cross the slot index (mirror) so top-half UB losers fall into the bottom-half
+      // of the LB and vice-versa — this prevents immediate rematches between teams
+      // that already played each other in the upper bracket.
       const lbIntegrationRound = 2 * (r - 1)
       let loserNext: any = null
-      if (r < R && lbIntegrationRound <= lbRounds && lbMatches[lbIntegrationRound]?.length > s) {
-        loserNext = lbMatches[lbIntegrationRound][s]
+      if (r < R && lbIntegrationRound <= lbRounds && lbMatches[lbIntegrationRound]?.length > 0) {
+        const lbSlotCount = lbMatches[lbIntegrationRound].length
+        const crossedSlot = lbSlotCount - 1 - s  // mirror: slot 0 → last, slot 1 → second-last…
+        loserNext = lbMatches[lbIntegrationRound][crossedSlot] ?? lbMatches[lbIntegrationRound][s]
       } else if (r === R) {
         // UB Final loser → LB Final
         const lbf = lbMatches[lbRounds]
