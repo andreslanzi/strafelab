@@ -150,6 +150,7 @@ export function TournamentDetailPage() {
   const [activeTab, setActiveTab] = useState<'info' | 'participants' | 'teams' | 'rewards' | 'rules' | 'format' | null>(null)
   const tabDefaultSet = useRef(false)
   const [trophyModalOpen, setTrophyModalOpen] = useState(false)
+  const [checkInBannerExpanded, setCheckInBannerExpanded] = useState(false)
 
   // Tracks whether the hero banner image has finished loading (for skeleton fade)
   const [bannerLoaded, setBannerLoaded] = useState(false)
@@ -845,7 +846,14 @@ export function TournamentDetailPage() {
       )}
 
       {/* ── Check-in card — above tabs, full prominence when open ─────── */}
-      {!isCompleted && tournament.checkInOpenAt && tournament.scheduledStartAt && (isConfirmed || isWaitlisted || canManage) && (
+      {!isCompleted && tournament.checkInOpenAt && tournament.scheduledStartAt && (isConfirmed || isWaitlisted || canManage) && (() => {
+        // Collapsed by default until tournament day arrives
+        const tournamentDay = new Date(tournament.scheduledStartAt)
+        tournamentDay.setHours(0, 0, 0, 0)
+        const isTournamentDay = now >= tournamentDay
+        const isExpanded = isCheckInWindowOpen || isTournamentDay || checkInBannerExpanded
+
+        return (
         <div className={`rounded-xl border overflow-hidden transition-all ${
           isCheckInWindowOpen
             ? 'border-green-500/60 bg-green-950/30 shadow-[0_0_24px_rgba(34,197,94,0.12)]'
@@ -855,16 +863,19 @@ export function TournamentDetailPage() {
                 ? 'border-green-800/50 bg-green-950/20'
                 : 'border-slate-800/40 bg-slate-900/15'
         }`}>
-          {/* Header row */}
-          <div className={`flex items-center justify-between px-4 py-2 border-b ${
-            isCheckInWindowOpen
-              ? 'border-green-600/40'
-              : alreadyCheckedIn
-                ? 'border-green-800/30'
-                : isCheckInUpcoming
+          {/* Header row — always visible, clickable to expand/collapse */}
+          <button
+            onClick={() => !isTournamentDay && !isCheckInWindowOpen && setCheckInBannerExpanded(v => !v)}
+            className={`w-full flex items-center justify-between px-4 py-2 border-b text-left ${
+              isCheckInWindowOpen
+                ? 'border-green-600/40'
+                : alreadyCheckedIn
                   ? 'border-green-800/30'
-                  : 'border-slate-800/30'
-          }`}>
+                  : isCheckInUpcoming
+                    ? 'border-green-800/30'
+                    : 'border-slate-800/30'
+            } ${!isTournamentDay && !isCheckInWindowOpen ? 'cursor-pointer hover:bg-white/[0.02]' : 'cursor-default'}`}
+          >
             <span className={`text-[9px] font-black uppercase tracking-[0.2em] ${
               isCheckInUpcoming || alreadyCheckedIn ? 'text-green-600' : 'text-slate-500'
             }`}>Check-in Obligatorio</span>
@@ -878,10 +889,14 @@ export function TournamentDetailPage() {
                   </span>
                 : <span className="text-[9px] font-semibold text-slate-700">Cerrado</span>
             }
-          </div>
+            {/* Collapse toggle arrow — only when not tournament day and window not open */}
+            {!isTournamentDay && !isCheckInWindowOpen && (
+              <span className={`ml-2 text-slate-600 text-[10px] transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`}>▼</span>
+            )}
+          </button>
 
-          {/* Body */}
-          <div className="px-4 py-3 flex items-center gap-4 flex-wrap">
+          {/* Body — hidden until tournament day or manually expanded */}
+          {isExpanded && <><div className="px-4 py-3 flex items-center gap-4 flex-wrap">
             {(isConfirmed || isWaitlisted) && (
               alreadyCheckedIn ? (
                 /* ── Already checked in ── */
@@ -995,9 +1010,10 @@ export function TournamentDetailPage() {
                 </div>
               </div>
             )
-          })()}
+          })()}</>}
         </div>
-      )}
+        )
+      })()}
 
       {/* ── TABS ─────────────────────────────────────────────────────── */}
       {(() => {
