@@ -1982,7 +1982,7 @@ tournamentsRouter.get('/:id/teams', optionalAuth, async (req: AuthRequest, res: 
     }),
     prisma.match.findMany({
       where: { tournamentId, status: 'COMPLETED' },
-      select: { team1Id: true, team2Id: true, winnerId: true, phase: true },
+      select: { team1Id: true, team2Id: true, winnerId: true, phase: true, matchOrder: true },
     }),
     prisma.tournamentRegistration.findMany({
       where: { tournamentId },
@@ -2002,10 +2002,17 @@ tournamentsRouter.get('/:id/teams', optionalAuth, async (req: AuthRequest, res: 
     if (loserId) lossMap.set(loserId, (lossMap.get(loserId) ?? 0) + 1)
   }
 
+  // Bug fix: medals only store placement=1 (champions). Derive runner-up from the
+  // GRAND_FINAL or FINAL match loser — same approach as the tournament detail endpoint.
+  const finalMatch = matches.find(m => m.phase === 'GRAND_FINAL') ?? matches.find(m => m.phase === 'FINAL')
+  const runnerUpTeamId = finalMatch?.winnerId
+    ? (finalMatch.team1Id === finalMatch.winnerId ? finalMatch.team2Id : finalMatch.team1Id)
+    : null
+
   const result = draftTeams.map(team => {
     const mIds = [team.captainId, ...team.members.map(m => m.user.id)]
     const isW  = mIds.some(id => winnerIds.has(id))
-    const isRU = mIds.some(id => runnerUpIds.has(id))
+    const isRU = team.id === runnerUpTeamId
     return {
       id:             team.id,
       teamNumber:     team.teamNumber,
@@ -2033,39 +2040,43 @@ tournamentsRouter.get('/:id/teams', optionalAuth, async (req: AuthRequest, res: 
   })
 
   if (tournament.status === 'COMPLETED') {
-    // Phase priority — higher = eliminated later = better placement
+    // Phase priority — higher = eliminated later = better placement.
+    // DE phases (UPPER/LOWER/GRAND_FINAL) are included; GRAND_FINAL loser is already
+    // handled as runner-up above so it won't appear here.
     const phaseRank: Record<string, number> = {
-      FINAL: 5, SEMI_FINAL: 4, ELIMINATION: 3, SWISS: 2, GROUP: 1,
+      GRAND_FINAL: 7, FINAL: 6, UPPER: 5, SEMI_FINAL: 4, LOWER: 3, ELIMINATION: 3, SWISS: 2, GROUP: 1,
     }
 
-    // For each team, track the latest phase in which they were eliminated
-    const elimPhase = new Map<string, string>()
+    // For each team, track the match (phase + matchOrder) where they were eliminated last.
+    // Using matchOrder as tiebreaker means teams eliminated in later DE rounds rank higher
+    // even when they share the same phase name (e.g. all "LOWER" rounds).
+    const elimInfo = new Map<string, { phase: string; matchOrder: number }>()
     for (const m of matches) {
       if (!m.winnerId) continue
       const loserId = m.team1Id === m.winnerId ? m.team2Id : m.team1Id
       if (!loserId) continue
-      const cur = elimPhase.get(loserId)
-      if (!cur || (phaseRank[m.phase] ?? 0) > (phaseRank[cur] ?? 0)) {
-        elimPhase.set(loserId, m.phase)
-      }
+      const cur = elimInfo.get(loserId)
+      const curScore  = cur  ? (phaseRank[cur.phase]  ?? 0) * 100000 + cur.matchOrder  : -1
+      const thisScore = (phaseRank[m.phase] ?? 0) * 100000 + (m.matchOrder ?? 0)
+      if (thisScore > curScore) elimInfo.set(loserId, { phase: m.phase, matchOrder: m.matchOrder ?? 0 })
     }
 
-    // Group unplaced teams by their elimination phase
-    const byPhase = new Map<string, (typeof result[number])[]>()
+    // Group unplaced teams by their composite elimination key (phase + matchOrder).
+    // Teams that lost in the same match slot share the same placement range.
+    const byKey = new Map<string, (typeof result[number])[]>()
     for (const t of result) {
       if (t.placement !== null) continue
-      const ph = elimPhase.get(t.id) ?? 'UNKNOWN'
-      if (!byPhase.has(ph)) byPhase.set(ph, [])
-      byPhase.get(ph)!.push(t)
+      const info = elimInfo.get(t.id)
+      const key  = info ? `${(phaseRank[info.phase] ?? 0) * 100000 + info.matchOrder}` : '0'
+      if (!byKey.has(key)) byKey.set(key, [])
+      byKey.get(key)!.push(t)
     }
 
-    // Assign placement ranges, highest-phase teams get the best positions
-    const sortedPhases = [...byPhase.keys()].sort(
-      (a, b) => (phaseRank[b] ?? 0) - (phaseRank[a] ?? 0),
-    )
+    // Assign placement ranges, best-score keys first (eliminated latest = best rank)
+    const sortedKeys = [...byKey.keys()].sort((a, b) => Number(b) - Number(a))
     let nextP = 3
-    for (const ph of sortedPhases) {
-      const teams = byPhase.get(ph)!
+    for (const key of sortedKeys) {
+      const teams = byKey.get(key)!
       const label = teams.length > 1
         ? `${nextP}-${nextP + teams.length - 1}`
         : String(nextP)
