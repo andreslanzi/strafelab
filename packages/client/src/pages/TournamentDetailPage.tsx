@@ -771,13 +771,45 @@ export function TournamentDetailPage() {
                   )}
                 </div>
               ) : isPremade ? (
-                <button
-                  onClick={() => setShowPremadeRegModal(true)}
-                  className="w-full sm:w-auto font-bold text-base px-10 py-3.5 rounded-2xl bg-brand-500 border border-brand-400/60 text-white tracking-wide hover:bg-brand-400 hover:shadow-[0_0_48px_rgba(6,182,212,0.45)] active:scale-[0.97] transition-all duration-150 backdrop-blur-sm">
-                  {isPaid
-                    ? <span className="flex items-center gap-2.5">Inscribir equipo <span className="opacity-35">·</span> {tournament.entryFee.toLocaleString()} <FaCoins className="w-3.5 h-3.5 text-yellow-300" /></span>
-                    : 'Inscribir equipo →'}
-                </button>
+                <div className="flex items-center gap-2.5 w-full sm:w-auto">
+                  <button
+                    onClick={() => setShowPremadeRegModal(true)}
+                    className="flex-1 sm:flex-none font-bold text-base px-10 py-3.5 rounded-2xl bg-brand-500 border border-brand-400/60 text-white tracking-wide hover:bg-brand-400 hover:shadow-[0_0_48px_rgba(6,182,212,0.45)] active:scale-[0.97] transition-all duration-150 backdrop-blur-sm">
+                    {isPaid
+                      ? <span className="flex items-center gap-2.5">Inscribir equipo <span className="opacity-35">·</span> {tournament.entryFee.toLocaleString()} <FaCoins className="w-3.5 h-3.5 text-yellow-300" /></span>
+                      : 'Inscribir equipo →'}
+                  </button>
+
+                  {/* "Buscando Team" CTA — tooltip explains the feature */}
+                  <div className="relative group/bt shrink-0">
+                    <button
+                      onClick={() => isInterested ? removeInterestMutation.mutate() : addInterestMutation.mutate()}
+                      disabled={addInterestMutation.isPending || removeInterestMutation.isPending}
+                      className={`font-semibold text-sm px-4 py-3.5 rounded-2xl border transition-all duration-150 active:scale-[0.97] backdrop-blur-sm disabled:opacity-40 disabled:cursor-not-allowed ${
+                        isInterested
+                          ? 'bg-amber-500/15 border-amber-500/50 text-amber-300 hover:bg-red-500/10 hover:border-red-500/40 hover:text-red-300'
+                          : 'bg-black/30 border-slate-600/50 text-slate-300 hover:bg-amber-500/10 hover:border-amber-500/40 hover:text-amber-300'
+                      }`}
+                    >
+                      {(addInterestMutation.isPending || removeInterestMutation.isPending)
+                        ? '...'
+                        : isInterested ? '🔍 Buscando Team ✓' : '🔍 Buscando Team'}
+                    </button>
+
+                    {/* Tooltip */}
+                    <div className="pointer-events-none absolute bottom-full right-0 mb-2.5 w-64 opacity-0 group-hover/bt:opacity-100 transition-opacity duration-150 z-50">
+                      <div className="bg-slate-900 border border-slate-700/60 rounded-xl px-3.5 py-2.5 shadow-xl">
+                        <p className="text-[11px] font-semibold text-amber-300 mb-1">¿Sin equipo todavía?</p>
+                        <p className="text-[11px] text-slate-400 leading-relaxed">
+                          Anotate como "Buscando Team" para que otros jugadores en la misma situación puedan encontrarte y coordinar juntos.
+                          {isInterested && <span className="block mt-1 text-amber-400/70">Ya estás en la lista. Hacé click para salir.</span>}
+                        </p>
+                      </div>
+                      {/* Arrow */}
+                      <div className="absolute bottom-[-5px] right-5 w-2.5 h-2.5 bg-slate-900 border-r border-b border-slate-700/60 rotate-45" />
+                    </div>
+                  </div>
+                </div>
               ) : (
                 <button
                   onClick={() => {
