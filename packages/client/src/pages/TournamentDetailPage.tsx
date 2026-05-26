@@ -3321,6 +3321,9 @@ function PremadeTeamCard({ reg, tournamentId, isAdmin }: { reg: RegistrationWith
             {reg.checkedIn === true && (
               <span className="text-[9px] font-semibold text-green-400/70">✓ CI</span>
             )}
+            {isAdmin && (reg as any).coveredByAdmin && (
+              <span className="text-[8px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded bg-amber-500/10 border border-amber-500/30 text-amber-400/80">ADM ★</span>
+            )}
             {isAdmin && (
               <span onClick={e => e.stopPropagation()}>
                 <RemoveButton tournamentId={tournamentId} registrationId={reg.id} name={reg.faceitTeamName ?? reg.user.steamUsername} />
@@ -3640,6 +3643,9 @@ function DraftPlayerCard({ reg, tournamentId, isAdmin, checkInStarted = false }:
             : (checkInStarted && reg.checkedIn === false) && <span className="text-[9px] text-red-500/70 font-medium">Sin check-in</span>
           )}
           {isWaitlisted && <span className="text-[9px] text-yellow-500/80 font-bold">Espera</span>}
+          {isAdmin && (reg as any).coveredByAdmin && (
+            <span className="text-[8px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded bg-amber-500/10 border border-amber-500/30 text-amber-400/80">ADM ★</span>
+          )}
         </div>
       </div>
 
@@ -3946,16 +3952,23 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
   const [editTab, setEditTab] = useState<'info' | 'estructura' | 'calendario'>('info')
   const [showCloseConfirm, setShowCloseConfirm] = useState(false)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+  type AdminSearchUser = { id: string; steamUsername: string; steamAvatar: string | null; faceitNickname: string | null; registrationStatus: string | null; coins: number }
   const [addPlayerQuery, setAddPlayerQuery] = useState('')
-  const [addPlayerResults, setAddPlayerResults] = useState<{ id: string; steamUsername: string; steamAvatar: string | null; faceitNickname: string | null; registrationStatus: string | null }[]>([])
+  const [addPlayerResults, setAddPlayerResults] = useState<AdminSearchUser[]>([])
   const [addPlayerLoading, setAddPlayerLoading] = useState(false)
   // Premade team registration state
   const [addTeamQuery, setAddTeamQuery] = useState('')
-  const [addTeamResults, setAddTeamResults] = useState<{ id: string; steamId: string; steamUsername: string; steamAvatar: string | null; faceitNickname: string | null; registrationStatus: string | null }[]>([])
+  const [addTeamResults, setAddTeamResults] = useState<(AdminSearchUser & { steamId: string })[]>([])
   const [addTeamLoading, setAddTeamLoading] = useState(false)
-  const [addTeamSelectedUser, setAddTeamSelectedUser] = useState<{ id: string; steamId: string; steamUsername: string; steamAvatar: string | null; faceitNickname: string | null } | null>(null)
+  const [addTeamSelectedUser, setAddTeamSelectedUser] = useState<(AdminSearchUser & { steamId: string }) | null>(null)
   const [addTeamSelectedFaceit, setAddTeamSelectedFaceit] = useState<{ teamId: string; name: string; avatar: string | null } | null>(null)
   const [addTeamResult, setAddTeamResult] = useState<string | null>(null)
+  // Payment choice state — shown before confirming admin registration
+  const [paymentChoice, setPaymentChoice] = useState<{
+    type: 'player' | 'team'
+    user: AdminSearchUser & { steamId?: string }
+    teamArgs?: { faceitTeamId: string; faceitTeamName: string; faceitTeamAvatar?: string | null }
+  } | null>(null)
 
   // FACEIT teams for the admin-selected captain (fetched automatically on captain selection)
   const { data: captainFaceitTeams = [], isFetching: loadingCaptainTeams } = useQuery<{ teamId: string; name: string; avatar: string | null }[]>({
@@ -4029,18 +4042,20 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
   })
 
   const adminRegisterMutation = useMutation({
-    mutationFn: (userId: string) => api.post(`/tournaments/${tournamentId}/admin/register`, { userId }),
+    mutationFn: ({ userId, coveredByAdmin }: { userId: string; coveredByAdmin: boolean }) =>
+      api.post(`/tournaments/${tournamentId}/admin/register`, { userId, coveredByAdmin }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tournament', tournamentId] })
       setAddPlayerQuery('')
       setAddPlayerResults([])
+      setPaymentChoice(null)
     },
   })
 
   const adminRegisterTeamMutation = useMutation({
-    mutationFn: ({ userId, faceitTeamId, faceitTeamName, faceitTeamAvatar }: {
-      userId: string; faceitTeamId: string; faceitTeamName: string; faceitTeamAvatar?: string | null
-    }) => api.post(`/tournaments/${tournamentId}/admin/register-team`, { userId, faceitTeamId, faceitTeamName, faceitTeamAvatar }),
+    mutationFn: ({ userId, faceitTeamId, faceitTeamName, faceitTeamAvatar, coveredByAdmin }: {
+      userId: string; faceitTeamId: string; faceitTeamName: string; faceitTeamAvatar?: string | null; coveredByAdmin: boolean
+    }) => api.post(`/tournaments/${tournamentId}/admin/register-team`, { userId, faceitTeamId, faceitTeamName, faceitTeamAvatar, coveredByAdmin }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tournament', tournamentId] })
       setAddTeamQuery('')
@@ -4048,10 +4063,12 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
       setAddTeamSelectedUser(null)
       setAddTeamSelectedFaceit(null)
       setAddTeamResult('✓ Equipo registrado')
+      setPaymentChoice(null)
       setTimeout(() => setAddTeamResult(null), 3000)
     },
     onError: (err: any) => {
       setAddTeamResult(`Error: ${err?.response?.data?.error ?? 'No se pudo registrar'}`)
+      setPaymentChoice(null)
     },
   })
 
@@ -4273,13 +4290,28 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
                   </div>
                   {u.registrationStatus === 'CONFIRMED'
                     ? <span className="text-[10px] font-bold text-green-400 shrink-0">Ya inscripto</span>
-                    : <button
-                        onClick={() => adminRegisterMutation.mutate(u.id)}
-                        disabled={adminRegisterMutation.isPending}
-                        className="text-xs font-semibold px-3 py-1 rounded-lg bg-brand-500/15 text-brand-400 hover:bg-brand-500/25 border border-brand-500/25 transition-colors disabled:opacity-50 shrink-0"
-                      >
-                        {adminRegisterMutation.isPending ? '...' : u.registrationStatus === 'WAITLISTED' ? 'Promover' : 'Registrar'}
-                      </button>
+                    : u.registrationStatus === 'WAITLISTED'
+                      ? <button
+                          onClick={() => adminRegisterMutation.mutate({ userId: u.id, coveredByAdmin: false })}
+                          disabled={adminRegisterMutation.isPending}
+                          className="text-xs font-semibold px-3 py-1 rounded-lg bg-brand-500/15 text-brand-400 hover:bg-brand-500/25 border border-brand-500/25 transition-colors disabled:opacity-50 shrink-0"
+                        >
+                          {adminRegisterMutation.isPending ? '...' : 'Promover'}
+                        </button>
+                      : tournament.entryFee > 0
+                        ? <button
+                            onClick={() => setPaymentChoice({ type: 'player', user: u })}
+                            className="text-xs font-semibold px-3 py-1 rounded-lg bg-brand-500/15 text-brand-400 hover:bg-brand-500/25 border border-brand-500/25 transition-colors shrink-0"
+                          >
+                            Registrar
+                          </button>
+                        : <button
+                            onClick={() => adminRegisterMutation.mutate({ userId: u.id, coveredByAdmin: false })}
+                            disabled={adminRegisterMutation.isPending}
+                            className="text-xs font-semibold px-3 py-1 rounded-lg bg-brand-500/15 text-brand-400 hover:bg-brand-500/25 border border-brand-500/25 transition-colors disabled:opacity-50 shrink-0"
+                          >
+                            {adminRegisterMutation.isPending ? '...' : 'Registrar'}
+                          </button>
                   }
                 </div>
               ))}
@@ -4364,12 +4396,18 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
 
                 {addTeamSelectedFaceit && (
                   <button
-                    onClick={() => adminRegisterTeamMutation.mutate({
-                      userId: addTeamSelectedUser.id,
-                      faceitTeamId: addTeamSelectedFaceit.teamId,
-                      faceitTeamName: addTeamSelectedFaceit.name,
-                      faceitTeamAvatar: addTeamSelectedFaceit.avatar,
-                    })}
+                    onClick={() => {
+                      const teamArgs = {
+                        faceitTeamId: addTeamSelectedFaceit.teamId,
+                        faceitTeamName: addTeamSelectedFaceit.name,
+                        faceitTeamAvatar: addTeamSelectedFaceit.avatar,
+                      }
+                      if (tournament.entryFee > 0) {
+                        setPaymentChoice({ type: 'team', user: addTeamSelectedUser, teamArgs })
+                      } else {
+                        adminRegisterTeamMutation.mutate({ userId: addTeamSelectedUser.id, coveredByAdmin: false, ...teamArgs })
+                      }
+                    }}
                     disabled={adminRegisterTeamMutation.isPending}
                     className="btn-secondary text-sm w-full disabled:opacity-50 flex items-center justify-center gap-2"
                   >
@@ -4388,6 +4426,93 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
               </p>
             )}
           </div>
+        )}
+
+        {/* ── Payment choice modal ── */}
+        {paymentChoice && createPortal(
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onClick={() => setPaymentChoice(null)}>
+            <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
+            <div className="relative z-10 w-full max-w-sm rounded-2xl border border-slate-700/60 bg-slate-950 shadow-2xl p-5 space-y-4" onClick={e => e.stopPropagation()}>
+              <div>
+                <p className="text-sm font-bold text-white">¿Quién cubre el fee de entrada?</p>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  {paymentChoice.type === 'team'
+                    ? `Registrando equipo "${paymentChoice.teamArgs?.faceitTeamName}" — capitán: ${paymentChoice.user.steamUsername}`
+                    : `Registrando a ${paymentChoice.user.steamUsername}`}
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                {/* Option A: charge user (only if they have enough) */}
+                {(paymentChoice.user.coins ?? 0) >= tournament.entryFee ? (
+                  <button
+                    onClick={() => {
+                      if (paymentChoice.type === 'player') {
+                        adminRegisterMutation.mutate({ userId: paymentChoice.user.id, coveredByAdmin: false })
+                      } else if (paymentChoice.teamArgs) {
+                        adminRegisterTeamMutation.mutate({ userId: paymentChoice.user.id, coveredByAdmin: false, ...paymentChoice.teamArgs })
+                      }
+                    }}
+                    disabled={adminRegisterMutation.isPending || adminRegisterTeamMutation.isPending}
+                    className="w-full flex items-center justify-between px-4 py-3 rounded-xl border border-slate-700/50 bg-slate-900/60 hover:border-brand-500/40 hover:bg-brand-500/5 transition-all text-left disabled:opacity-50"
+                  >
+                    <div>
+                      <p className="text-sm font-semibold text-slate-200">Cobrar al usuario</p>
+                      <p className="text-[11px] text-slate-500 mt-0.5">
+                        {paymentChoice.user.steamUsername} tiene <span className="text-yellow-300 font-medium">{(paymentChoice.user.coins ?? 0).toLocaleString()} coins</span>
+                      </p>
+                    </div>
+                    <FaCoins className="w-4 h-4 text-yellow-400/60 shrink-0" />
+                  </button>
+                ) : (
+                  <div className="w-full flex items-center justify-between px-4 py-3 rounded-xl border border-slate-800/40 bg-slate-900/20 opacity-50 cursor-not-allowed">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-400 line-through">Cobrar al usuario</p>
+                      <p className="text-[11px] text-red-400/80 mt-0.5">
+                        Saldo insuficiente — tiene {(paymentChoice.user.coins ?? 0).toLocaleString()} / {tournament.entryFee.toLocaleString()} coins
+                      </p>
+                    </div>
+                    <FaCoins className="w-4 h-4 text-slate-600 shrink-0" />
+                  </div>
+                )}
+
+                {/* Option B: admin covers */}
+                <button
+                  onClick={() => {
+                    if (paymentChoice.type === 'player') {
+                      adminRegisterMutation.mutate({ userId: paymentChoice.user.id, coveredByAdmin: true })
+                    } else if (paymentChoice.teamArgs) {
+                      adminRegisterTeamMutation.mutate({ userId: paymentChoice.user.id, coveredByAdmin: true, ...paymentChoice.teamArgs })
+                    }
+                  }}
+                  disabled={adminRegisterMutation.isPending || adminRegisterTeamMutation.isPending}
+                  className="w-full flex items-center justify-between px-4 py-3 rounded-xl border border-amber-700/40 bg-amber-900/10 hover:border-amber-600/50 hover:bg-amber-900/20 transition-all text-left disabled:opacity-50"
+                >
+                  <div>
+                    <p className="text-sm font-semibold text-amber-200">Cubrir como admin</p>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      Se descuenta de tu cuenta — <span className="text-amber-300/80 font-medium">{tournament.entryFee.toLocaleString()} coins</span>. Sin reembolso si se desregistra.
+                    </p>
+                  </div>
+                  <FaCoins className="w-4 h-4 text-amber-500/60 shrink-0" />
+                </button>
+              </div>
+
+              {(adminRegisterMutation.isPending || adminRegisterTeamMutation.isPending) && (
+                <p className="text-xs text-slate-500 text-center">Registrando...</p>
+              )}
+              {(adminRegisterMutation.isError || adminRegisterTeamMutation.isError) && (
+                <p className="text-xs text-red-400 text-center">
+                  {((adminRegisterMutation.error || adminRegisterTeamMutation.error) as any)?.response?.data?.error ?? 'Error al registrar'}
+                </p>
+              )}
+
+              <button onClick={() => setPaymentChoice(null)} className="w-full text-xs text-slate-600 hover:text-slate-400 transition-colors pt-1">
+                Cancelar
+              </button>
+            </div>
+          </div>,
+          document.body
         )}
 
         <button

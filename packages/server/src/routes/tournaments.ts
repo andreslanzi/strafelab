@@ -935,8 +935,10 @@ tournamentsRouter.delete('/:id/register', requireAuth, async (req: AuthRequest, 
     return res.status(400).json({ error: 'No es posible desinscribirse de un torneo de pago que ya no está en inscripción abierta.' })
   }
 
+  const regAny = registration as any  // coveredByAdmin pending migration
   await prisma.$transaction(async (tx) => {
-    if (tournament.entryFee > 0) {
+    // No refund if admin covered the entry fee
+    if (tournament.entryFee > 0 && !regAny.coveredByAdmin) {
       const updatedPlayer = await tx.user.update({
         where: { id: req.userId! },
         data: { coins: { increment: tournament.entryFee } },
@@ -959,6 +961,12 @@ tournamentsRouter.delete('/:id/register', requireAuth, async (req: AuthRequest, 
           data: { prizePool: { decrement: tournament.entryFee } },
         })
       }
+    } else if (tournament.entryFee > 0 && regAny.coveredByAdmin && registration.status === 'CONFIRMED') {
+      // Admin covered — still decrement prizePool (no coin refund to user)
+      await tx.tournament.update({
+        where: { id: tournament.id },
+        data: { prizePool: { decrement: tournament.entryFee } },
+      })
     }
 
     await tx.tournamentRegistration.delete({ where: { id: registration.id } })
@@ -1001,8 +1009,10 @@ tournamentsRouter.delete('/:id/registrations/:registrationId', requireAuth, asyn
     return res.status(404).json({ error: 'Registration not found' })
   }
 
+  const adminRemoveRegAny = registration as any  // coveredByAdmin pending migration
   await prisma.$transaction(async (tx) => {
-    if (tournament.entryFee > 0) {
+    // No refund to user if admin covered the entry fee
+    if (tournament.entryFee > 0 && !adminRemoveRegAny.coveredByAdmin) {
       const updatedPlayer = await tx.user.update({
         where: { id: registration.userId },
         data: { coins: { increment: tournament.entryFee } },
@@ -1018,13 +1028,13 @@ tournamentsRouter.delete('/:id/registrations/:registrationId', requireAuth, asyn
           tournamentId: tournament.id,
         },
       })
-      // Only decrement prizePool for CONFIRMED players — WAITLISTED never contributed to it
-      if (registration.status === 'CONFIRMED') {
-        await tx.tournament.update({
-          where: { id: tournament.id },
-          data: { prizePool: { decrement: tournament.entryFee } },
-        })
-      }
+    }
+    // Always decrement prizePool for CONFIRMED removals
+    if (tournament.entryFee > 0 && registration.status === 'CONFIRMED') {
+      await tx.tournament.update({
+        where: { id: tournament.id },
+        data: { prizePool: { decrement: tournament.entryFee } },
+      })
     }
 
     await tx.tournamentRegistration.delete({ where: { id: registration.id } })
@@ -1240,7 +1250,7 @@ tournamentsRouter.get('/:id/admin/search-users', requireAuth, async (req: AuthRe
 
   const users = await prisma.user.findMany({
     where: { steamUsername: { contains: q, mode: 'insensitive' } },
-    select: { id: true, steamId: true, steamUsername: true, steamAvatar: true, faceitNickname: true },
+    select: { id: true, steamId: true, steamUsername: true, steamAvatar: true, faceitNickname: true, coins: true },
     take: 8,
     orderBy: { steamUsername: 'asc' },
   })
@@ -1258,23 +1268,35 @@ tournamentsRouter.get('/:id/admin/search-users', requireAuth, async (req: AuthRe
 // POST /api/tournaments/:id/admin/register [ADMIN or CREATOR]
 tournamentsRouter.post('/:id/admin/register', requireAuth, async (req: AuthRequest, res: Response) => {
   if (!await assertCanManage(req, res, req.params.id)) return
-  const { userId } = req.body as { userId: string }
+  const { userId, coveredByAdmin = false } = req.body as { userId: string; coveredByAdmin?: boolean }
   if (!userId) return res.status(400).json({ error: 'userId required' })
 
-  const [tournament, user] = await Promise.all([
+  const [tournament, targetUser, adminUser] = await Promise.all([
     prisma.tournament.findUnique({ where: { id: req.params.id } }),
-    prisma.user.findUnique({ where: { id: userId }, select: { id: true, steamUsername: true } }),
+    prisma.user.findUnique({ where: { id: userId }, select: { id: true, steamUsername: true, coins: true } }),
+    coveredByAdmin
+      ? prisma.user.findUnique({ where: { id: req.userId! }, select: { id: true, coins: true } })
+      : Promise.resolve(null),
   ])
   if (!tournament) return res.status(404).json({ error: 'Tournament not found' })
-  if (!user) return res.status(404).json({ error: 'User not found' })
+  if (!targetUser) return res.status(404).json({ error: 'User not found' })
+
+  const isPaid = tournament.entryFee > 0
+
+  // Balance checks
+  if (isPaid && !coveredByAdmin && (targetUser.coins ?? 0) < tournament.entryFee) {
+    return res.status(400).json({ error: `Saldo insuficiente. ${targetUser.steamUsername} tiene ${(targetUser.coins ?? 0).toLocaleString()} coins.` })
+  }
+  if (isPaid && coveredByAdmin && (!adminUser || (adminUser.coins ?? 0) < tournament.entryFee)) {
+    return res.status(400).json({ error: `Saldo insuficiente como admin. Tenés ${((adminUser?.coins) ?? 0).toLocaleString()} coins.` })
+  }
 
   const existing = await prisma.tournamentRegistration.findFirst({
     where: { tournamentId: req.params.id, userId },
   })
   if (existing) {
-    // If waitlisted/removed, promote to confirmed; otherwise no-op
     if (existing.status === 'CONFIRMED') {
-      return res.status(409).json({ error: `${user.steamUsername} ya está inscripto (CONFIRMED)` })
+      return res.status(409).json({ error: `${targetUser.steamUsername} ya está inscripto (CONFIRMED)` })
     }
     const updated = await prisma.tournamentRegistration.update({
       where: { id: existing.id },
@@ -1283,12 +1305,40 @@ tournamentsRouter.post('/:id/admin/register', requireAuth, async (req: AuthReque
     return res.json({ ok: true, registration: updated })
   }
 
-  const registration = await prisma.tournamentRegistration.create({
-    data: {
-      tournamentId: req.params.id,
-      userId,
-      status: 'CONFIRMED',
-    },
+  const registration = await prisma.$transaction(async (tx) => {
+    if (isPaid) {
+      const payerId = coveredByAdmin ? req.userId! : userId
+      const updatedPayer = await tx.user.update({
+        where: { id: payerId },
+        data: { coins: { decrement: tournament.entryFee } },
+        select: { coins: true },
+      })
+      await tx.coinTransaction.create({
+        data: {
+          userId: payerId,
+          type: 'TOURNAMENT_ENTRY_FEE',
+          amount: -tournament.entryFee,
+          balance: updatedPayer.coins,
+          description: coveredByAdmin
+            ? `Fee de entrada cubierto por admin — ${tournament.name} (para ${targetUser.steamUsername})`
+            : `Fee de entrada (admin) — ${tournament.name}`,
+          tournamentId: tournament.id,
+        },
+      })
+      await tx.tournament.update({
+        where: { id: tournament.id },
+        data: { prizePool: { increment: tournament.entryFee } },
+      })
+    }
+
+    return (tx.tournamentRegistration as any).create({
+      data: {
+        tournamentId: req.params.id,
+        userId,
+        status: 'CONFIRMED',
+        coveredByAdmin: isPaid && coveredByAdmin,
+      },
+    })
   })
 
   res.json({ ok: true, registration })
@@ -1300,20 +1350,24 @@ tournamentsRouter.post('/:id/admin/register', requireAuth, async (req: AuthReque
 tournamentsRouter.post('/:id/admin/register-team', requireAuth, async (req: AuthRequest, res: Response) => {
   if (!await assertCanManage(req, res, req.params.id)) return
 
-  const { userId, faceitTeamId, faceitTeamName, faceitTeamAvatar } = req.body as {
+  const { userId, faceitTeamId, faceitTeamName, faceitTeamAvatar, coveredByAdmin = false } = req.body as {
     userId: string
     faceitTeamId: string
     faceitTeamName: string
     faceitTeamAvatar?: string
+    coveredByAdmin?: boolean
   }
 
   if (!userId)          return res.status(400).json({ error: 'userId required' })
   if (!faceitTeamId)    return res.status(400).json({ error: 'faceitTeamId required' })
   if (!faceitTeamName)  return res.status(400).json({ error: 'faceitTeamName required' })
 
-  const [tournament, user] = await Promise.all([
+  const [tournament, user, adminUser] = await Promise.all([
     prisma.tournament.findUnique({ where: { id: req.params.id } }),
     prisma.user.findUnique({ where: { id: userId }, select: { id: true, steamUsername: true, faceitId: true, coins: true } }),
+    coveredByAdmin
+      ? prisma.user.findUnique({ where: { id: req.userId! }, select: { id: true, coins: true } })
+      : Promise.resolve(null),
   ])
   if (!tournament) return res.status(404).json({ error: 'Tournament not found' })
   if (!user)       return res.status(404).json({ error: 'User not found' })
@@ -1321,11 +1375,14 @@ tournamentsRouter.post('/:id/admin/register-team', requireAuth, async (req: Auth
 
   const isPaid = tournament.entryFee > 0
 
-  // Balance check
-  if (isPaid && (user.coins ?? 0) < tournament.entryFee) {
+  // Balance checks
+  if (isPaid && !coveredByAdmin && (user.coins ?? 0) < tournament.entryFee) {
     return res.status(400).json({
       error: `Saldo insuficiente. ${user.steamUsername} necesita ${tournament.entryFee.toLocaleString()} coins (tiene ${(user.coins ?? 0).toLocaleString()}).`,
     })
+  }
+  if (isPaid && coveredByAdmin && (!adminUser || (adminUser.coins ?? 0) < tournament.entryFee)) {
+    return res.status(400).json({ error: `Saldo insuficiente como admin. Tenés ${((adminUser?.coins) ?? 0).toLocaleString()} coins.` })
   }
 
   // Check if already registered
@@ -1364,18 +1421,21 @@ tournamentsRouter.post('/:id/admin/register-team', requireAuth, async (req: Auth
       const regStatus = isFull ? 'WAITLISTED' : 'CONFIRMED'
 
       if (isPaid) {
-        const updatedPlayer = await tx.user.update({
-          where: { id: userId },
+        const payerId = coveredByAdmin ? req.userId! : userId
+        const updatedPayer = await tx.user.update({
+          where: { id: payerId },
           data: { coins: { decrement: tournament.entryFee } },
           select: { coins: true },
         })
         await tx.coinTransaction.create({
           data: {
-            userId,
+            userId: payerId,
             type: 'TOURNAMENT_ENTRY_FEE',
             amount: -tournament.entryFee,
-            balance: updatedPlayer.coins,
-            description: `Fee de entrada (admin) — ${tournament.name}`,
+            balance: updatedPayer.coins,
+            description: coveredByAdmin
+              ? `Fee de entrada cubierto por admin — ${tournament.name} (equipo ${faceitTeamName})`
+              : `Fee de entrada (admin) — ${tournament.name}`,
             tournamentId: tournament.id,
           },
         })
@@ -1385,7 +1445,7 @@ tournamentsRouter.post('/:id/admin/register-team', requireAuth, async (req: Auth
         })
       }
 
-      return tx.tournamentRegistration.create({
+      return (tx.tournamentRegistration as any).create({
         data: {
           tournamentId: req.params.id,
           userId,
@@ -1394,6 +1454,7 @@ tournamentsRouter.post('/:id/admin/register-team', requireAuth, async (req: Auth
           faceitTeamName,
           faceitTeamAvatar: faceitTeamAvatar ?? null,
           faceitTeamAvgElo,
+          coveredByAdmin: isPaid && coveredByAdmin,
         },
       })
     })

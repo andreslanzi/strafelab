@@ -241,9 +241,10 @@ model TournamentRegistration {
   faceitTeamName   String?
   faceitTeamAvatar String?
   faceitTeamAvgElo Int?
-  checkedIn       Boolean            @default(false)
-  checkedInAt     DateTime?
-  discordNotified Boolean            @default(false)
+  checkedIn        Boolean            @default(false)
+  checkedInAt      DateTime?
+  discordNotified  Boolean            @default(false)
+  coveredByAdmin   Boolean            @default(false)
 
   user       User       @relation(fields: [userId], references: [id])
   tournament Tournament @relation(fields: [tournamentId], references: [id])
