@@ -2829,7 +2829,7 @@ export function MatchmakingPage() {
   const tier = user.faceitLevel ? getTierFromLevel(user.faceitLevel) : null
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       {/* Lobby inactivity warning modal */}
       {lobbyWarning && myLobby && (
         <LobbyInactivityWarning
@@ -2902,36 +2902,96 @@ export function MatchmakingPage() {
         <BanCountdownBanner bannedUntil={user.matchmakingBannedUntil} />
       )}
 
-      {/* Header */}
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-slate-100">Matchmaking</h1>
-          <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">Unite a un lobby existente o creá el tuyo propio.</p>
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
-          {/* Sound toggle */}
-          <button
-            onClick={toggleSound}
-            title={soundMuted ? 'Activar sonidos' : 'Silenciar sonidos'}
-            className="p-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900/60 text-gray-400 dark:text-slate-500 hover:text-gray-700 dark:hover:text-slate-200 hover:bg-gray-50 dark:hover:bg-slate-800 transition-colors"
-          >
-            {soundMuted
-              ? <FaVolumeXmark className="w-4 h-4" />
-              : <FaVolumeHigh className="w-4 h-4" />
-            }
-          </button>
-          {!hasActiveMatch && !inLobby && (
+      {/* ── Hero ─────────────────────────────────────────────────────────── */}
+      <div className="relative overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700/40">
+        {/* Background */}
+        <div className="absolute inset-0 bg-gradient-to-br from-slate-100 via-white to-slate-50 dark:from-slate-900 dark:via-slate-900 dark:to-slate-900" />
+        {/* Subtle grid pattern */}
+        <div
+          className="absolute inset-0 opacity-[0.03] dark:opacity-[0.05]"
+          style={{
+            backgroundImage: 'linear-gradient(rgba(0,0,0,0.6) 1px, transparent 1px), linear-gradient(90deg, rgba(0,0,0,0.6) 1px, transparent 1px)',
+            backgroundSize: '36px 36px',
+          }}
+        />
+        {/* Accent glows */}
+        <div className="absolute -top-16 -right-16 w-64 h-64 rounded-full bg-brand-500/5 dark:bg-brand-500/8 blur-3xl pointer-events-none" />
+        <div className="absolute -bottom-8 -left-8 w-48 h-48 rounded-full bg-purple-500/4 dark:bg-purple-500/6 blur-2xl pointer-events-none" />
+
+        <div className="relative z-10 px-6 py-8 md:py-10">
+          <div className="flex items-start justify-between gap-4 flex-wrap">
+            {/* Left: title + live stats + CTAs */}
+            <div className="space-y-4">
+              <div>
+                <p className="text-[10px] font-black uppercase tracking-[0.25em] text-brand-500 dark:text-brand-400 mb-1.5">StrafeLab</p>
+                <h1
+                  className="text-4xl md:text-5xl font-black uppercase leading-none text-gray-900 dark:text-white"
+                  style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif', letterSpacing: '-0.01em' }}
+                >
+                  MATCHMAKING
+                </h1>
+                <p className="text-sm text-gray-500 dark:text-slate-400 mt-2">
+                  Compite, subí tu nivel, ganá coins.
+                </p>
+              </div>
+
+              {/* Live stats row */}
+              <div className="flex items-center gap-5 flex-wrap">
+                <div className="flex items-center gap-1.5">
+                  <span className="relative flex h-2 w-2">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75" />
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-green-400" />
+                  </span>
+                  <span className="text-xs font-semibold text-gray-700 dark:text-slate-300">
+                    {lobbies.reduce((s, l) => s + l.members.length, 0)} en cola
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-slate-500">
+                  <span>·</span>
+                  <span className="font-medium text-gray-600 dark:text-slate-400">{lobbies.length}</span>
+                  <span>lobbies activos</span>
+                </div>
+              </div>
+
+              {/* CTAs */}
+              {!hasActiveMatch && !inLobby && (
+                <div className="flex items-center gap-2 flex-wrap">
+                  <button
+                    onClick={() => {
+                      const qp = quickPlay5v5 || quickPlay1v1 || quickPlayDraft
+                      if (qp && !cantJoin) handleJoinLobby(qp.id)
+                    }}
+                    disabled={!quickPlay5v5 && !quickPlay1v1 && !quickPlayDraft}
+                    className="btn-primary flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    <svg className="w-4 h-4 shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                      <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clipRule="evenodd" />
+                    </svg>
+                    Play Now
+                  </button>
+                  <button
+                    onClick={() => setShowCreateModal(true)}
+                    className="btn-secondary flex items-center gap-1.5"
+                  >
+                    <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                      <line x1="7" y1="1" x2="7" y2="13" />
+                      <line x1="1" y1="7" x2="13" y2="7" />
+                    </svg>
+                    Crear Lobby
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Right: sound toggle */}
             <button
-              onClick={() => setShowCreateModal(true)}
-              className="btn-primary flex items-center gap-1.5"
+              onClick={toggleSound}
+              title={soundMuted ? 'Activar sonidos' : 'Silenciar sonidos'}
+              className="p-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white/80 dark:bg-slate-800/60 text-gray-400 dark:text-slate-500 hover:text-gray-700 dark:hover:text-slate-200 hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors"
             >
-              <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                <line x1="7" y1="1" x2="7" y2="13" />
-                <line x1="1" y1="7" x2="13" y2="7" />
-              </svg>
-              Crear lobby
+              {soundMuted ? <FaVolumeXmark className="w-4 h-4" /> : <FaVolumeHigh className="w-4 h-4" />}
             </button>
-          )}
+          </div>
         </div>
       </div>
 
@@ -2985,9 +3045,10 @@ export function MatchmakingPage() {
         />
       )}
 
-      {/* Lobby browser */}
+      {/* ── Lobby browser ──────────────────────────────────────────────────── */}
       {!hasActiveMatch && (
-        <div className="space-y-5">
+        <div className="space-y-8">
+
           {/* Join error */}
           {joinError && (
             <AutoDismissBanner
@@ -2998,28 +3059,255 @@ export function MatchmakingPage() {
             />
           )}
 
-          {/* ── Lobbies custom (arriba) ────────────────────────────────────── */}
-          <div className="space-y-2">
+          {/* ── How it works ─────────────────────────────────────────── */}
+          {!inLobby && (
+            <div className="space-y-3">
+              <div className="flex items-center gap-2 px-0.5">
+                <span className="w-[3px] h-4 rounded-full bg-brand-500 inline-block shrink-0" />
+                <h2 className="font-black text-gray-900 dark:text-slate-200 text-[11px] uppercase tracking-[0.18em]">¿Cómo funciona?</h2>
+              </div>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                {[
+                  { icon: '🎮', step: '01', title: 'Elegí el modo', desc: '1v1, 5v5 Mix o Draft según tu estilo.' },
+                  { icon: '💰', step: '02', title: 'Entrá al lobby', desc: 'Con o sin fee. El ganador se lleva el 90%.' },
+                  { icon: '⚔️', step: '03', title: 'Jugá en FACEIT', desc: 'La sala se crea automáticamente. Jugá como siempre.' },
+                  { icon: '🏆', step: '04', title: 'Ganá recompensas', desc: 'Coins, ELO y ranking en la plataforma.' },
+                ].map(s => (
+                  <div
+                    key={s.step}
+                    className="rounded-xl border border-slate-200 dark:border-slate-700/50 bg-white dark:bg-slate-800/40 p-4 space-y-2 hover:border-slate-300 dark:hover:border-slate-600/70 transition-colors"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xl">{s.icon}</span>
+                      <span className="text-[10px] font-black text-slate-300 dark:text-slate-600 tabular-nums font-mono">{s.step}</span>
+                    </div>
+                    <p className="font-bold text-sm text-gray-900 dark:text-slate-100 leading-tight">{s.title}</p>
+                    <p className="text-[11px] text-gray-500 dark:text-slate-400 leading-relaxed">{s.desc}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* ── Quick Play cards ──────────────────────────────────────── */}
+          <div className="space-y-3">
+            <div className="flex items-center gap-2 px-0.5">
+              <span className="w-[3px] h-4 rounded-full bg-brand-500 inline-block shrink-0" />
+              <h2 className="font-black text-gray-900 dark:text-slate-200 text-[11px] uppercase tracking-[0.18em]">Quick Play</h2>
+              <span className="text-[10px] text-slate-400 dark:text-slate-500">· Entrá en segundos, gratis</span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {[
+                {
+                  mode: 'SOLO_1V1',
+                  lobby: quickPlay1v1,
+                  label: '1v1 SOLO',
+                  badge: '⚡ FAST MATCH',
+                  badgeCls: 'bg-red-500/10 border-red-400/25 text-red-600 dark:text-red-300',
+                  desc: 'Mano a mano. Sin excusas.',
+                  iconEmoji: '⚡',
+                  glowCls: 'hover:shadow-[0_0_24px_rgba(239,68,68,0.1)] dark:hover:shadow-[0_0_24px_rgba(239,68,68,0.2)]',
+                  borderHoverCls: 'hover:border-red-300 dark:hover:border-red-500/40',
+                  barCls: 'bg-red-400',
+                  activeBorderCls: 'border-red-500/60',
+                  activeGlowCls: 'shadow-[0_0_20px_rgba(239,68,68,0.15)]',
+                  dotCls: 'bg-red-400',
+                },
+                {
+                  mode: 'SOLO_5V5',
+                  lobby: quickPlay5v5,
+                  label: '5v5 MIX',
+                  badge: '🔥 MOST PLAYED',
+                  badgeCls: 'bg-brand-500/10 border-brand-400/25 text-brand-600 dark:text-brand-300',
+                  desc: 'Equipos balanceados por ELO.',
+                  iconEmoji: '👥',
+                  glowCls: 'hover:shadow-[0_0_24px_rgba(6,182,212,0.08)] dark:hover:shadow-[0_0_24px_rgba(6,182,212,0.18)]',
+                  borderHoverCls: 'hover:border-brand-300 dark:hover:border-brand-500/40',
+                  barCls: 'bg-brand-400',
+                  activeBorderCls: 'border-brand-500/60',
+                  activeGlowCls: 'shadow-[0_0_20px_rgba(6,182,212,0.15)]',
+                  dotCls: 'bg-brand-400',
+                },
+                {
+                  mode: 'DRAFT_5V5',
+                  lobby: quickPlayDraft,
+                  label: 'DRAFT 5v5',
+                  badge: '⭐ STRATEGIC',
+                  badgeCls: 'bg-amber-500/10 border-amber-400/25 text-amber-600 dark:text-amber-300',
+                  desc: 'Capitanes y picks. Solo para los que se la bancan.',
+                  iconEmoji: '👑',
+                  glowCls: 'hover:shadow-[0_0_24px_rgba(245,158,11,0.08)] dark:hover:shadow-[0_0_24px_rgba(245,158,11,0.18)]',
+                  borderHoverCls: 'hover:border-amber-300 dark:hover:border-amber-500/40',
+                  barCls: 'bg-amber-400',
+                  activeBorderCls: 'border-amber-500/60',
+                  activeGlowCls: 'shadow-[0_0_20px_rgba(245,158,11,0.15)]',
+                  dotCls: 'bg-amber-400',
+                },
+              ].map(cfg => {
+                const qp = cfg.lobby
+                const isInThis = myLobby?.id === qp?.id
+                const isFull = qp ? qp.members.length >= qp.maxPlayers : false
+                const canJoin = !!qp && !cantJoin && !isFull && (user.coins ?? 0) >= (qp.entryFee ?? 0)
+
+                return (
+                  <div
+                    key={cfg.mode}
+                    onClick={() => { if (!isInThis && canJoin && qp) handleJoinLobby(qp.id) }}
+                    className={[
+                      'relative overflow-hidden rounded-xl border transition-all duration-200 select-none',
+                      canJoin && !isInThis ? `cursor-pointer ${cfg.glowCls} ${cfg.borderHoverCls} hover:scale-[1.01]` : '',
+                      isInThis ? `${cfg.activeBorderCls} ${cfg.activeGlowCls}` : 'border-slate-200 dark:border-slate-700/50',
+                      !qp ? 'opacity-50' : '',
+                    ].join(' ')}
+                  >
+                    <div className="bg-white dark:bg-slate-800/60 p-5 space-y-3.5">
+                      {/* Top: icon + badge */}
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="text-2xl leading-none">{cfg.iconEmoji}</span>
+                        <span className={`text-[9px] font-black uppercase tracking-widest px-2 py-1 rounded-full border leading-none ${cfg.badgeCls}`}>
+                          {cfg.badge}
+                        </span>
+                      </div>
+
+                      {/* Mode label + desc */}
+                      <div>
+                        <h3
+                          className="font-black text-xl uppercase leading-none text-gray-900 dark:text-white"
+                          style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif', letterSpacing: '-0.01em' }}
+                        >
+                          {cfg.label}
+                        </h3>
+                        <p className="text-xs text-gray-500 dark:text-slate-400 mt-1 leading-snug">{cfg.desc}</p>
+                      </div>
+
+                      {/* Fill bar + player avatars */}
+                      {qp ? (
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between text-[10px] text-slate-400 dark:text-slate-500">
+                            <span className="tabular-nums">{qp.members.length} / {qp.maxPlayers} jugadores</span>
+                            {isFull
+                              ? <span className="text-red-400 font-bold">LLENO</span>
+                              : qp.members.length > 0
+                                ? <span className="flex items-center gap-1">
+                                    <span className={`w-1 h-1 rounded-full ${cfg.dotCls} animate-pulse`} />
+                                    buscando...
+                                  </span>
+                                : null
+                            }
+                          </div>
+                          <div className="h-1 rounded-full bg-slate-100 dark:bg-slate-700/60 overflow-hidden">
+                            <div
+                              className={`h-full rounded-full transition-all duration-500 ${cfg.barCls}`}
+                              style={{ width: `${(qp.members.length / qp.maxPlayers) * 100}%` }}
+                            />
+                          </div>
+                          {qp.members.length > 0 && (
+                            <div className="flex -space-x-1.5">
+                              {qp.members.slice(0, 8).map(m => (
+                                <div key={m.userId} title={m.user.steamUsername ?? undefined}>
+                                  {m.user.steamAvatar
+                                    ? <img src={m.user.steamAvatar} className="w-5 h-5 rounded-full border-2 border-white dark:border-slate-800 object-cover" alt="" />
+                                    : <div className="w-5 h-5 rounded-full border-2 border-white dark:border-slate-800 bg-slate-600 flex items-center justify-center text-[7px] font-bold text-slate-300">
+                                        {(m.user.steamUsername ?? '?')[0].toUpperCase()}
+                                      </div>
+                                  }
+                                </div>
+                              ))}
+                              {qp.members.length > 8 && (
+                                <div className="w-5 h-5 rounded-full border-2 border-white dark:border-slate-800 bg-slate-500 flex items-center justify-center text-[7px] font-bold text-slate-200">
+                                  +{qp.members.length - 8}
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <p className="text-[10px] text-slate-400 dark:text-slate-500 italic">Sin lobby activo ahora mismo.</p>
+                      )}
+
+                      {/* CTA */}
+                      {isInThis ? (
+                        <div className="flex items-center justify-between pt-0.5">
+                          <span className="flex items-center gap-1.5 text-xs font-semibold text-brand-500 dark:text-brand-400">
+                            <span className="w-1.5 h-1.5 rounded-full bg-brand-400 animate-pulse" />
+                            En cola
+                          </span>
+                          <button
+                            onClick={e => { e.stopPropagation(); if (qp) leaveMutation.mutate(qp.id) }}
+                            disabled={leaveMutation.isPending}
+                            className="text-[10px] font-semibold text-red-500 dark:text-red-400 hover:text-red-600 dark:hover:text-red-300 border border-red-300 dark:border-red-500/30 hover:border-red-400 dark:hover:border-red-400/50 px-2.5 py-1 rounded-lg transition-colors disabled:opacity-40"
+                          >
+                            {leaveMutation.isPending ? '…' : 'Salir'}
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          onClick={e => { e.stopPropagation(); if (canJoin && qp) handleJoinLobby(qp.id) }}
+                          disabled={!canJoin || joiningLobbyId === qp?.id}
+                          className={[
+                            'w-full py-2 rounded-lg font-bold text-sm uppercase tracking-wider border transition-all duration-150 disabled:opacity-30 disabled:cursor-not-allowed',
+                            canJoin
+                              ? 'border-slate-300 dark:border-slate-600 text-gray-700 dark:text-slate-200 hover:border-slate-400 dark:hover:border-slate-500 hover:bg-slate-50 dark:hover:bg-slate-700/40 active:scale-[0.98]'
+                              : 'border-slate-200 dark:border-slate-700 text-slate-400 dark:text-slate-500',
+                          ].join(' ')}
+                        >
+                          {joiningLobbyId === qp?.id
+                            ? '…'
+                            : !qp
+                              ? 'No disponible'
+                              : isFull
+                                ? 'Lobby lleno'
+                                : 'PLAY →'}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+
+          {/* ── Custom lobbies ────────────────────────────────────────── */}
+          <div className="space-y-3">
             <div className="flex items-center justify-between px-0.5">
               <div className="flex items-center gap-2">
-                <span className="w-[3px] h-3.5 rounded-full bg-slate-400 dark:bg-slate-600 inline-block shrink-0" />
+                <span className="w-[3px] h-4 rounded-full bg-slate-400 dark:bg-slate-600 inline-block shrink-0" />
                 <h2 className="font-black text-gray-900 dark:text-slate-200 text-[11px] uppercase tracking-[0.18em]">Lobbies</h2>
                 {customLobbies.length > 0 && (
-                  <span className="text-[10px] bg-transparent border border-slate-200 dark:border-white/[0.08] text-slate-400 dark:text-slate-400 px-1.5 py-0.5 rounded-full tabular-nums">{customLobbies.length}</span>
+                  <span className="text-[10px] bg-transparent border border-slate-200 dark:border-white/[0.08] text-slate-400 px-1.5 py-0.5 rounded-full tabular-nums">
+                    {customLobbies.length}
+                  </span>
                 )}
               </div>
+              {!inLobby && !hasActiveMatch && (
+                <button onClick={() => setShowCreateModal(true)} className="btn-primary text-sm flex items-center gap-1.5">
+                  <svg className="w-3 h-3 shrink-0" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                    <line x1="6" y1="1" x2="6" y2="11" /><line x1="1" y1="6" x2="11" y2="6" />
+                  </svg>
+                  Crear lobby
+                </button>
+              )}
             </div>
 
             {customLobbies.length === 0 ? (
-              <div className="card text-center py-10 space-y-3">
-                <p className="text-gray-800 dark:text-slate-200 text-sm font-semibold">No hay lobbies activos ahora mismo.</p>
-                <p className="text-gray-400 dark:text-slate-500 text-xs max-w-xs mx-auto leading-relaxed">
-                  Podés crear uno en segundos: elegí el modo (1v1, 5v5 Mix o TEAM PCW), el fee de entrada — o jugá gratis en Quick Play — y el formato de mapa.
-                </p>
-                <button onClick={() => setShowCreateModal(true)} className="btn-primary text-sm inline-flex items-center gap-1.5 mt-1">
-                  <span className="text-base leading-none font-light">+</span>
-                  Crea tu lobby
-                </button>
+              <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700/50 bg-slate-50/50 dark:bg-slate-900/20 py-14 text-center space-y-3">
+                <div className="text-4xl">🚀</div>
+                <div className="space-y-1">
+                  <p className="text-sm font-semibold text-gray-800 dark:text-slate-200">Sé el primero en crear un lobby</p>
+                  <p className="text-[11px] text-gray-400 dark:text-slate-500 max-w-xs mx-auto leading-relaxed">
+                    Elegí el modo, el fee de entrada y el formato. En segundos tu lobby está activo y listo para llenar.
+                  </p>
+                </div>
+                {!inLobby && (
+                  <button
+                    onClick={() => setShowCreateModal(true)}
+                    className="btn-primary text-sm inline-flex items-center gap-1.5 mt-1"
+                  >
+                    <span className="text-base leading-none font-light">+</span>
+                    Crear mi lobby
+                  </button>
+                )}
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -3041,146 +3329,6 @@ export function MatchmakingPage() {
               </div>
             )}
           </div>
-
-          {/* ── Quick Play (abajo) ──────────────────────────────────────────── */}
-          {quickPlayLobbies.length > 0 && (
-            <div className="space-y-2">
-              {/* Header */}
-              <div className="flex items-center gap-2 px-0.5">
-                <span className="w-[3px] h-3.5 rounded-full bg-brand-500 inline-block shrink-0" />
-                <h2 className="font-black text-gray-900 dark:text-slate-200 text-[11px] uppercase tracking-[0.18em]">Quick Play</h2>
-                <span className="text-[10px] text-slate-500">· Entrá en segundos</span>
-              </div>
-
-              {/* Queue list */}
-              <div className="overflow-hidden rounded-xl border border-slate-200/80 dark:border-white/[0.07] bg-white dark:bg-slate-900/70 divide-y divide-slate-100 dark:divide-white/[0.05]">
-                {quickPlayLobbies.map((qp) => {
-                  const isInThis   = myLobby?.id === qp.id
-                  const isFull     = qp.members.length >= qp.maxPlayers
-                  const prize      = (qp.entryFee * qp.maxPlayers).toLocaleString()
-                  const modeDesc   = qp.mode === 'SOLO_1V1'  ? '1v1 · Duelo directo' :
-                                     qp.mode === 'DRAFT_5V5' ? '5v5 · Draft de capitanes' :
-                                                               '5v5 · Equipos por ELO'
-                  const modeBadge  = qp.mode === 'SOLO_1V1'  ? { label: '1v1',   cls: 'bg-violet-500/10 text-violet-400 border-violet-500/20' } :
-                                     qp.mode === 'DRAFT_5V5' ? { label: 'DRAFT',  cls: 'bg-amber-500/10  text-amber-400  border-amber-500/20'  } :
-                                                               { label: 'MIX',    cls: 'bg-cyan-500/10   text-cyan-400   border-cyan-500/20'   }
-                  const hasPlayers = qp.members.length > 0
-
-                  return (
-                    <div
-                      key={qp.id}
-                      className={`group relative flex items-center gap-3 px-4 py-2.5 transition-colors duration-100
-                        ${isInThis
-                          ? 'bg-brand-500/[0.06] dark:bg-brand-500/[0.07]'
-                          : 'hover:bg-slate-50/80 dark:hover:bg-white/[0.025]'}
-                      `}
-                    >
-                      {/* Left accent */}
-                      <div className={`absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full transition-all duration-150
-                        ${isInThis ? 'bg-brand-500' : 'opacity-0 group-hover:opacity-100 bg-brand-500/40'}`}
-                      />
-
-                      {/* Mode icon */}
-                      <div className={`shrink-0 w-8 h-8 rounded-lg flex items-center justify-center border transition-all duration-150
-                        ${isInThis
-                          ? 'bg-brand-500/15 border-brand-400/30 shadow-[0_0_8px_rgba(6,182,212,0.15)]'
-                          : 'bg-slate-100 dark:bg-slate-800/80 border-slate-200 dark:border-white/[0.06] group-hover:border-brand-500/30 group-hover:bg-brand-500/8 group-hover:shadow-[0_0_8px_rgba(6,182,212,0.08)]'
-                        }`}
-                      >
-                        <span className="text-sm leading-none">⚡</span>
-                      </div>
-
-                      {/* Name + badge + desc */}
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-semibold text-gray-900 dark:text-slate-100 text-[13px] leading-tight truncate">{qp.title}</span>
-                          <span className={`shrink-0 text-[8px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded border leading-none ${modeBadge.cls}`}>
-                            {modeBadge.label}
-                          </span>
-                          {isFull && (
-                            <span className="shrink-0 text-[8px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded border leading-none bg-red-500/10 text-red-400 border-red-500/20">
-                              LLENO
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5 leading-none truncate">{modeDesc}</p>
-                      </div>
-
-                      {/* Active players */}
-                      <div className="shrink-0 flex items-center gap-1.5">
-                        {hasPlayers && (
-                          <div className="flex -space-x-1.5">
-                            {qp.members.slice(0, 5).map(m => (
-                              <div key={m.userId} title={m.user.steamUsername ?? undefined}>
-                                {m.user.steamAvatar
-                                  ? <img src={m.user.steamAvatar} className="w-5 h-5 rounded-full border-2 border-white dark:border-slate-900 object-cover" alt="" />
-                                  : <div className="w-5 h-5 rounded-full border-2 border-white dark:border-slate-900 bg-slate-600 flex items-center justify-center text-[8px] font-bold text-slate-300">
-                                      {(m.user.steamUsername ?? '?').slice(0,1).toUpperCase()}
-                                    </div>
-                                }
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                        <span className={`flex items-center gap-1 px-1.5 py-0.5 rounded-full border text-[10px] font-semibold tabular-nums
-                          ${hasPlayers
-                            ? 'bg-brand-500/10 border-brand-500/25 text-brand-400'
-                            : 'bg-transparent border-slate-200 dark:border-white/[0.08] text-slate-400 dark:text-slate-400'
-                          }`}
-                        >
-                          {hasPlayers && <span className="w-1 h-1 rounded-full bg-brand-400 animate-pulse inline-block" />}
-                          <span>{qp.members.length}</span><span className="opacity-40">/{qp.maxPlayers}</span>
-                        </span>
-                      </div>
-
-                      {/* Fee + prize */}
-                      <div className="shrink-0 hidden md:flex flex-col items-end gap-px w-24">
-                        <span className="text-[10px] text-slate-400 dark:text-slate-500 tabular-nums flex items-center gap-0.5">
-                          <FaCoins className="w-2 h-2 text-yellow-500 shrink-0" />
-                          {qp.entryFee.toLocaleString()}
-                          <span className="text-slate-500 dark:text-slate-400"> entrada</span>
-                        </span>
-                        <span className="text-[11px] font-bold text-green-500 dark:text-green-400 tabular-nums">
-                          {prize}<span className="text-[9px] font-normal text-slate-500 dark:text-slate-400"> coins</span>
-                        </span>
-                      </div>
-
-                      {/* CTA */}
-                      <div className="shrink-0">
-                        {isInThis ? (
-                          <div className="flex items-center gap-2">
-                            <span className="hidden sm:flex items-center gap-1 text-[10px] text-brand-400 font-semibold">
-                              <span className="w-1.5 h-1.5 rounded-full bg-brand-400 animate-pulse" />
-                              En cola
-                            </span>
-                            <button
-                              onClick={() => leaveMutation.mutate(qp.id)}
-                              disabled={leaveMutation.isPending}
-                              className="text-[10px] font-semibold text-red-400/80 hover:text-red-300 border border-red-500/20 hover:border-red-400/40 px-2 py-1 rounded transition-colors duration-100 disabled:opacity-40"
-                            >
-                              {leaveMutation.isPending ? '…' : 'Salir'}
-                            </button>
-                          </div>
-                        ) : (
-                          <button
-                            onClick={() => handleJoinLobby(qp.id)}
-                            disabled={cantJoin || isFull || joiningLobbyId === qp.id || (user.coins ?? 0) < qp.entryFee}
-                            className={`font-bold text-[11px] uppercase tracking-widest px-3.5 py-1.5 rounded-lg border transition-all duration-100 disabled:opacity-30 disabled:cursor-not-allowed
-                              ${cantJoin || isFull
-                                ? 'border-slate-200 dark:border-white/[0.08] text-slate-400 dark:text-slate-400'
-                                : 'border-brand-500/50 text-brand-400 hover:text-brand-300 hover:border-brand-400/70 hover:bg-brand-500/10 hover:shadow-[0_0_10px_rgba(6,182,212,0.18)] active:scale-[0.96]'
-                              }`}
-                          >
-                            {joiningLobbyId === qp.id ? '…' : 'PLAY'}
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
-          )}
         </div>
       )}
 
