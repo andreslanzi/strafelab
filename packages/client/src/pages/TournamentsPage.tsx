@@ -582,7 +582,7 @@ function TournamentCard({ tournament: t, highlight = false }: { tournament: Tour
             <div className="flex flex-col gap-2">
               {/* Label row */}
               <div className="flex items-center justify-between">
-                <span className="text-[9px] font-semibold text-slate-500 uppercase tracking-widest">Jugadores</span>
+                <span className="text-[9px] font-semibold text-slate-500 uppercase tracking-widest">{t.format === 'PREMADE' ? 'Equipos' : 'Jugadores'}</span>
                 {fillPct !== null && (
                   <span className={`text-[10px] font-bold tabular-nums ${
                     isFull ? 'text-red-400' : fillPct > 80 ? 'text-orange-400' : 'text-brand-400'
@@ -601,7 +601,7 @@ function TournamentCard({ tournament: t, highlight = false }: { tournament: Tour
               ) : (
                 <div className="flex items-baseline gap-1">
                   <span className="text-lg font-extrabold text-slate-100 tabular-nums">{t.confirmedCount}</span>
-                  <span className="text-[10px] text-slate-500">jugadores</span>
+                  <span className="text-[10px] text-slate-500">{t.format === 'PREMADE' ? 'equipos' : 'jugadores'}</span>
                 </div>
               )}
 
@@ -652,7 +652,7 @@ function TournamentCard({ tournament: t, highlight = false }: { tournament: Tour
                     ? 'Sin inscritos'
                     : t.maxPlayers !== null
                       ? `${t.confirmedCount}/${t.maxPlayers}`
-                      : `${t.confirmedCount} jugadores`}
+                      : `${t.confirmedCount} ${t.format === 'PREMADE' ? 'equipos' : 'jugadores'}`}
                 </span>
               </div>
             </div>
