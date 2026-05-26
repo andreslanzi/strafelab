@@ -8,6 +8,7 @@ import { DraftRoomPage } from './pages/DraftRoomPage'
 import { BracketPage } from './pages/BracketPage'
 import { ProfilePage } from './pages/ProfilePage'
 import { MatchmakingPage } from './pages/MatchmakingPage'
+import { LobbiesPage } from './pages/LobbiesPage'
 import { PaymentResultPage } from './pages/PaymentResultPage'
 import { MarketplacePage } from './pages/MarketplacePage'
 import { WalletPage } from './pages/WalletPage'
@@ -34,6 +35,7 @@ export default function App() {
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/profile/:steamId" element={<ProfilePage />} />
         <Route path="/matchmaking" element={<MatchmakingPage />} />
+        <Route path="/lobbies" element={<LobbiesPage />} />
         <Route path="/marketplace" element={<MarketplacePage />} />
         <Route path="/wallet" element={<WalletPage />} />
         <Route path="/wallet/deposit-skins" element={<SkinDepositPage />} />
