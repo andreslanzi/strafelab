@@ -787,13 +787,13 @@ export function TournamentDetailPage() {
                       disabled={addInterestMutation.isPending || removeInterestMutation.isPending}
                       className={`font-semibold text-sm px-4 py-3.5 rounded-2xl border transition-all duration-150 active:scale-[0.97] backdrop-blur-sm disabled:opacity-40 disabled:cursor-not-allowed ${
                         isInterested
-                          ? 'bg-amber-500/15 border-amber-500/50 text-amber-300 hover:bg-red-500/10 hover:border-red-500/40 hover:text-red-300'
-                          : 'bg-black/30 border-slate-600/50 text-slate-300 hover:bg-amber-500/10 hover:border-amber-500/40 hover:text-amber-300'
+                          ? 'bg-amber-600/25 border-amber-500/60 text-amber-200 hover:bg-red-500/15 hover:border-red-500/50 hover:text-red-300'
+                          : 'bg-amber-900/40 border-amber-700/60 text-amber-300 hover:bg-amber-800/50 hover:border-amber-600/70 hover:text-amber-200'
                       }`}
                     >
                       {(addInterestMutation.isPending || removeInterestMutation.isPending)
                         ? '...'
-                        : isInterested ? '🔍 Buscando Team ✓' : '🔍 Buscando Team'}
+                        : isInterested ? 'Buscando Team ✓' : 'Buscando Team'}
                     </button>
 
                     {/* Tooltip */}
