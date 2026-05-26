@@ -3273,7 +3273,7 @@ function PremadeTeamCard({ reg, tournamentId, isAdmin }: { reg: RegistrationWith
     staleTime: 60_000,
   })
 
-  const memberCount = members.length || (reg.faceitTeamId ? 5 : 0)
+  const memberCount = members.length
 
   // Avg FACEIT level from members (shown in collapsed card)
   const avgLevel = members.length > 0
@@ -3342,7 +3342,7 @@ function PremadeTeamCard({ reg, tournamentId, isAdmin }: { reg: RegistrationWith
 
           {/* Panel */}
           <div
-            className="relative z-10 w-full max-w-md rounded-2xl border border-slate-700/60 bg-slate-950 shadow-2xl overflow-hidden"
+            className="relative z-10 w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-700/60 bg-slate-950 shadow-2xl"
             onClick={e => e.stopPropagation()}
           >
             {/* Header */}
@@ -3381,8 +3381,8 @@ function PremadeTeamCard({ reg, tournamentId, isAdmin }: { reg: RegistrationWith
               </div>
             )}
 
-            {/* Member list */}
-            <div className="divide-y divide-slate-800/40 max-h-[60vh] overflow-y-auto">
+            {/* Member list — all members, no cap */}
+            <div className="divide-y divide-slate-800/40">
               {loadingMembers
                 ? [0,1,2,3,4].map(i => (
                     <div key={i} className="flex items-center gap-3 px-5 py-3 animate-pulse">
