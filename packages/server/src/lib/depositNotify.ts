@@ -1,6 +1,11 @@
 import axios from 'axios'
 
-const WEBHOOK = process.env.DISCORD_DEPOSITS_WEBHOOK
+// Dedicated deposits webhook → fallback to registrations → fallback to platform
+const WEBHOOK =
+  process.env.DISCORD_DEPOSITS_WEBHOOK ??
+  process.env.DISCORD_REGISTRATIONS_WEBHOOK ??
+  process.env.DISCORD_PLATFORM_WEBHOOK_URL ??
+  null
 
 const COLORS = {
   info:    0x5865F2, // blurple  — transferencia recibida / pendiente revisión
@@ -18,7 +23,7 @@ export async function notifyDeposit(
 ) {
   if (!WEBHOOK) return
   try {
-    await axios.post(WEBHOOK, {
+    await axios.post(WEBHOOK!, {
       embeds: [{
         title,
         color: COLORS[level],

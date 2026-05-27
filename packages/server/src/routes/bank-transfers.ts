@@ -93,8 +93,22 @@ bankTransfersRouter.post('/request', requireAuth, async (req: AuthRequest, res: 
     },
   })
 
-  // Discord notification is deferred until the user confirms they sent the transfer
-  // (see POST /:id/confirm-sent below)
+  // Notify on creation so admin knows immediately, even if user never reaches confirm-sent
+  {
+    const user = await prisma.user.findUnique({ where: { id: req.userId! }, select: { steamUsername: true } })
+    const tournament = linkedTournamentId
+      ? await prisma.tournament.findUnique({ where: { id: linkedTournamentId }, select: { name: true, entryFee: true } })
+      : null
+    const fields: { name: string; value: string; inline: boolean }[] = [
+      { name: 'Usuario', value: user?.steamUsername ?? req.userId!, inline: true },
+      { name: 'Monto',   value: `$${amount.toLocaleString()} ARS`, inline: true },
+      { name: 'Coins',   value: `${amount.toLocaleString()} coins`, inline: true },
+      { name: 'Ref',     value: bt.reference, inline: true },
+      { name: 'Pagador', value: `${bt.payerName} — CBU: ${bt.payerCbu}`, inline: false },
+    ]
+    if (tournament) fields.push({ name: 'Torneo vinculado', value: `${tournament.name} (fee: ${tournament.entryFee.toLocaleString()} coins)`, inline: false })
+    notifyDeposit('info', '🏦 Nuevo pedido de transferencia bancaria', fields)
+  }
 
   res.json({
     id: bt.id,
