@@ -5,7 +5,7 @@ import { useQuery, useQueries, useMutation, useQueryClient } from '@tanstack/rea
 import { FaCoins, FaChevronRight, FaChevronDown, FaDiscord } from 'react-icons/fa6'
 import { api } from '../lib/api'
 import { useAuth } from '../hooks/useAuth'
-import { FaceitLevelBadge } from '../components/FaceitBadge'
+import { FaceitLevelBadge, FaceitRankingBadge } from '../components/FaceitBadge'
 import { SteamLoginButton } from '../components/SteamLoginButton'
 import { FaceitTeamPicker } from '../components/FaceitTeamPicker'
 import { socket } from '../lib/socket'
@@ -3244,7 +3244,7 @@ function PremadeTeamCard({ reg, tournamentId, isAdmin, checkInStarted = false }:
   const captainNick = (reg.user.faceitNickname ?? reg.user.steamUsername ?? '').toLowerCase()
 
   // Members — always fetched so they appear inline in the card
-  const { data: members = [], isLoading: loadingMembers } = useQuery<{ playerId: string | null; nickname: string | null; avatar: string | null; faceitLevel: number | null; faceitElo?: number | null }[]>({
+  const { data: members = [], isLoading: loadingMembers } = useQuery<{ playerId: string | null; nickname: string | null; avatar: string | null; faceitLevel: number | null; faceitElo?: number | null; faceitRanking?: number | null; steamId?: string | null; steamUsername?: string | null; steamAvatar?: string | null }[]>({
     queryKey: ['faceit-team-members', reg.faceitTeamId],
     queryFn:  () => api.get(`/faceit/teams/${reg.faceitTeamId}/members`).then(r => r.data),
     enabled:  !!reg.faceitTeamId,
@@ -3374,14 +3374,13 @@ function PremadeTeamCard({ reg, tournamentId, isAdmin, checkInStarted = false }:
               ))
             : members.map((m, i) => {
                 const isCaptain = m.nickname != null && m.nickname.toLowerCase() === captainNick
-                const chip = (
+                const chipInner = (
                   <div
-                    key={m.playerId ?? i}
                     className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 transition-colors ${
                       isCaptain
-                        ? 'bg-slate-700/60 border border-slate-600/40'
-                        : 'bg-slate-800/50 border border-slate-700/30'
-                    }`}
+                        ? 'bg-slate-700/60 border border-slate-600/40 hover:bg-slate-700/80'
+                        : 'bg-slate-800/50 border border-slate-700/30 hover:bg-slate-800/80'
+                    } ${m.steamId ? 'cursor-pointer' : ''}`}
                   >
                     {/* Avatar */}
                     {m.avatar
@@ -3397,17 +3396,29 @@ function PremadeTeamCard({ reg, tournamentId, isAdmin, checkInStarted = false }:
                     {isCaptain && (
                       <span className="text-[7px] font-black uppercase tracking-widest text-brand-500/70 shrink-0">C</span>
                     )}
-                    {/* Level badge */}
-                    {m.faceitLevel != null && (
-                      <FaceitLevelBadge level={m.faceitLevel} elo={null} size="xs" />
-                    )}
+                    {/* Level / Ranking badge */}
+                    {m.faceitRanking != null && m.faceitRanking <= 1000
+                      ? <span className="shrink-0 scale-90 origin-left"><FaceitRankingBadge ranking={m.faceitRanking} /></span>
+                      : <FaceitLevelBadge level={m.faceitLevel ?? 1} elo={null} size="xs" />
+                    }
                     {/* ELO */}
                     {m.faceitElo != null && (
                       <span className="text-[10px] font-medium text-slate-400 tabular-nums shrink-0">{m.faceitElo}</span>
                     )}
                   </div>
                 )
-                return chip
+                return m.steamId
+                  ? (
+                      <UserPopover
+                        key={m.playerId ?? i}
+                        steamId={m.steamId}
+                        steamUsername={m.steamUsername ?? m.nickname ?? ''}
+                        steamAvatar={m.steamAvatar ?? m.avatar}
+                      >
+                        {chipInner}
+                      </UserPopover>
+                    )
+                  : <div key={m.playerId ?? i}>{chipInner}</div>
               })
           }
         </div>

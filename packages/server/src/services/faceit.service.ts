@@ -501,5 +501,6 @@ export const faceitService = {
   getMapStats,
   isHubMember,
   getHubMatches,
+  getPlayerRanking,
   forceSyncPlayer: (steamId: string, userId: string) => syncPlayer(steamId, userId, true),
 }
