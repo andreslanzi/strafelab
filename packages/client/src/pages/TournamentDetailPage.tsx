@@ -3236,6 +3236,7 @@ function RemoveButton({ tournamentId, registrationId, name }: { tournamentId: st
 type PlatformUser = { steamId: string; steamUsername: string | null; steamAvatar: string | null; faceitNickname: string | null; faceitLevel: number | null }
 
 function PremadeTeamCard({ reg, tournamentId, isAdmin, checkInStarted = false }: { reg: RegistrationWithUser; tournamentId: string; isAdmin: boolean; checkInStarted?: boolean }) {
+  const [collapsed, setCollapsed]           = useState(false)
   const [adminModalOpen, setAdminModalOpen] = useState(false)
   const [changingTeam, setChangingTeam]     = useState(false)
   const [selectedNewTeam, setSelectedNewTeam] = useState<{ teamId: string; name: string; avatar: string | null } | null>(null)
@@ -3305,7 +3306,10 @@ function PremadeTeamCard({ reg, tournamentId, isAdmin, checkInStarted = false }:
         <div className="absolute left-0 top-0 bottom-0 w-[3px]" style={{ background: `linear-gradient(to bottom, rgba(${eloAccent},0.9), rgba(${eloAccent},0.2))` }} />
 
         {/* ── Header ── */}
-        <div className="flex items-center gap-3 pl-5 pr-3 pt-3.5 pb-2.5">
+        <div
+          className="flex items-center gap-3 pl-5 pr-3 pt-3.5 pb-2.5 cursor-pointer select-none"
+          onClick={() => setCollapsed(v => !v)}
+        >
           {/* Team avatar */}
           {teamAvatar
             ? <img src={teamAvatar} className="w-11 h-11 rounded-lg object-cover shrink-0 ring-1 ring-white/10" />
@@ -3348,8 +3352,8 @@ function PremadeTeamCard({ reg, tournamentId, isAdmin, checkInStarted = false }:
             </div>
           </div>
 
-          {/* Admin action buttons */}
-          <div className="flex items-center gap-1.5 shrink-0">
+          {/* Admin action buttons + collapse chevron */}
+          <div className="flex items-center gap-1.5 shrink-0" onClick={e => e.stopPropagation()}>
             {isAdmin && (
               <button
                 onClick={() => setAdminModalOpen(true)}
@@ -3361,13 +3365,22 @@ function PremadeTeamCard({ reg, tournamentId, isAdmin, checkInStarted = false }:
             {isAdmin && (
               <RemoveButton tournamentId={tournamentId} registrationId={reg.id} name={reg.faceitTeamName ?? reg.user.steamUsername} />
             )}
+            <button
+              onClick={e => { e.stopPropagation(); setCollapsed(v => !v) }}
+              className="p-1.5 rounded-md text-slate-500 hover:text-slate-300 hover:bg-slate-700/40 transition-all"
+              aria-label={collapsed ? 'Expandir equipo' : 'Colapsar equipo'}
+            >
+              <FaChevronDown className={`w-3 h-3 transition-transform duration-200 ${collapsed ? '-rotate-90' : ''}`} />
+            </button>
           </div>
         </div>
 
-        {/* ── Divider ── */}
+        {/* ── Collapsible players section ── */}
+        <div className={`overflow-hidden transition-all duration-200 ${collapsed ? 'max-h-0' : 'max-h-[500px]'}`}>
+        {/* Divider */}
         <div className="mx-5 h-px" style={{ background: `linear-gradient(to right, rgba(${eloAccent},0.25), rgba(255,255,255,0.04) 60%, transparent)` }} />
 
-        {/* ── Players row ── */}
+        {/* Players row */}
         <div className="px-5 py-3 flex flex-wrap gap-2">
           {loadingMembers
             ? [0,1,2,3,4].map(i => (
@@ -3425,6 +3438,7 @@ function PremadeTeamCard({ reg, tournamentId, isAdmin, checkInStarted = false }:
               })
           }
         </div>
+        </div>{/* end collapsible */}
       </div>
 
       {/* ── Admin modal (change team + meta) ── */}
