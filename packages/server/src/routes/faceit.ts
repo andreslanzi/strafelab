@@ -5,14 +5,14 @@ import { faceitService } from '../services/faceit.service'
 
 export const faceitRouter = Router()
 
-// GET /api/faceit/teams/:teamId/members — devuelve los miembros de un equipo FACEIT con nivel (público)
-// /teams/{id} no incluye skill_level en los miembros, así que fetcheamos cada player individualmente.
+// GET /api/faceit/teams/:teamId/members
+// Single consistent path: DB for what we have, FACEIT API only for lvl-10 ELO gaps.
 faceitRouter.get('/teams/:teamId/members', async (req, res: Response) => {
   try {
     const team = await faceitService.getTeamById(req.params.teamId)
     if (!team) return res.json([])
 
-    // Collect all FACEIT player IDs first, then bulk-lookup in our DB
+    // Bulk DB lookup — one query for all members
     const playerIds = (team.members ?? [])
       .map((m: any) => m.id ?? m.player_id ?? m.user_id ?? null)
       .filter(Boolean) as string[]
@@ -30,65 +30,49 @@ faceitRouter.get('/teams/:teamId/members', async (req, res: Response) => {
 
     const members = await Promise.all(
       (team.members ?? []).map(async (m: any) => {
-        // Team endpoint returns member id as "id" (not "player_id" / "user_id")
-        const playerId: string | null = m.id ?? m.player_id ?? m.user_id ?? null
-        const nickname: string | null = m.nickname ?? null
-
-        // The team response already includes games.cs2.skill_level + avatar
+        // Team endpoint uses "id" as the FACEIT player UUID
+        const playerId: string | null   = m.id ?? m.player_id ?? m.user_id ?? null
+        const nickname: string | null   = m.nickname ?? null
+        const teamAvatar: string | null = m.avatar || null          // "" → null
         const teamLevel: number | null  = m.games?.cs2?.skill_level ?? null
-        const teamAvatar: string | null = m.avatar ?? null
 
-        // ── 1. Player is in our DB — use stored data, no extra API call ──
-        const dbUser = playerId ? dbByFaceitId.get(playerId) : undefined
-        if (dbUser) {
-          return {
-            playerId,
-            nickname,
-            avatar:        dbUser.steamAvatar ?? teamAvatar,
-            faceitLevel:   dbUser.faceitLevel  ?? teamLevel,
-            faceitElo:     dbUser.faceitElo    ?? null,
-            faceitRanking: dbUser.faceitRanking ?? null,
-            steamId:       dbUser.steamId,
-            steamUsername: dbUser.steamUsername,
-            steamAvatar:   dbUser.steamAvatar,
-          }
-        }
+        // DB wins where present; team response fills gaps
+        const dbUser      = playerId ? dbByFaceitId.get(playerId) : undefined
+        let faceitLevel   = dbUser?.faceitLevel   ?? teamLevel
+        let faceitElo     = dbUser?.faceitElo     ?? null
+        let faceitRanking = dbUser?.faceitRanking ?? null
+        let avatar        = (dbUser?.steamAvatar || teamAvatar) ?? null
 
-        // ── 2. Player is NOT in our DB ──
-        // Team response has skill_level but NOT faceit_elo.
-        // For level-10 players we need their individual profile to get elo + region (for ranking check).
-        let faceitElo: number | null    = null
-        let faceitRanking: number | null = null
-        let region: string | null       = null
-
-        if (playerId && teamLevel === 10) {
+        // ELO is not in the team response at all.
+        // If still unknown and player is level 10, fetch their individual FACEIT profile.
+        if (playerId && faceitLevel === 10 && faceitElo == null) {
           try {
             const player = await faceitService.getPlayerById(playerId)
             if (player) {
-              faceitElo = player.games?.cs2?.faceit_elo ?? null
-              region    = player.games?.cs2?.region     ?? null
+              faceitElo    = player.games?.cs2?.faceit_elo ?? null
+              const region = player.games?.cs2?.region     ?? null
+              if (!avatar) avatar = player.avatar || null
+
+              if (faceitRanking == null && region && faceitElo != null && faceitElo >= 2000) {
+                try {
+                  const ranking = await faceitService.getPlayerRanking(playerId, region)
+                  if (ranking != null && ranking <= 1000) faceitRanking = ranking
+                } catch { /* skip */ }
+              }
             }
           } catch { /* skip if FACEIT API fails */ }
-
-          // Check ranking only if we got elo >= 2000
-          if (region && faceitElo != null && faceitElo >= 2000) {
-            try {
-              const ranking = await faceitService.getPlayerRanking(playerId, region)
-              if (ranking != null && ranking <= 1000) faceitRanking = ranking
-            } catch { /* skip ranking fetch failures */ }
-          }
         }
 
         return {
           playerId,
           nickname,
-          avatar:        teamAvatar,
-          faceitLevel:   teamLevel,
+          avatar,
+          faceitLevel,
           faceitElo,
           faceitRanking,
-          steamId:       null,
-          steamUsername: null,
-          steamAvatar:   null,
+          steamId:       dbUser?.steamId       ?? null,
+          steamUsername: dbUser?.steamUsername ?? null,
+          steamAvatar:   dbUser?.steamAvatar   ?? null,
         }
       })
     )
@@ -115,7 +99,6 @@ faceitRouter.get('/my-teams', requireAuth, async (req: AuthRequest, res: Respons
 
   try {
     const data = await faceitService.getPlayerTeams(user.faceitId)
-    // La API devuelve { items: [...] } con los equipos del jugador
     const teams = (data?.items ?? []).map((t: any) => ({
       teamId: t.team_id,
       name: t.name,
