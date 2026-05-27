@@ -3248,7 +3248,8 @@ function PremadeTeamCard({ reg, tournamentId, isAdmin, checkInStarted = false }:
     queryKey: ['faceit-team-members', reg.faceitTeamId],
     queryFn:  () => api.get(`/faceit/teams/${reg.faceitTeamId}/members`).then(r => r.data),
     enabled:  !!reg.faceitTeamId,
-    staleTime: 5 * 60 * 1000,
+    staleTime: 10 * 60 * 1000,  // keep fresh for 10 min
+    gcTime:    30 * 60 * 1000,  // stay in cache 30 min — prevents cancellation on re-mount
   })
 
   // Captain's FACEIT teams — only when admin opens change-team UI

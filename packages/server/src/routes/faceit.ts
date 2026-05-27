@@ -43,19 +43,26 @@ faceitRouter.get('/teams/:teamId/members', async (req, res: Response) => {
         let faceitRanking = dbUser?.faceitRanking ?? null
         let avatar        = (dbUser?.steamAvatar || teamAvatar) ?? null
 
-        // ELO is not in the team response at all.
-        // If still unknown and player is level 10, fetch their individual FACEIT profile.
-        if (playerId && faceitLevel === 10 && faceitElo == null) {
+        // ELO is never in the team response.
+        // Fetch individual FACEIT profile when:
+        //   a) level is 10 and ELO is still unknown (ELO matters at max level)
+        //   b) level is completely unknown from team response (field missing for some members)
+        const needIndividualFetch = playerId && (
+          (faceitLevel === 10 && faceitElo == null) ||
+          faceitLevel == null
+        )
+        if (needIndividualFetch) {
           try {
-            const player = await faceitService.getPlayerById(playerId)
+            const player = await faceitService.getPlayerById(playerId!)
             if (player) {
-              faceitElo    = player.games?.cs2?.faceit_elo ?? null
-              const region = player.games?.cs2?.region     ?? null
+              if (faceitLevel == null) faceitLevel = player.games?.cs2?.skill_level ?? null
+              if (faceitElo  == null) faceitElo   = player.games?.cs2?.faceit_elo  ?? null
+              const region = player.games?.cs2?.region ?? null
               if (!avatar) avatar = player.avatar || null
 
               if (faceitRanking == null && region && faceitElo != null && faceitElo >= 2000) {
                 try {
-                  const ranking = await faceitService.getPlayerRanking(playerId, region)
+                  const ranking = await faceitService.getPlayerRanking(playerId!, region)
                   if (ranking != null && ranking <= 1000) faceitRanking = ranking
                 } catch { /* skip */ }
               }
