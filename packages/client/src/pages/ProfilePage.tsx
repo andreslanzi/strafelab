@@ -865,7 +865,7 @@ function MapCard({ m, isBestWr, isMostPlayed, isBestKd, avgKills, avgKd, avgHs, 
           </div>
           <p className="text-center text-[10px] font-medium tabular-nums">
             <span className="text-emerald-400/70">{m.wins}W</span>
-            <span className="mx-1.5 text-slate-600">•</span>
+            <span className="mx-1.5 text-slate-400">•</span>
             <span className="text-red-400/60">{m.losses}L</span>
           </p>
         </div>

@@ -431,7 +431,7 @@ function PoolCard({ p }: { p: PoolPlayer }) {
         {stats.map(s => (
           <div key={s.label} className="flex flex-col items-center py-1.5">
             <span className="text-[9px] text-slate-400 uppercase tracking-wide leading-none">{s.label}</span>
-            <span className={`text-[11px] font-semibold leading-none mt-0.5 tabular-nums ${s.val != null ? s.color : 'text-slate-600'}`}>
+            <span className={`text-[11px] font-semibold leading-none mt-0.5 tabular-nums ${s.val != null ? s.color : 'text-slate-400'}`}>
               {s.val != null ? s.fmt(s.val) : '—'}
             </span>
           </div>
@@ -529,7 +529,7 @@ function DraftModal({ onClose }: { onClose: () => void }) {
 
         {/* Footer */}
         <div className="px-6 pb-4">
-          <p className="text-[11px] text-slate-600">Stats importadas automáticamente desde FACEIT</p>
+          <p className="text-[11px] text-slate-400">Stats importadas automáticamente desde FACEIT</p>
         </div>
 
         {/* Bottom accent */}

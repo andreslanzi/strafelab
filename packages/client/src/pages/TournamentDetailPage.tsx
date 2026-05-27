@@ -897,7 +897,7 @@ export function TournamentDetailPage() {
                   </span>
                 : alreadyCheckedIn
                   ? null
-                  : <span className="text-[10px] font-semibold text-slate-600 shrink-0">Cerrado</span>
+                  : <span className="text-[10px] font-semibold text-slate-400 shrink-0">Cerrado</span>
             }
 
             {/* Collapse caret — only when collapsible */}
@@ -2230,7 +2230,7 @@ export function TournamentDetailPage() {
                               ))}
                             </div>
                           ) : (
-                            <p className="text-[11px] text-slate-600">Sin estadísticas importadas</p>
+                            <p className="text-[11px] text-slate-400">Sin estadísticas importadas</p>
                           )}
                         </>
                       </div>
@@ -4515,7 +4515,7 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
                         Saldo insuficiente — tiene {(paymentChoice.user.coins ?? 0).toLocaleString()} / {tournament.entryFee.toLocaleString()} coins
                       </p>
                     </div>
-                    <FaCoins className="w-4 h-4 text-slate-600 shrink-0" />
+                    <FaCoins className="w-4 h-4 text-slate-400 shrink-0" />
                   </div>
                 )}
 
@@ -4550,7 +4550,7 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
                 </p>
               )}
 
-              <button onClick={() => setPaymentChoice(null)} className="w-full text-xs text-slate-600 hover:text-slate-400 transition-colors pt-1">
+              <button onClick={() => setPaymentChoice(null)} className="w-full text-xs text-slate-400 hover:text-slate-400 transition-colors pt-1">
                 Cancelar
               </button>
             </div>
@@ -4722,7 +4722,7 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
               </div>
 
               <div>
-                <label className="block text-xs text-zinc-400 mb-1">Descripción <span className="text-slate-600 text-[10px] uppercase tracking-wide">Opcional</span></label>
+                <label className="block text-xs text-zinc-400 mb-1">Descripción <span className="text-slate-400 text-[10px] uppercase tracking-wide">Opcional</span></label>
                 <textarea
                   className="input w-full text-sm resize-none"
                   rows={3}
@@ -4732,7 +4732,7 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
               </div>
 
               <div>
-                <label className="block text-xs text-zinc-400 mb-1">Reglas <span className="text-slate-600 text-[10px] uppercase tracking-wide">Opcional</span></label>
+                <label className="block text-xs text-zinc-400 mb-1">Reglas <span className="text-slate-400 text-[10px] uppercase tracking-wide">Opcional</span></label>
                 <textarea
                   className="input w-full text-sm resize-none"
                   rows={5}
@@ -4742,7 +4742,7 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
               </div>
 
               <div>
-                <label className="block text-xs text-zinc-400 mb-1">Banner (URL) <span className="text-slate-600 text-[10px] uppercase tracking-wide">Opcional</span></label>
+                <label className="block text-xs text-zinc-400 mb-1">Banner (URL) <span className="text-slate-400 text-[10px] uppercase tracking-wide">Opcional</span></label>
                 <input
                   type="url"
                   className="input w-full text-sm"
@@ -4761,7 +4761,7 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
               </div>
 
               <div>
-                <label className="block text-xs text-zinc-400 mb-1">Imagen del trofeo (URL) <span className="text-slate-600 text-[10px] uppercase tracking-wide">Opcional</span></label>
+                <label className="block text-xs text-zinc-400 mb-1">Imagen del trofeo (URL) <span className="text-slate-400 text-[10px] uppercase tracking-wide">Opcional</span></label>
                 <input
                   type="url"
                   className="input w-full text-sm"
@@ -4783,7 +4783,7 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
               </div>
 
               <div>
-                <label className="block text-xs text-zinc-400 mb-1">Canal de Discord (Webhook) <span className="text-slate-600 text-[10px] uppercase tracking-wide">Opcional</span></label>
+                <label className="block text-xs text-zinc-400 mb-1">Canal de Discord (Webhook) <span className="text-slate-400 text-[10px] uppercase tracking-wide">Opcional</span></label>
                 <input
                   type="url"
                   className="input w-full text-sm font-mono"
@@ -4798,7 +4798,7 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs text-zinc-400 mb-1">Hub de FACEIT <span className="text-slate-600 text-[10px] uppercase tracking-wide">Opcional</span></label>
+                  <label className="block text-xs text-zinc-400 mb-1">Hub de FACEIT <span className="text-slate-400 text-[10px] uppercase tracking-wide">Opcional</span></label>
                   <input
                     className="input w-full text-sm"
                     placeholder="https://www.faceit.com/en/hub/..."
@@ -4807,7 +4807,7 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-zinc-400 mb-1">Discord del torneo <span className="text-slate-600 text-[10px] uppercase tracking-wide">Opcional</span></label>
+                  <label className="block text-xs text-zinc-400 mb-1">Discord del torneo <span className="text-slate-400 text-[10px] uppercase tracking-wide">Opcional</span></label>
                   <input
                     className="input w-full text-sm"
                     placeholder="https://discord.gg/..."
@@ -4817,7 +4817,7 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
                 </div>
               </div>
               <div className="space-y-1">
-                <label className="text-xs font-medium text-slate-400">Hub Queue IDs <span className="text-slate-600">(opcional)</span></label>
+                <label className="text-xs font-medium text-slate-400">Hub Queue IDs <span className="text-slate-400">(opcional)</span></label>
                 <div className="space-y-2">
                   {editForm.hubQueueIds.map((qid: string, idx: number) => (
                     <div key={idx} className="flex gap-2">
@@ -4852,7 +4852,7 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-medium text-slate-400">Moderadores <span className="text-slate-600">(opcional)</span></label>
+                <label className="text-xs font-medium text-slate-400">Moderadores <span className="text-slate-400">(opcional)</span></label>
                 <ModeratorPicker
                   value={editForm.moderatorIds}
                   onChange={ids => setEditForm((f: any) => ({ ...f, moderatorIds: ids }))}
@@ -4917,7 +4917,7 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
                 </div>
 
                 <div>
-                  <label className="block text-xs text-zinc-400 mb-1">{isPremade ? 'Máx. equipos' : 'Máx. jugadores'} <span className="text-slate-600 text-[10px] uppercase tracking-wide">Opcional</span></label>
+                  <label className="block text-xs text-zinc-400 mb-1">{isPremade ? 'Máx. equipos' : 'Máx. jugadores'} <span className="text-slate-400 text-[10px] uppercase tracking-wide">Opcional</span></label>
                   <NumberInput value={editForm.maxPlayers} min={2} allowEmpty placeholder="Sin límite" onChange={v => setEditForm(f => ({ ...f, maxPlayers: v }))} />
                 </div>
               </div>
@@ -5026,7 +5026,7 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
               {editForm.format !== 'PREMADE' && (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs text-zinc-400">Filtro de nivel FACEIT <span className="text-slate-600 text-[10px] uppercase tracking-wide">Opcional</span></label>
+                    <label className="text-xs text-zinc-400">Filtro de nivel FACEIT <span className="text-slate-400 text-[10px] uppercase tracking-wide">Opcional</span></label>
                     {(Number(editForm.minFaceitLevel) !== 1 || Number(editForm.maxFaceitLevel || 10) !== 10) && (
                       <button
                         type="button"
@@ -5189,7 +5189,7 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
             <div className="space-y-3">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs text-zinc-400 mb-1">Cierre de inscripción <span className="text-slate-600 text-[10px] uppercase tracking-wide">Opcional</span></label>
+                  <label className="block text-xs text-zinc-400 mb-1">Cierre de inscripción <span className="text-slate-400 text-[10px] uppercase tracking-wide">Opcional</span></label>
                   <input
                     type="datetime-local"
                     className="input w-full text-sm"
@@ -5198,7 +5198,7 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-zinc-400 mb-1">Inicio programado <span className="text-slate-600 text-[10px] uppercase tracking-wide">Opcional</span></label>
+                  <label className="block text-xs text-zinc-400 mb-1">Inicio programado <span className="text-slate-400 text-[10px] uppercase tracking-wide">Opcional</span></label>
                   <input
                     type="datetime-local"
                     className="input w-full text-sm"
@@ -5209,7 +5209,7 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
               </div>
 
               <div>
-                <label className="block text-xs text-zinc-400 mb-1">Check-in <span className="text-slate-600 text-[10px] uppercase tracking-wide">Opcional</span></label>
+                <label className="block text-xs text-zinc-400 mb-1">Check-in <span className="text-slate-400 text-[10px] uppercase tracking-wide">Opcional</span></label>
                 <select
                   className="input w-full text-sm"
                   value={editForm.checkInMinutesBefore}

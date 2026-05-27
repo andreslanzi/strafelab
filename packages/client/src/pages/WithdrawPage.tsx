@@ -245,7 +245,7 @@ export function WithdrawPage() {
           </div>
 
           <div className="space-y-2">
-            <label className="text-xs text-slate-400">Alias <span className="text-slate-600">(opcional)</span></label>
+            <label className="text-xs text-slate-400">Alias <span className="text-slate-400">(opcional)</span></label>
             <input
               type="text"
               className="input w-full text-sm"
@@ -320,7 +320,7 @@ export function WithdrawPage() {
                       <p className="text-xs text-slate-500 mt-0.5">
                         {h.amountCoins.toLocaleString()} coins → ${h.amountARS.toLocaleString()} ARS
                       </p>
-                      <p className="text-[10px] text-slate-600 mt-0.5">
+                      <p className="text-[10px] text-slate-400 mt-0.5">
                         {new Date(h.createdAt).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: '2-digit' })}
                         {' · '}
                         {new Date(h.createdAt).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false })}

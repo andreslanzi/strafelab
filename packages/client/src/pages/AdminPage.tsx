@@ -338,7 +338,7 @@ function DepositsTab({ deposits }: { deposits: Deposit[] }) {
                 </td>
                 <td className="px-4 py-3">
                   <UserInfo user={d.user} />
-                  <p className="text-[10px] text-slate-600 mt-0.5 sm:hidden">{fmt(d.createdAt)}</p>
+                  <p className="text-[10px] text-slate-400 mt-0.5 sm:hidden">{fmt(d.createdAt)}</p>
                 </td>
                 <td className="px-4 py-3 hidden md:table-cell">
                   <BillingDetail user={d.user} />
@@ -357,7 +357,7 @@ function DepositsTab({ deposits }: { deposits: Deposit[] }) {
                   {d.mercadopagoId ?? '—'}
                 </td>
                 <td className="px-3 py-3 text-center">
-                  <button onClick={() => setDeleteModal([d.id])} className="text-slate-600 hover:text-red-400 transition-colors p-1 rounded">
+                  <button onClick={() => setDeleteModal([d.id])} className="text-slate-400 hover:text-red-400 transition-colors p-1 rounded">
                     <FiTrash2 className="w-3.5 h-3.5" />
                   </button>
                 </td>
@@ -617,7 +617,7 @@ function OrdersTab({ orders }: { orders: Order[] }) {
                 </td>
                 <td className="px-4 py-3">
                   <UserInfo user={o.user} />
-                  <p className="text-[10px] text-slate-600 mt-0.5 sm:hidden">{fmt(o.createdAt)}</p>
+                  <p className="text-[10px] text-slate-400 mt-0.5 sm:hidden">{fmt(o.createdAt)}</p>
                 </td>
                 <td className="px-4 py-3 hidden md:table-cell">
                   <BillingDetail user={o.user} />
@@ -683,11 +683,11 @@ function OrdersTab({ orders }: { orders: Order[] }) {
                       </button>
                     </div>
                   ) : (
-                    <span className="text-xs text-slate-600">—</span>
+                    <span className="text-xs text-slate-400">—</span>
                   )}
                 </td>
                 <td className="px-3 py-3 text-center">
-                  <button onClick={() => setDeleteModal([o.id])} className="text-slate-600 hover:text-red-400 transition-colors p-1 rounded">
+                  <button onClick={() => setDeleteModal([o.id])} className="text-slate-400 hover:text-red-400 transition-colors p-1 rounded">
                     <FiTrash2 className="w-3.5 h-3.5" />
                   </button>
                 </td>
@@ -834,7 +834,7 @@ function WithdrawalsTab() {
           <p className="text-xs text-slate-500 font-mono">
             {(error as any)?.response?.data?.error ?? (error as any)?.message ?? 'Error desconocido'}
           </p>
-          <p className="text-xs text-slate-600">
+          <p className="text-xs text-slate-400">
             Probablemente la migración de base de datos no se corrió en producción.<br />
             Corré: <span className="font-mono text-slate-400">npx prisma migrate deploy</span>
           </p>
@@ -881,7 +881,7 @@ function WithdrawalsTab() {
                     <span className="flex items-center justify-end gap-1 text-slate-300 font-semibold text-xs">
                       <FaCoins className="w-3 h-3 text-yellow-500" /> {w.amountCoins.toLocaleString()}
                     </span>
-                    <p className="text-[10px] text-slate-600 text-right mt-0.5">−{w.feeCoins.toLocaleString()} fee</p>
+                    <p className="text-[10px] text-slate-400 text-right mt-0.5">−{w.feeCoins.toLocaleString()} fee</p>
                   </td>
                   <td className="px-4 py-3 text-right font-bold text-green-400 text-sm">${w.amountARS.toLocaleString()}</td>
                   <td className="px-4 py-3 text-center">{statusBadge(w.status)}</td>
@@ -906,11 +906,11 @@ function WithdrawalsTab() {
                         </button>
                       </div>
                     ) : (
-                      <span className="text-xs text-slate-600">—</span>
+                      <span className="text-xs text-slate-400">—</span>
                     )}
                   </td>
                   <td className="px-3 py-3 text-center">
-                    <button onClick={() => setDeleteModal([w.id])} className="text-slate-600 hover:text-red-400 transition-colors p-1 rounded">
+                    <button onClick={() => setDeleteModal([w.id])} className="text-slate-400 hover:text-red-400 transition-colors p-1 rounded">
                       <FiTrash2 className="w-3.5 h-3.5" />
                     </button>
                   </td>
@@ -1091,7 +1091,7 @@ function UserSearchBox() {
                   )}
                 </div>
                 {u.steamId && (
-                  <p className="text-[11px] text-slate-600 mt-0.5 font-mono truncate">{u.steamId}</p>
+                  <p className="text-[11px] text-slate-400 mt-0.5 font-mono truncate">{u.steamId}</p>
                 )}
               </div>
               {/* FACEIT level + ELO */}
@@ -2046,7 +2046,7 @@ function SkinHistoryTab() {
                   {d.rejectionReason ?? (d.releasedAt ? `Liberado ${new Date(d.releasedAt).toLocaleDateString('es-AR')}` : '—')}
                 </td>
                 <td className="px-3 py-2 text-center">
-                  <button onClick={() => setDeleteModal([d.id])} className="text-slate-600 hover:text-red-400 transition-colors p-1 rounded">
+                  <button onClick={() => setDeleteModal([d.id])} className="text-slate-400 hover:text-red-400 transition-colors p-1 rounded">
                     <FiTrash2 className="w-3.5 h-3.5" />
                   </button>
                 </td>
@@ -2236,7 +2236,7 @@ function SkinInventoryTab() {
                   )}
                 </td>
                 <td className="px-3 py-2 text-center">
-                  <button onClick={() => setDeleteModal([row.id])} className="text-slate-600 hover:text-red-400 transition-colors p-1 rounded">
+                  <button onClick={() => setDeleteModal([row.id])} className="text-slate-400 hover:text-red-400 transition-colors p-1 rounded">
                     <FiTrash2 className="w-3.5 h-3.5" />
                   </button>
                 </td>
@@ -2421,7 +2421,7 @@ function BankTransfersTab() {
                     {bt.user.steamAvatar && <img src={bt.user.steamAvatar} className="w-7 h-7 rounded-full shrink-0" alt="" />}
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-slate-200 truncate">{bt.user.steamUsername}</p>
-                      <p className="font-mono text-[10px] text-slate-600">{bt.reference}</p>
+                      <p className="font-mono text-[10px] text-slate-400">{bt.reference}</p>
                     </div>
                   </Link>
                   <div className="shrink-0">
@@ -2501,7 +2501,7 @@ function BankTransfersTab() {
                     <td className="px-4 py-3 text-xs text-slate-400 whitespace-nowrap">
                       {new Date(bt.createdAt).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: '2-digit' })}
                       <br />
-                      <span className="text-slate-600">{new Date(bt.createdAt).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}</span>
+                      <span className="text-slate-400">{new Date(bt.createdAt).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}</span>
                     </td>
                     <td className="px-4 py-3">
                       <Link to={`/profile/${bt.user.steamId}`} className="flex items-center gap-2 group w-fit">
@@ -2511,14 +2511,14 @@ function BankTransfersTab() {
                         <div>
                           <p className="text-sm font-semibold text-slate-200 group-hover:text-brand-400 transition-colors">{bt.user.steamUsername}</p>
                           {bt.user.email && <p className="text-[10px] text-slate-500">{bt.user.email}</p>}
-                          <span className="font-mono text-[10px] text-slate-600">{bt.reference}</span>
+                          <span className="font-mono text-[10px] text-slate-400">{bt.reference}</span>
                         </div>
                       </Link>
                     </td>
                     <td className="px-4 py-3">
                       {bt.payerName
                         ? <p className="text-sm font-semibold text-slate-200">{bt.payerName}</p>
-                        : <p className="text-xs text-slate-600 italic">sin datos</p>
+                        : <p className="text-xs text-slate-400 italic">sin datos</p>
                       }
                       {bt.payerCbu && (
                         <p className="text-xs font-mono text-brand-400 mt-0.5">{bt.payerCbu}</p>
@@ -2578,7 +2578,7 @@ function BankTransfersTab() {
                       </td>
                     )}
                     <td className="px-3 py-3 text-center">
-                      <button onClick={() => setDeleteModal([bt.id])} className="text-slate-600 hover:text-red-400 transition-colors p-1 rounded">
+                      <button onClick={() => setDeleteModal([bt.id])} className="text-slate-400 hover:text-red-400 transition-colors p-1 rounded">
                         <FiTrash2 className="w-3.5 h-3.5" />
                       </button>
                     </td>
@@ -2866,7 +2866,7 @@ function CoinUsageTab() {
                           {meta?.label ?? tx.type}
                         </span>
                         {tx.tournament && (
-                          <p className="text-[10px] text-slate-600 mt-0.5 truncate max-w-[140px]">{tx.tournament.name}</p>
+                          <p className="text-[10px] text-slate-400 mt-0.5 truncate max-w-[140px]">{tx.tournament.name}</p>
                         )}
                       </td>
                       <td className="px-4 py-2.5 text-xs text-slate-500 max-w-[200px]">
@@ -2881,7 +2881,7 @@ function CoinUsageTab() {
                         <span className="text-xs text-slate-500 tabular-nums">{tx.balance.toLocaleString()}</span>
                       </td>
                       <td className="px-3 py-2.5 text-center">
-                        <button onClick={() => setDeleteModal([tx.id])} className="text-slate-600 hover:text-red-400 transition-colors p-1 rounded">
+                        <button onClick={() => setDeleteModal([tx.id])} className="text-slate-400 hover:text-red-400 transition-colors p-1 rounded">
                           <FiTrash2 className="w-3.5 h-3.5" />
                         </button>
                       </td>
@@ -2891,7 +2891,7 @@ function CoinUsageTab() {
               </tbody>
             </table>
           </div>
-          <div className="px-4 py-2 border-t border-slate-800/40 bg-slate-900/20 text-right text-[10px] text-slate-600">
+          <div className="px-4 py-2 border-t border-slate-800/40 bg-slate-900/20 text-right text-[10px] text-slate-400">
             Mostrando {txs.length} transacciones (máx. 500)
           </div>
         </div>

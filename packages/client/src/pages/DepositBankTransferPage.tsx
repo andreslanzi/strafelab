@@ -283,7 +283,7 @@ export function DepositBankTransferPage() {
         {/* ── Tournament selector ──────────────────────────────────────────── */}
         <div className="space-y-3 rounded-xl border border-slate-700 bg-slate-800/40 px-4 py-4">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">¿Para un torneo? <span className="font-normal normal-case text-slate-600">(opcional)</span></p>
+            <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">¿Para un torneo? <span className="font-normal normal-case text-slate-500">(opcional)</span></p>
             {selectedTournamentId && (
               <button
                 onClick={() => { setSelectedTournamentId(null); setAmountRaw('1000'); setAmountLocked(false) }}
@@ -322,11 +322,11 @@ export function DepositBankTransferPage() {
               ))}
             </select>
           ) : (
-            <p className="text-xs text-slate-500">No hay torneos de pago con inscripciones abiertas.</p>
+            <p className="text-xs text-slate-400">No hay torneos de pago con inscripciones abiertas.</p>
           )}
 
           {!selectedTournament && (
-            <p className="text-[11px] text-slate-600 leading-relaxed">
+            <p className="text-[11px] text-slate-400 leading-relaxed">
               Vinculá un torneo para inscribirte automáticamente al momento de aprobarse el pago.
             </p>
           )}
@@ -499,7 +499,7 @@ export function DepositBankTransferPage() {
                           🎮 {h.tournament.name}
                         </p>
                       )}
-                      <p className="text-[10px] text-slate-600 mt-0.5">
+                      <p className="text-[10px] text-slate-400 mt-0.5">
                         {new Date(h.createdAt).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: '2-digit' })}
                         {' · '}
                         {new Date(h.createdAt).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false })}

@@ -258,7 +258,7 @@ export function TournamentsPage() {
           </div>
 
           {upcoming.length === 0 ? (
-            <div className="rounded-xl border border-slate-800 border-dashed py-10 text-center text-slate-600 text-sm">
+            <div className="rounded-xl border border-slate-800 border-dashed py-10 text-center text-slate-400 text-sm">
               No hay torneos próximos.
             </div>
           ) : (
