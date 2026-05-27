@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '../hooks/useAuth'
 import { SteamLoginButton, SteamMark } from '../components/SteamLoginButton'
 import { api } from '../lib/api'
-import { FaCoins, FaTrophy, FaUsers } from 'react-icons/fa6'
+import { FaCoins, FaTrophy, FaUsers, FaWhatsapp } from 'react-icons/fa6'
 import anime from 'animejs'
 
 const STAT_FLOORS = { players: 28, mapsPlayed: 121, totalKills: 1000, totalHeadshots: 500 }
@@ -716,6 +716,33 @@ export function LandingPage() {
               Desde brackets rápidos hasta formatos competitivos completos.
             </p>
           </div>
+
+          {/* WhatsApp channel CTA */}
+          <a
+            href="https://whatsapp.com/channel/0029VbDJuiyInlqXMezKXG08"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="group flex items-center gap-3 sm:gap-5 rounded-xl border border-[#25D366]/25 hover:border-[#25D366]/45 transition-all duration-200 px-5 py-4 mb-8 max-w-2xl mx-auto w-full"
+            style={{ background: 'rgba(37,211,102,0.07)' }}
+          >
+            <div className="flex items-center justify-center w-10 h-10 rounded-full shrink-0" style={{ background: 'rgba(37,211,102,0.15)' }}>
+              <FaWhatsapp className="w-5 h-5" style={{ color: '#25D366' }} />
+            </div>
+            <div className="flex-1 min-w-0 text-left">
+              <p className="text-sm font-semibold text-slate-100 leading-tight">
+                ¡Sumate al canal de WhatsApp de StrafeLab!
+              </p>
+              <p className="text-xs text-slate-400 mt-0.5 leading-snug">
+                Enterate de nuevos torneos, inscripciones y novedades antes que nadie.
+              </p>
+            </div>
+            <span
+              className="shrink-0 text-xs font-bold uppercase tracking-wider px-3 py-1.5 rounded-full transition-all duration-200 group-hover:scale-105"
+              style={{ background: '#25D366', color: '#fff' }}
+            >
+              Unirme
+            </span>
+          </a>
 
           {/* 3 feature boxes */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

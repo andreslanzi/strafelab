@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { FaCoins } from 'react-icons/fa6'
+import { FaCoins, FaWhatsapp } from 'react-icons/fa6'
 import { api } from '../lib/api'
 import { useAuth } from '../hooks/useAuth'
 import type { Tournament, TournamentStatus } from '@drxft/shared'
@@ -196,6 +196,33 @@ export function TournamentsPage() {
 
   return (
     <div className="relative space-y-6">
+
+      {/* ── WhatsApp Channel Banner ── */}
+      <a
+        href="https://whatsapp.com/channel/0029VbDJuiyInlqXMezKXG08"
+        target="_blank"
+        rel="noopener noreferrer"
+        className="group flex items-center gap-3 sm:gap-4 rounded-xl border border-[#25D366]/25 bg-[#25D366]/8 dark:bg-[#25D366]/8 hover:bg-[#25D366]/14 hover:border-[#25D366]/40 transition-all duration-200 px-4 py-3 sm:px-5"
+        style={{ background: 'rgba(37,211,102,0.07)' }}
+      >
+        <div className="flex items-center justify-center w-9 h-9 rounded-full shrink-0" style={{ background: 'rgba(37,211,102,0.15)' }}>
+          <FaWhatsapp className="w-5 h-5" style={{ color: '#25D366' }} />
+        </div>
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-semibold text-slate-100 leading-tight">
+            ¡Sumate al canal de WhatsApp de StrafeLab!
+          </p>
+          <p className="text-xs text-slate-400 mt-0.5 leading-snug hidden sm:block">
+            Recibí avisos de nuevos torneos, inscripciones y novedades de la plataforma antes que nadie.
+          </p>
+        </div>
+        <span
+          className="shrink-0 text-xs font-bold uppercase tracking-wider px-3 py-1.5 rounded-full transition-all duration-200 group-hover:scale-105"
+          style={{ background: '#25D366', color: '#fff' }}
+        >
+          Unirme
+        </span>
+      </a>
 
       {/* ── Header ── */}
       <div className="flex flex-wrap items-center justify-between gap-3">
