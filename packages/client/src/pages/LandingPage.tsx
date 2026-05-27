@@ -256,7 +256,7 @@ function HUDStat({ value, label }: { value: number | null; label: string }) {
 function SectionBg({ glow }: { glow: string }) {
   return (
     <>
-      <div className="absolute inset-0" style={{ background: '#080c14' }} />
+      <div className="absolute inset-0 bg-slate-950" />
       <div className="absolute inset-0 pointer-events-none" style={{
         backgroundImage: 'linear-gradient(rgba(0,180,255,0.02) 1px,transparent 1px),linear-gradient(90deg,rgba(0,180,255,0.02) 1px,transparent 1px)',
         backgroundSize: '64px 64px',
@@ -458,7 +458,7 @@ function DraftModal({ onClose }: { onClose: () => void }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm" onClick={onClose}>
       <div
-        className="relative w-full max-w-xl rounded-2xl border border-violet-500/25 overflow-hidden shadow-2xl"
+        className="relative w-full max-w-[95vw] sm:max-w-xl rounded-2xl border border-violet-500/25 overflow-hidden shadow-2xl"
         style={{ background: 'rgba(8,10,20,0.97)' }}
         onClick={e => e.stopPropagation()}
       >
@@ -515,13 +515,13 @@ function DraftModal({ onClose }: { onClose: () => void }) {
 
           {/* Grid de player cards */}
           {isLoading ? (
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+            <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-3 gap-1.5">
               {Array.from({ length: 6 }).map((_, i) => (
                 <div key={i} className="h-20 rounded-lg bg-slate-800/50 animate-pulse" />
               ))}
             </div>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+            <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-3 gap-1.5">
               {pool.map(p => <PoolCard key={p.name} p={p} />)}
             </div>
           )}
@@ -593,7 +593,7 @@ export function LandingPage() {
     <div className="flex flex-col gap-0">
 
       {/* ══ HERO ══════════════════════════════════════════════════════════════ */}
-      <section className="relative flex flex-col items-center justify-center min-h-[92vh] -mx-3 sm:-mx-4 px-4 overflow-hidden" style={{ background: '#080c14' }}>
+      <section className="relative flex flex-col items-center justify-center min-h-[92vh] -mx-3 sm:-mx-4 px-4 overflow-hidden bg-slate-950">
         <HeroCanvas />
         <div className="absolute inset-0 pointer-events-none" style={{
           backgroundImage: 'linear-gradient(rgba(0,180,255,0.028) 1px, transparent 1px), linear-gradient(90deg, rgba(0,180,255,0.028) 1px, transparent 1px)',

@@ -260,14 +260,14 @@ export function BracketMatchCard({ match, isAdmin, onSaved }: { match: Match; is
           {/* Close button — lives on the overlay, never covered by MatchCard layers */}
           <button
             onClick={() => setDetailOpen(false)}
-            className="absolute top-4 right-4 z-[60] w-8 h-8 flex items-center justify-center rounded-full bg-black/70 border border-white/10 text-slate-400 hover:text-white hover:bg-black/90 transition-colors"
+            className="absolute top-4 right-4 z-[60] w-9 h-9 flex items-center justify-center rounded-full bg-black/70 border border-white/10 text-slate-400 hover:text-white hover:bg-black/90 transition-colors"
           >
             ✕
           </button>
 
           {/* Scrollable card — stopPropagation so backdrop click doesn't fire when scrolling */}
           <div
-            className="relative w-full max-w-xl max-h-[90vh] overflow-y-auto"
+            className="relative w-full max-w-[95vw] sm:max-w-xl max-h-[90vh] overflow-y-auto"
             onClick={e => e.stopPropagation()}
           >
             {/* key forces a clean re-render if match data updates while modal is open */}
@@ -314,6 +314,18 @@ function ByeBracketCard({ match }: { match: Match }) {
 
 export function BracketTree({ matches, isAdmin, onSaved }: { matches: Match[]; isAdmin: boolean; onSaved: () => void }) {
   const isBye = (m: Match) => m.team1Id !== null && m.team1Id === m.team2Id
+
+  const bracketContainerRef = useRef<HTMLDivElement>(null)
+  const [bracketScale, setBracketScale] = useState(1)
+  useEffect(() => {
+    const update = () => {
+      const w = bracketContainerRef.current?.clientWidth ?? window.innerWidth
+      setBracketScale(w < 480 ? 0.55 : w < 768 ? 0.75 : 1)
+    }
+    update()
+    window.addEventListener('resize', update)
+    return () => window.removeEventListener('resize', update)
+  }, [])
 
   if (matches.length === 0) return null
 
@@ -366,7 +378,8 @@ export function BracketTree({ matches, isAdmin, onSaved }: { matches: Match[]; i
   function midY(roundIdx: number, slotIdx: number) { return cardY(roundIdx, slotIdx) + CARD_H / 2 }
 
   return (
-    <div className="overflow-x-auto pb-4">
+    <div ref={bracketContainerRef} className="overflow-x-auto pb-4 w-full">
+      <div style={{ transform: `scale(${bracketScale})`, transformOrigin: 'top left', width: `${totalWidth}px`, height: `${Math.ceil(totalHeight * bracketScale)}px` }}>
       {/* Round labels */}
       <div className="flex mb-3" style={{ width: totalWidth }}>
         {rounds.map((r, ri) => (
@@ -439,6 +452,7 @@ export function BracketTree({ matches, isAdmin, onSaved }: { matches: Match[]; i
             </div>
           ))
         )}
+      </div>
       </div>
     </div>
   )
@@ -571,7 +585,7 @@ export function MatchCard({
     : null
 
   return (
-    <div className="relative overflow-hidden rounded-xl" style={{ border: '1px solid rgba(255,255,255,0.09)', background: '#060a12' }}>
+    <div className="relative overflow-hidden rounded-xl bg-slate-950" style={{ border: '1px solid rgba(255,255,255,0.09)' }}>
 
       {/* ── Layer 1: Map background — less blur, more texture ── */}
       <div className="absolute inset-0 z-0 pointer-events-none">
@@ -973,7 +987,8 @@ export function DraftMatchStatsTable({ stats, team1Id, team2Id, team1Label, team
               <div className="flex-1 h-px" style={{ background: 'rgba(255,255,255,0.04)' }} />
             </div>
 
-            <table className="w-full" style={{ borderCollapse: 'separate', borderSpacing: 0 }}>
+            <div className="overflow-x-auto">
+            <table className="w-full" style={{ borderCollapse: 'separate', borderSpacing: 0, minWidth: 500 }}>
               <thead>
                 <tr>
                   {/* Player col — left aligned, no sort */}
@@ -1050,6 +1065,7 @@ export function DraftMatchStatsTable({ stats, team1Id, team2Id, team1Label, team
                 })}
               </tbody>
             </table>
+            </div>
           </div>
         )
       })}

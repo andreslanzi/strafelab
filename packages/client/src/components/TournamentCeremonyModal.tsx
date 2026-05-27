@@ -233,7 +233,7 @@ export function TournamentCeremonyModal({ tournamentId, onClose }: Props) {
 
         {data && (
           <div
-            className="cer-scroll relative w-full max-w-2xl overflow-y-auto rounded-2xl"
+            className="cer-scroll relative w-full max-w-[95vw] sm:max-w-2xl overflow-y-auto rounded-2xl"
             style={{
               maxHeight: 'calc(100vh - 48px)',
               background: 'linear-gradient(170deg, #0c1018 0%, #080c14 100%)',

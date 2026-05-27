@@ -106,7 +106,7 @@ export function SwissBracketView({ tournamentId, isAdmin }: Props) {
         <div
           className="grid gap-2.5"
           style={{
-            gridTemplateColumns: `repeat(${cols}, minmax(180px, 1fr))`,
+            gridTemplateColumns: `repeat(${cols}, minmax(min(180px, 45vw), 1fr))`,
             gridTemplateRows:    `repeat(${rows}, auto)`,
           }}
         >

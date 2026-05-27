@@ -276,7 +276,7 @@ function HubJoinBanner({ userId }: { userId: string }) {
   }
 
   return (
-    <div className="flex items-center justify-center gap-3 px-4 py-2.5 bg-[#FF5500]/10 border-b border-[#FF5500]/40 text-sm flex-wrap">
+    <div className="flex flex-col xs:flex-row items-center justify-center gap-3 px-2 xs:px-4 py-2.5 bg-[#FF5500]/10 border-b border-[#FF5500]/40 text-sm flex-wrap">
       <span className="text-[#FF5500] font-bold shrink-0">⚠</span>
       <span className="text-gray-800 dark:text-slate-200 font-medium">
         Para jugar, primero uníte al{' '}
@@ -544,7 +544,7 @@ const navLinks = [
           </Link>
 
           {/* ── Desktop nav ── */}
-          <nav className="hidden md:flex items-center gap-4 lg:gap-5">
+          <nav className="hidden md:flex items-center gap-3 lg:gap-5">
             {navLinks.map(l => {
               const active = location.pathname === l.to || location.pathname.startsWith(l.to + '/')
               return (
@@ -749,7 +749,7 @@ const navLinks = [
             )}
 
             {/* Safe area spacing */}
-            <div className="h-2" />
+            <div style={{ paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))' }} />
           </div>
         )}
       </header>

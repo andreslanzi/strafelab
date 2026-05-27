@@ -2461,7 +2461,7 @@ export function TournamentDetailPage() {
       {/* Registrants modal */}
       {showRegistrantsModal && tournament.registrations?.length > 0 && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4" onClick={() => setShowRegistrantsModal(false)}>
-          <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-2xl shadow-2xl w-full max-w-2xl max-h-[80vh] flex flex-col" onClick={e => e.stopPropagation()}>
+          <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-2xl shadow-2xl w-full max-w-[95vw] sm:max-w-2xl max-h-[80vh] flex flex-col" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 dark:border-slate-800 shrink-0">
               <h2 className="text-lg font-bold text-gray-900 dark:text-slate-100">
                 {isPremade ? 'Equipos inscriptos' : 'Inscriptos'} ({tournament.registrations.length})
@@ -2783,7 +2783,7 @@ export function TournamentDetailPage() {
           onClick={() => setShowChampionPath(false)}
         >
           <div
-            className="relative w-full max-w-2xl rounded-2xl overflow-hidden"
+            className="relative w-full max-w-[95vw] sm:max-w-2xl rounded-2xl overflow-hidden"
             style={{ background: 'linear-gradient(160deg, #14100a 0%, #0a0800 100%)', border: '1px solid rgba(212,175,55,0.22)', boxShadow: '0 32px 80px rgba(0,0,0,0.80)' }}
             onClick={e => e.stopPropagation()}
           >

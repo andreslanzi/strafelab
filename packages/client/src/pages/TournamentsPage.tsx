@@ -239,7 +239,7 @@ export function TournamentsPage() {
       {isLoading && (
         <div className="flex flex-col gap-3">
           {[...Array(3)].map((_, i) => (
-            <div key={i} className="rounded-xl border border-slate-700/60 bg-slate-900/60 animate-pulse h-[100px]" />
+            <div key={i} className="rounded-xl border border-slate-700/60 bg-slate-900/60 animate-pulse h-[88px] xs:h-[100px]" />
           ))}
         </div>
       )}
@@ -307,12 +307,12 @@ function PlayerAvatarList({ players, label, isPremade, compact = false }: {
   if (isPremade && players.length > 0 && players[0].faceitTeamName) {
     const captain = players[0]
     if (compact) return (
-      <div className="flex items-center gap-1.5">
-        <span className="text-[10px] text-slate-500">{label}</span>
+      <div className="flex items-center gap-1.5 min-w-0">
+        <span className="text-[10px] text-slate-500 shrink-0">{label}</span>
         {captain.faceitTeamAvatar
-          ? <img src={captain.faceitTeamAvatar} alt={captain.faceitTeamName ?? ''} className="w-5 h-5 rounded object-cover" />
-          : <div className="w-5 h-5 rounded bg-slate-700 flex items-center justify-center text-[9px] font-black text-slate-400">{(captain.faceitTeamName ?? '?').slice(0, 2).toUpperCase()}</div>}
-        <span className="text-xs font-semibold text-slate-200 truncate">{captain.faceitTeamName}</span>
+          ? <img src={captain.faceitTeamAvatar} alt={captain.faceitTeamName ?? ''} className="w-5 h-5 rounded object-cover shrink-0" />
+          : <div className="w-5 h-5 rounded bg-slate-700 flex items-center justify-center text-[9px] font-black text-slate-400 shrink-0">{(captain.faceitTeamName ?? '?').slice(0, 2).toUpperCase()}</div>}
+        <span className="text-xs font-semibold text-slate-200 truncate min-w-0">{captain.faceitTeamName}</span>
       </div>
     )
     return (
@@ -513,7 +513,7 @@ function TournamentCard({ tournament: t, highlight = false }: { tournament: Tour
 
           {/* Row C: flat metrics (non-completed) */}
           {!isCompleted && (
-            <div className="flex items-start gap-5 flex-wrap">
+            <div className="flex flex-wrap items-start gap-2 xs:gap-4 sm:gap-5">
 
               {/* CUPOS */}
               <div className="flex flex-col gap-[3px]">

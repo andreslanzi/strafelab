@@ -459,7 +459,7 @@ function ZoneResetPanel({
         y redistribuye los equipos en nuevas zonas. Usalo solo si las zonas quedaron mal armadas.
       </p>
 
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 xs:grid-cols-3 gap-2 xs:gap-3">
         <div className="space-y-1">
           <label className="text-xs text-slate-400">N° de zonas</label>
           <input
@@ -833,10 +833,10 @@ export function BracketPage() {
                         <thead>
                           <tr className="text-slate-500 border-b border-slate-700">
                             <th className="text-left pb-2">Equipo</th>
-                            <th className="text-center pb-2">PJ</th>
+                            <th className="text-center pb-2 hidden xs:table-cell">PJ</th>
                             <th className="text-center pb-2">PG</th>
-                            <th className="text-center pb-2">PP</th>
-                            <th className="text-center pb-2">DIFF</th>
+                            <th className="text-center pb-2 hidden xs:table-cell">PP</th>
+                            <th className="text-center pb-2 hidden xs:table-cell">DIFF</th>
                             <th className="text-center pb-2 text-yellow-400 font-bold">PTS</th>
                           </tr>
                         </thead>
@@ -890,10 +890,10 @@ export function BracketPage() {
                                     )}
                                   </div>
                                 </td>
-                                <td className="text-center text-slate-400">{row.played}</td>
+                                <td className="text-center text-slate-400 hidden xs:table-cell">{row.played}</td>
                                 <td className="text-center text-green-400">{row.won}</td>
-                                <td className="text-center text-red-400">{row.lost}</td>
-                                <td className={`text-center font-medium ${
+                                <td className="text-center text-red-400 hidden xs:table-cell">{row.lost}</td>
+                                <td className={`text-center font-medium hidden xs:table-cell ${
                                   row.roundDiff > 0 ? 'text-green-400'
                                   : row.roundDiff < 0 ? 'text-red-400'
                                   : 'text-slate-400'
