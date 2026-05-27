@@ -3324,7 +3324,18 @@ function PremadeTeamCard({ reg, tournamentId, isAdmin, checkInStarted = false }:
                   {avgElo} ELO
                 </span>
               )}
-              {avgLevel != null && <FaceitLevelBadge level={avgLevel} elo={null} size="xs" />}
+              {reg.faceitTeamId && (
+                <a
+                  href={`https://www.faceit.com/en/teams/${reg.faceitTeamId}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={e => e.stopPropagation()}
+                  className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full border border-[#FF5500]/30 bg-[#FF5500]/10 text-[#FF5500]/80 hover:text-[#FF5500] hover:border-[#FF5500]/50 hover:bg-[#FF5500]/15 transition-colors"
+                >
+                  <svg viewBox="0 0 24 24" className="w-2.5 h-2.5 fill-current shrink-0" xmlns="http://www.w3.org/2000/svg"><path d="M23.999 2.705a.167.167 0 0 0-.312-.1 1141.27 1141.27 0 0 0-6.053 9.375H.218c-.221 0-.301.282-.11.352 7.227 2.73 17.667 6.836 23.5 9.134.15.06.39-.08.39-.18z"/></svg>
+                  FACEIT
+                </a>
+              )}
               {reg.status === 'WAITLISTED' && (
                 <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-yellow-500/10 text-yellow-400 border border-yellow-500/25">Lista de espera</span>
               )}
