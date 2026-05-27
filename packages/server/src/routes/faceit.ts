@@ -14,7 +14,7 @@ faceitRouter.get('/teams/:teamId/members', async (req, res: Response) => {
 
     // Collect all FACEIT player IDs first, then bulk-lookup in our DB
     const playerIds = (team.members ?? [])
-      .map((m: any) => m.player_id ?? m.user_id ?? null)
+      .map((m: any) => m.id ?? m.player_id ?? m.user_id ?? null)
       .filter(Boolean) as string[]
 
     const dbUsers = playerIds.length > 0
@@ -30,7 +30,8 @@ faceitRouter.get('/teams/:teamId/members', async (req, res: Response) => {
 
     const members = await Promise.all(
       (team.members ?? []).map(async (m: any) => {
-        const playerId: string | null = m.player_id ?? m.user_id ?? null
+        // Team endpoint returns member id as "id" (not "player_id" / "user_id")
+        const playerId: string | null = m.id ?? m.player_id ?? m.user_id ?? null
         const nickname: string | null = m.nickname ?? null
 
         // The team response already includes games.cs2.skill_level + avatar
