@@ -12,55 +12,71 @@ faceitRouter.get('/teams/:teamId/members', async (req, res: Response) => {
     const team = await faceitService.getTeamById(req.params.teamId)
     if (!team) return res.json([])
 
+    // Collect all FACEIT player IDs first, then bulk-lookup in our DB
+    const playerIds = (team.members ?? [])
+      .map((m: any) => m.player_id ?? m.user_id ?? null)
+      .filter(Boolean) as string[]
+
+    const dbUsers = playerIds.length > 0
+      ? await prisma.user.findMany({
+          where: { faceitId: { in: playerIds } },
+          select: {
+            faceitId: true, steamId: true, steamUsername: true, steamAvatar: true,
+            faceitLevel: true, faceitElo: true, faceitRanking: true,
+          },
+        })
+      : []
+    const dbByFaceitId = new Map(dbUsers.map(u => [u.faceitId!, u]))
+
     const members = await Promise.all(
       (team.members ?? []).map(async (m: any) => {
-        const playerId = m.player_id ?? m.user_id ?? null
-        let faceitLevel: number | null = m.game_skill_level ?? m.skill_level ?? null
-        let faceitElo: number | null = null
-        let faceitRanking: number | null = null
-        let avatar: string | null = m.avatar ?? null
-        let region: string | null = null
+        const playerId: string | null = m.player_id ?? m.user_id ?? null
+        const nickname: string | null = m.nickname ?? null
 
-        // The /teams endpoint doesn't include skill_level — fetch per player
-        if (playerId) {
-          try {
-            const player = await faceitService.getPlayerById(playerId)
-            if (player) {
-              if (faceitLevel == null) faceitLevel = player?.games?.cs2?.skill_level ?? null
-              if (!avatar) avatar = player?.avatar ?? null
-              faceitElo = player?.games?.cs2?.faceit_elo ?? null
-              region = player?.games?.cs2?.region ?? null
-            }
-          } catch { /* skip if individual fetch fails */ }
+        // The team response already includes games.cs2.skill_level + avatar
+        const teamLevel: number | null  = m.games?.cs2?.skill_level ?? null
+        const teamAvatar: string | null = m.avatar ?? null
+
+        // ── 1. Player is in our DB — use stored data, no extra API call ──
+        const dbUser = playerId ? dbByFaceitId.get(playerId) : undefined
+        if (dbUser) {
+          return {
+            playerId,
+            nickname,
+            avatar:        dbUser.steamAvatar ?? teamAvatar,
+            faceitLevel:   dbUser.faceitLevel  ?? teamLevel,
+            faceitElo:     dbUser.faceitElo    ?? null,
+            faceitRanking: dbUser.faceitRanking ?? null,
+            steamId:       dbUser.steamId,
+            steamUsername: dbUser.steamUsername,
+            steamAvatar:   dbUser.steamAvatar,
+          }
         }
 
-        // Only fetch ranking for high-elo players to reduce API calls
-        if (playerId && region && faceitElo != null && faceitElo >= 2000) {
+        // ── 2. Player is NOT in our DB — use team response data (already has level + avatar) ──
+        //    Only call FACEIT API for ranking if elo is high enough
+        let faceitRanking: number | null = null
+        const teamElo: number | null = m.games?.cs2?.faceit_elo ?? null
+        const region: string | null  = m.games?.cs2?.region     ?? null
+
+        if (playerId && region && teamElo != null && teamElo >= 2000) {
           try {
             const ranking = await faceitService.getPlayerRanking(playerId, region)
             if (ranking != null && ranking <= 1000) faceitRanking = ranking
           } catch { /* skip ranking fetch failures */ }
         }
 
-        // Cross-reference our DB by faceitId to get steamId (for UserPopover)
-        let steamId: string | null = null
-        let steamUsername: string | null = null
-        let steamAvatar: string | null = null
-        if (playerId) {
-          try {
-            const dbUser = await prisma.user.findFirst({
-              where: { faceitId: playerId },
-              select: { steamId: true, steamUsername: true, steamAvatar: true },
-            })
-            if (dbUser) {
-              steamId = dbUser.steamId
-              steamUsername = dbUser.steamUsername
-              steamAvatar = dbUser.steamAvatar
-            }
-          } catch { /* skip if DB lookup fails */ }
+        return {
+          playerId,
+          nickname,
+          avatar:        teamAvatar,
+          faceitLevel:   teamLevel,
+          faceitElo:     teamElo,
+          faceitRanking,
+          steamId:       null,
+          steamUsername: null,
+          steamAvatar:   null,
         }
-
-        return { playerId, nickname: m.nickname ?? null, avatar, faceitLevel, faceitElo, faceitRanking, steamId, steamUsername, steamAvatar }
       })
     )
 
