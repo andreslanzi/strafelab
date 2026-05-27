@@ -53,17 +53,29 @@ faceitRouter.get('/teams/:teamId/members', async (req, res: Response) => {
           }
         }
 
-        // ── 2. Player is NOT in our DB — use team response data (already has level + avatar) ──
-        //    Only call FACEIT API for ranking if elo is high enough
+        // ── 2. Player is NOT in our DB ──
+        // Team response has skill_level but NOT faceit_elo.
+        // For level-10 players we need their individual profile to get elo + region (for ranking check).
+        let faceitElo: number | null    = null
         let faceitRanking: number | null = null
-        const teamElo: number | null = m.games?.cs2?.faceit_elo ?? null
-        const region: string | null  = m.games?.cs2?.region     ?? null
+        let region: string | null       = null
 
-        if (playerId && region && teamElo != null && teamElo >= 2000) {
+        if (playerId && teamLevel === 10) {
           try {
-            const ranking = await faceitService.getPlayerRanking(playerId, region)
-            if (ranking != null && ranking <= 1000) faceitRanking = ranking
-          } catch { /* skip ranking fetch failures */ }
+            const player = await faceitService.getPlayerById(playerId)
+            if (player) {
+              faceitElo = player.games?.cs2?.faceit_elo ?? null
+              region    = player.games?.cs2?.region     ?? null
+            }
+          } catch { /* skip if FACEIT API fails */ }
+
+          // Check ranking only if we got elo >= 2000
+          if (region && faceitElo != null && faceitElo >= 2000) {
+            try {
+              const ranking = await faceitService.getPlayerRanking(playerId, region)
+              if (ranking != null && ranking <= 1000) faceitRanking = ranking
+            } catch { /* skip ranking fetch failures */ }
+          }
         }
 
         return {
@@ -71,7 +83,7 @@ faceitRouter.get('/teams/:teamId/members', async (req, res: Response) => {
           nickname,
           avatar:        teamAvatar,
           faceitLevel:   teamLevel,
-          faceitElo:     teamElo,
+          faceitElo,
           faceitRanking,
           steamId:       null,
           steamUsername: null,
