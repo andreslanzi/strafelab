@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, Fragment } from 'react'
 import { createPortal } from 'react-dom'
 import { useParams, Link } from 'react-router-dom'
 import { useQuery, useQueries, useMutation, useQueryClient } from '@tanstack/react-query'
-import { FaCoins, FaChevronRight, FaDiscord } from 'react-icons/fa6'
+import { FaCoins, FaChevronRight, FaChevronDown, FaDiscord } from 'react-icons/fa6'
 import { api } from '../lib/api'
 import { useAuth } from '../hooks/useAuth'
 import { FaceitLevelBadge } from '../components/FaceitBadge'
@@ -499,7 +499,7 @@ export function TournamentDetailPage() {
         </div>
 
         {/* ── Hero content — full-width, stacks on mobile, breathes on desktop ── */}
-        <div className={`relative z-10 flex flex-col justify-end px-5 sm:px-8 pt-6 sm:pt-8 ${!isCompleted && canRegister ? 'pb-24 sm:pb-8' : 'pb-6 sm:pb-8'} ${tournament.trophyImageUrl && !isCompleted ? 'md:pr-52 lg:pr-64' : (!isCompleted ? 'sm:pr-52' : '')}`}>
+        <div className={`relative z-10 flex flex-col justify-end px-5 sm:px-8 pt-6 sm:pt-8 ${!isCompleted && canRegister ? 'pb-36 sm:pb-8' : 'pb-6 sm:pb-8'} ${tournament.trophyImageUrl && !isCompleted ? 'md:pr-52 lg:pr-64' : (!isCompleted ? 'sm:pr-52' : '')}`}>
 
           {/* Status badge */}
           <div className="mb-4">
@@ -744,7 +744,7 @@ export function TournamentDetailPage() {
           <div className="absolute bottom-0 left-0 right-0 px-5 pb-4 z-20 sm:bottom-6 sm:left-auto sm:right-6 sm:px-0 sm:pb-0">
             {user ? (
               isRegistered ? (
-                <div className="flex items-center gap-2.5">
+                <div className="flex items-center gap-2.5 flex-wrap">
                   {isWaitlisted ? (
                     <span className="inline-flex items-center gap-2 text-sm font-bold px-4 py-2.5 rounded-xl border border-yellow-500/35 bg-yellow-500/12 text-yellow-300 backdrop-blur-sm">
                       <span className="w-2 h-2 rounded-full bg-yellow-400 animate-pulse shrink-0" />
@@ -772,7 +772,7 @@ export function TournamentDetailPage() {
                   )}
                 </div>
               ) : isPremade ? (
-                <div className="flex items-center gap-2.5 w-full sm:w-auto">
+                <div className="flex items-center gap-2 w-full sm:w-auto flex-wrap">
                   <button
                     onClick={() => setShowPremadeRegModal(true)}
                     className="flex-1 sm:flex-none font-bold text-base px-10 py-3.5 rounded-2xl bg-brand-500 border border-brand-400/60 text-white tracking-wide hover:bg-brand-400 hover:shadow-[0_0_48px_rgba(6,182,212,0.45)] active:scale-[0.97] transition-all duration-150 backdrop-blur-sm">
@@ -866,32 +866,43 @@ export function TournamentDetailPage() {
           {/* Header row — always visible, clickable to expand/collapse */}
           <button
             onClick={() => !isTournamentDay && !isCheckInWindowOpen && setCheckInBannerExpanded(v => !v)}
-            className={`w-full flex items-center justify-between px-4 py-2 border-b text-left ${
+            className={`w-full flex items-center gap-3 px-4 py-2.5 border-b text-left ${
               isCheckInWindowOpen
                 ? 'border-green-600/40'
-                : alreadyCheckedIn
+                : isCheckInUpcoming || alreadyCheckedIn
                   ? 'border-green-800/30'
-                  : isCheckInUpcoming
-                    ? 'border-green-800/30'
-                    : 'border-slate-800/30'
+                  : 'border-slate-800/30'
             } ${!isTournamentDay && !isCheckInWindowOpen ? 'cursor-pointer hover:bg-white/[0.02]' : 'cursor-default'}`}
           >
-            <span className={`text-[9px] font-black uppercase tracking-[0.2em] ${
-              isCheckInUpcoming || alreadyCheckedIn ? 'text-green-600' : 'text-slate-500'
+            {/* Left: lock icon + title */}
+            <span className="text-base leading-none">🔒</span>
+            <span className={`flex-1 text-[10px] font-black uppercase tracking-[0.18em] ${
+              isCheckInWindowOpen ? 'text-green-400'
+              : isCheckInUpcoming || alreadyCheckedIn ? 'text-green-600'
+              : 'text-slate-500'
             }`}>Check-in Obligatorio</span>
+
+            {/* Right: status badge */}
             {isCheckInWindowOpen
-              ? <span className="inline-flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-green-500/20 text-green-400 border border-green-500/40 animate-pulse">
-                  <span className="w-1.5 h-1.5 rounded-full bg-green-400" />Abierto ahora
+              ? <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-green-500/20 text-green-400 border border-green-500/40 animate-pulse shrink-0">
+                  <span className="w-1.5 h-1.5 rounded-full bg-green-400 shrink-0" />Abierto
                 </span>
               : isCheckInUpcoming
-                ? <span className="inline-flex items-center gap-1.5 text-[9px] font-semibold px-2 py-0.5 rounded-full bg-green-900/30 text-green-500/80 border border-green-700/30">
-                    Próximamente
+                ? <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold px-2.5 py-1 rounded-full bg-green-950/60 text-green-400/70 border border-green-700/40 shrink-0">
+                    <span className="w-1.5 h-1.5 rounded-full bg-green-500/50 shrink-0" />
+                    {tournament.checkInOpenAt
+                      ? <>Abre en <Countdown to={new Date(tournament.checkInOpenAt)} format="minutes" /></>
+                      : 'Próximamente'
+                    }
                   </span>
-                : <span className="text-[9px] font-semibold text-slate-700">Cerrado</span>
+                : alreadyCheckedIn
+                  ? null
+                  : <span className="text-[10px] font-semibold text-slate-600 shrink-0">Cerrado</span>
             }
-            {/* Collapse toggle arrow — only when not tournament day and window not open */}
+
+            {/* Collapse caret — only when collapsible */}
             {!isTournamentDay && !isCheckInWindowOpen && (
-              <span className={`ml-2 text-slate-600 text-[10px] transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`}>▼</span>
+              <FaChevronDown className={`shrink-0 w-3 h-3 text-slate-400 transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`} />
             )}
           </button>
 
