@@ -3399,7 +3399,9 @@ function PremadeTeamCard({ reg, tournamentId, isAdmin, checkInStarted = false }:
                     {/* Level / Ranking badge */}
                     {m.faceitRanking != null && m.faceitRanking <= 1000
                       ? <span className="shrink-0 scale-90 origin-left"><FaceitRankingBadge ranking={m.faceitRanking} /></span>
-                      : <FaceitLevelBadge level={m.faceitLevel ?? 1} elo={null} size="xs" />
+                      : m.faceitLevel != null
+                        ? <FaceitLevelBadge level={m.faceitLevel} elo={null} size="xs" />
+                        : null
                     }
                     {/* ELO */}
                     {m.faceitElo != null && (
