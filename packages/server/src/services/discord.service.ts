@@ -10,11 +10,12 @@
  */
 import axios from 'axios'
 
-const APP_URL               = (process.env.APP_URL ?? 'https://www.strafe-lab.com').replace(/\/$/, '')
-const PLATFORM_WEBHOOK      = process.env.DISCORD_PLATFORM_WEBHOOK_URL
-const MATCHMAKING_WEBHOOK   = process.env.DISCORD_MATCHMAKING_WEBHOOK_URL
-const BOT_TOKEN             = process.env.DISCORD_BOT_TOKEN
-const GUILD_ID              = process.env.DISCORD_GUILD_ID
+const APP_URL                   = (process.env.APP_URL ?? 'https://www.strafe-lab.com').replace(/\/$/, '')
+const PLATFORM_WEBHOOK          = process.env.DISCORD_PLATFORM_WEBHOOK_URL
+const MATCHMAKING_WEBHOOK       = process.env.DISCORD_MATCHMAKING_WEBHOOK_URL
+const REGISTRATIONS_WEBHOOK     = process.env.DISCORD_REGISTRATIONS_WEBHOOK   // always fires on open + new registrations
+const BOT_TOKEN                 = process.env.DISCORD_BOT_TOKEN
+const GUILD_ID                  = process.env.DISCORD_GUILD_ID
 
 // ── Minimal type so callers don't have to pass a full Prisma model ─────────
 export type TournamentForNotify = {
@@ -96,10 +97,12 @@ function footer() {
 
 // ── Per-tournament notifications ────────────────────────────────────────────
 
-/** Fires when a tournament opens for registration (only if the tournament has its own webhook). */
+/** Fires when a tournament opens for registration.
+ *  Always sends to REGISTRATIONS_WEBHOOK (global); also sends to tournament's own webhook if set. */
 export async function notifyTournamentOpen(t: TournamentForNotify): Promise<void> {
-  const url = t.discordWebhookUrl  // no fallback — announceNewTournament covers the global channel
-  if (!url) return
+  const urls = [...new Set([REGISTRATIONS_WEBHOOK, t.discordWebhookUrl].filter(Boolean))] as string[]
+  if (urls.length === 0) return
+
   const cupos   = t.maxPlayers !== null ? `0 / ${t.maxPlayers}` : 'Sin límite de cupos'
   const prize   = t.entryFee > 0
     ? `Fee de entrada: **${t.entryFee.toLocaleString()} 🪙** · prize pool creciente`
@@ -107,7 +110,7 @@ export async function notifyTournamentOpen(t: TournamentForNotify): Promise<void
       ? `Premio fijo: **${t.prizePool.toLocaleString()} 🪙**`
       : 'Torneo gratuito'
 
-  await send(url, {
+  const payload = {
     embeds: [{
       color:       0x00B4FF,
       title:       `🎮  ${t.name} — Inscripciones abiertas`,
@@ -116,7 +119,9 @@ export async function notifyTournamentOpen(t: TournamentForNotify): Promise<void
       footer:      footer(),
       timestamp:   new Date().toISOString(),
     }],
-  })
+  }
+
+  await Promise.all(urls.map(url => send(url, payload)))
 }
 
 /** Fires when confirmed registrations reach ≥ 80 % of maxPlayers. */
@@ -366,10 +371,10 @@ async function fetchImageAsBase64(url: string): Promise<string | undefined> {
 
 // ── Global platform announcement ────────────────────────────────────────────
 
-/** Fires every time a new player registers (confirmed or waitlisted) — only if the tournament has its own webhook. */
+/** Fires every time a new player registers (confirmed or waitlisted) — always fires to platform webhook, also to tournament webhook if set. */
 export async function notifyNewRegistration(t: TournamentForNotify, playerName: string, confirmedCount: number, isWaitlisted = false, waitlistedCount = 0): Promise<void> {
-  const url = t.discordWebhookUrl  // tournament-specific only — no platform fallback to avoid noise
-  if (!url) return
+  const urls = [...new Set([REGISTRATIONS_WEBHOOK, t.discordWebhookUrl].filter(Boolean))] as string[]
+  if (urls.length === 0) return
 
   const cuposStr = t.maxPlayers !== null
     ? `${confirmedCount} / ${t.maxPlayers}`
@@ -389,7 +394,7 @@ export async function notifyNewRegistration(t: TournamentForNotify, playerName: 
     ? `**${playerName}** se anotó a la lista de espera.\n👥 Confirmados: **${cuposStr}**${waitlistStr}`
     : `**${playerName}** se anotó al torneo.\n👥 Confirmados: **${cuposStr}**${remainingStr}${waitlistStr}`
 
-  await send(url, {
+  const payload = {
     embeds: [{
       color:       isWaitlisted ? 0xF59E0B : 0x00B4FF,
       title,
@@ -398,7 +403,9 @@ export async function notifyNewRegistration(t: TournamentForNotify, playerName: 
       footer:      footer(),
       timestamp:   new Date().toISOString(),
     }],
-  })
+  }
+
+  await Promise.all(urls.map(url => send(url, payload)))
 }
 
 // ── Check-in lifecycle notifications (tournament webhook only) ─────────────

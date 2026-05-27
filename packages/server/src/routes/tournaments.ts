@@ -907,10 +907,9 @@ tournamentsRouter.post('/:id/register', requireAuth, async (req: AuthRequest, re
   }
 
   // Auto-remove "Buscando Team" interest if user registers with a team
-  // (prisma as any) used until migration + prisma generate runs for TournamentInterest model
-  await (prisma as any).tournamentInterest.deleteMany({
+  await prisma.tournamentInterest.deleteMany({
     where: { tournamentId: req.params.id, userId: req.userId! },
-  }).catch(() => { /* ignore if model doesn't exist yet */ })
+  }).catch(() => { /* ignore */ })
 
   res.status(201).json(registration)
 })
@@ -935,10 +934,9 @@ tournamentsRouter.delete('/:id/register', requireAuth, async (req: AuthRequest, 
     return res.status(400).json({ error: 'No es posible desinscribirse de un torneo de pago que ya no está en inscripción abierta.' })
   }
 
-  const regAny = registration as any  // coveredByAdmin pending migration
   await prisma.$transaction(async (tx) => {
     // No refund if admin covered the entry fee
-    if (tournament.entryFee > 0 && !regAny.coveredByAdmin) {
+    if (tournament.entryFee > 0 && !registration.coveredByAdmin) {
       const updatedPlayer = await tx.user.update({
         where: { id: req.userId! },
         data: { coins: { increment: tournament.entryFee } },
@@ -961,7 +959,7 @@ tournamentsRouter.delete('/:id/register', requireAuth, async (req: AuthRequest, 
           data: { prizePool: { decrement: tournament.entryFee } },
         })
       }
-    } else if (tournament.entryFee > 0 && regAny.coveredByAdmin && registration.status === 'CONFIRMED') {
+    } else if (tournament.entryFee > 0 && registration.coveredByAdmin && registration.status === 'CONFIRMED') {
       // Admin covered — still decrement prizePool (no coin refund to user)
       await tx.tournament.update({
         where: { id: tournament.id },
@@ -1009,10 +1007,9 @@ tournamentsRouter.delete('/:id/registrations/:registrationId', requireAuth, asyn
     return res.status(404).json({ error: 'Registration not found' })
   }
 
-  const adminRemoveRegAny = registration as any  // coveredByAdmin pending migration
   await prisma.$transaction(async (tx) => {
     // No refund to user if admin covered the entry fee
-    if (tournament.entryFee > 0 && !adminRemoveRegAny.coveredByAdmin) {
+    if (tournament.entryFee > 0 && !registration.coveredByAdmin) {
       const updatedPlayer = await tx.user.update({
         where: { id: registration.userId },
         data: { coins: { increment: tournament.entryFee } },
@@ -1367,7 +1364,7 @@ tournamentsRouter.post('/:id/admin/register', requireAuth, async (req: AuthReque
       })
     }
 
-    return (tx.tournamentRegistration as any).create({
+    return tx.tournamentRegistration.create({
       data: {
         tournamentId: req.params.id,
         userId,
@@ -1481,7 +1478,7 @@ tournamentsRouter.post('/:id/admin/register-team', requireAuth, async (req: Auth
         })
       }
 
-      return (tx.tournamentRegistration as any).create({
+      return tx.tournamentRegistration.create({
         data: {
           tournamentId: req.params.id,
           userId,
@@ -2731,9 +2728,8 @@ tournamentsRouter.patch('/:id/championship', requireAuth, async (req: AuthReques
 // ─── TOURNAMENT INTEREST ("Buscando Team") ────────────────────────────────────
 
 // GET /api/tournaments/:id/interest — list players looking for a team (public)
-// NOTE: (prisma as any) used until migration + prisma generate runs for TournamentInterest model
 tournamentsRouter.get('/:id/interest', optionalAuth, async (req: AuthRequest, res: Response) => {
-  const interests = await (prisma as any).tournamentInterest.findMany({
+  const interests = await prisma.tournamentInterest.findMany({
     where: { tournamentId: req.params.id },
     orderBy: { createdAt: 'asc' },
     select: {
@@ -2784,7 +2780,7 @@ tournamentsRouter.post('/:id/interest', requireAuth, async (req: AuthRequest, re
   if (existing) return res.status(400).json({ error: 'You are already registered with a team' })
 
   try {
-    const interest = await (prisma as any).tournamentInterest.create({
+    const interest = await prisma.tournamentInterest.create({
       data: { tournamentId: req.params.id, userId: req.userId! },
       select: { id: true, createdAt: true, userId: true },
     })
@@ -2797,7 +2793,7 @@ tournamentsRouter.post('/:id/interest', requireAuth, async (req: AuthRequest, re
 
 // DELETE /api/tournaments/:id/interest — remove interest (auth)
 tournamentsRouter.delete('/:id/interest', requireAuth, async (req: AuthRequest, res: Response) => {
-  await (prisma as any).tournamentInterest.deleteMany({
+  await prisma.tournamentInterest.deleteMany({
     where: { tournamentId: req.params.id, userId: req.userId! },
   })
   res.json({ ok: true })
