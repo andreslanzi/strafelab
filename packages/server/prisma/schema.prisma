@@ -690,6 +690,11 @@ model BankTransfer {
   createdAt    DateTime            @default(now())
   completedAt  DateTime?
 
+  // PREMADE tournament: FACEIT team selected by the user at registration time
+  faceitTeamId     String?
+  faceitTeamName   String?
+  faceitTeamAvatar String?
+
   user       User        @relation(fields: [userId], references: [id])
   tournament Tournament? @relation(fields: [tournamentId], references: [id])
 

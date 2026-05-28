@@ -20,11 +20,14 @@ function generateReference(): string {
 // Always purpose=COINS. Optional tournamentId: if provided, admin approval will
 // also auto-register the user to that tournament after crediting coins.
 bankTransfersRouter.post('/request', requireAuth, async (req: AuthRequest, res: Response) => {
-  const { amountARS, tournamentId, payerCbu, payerName } = req.body as {
+  const { amountARS, tournamentId, payerCbu, payerName, faceitTeamId, faceitTeamName, faceitTeamAvatar } = req.body as {
     amountARS: number
     tournamentId?: string
     payerCbu?: string
     payerName?: string
+    faceitTeamId?: string
+    faceitTeamName?: string
+    faceitTeamAvatar?: string | null
   }
 
   const cbuClean = payerCbu?.trim().replace(/\D/g, '') ?? ''
@@ -46,7 +49,7 @@ bankTransfersRouter.post('/request', requireAuth, async (req: AuthRequest, res: 
   if (tournamentId) {
     const tournament = await prisma.tournament.findUnique({
       where: { id: tournamentId },
-      select: { id: true, name: true, entryFee: true, status: true, maxPlayers: true },
+      select: { id: true, name: true, entryFee: true, status: true, maxPlayers: true, format: true },
     })
     if (!tournament) return res.status(404).json({ error: 'Torneo no encontrado' })
     if (!['UPCOMING', 'REGISTRATION_OPEN'].includes(tournament.status)) {
@@ -57,6 +60,10 @@ bankTransfersRouter.post('/request', requireAuth, async (req: AuthRequest, res: 
     }
     if (amount < tournament.entryFee) {
       return res.status(400).json({ error: `El monto mínimo para inscribirte a este torneo es $${tournament.entryFee.toLocaleString()} ARS` })
+    }
+    // For PREMADE tournaments, a FACEIT team selection is required
+    if (tournament.format === 'PREMADE' && !faceitTeamId) {
+      return res.status(400).json({ error: 'Este torneo es por equipos — seleccioná tu equipo de FACEIT antes de continuar' })
     }
     // Check not already registered
     const existing = await prisma.tournamentRegistration.findUnique({
@@ -90,6 +97,10 @@ bankTransfersRouter.post('/request', requireAuth, async (req: AuthRequest, res: 
       tournamentId: linkedTournamentId,
       payerCbu: cbuClean,
       payerName: payerName!.trim(),
+      // Store FACEIT team selection for PREMADE tournaments
+      faceitTeamId: faceitTeamId ?? null,
+      faceitTeamName: faceitTeamName ?? null,
+      faceitTeamAvatar: faceitTeamAvatar ?? null,
     },
   })
 
@@ -200,7 +211,7 @@ bankTransfersRouter.post('/admin/:id/approve', requireAuth, requireAdmin, async 
     where: { id: req.params.id },
     include: {
       user: { select: { steamUsername: true } },
-      tournament: { select: { id: true, name: true, status: true, entryFee: true, maxPlayers: true } },
+      tournament: { select: { id: true, name: true, status: true, entryFee: true, maxPlayers: true, format: true } },
     },
   })
   if (!bt) return res.status(404).json({ error: 'Transferencia no encontrada' })
@@ -265,7 +276,17 @@ bankTransfersRouter.post('/admin/:id/approve', requireAuth, requireAdmin, async 
           },
         })
         await tx.tournamentRegistration.create({
-          data: { userId: bt.userId, tournamentId: bt.tournamentId, status: 'CONFIRMED' },
+          data: {
+            userId: bt.userId,
+            tournamentId: bt.tournamentId,
+            status: 'CONFIRMED',
+            // Carry over FACEIT team selection for PREMADE tournaments
+            ...(bt.tournament?.format === 'PREMADE' && bt.faceitTeamId ? {
+              faceitTeamId:     bt.faceitTeamId,
+              faceitTeamName:   bt.faceitTeamName,
+              faceitTeamAvatar: bt.faceitTeamAvatar,
+            } : {}),
+          },
         })
         await tx.tournament.update({
           where: { id: bt.tournamentId },

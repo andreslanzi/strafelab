@@ -35,6 +35,13 @@ interface OpenTournament {
   confirmedCount: number
   maxPlayers: number | null
   status: string
+  format: string  // SOLO | DRAFT | PREMADE
+}
+
+interface FaceitTeam {
+  teamId: string
+  name: string
+  avatar: string | null
 }
 
 const STATUS_LABEL: Record<string, { label: string; color: string }> = {
@@ -58,6 +65,7 @@ export function DepositBankTransferPage() {
   const [copied, setCopied]                 = useState<string | null>(null)
   const [selectedTournamentId, setSelectedTournamentId] = useState<string | null>(preselectedTournamentId)
   const [amountLocked, setAmountLocked]     = useState(false) // locked to entry fee when tournament selected
+  const [selectedFaceitTeam, setSelectedFaceitTeam] = useState<FaceitTeam | null>(null)
 
   const amountNum   = Number(amountRaw) || 0
   const amountValid = amountNum >= 100 && amountNum <= 500000
@@ -77,10 +85,19 @@ export function DepositBankTransferPage() {
   })
 
   const selectedTournament = allTournaments.find(t => t.id === selectedTournamentId) ?? null
+  const isPremade = selectedTournament?.format === 'PREMADE'
 
-  // When a tournament is selected from query param or dropdown, pre-fill amount.
+  // Fetch user's FACEIT teams — only needed when a PREMADE tournament is selected
+  const { data: faceitTeams = [], isLoading: loadingTeams } = useQuery<FaceitTeam[]>({
+    queryKey: ['faceit-teams-for-bt', user?.steamId],
+    queryFn: () => api.get(`/users/${user!.steamId}/faceit-teams`).then(r => r.data),
+    enabled: !!user?.steamId && isPremade,
+  })
+
+  // When a tournament is selected from query param or dropdown, pre-fill amount and reset team.
   // If an explicit amount param was passed (e.g. shortfall from /wallet), use that instead of full fee.
   useEffect(() => {
+    setSelectedFaceitTeam(null)
     if (selectedTournament) {
       setAmountRaw(String(amountParam && amountParam > 0 ? amountParam : selectedTournament.entryFee))
       setAmountLocked(true)
@@ -96,8 +113,15 @@ export function DepositBankTransferPage() {
   })
 
   const requestMutation = useMutation({
-    mutationFn: (body: { amountARS: number; tournamentId?: string; payerCbu: string; payerName: string }) =>
-      api.post<BankInfo>('/bank-transfers/request', body).then(r => r.data),
+    mutationFn: (body: {
+      amountARS: number
+      tournamentId?: string
+      payerCbu: string
+      payerName: string
+      faceitTeamId?: string
+      faceitTeamName?: string
+      faceitTeamAvatar?: string | null
+    }) => api.post<BankInfo>('/bank-transfers/request', body).then(r => r.data),
     onSuccess: (data) => {
       setBankInfo(data)
       if (showHistory) refetchHistory()
@@ -152,6 +176,14 @@ export function DepositBankTransferPage() {
               <div>
                 <p className="text-xs font-semibold text-green-300">Incluye inscripción automática</p>
                 <p className="text-sm text-slate-300 font-medium">{linkedTournament.name}</p>
+                {selectedFaceitTeam && (
+                  <p className="text-xs text-brand-300/80 mt-0.5 flex items-center gap-1.5">
+                    {selectedFaceitTeam.avatar && (
+                      <img src={selectedFaceitTeam.avatar} alt="" className="w-4 h-4 rounded object-cover" />
+                    )}
+                    Equipo: <span className="font-semibold">{selectedFaceitTeam.name}</span>
+                  </p>
+                )}
                 <p className="text-xs text-slate-500 mt-0.5">Al aprobar el pago, te inscribiremos automáticamente.</p>
               </div>
             </div>
@@ -286,7 +318,7 @@ export function DepositBankTransferPage() {
             <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">¿Para un torneo? <span className="font-normal normal-case text-slate-500">(opcional)</span></p>
             {selectedTournamentId && (
               <button
-                onClick={() => { setSelectedTournamentId(null); setAmountRaw('1000'); setAmountLocked(false) }}
+                onClick={() => { setSelectedTournamentId(null); setAmountRaw('1000'); setAmountLocked(false); setSelectedFaceitTeam(null) }}
                 className="text-xs text-slate-500 hover:text-slate-300 transition-colors"
               >
                 Quitar selección ✕
@@ -331,6 +363,59 @@ export function DepositBankTransferPage() {
             </p>
           )}
         </div>
+
+        {/* ── FACEIT team picker (PREMADE tournaments only) ─────────────── */}
+        {isPremade && (
+          <div className="space-y-3 rounded-xl border border-slate-700 bg-slate-800/40 px-4 py-4">
+            <div className="flex items-center gap-2">
+              <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Tu equipo de FACEIT</p>
+              <span className="text-[10px] px-1.5 py-0.5 rounded bg-red-500/20 text-red-400 border border-red-500/25 font-semibold uppercase tracking-wide">
+                Requerido
+              </span>
+            </div>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              Este torneo es por equipos. Seleccioná el equipo con el que querés participar.
+            </p>
+
+            {loadingTeams ? (
+              <div className="space-y-2">
+                {[0, 1, 2].map(i => (
+                  <div key={i} className="h-12 rounded-lg bg-slate-700/40 animate-pulse" />
+                ))}
+              </div>
+            ) : faceitTeams.length === 0 ? (
+              <div className="rounded-lg border border-yellow-500/20 bg-yellow-500/5 px-4 py-3 text-xs text-yellow-300/80 leading-relaxed">
+                No encontramos equipos en tu cuenta de FACEIT. Asegurate de tener una cuenta vinculada y equipos activos en CS2.
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {faceitTeams.map(team => (
+                  <button
+                    key={team.teamId}
+                    onClick={() => setSelectedFaceitTeam(prev => prev?.teamId === team.teamId ? null : team)}
+                    className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl border transition-colors text-left ${
+                      selectedFaceitTeam?.teamId === team.teamId
+                        ? 'bg-brand-500/15 border-brand-500/50 text-brand-200'
+                        : 'border-slate-700 bg-slate-800/40 text-slate-300 hover:border-slate-600 hover:bg-slate-800/70'
+                    }`}
+                  >
+                    {team.avatar ? (
+                      <img src={team.avatar} alt={team.name} className="w-8 h-8 rounded object-cover shrink-0" />
+                    ) : (
+                      <div className="w-8 h-8 rounded bg-slate-700 flex items-center justify-center shrink-0 text-slate-500 text-xs font-bold">
+                        {team.name.charAt(0).toUpperCase()}
+                      </div>
+                    )}
+                    <span className="text-sm font-semibold flex-1 truncate">{team.name}</span>
+                    {selectedFaceitTeam?.teamId === team.teamId && (
+                      <span className="shrink-0 text-brand-400 text-base font-bold">✓</span>
+                    )}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* ── Amount ──────────────────────────────────────────────────────── */}
         {selectedTournament && amountLocked ? (
@@ -451,14 +536,25 @@ export function DepositBankTransferPage() {
           </p>
         )}
 
+        {isPremade && !selectedFaceitTeam && (
+          <p className="text-[11px] text-amber-400/80 bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2 text-center">
+            Seleccioná tu equipo de FACEIT para continuar
+          </p>
+        )}
+
         <button
           onClick={() => requestMutation.mutate({
             amountARS: amountNum,
             tournamentId: selectedTournamentId ?? undefined,
             payerCbu: payerCbu.trim(),
             payerName: payerName.trim(),
+            ...(selectedFaceitTeam ? {
+              faceitTeamId:     selectedFaceitTeam.teamId,
+              faceitTeamName:   selectedFaceitTeam.name,
+              faceitTeamAvatar: selectedFaceitTeam.avatar,
+            } : {}),
           })}
-          disabled={requestMutation.isPending || !payerValid || !amountValid}
+          disabled={requestMutation.isPending || !payerValid || !amountValid || (isPremade && !selectedFaceitTeam)}
           className="w-full btn-primary py-3 text-base font-semibold disabled:opacity-50"
         >
           {requestMutation.isPending
