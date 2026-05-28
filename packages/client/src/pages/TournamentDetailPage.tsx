@@ -4299,168 +4299,159 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
   }
 
   return (
-    <div className="rounded-xl border border-amber-700/60 bg-amber-950/30">
-      {/* Header — always visible, toggles collapse */}
+    <div className="rounded-xl border border-amber-800/50 bg-amber-950/20 overflow-hidden">
+
+      {/* ── Header — always visible ── */}
       <button
         onClick={() => setCollapsed(v => !v)}
-        className="w-full flex items-center justify-between px-4 py-3 hover:bg-amber-900/20 transition-colors rounded-xl"
+        className="w-full flex items-center justify-between px-4 py-3 hover:bg-white/[0.02] transition-colors"
       >
-        <span className="font-semibold text-amber-400 text-sm uppercase tracking-wider flex items-center gap-2">
-          <span>⚙</span>
-          {isGlobalAdmin ? 'Panel Admin' : 'Panel Organizador'}
-        </span>
-        <span className={`text-amber-600 text-xs transition-transform duration-200 ${collapsed ? '' : 'rotate-180'}`}>▼</span>
+        <div className="flex items-center gap-2.5">
+          <span className="text-base leading-none">⚙</span>
+          <span className="font-bold text-amber-400 text-sm uppercase tracking-wider">
+            {isGlobalAdmin ? 'Panel Admin' : 'Panel Organizador'}
+          </span>
+          {tournament.testMode && (
+            <span className="text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded bg-orange-500/20 text-orange-400 border border-orange-500/25">
+              TEST
+            </span>
+          )}
+        </div>
+        <FaChevronDown className={`text-amber-600/60 w-3 h-3 transition-transform duration-200 ${collapsed ? '' : 'rotate-180'}`} />
       </button>
 
-      {collapsed ? null : <div className="px-4 pb-4 space-y-3 border-t border-amber-800/40 pt-3">
-      <div className="flex flex-wrap gap-2">
-        {tournament.status === 'UPCOMING' && (
-          <button
-            onClick={() => openRegistrationMutation.mutate()}
-            disabled={openRegistrationMutation.isPending}
-            className="btn-secondary text-sm disabled:opacity-50 flex items-center gap-2"
-          >
-            {openRegistrationMutation.isPending && <Spinner size="xs" />}
-            {openRegistrationMutation.isPending ? 'Abriendo...' : 'Abrir inscripciones'}
-          </button>
-        )}
-        {tournament.status === 'REGISTRATION_OPEN' && tournament.format !== 'SOLO' && (
-          <Link to={`/tournaments/${tournamentId}/draft`} className="btn-primary text-sm">
-            {tournament.format === 'PREMADE' ? 'Configurar zonas' : 'Ir al Draft'}
-          </Link>
-        )}
-        {tournament.status === 'ONGOING' && (
-          <button
-            onClick={() => setShowCloseConfirm(true)}
-            className="btn-secondary text-sm"
-          >
-            Cerrar torneo
-          </button>
-        )}
-        {/* Clone tournament */}
-        <div className="w-full border-t border-slate-700/50 pt-3 space-y-2">
-          <p className="text-xs text-slate-400 font-semibold uppercase tracking-wider">Backup / Copia</p>
-          <button
-            onClick={() => { setCloneResult(null); cloneMutation.mutate() }}
-            disabled={cloneMutation.isPending}
-            className="btn-secondary text-sm w-full flex items-center justify-center gap-2 disabled:opacity-50"
-          >
-            {cloneMutation.isPending
-              ? <><span className="w-3.5 h-3.5 border border-slate-400 border-t-transparent rounded-full animate-spin" />Clonando...</>
-              : '📋 Duplicar torneo'}
-          </button>
-          {cloneMutation.isError && (
-            <p className="text-xs text-red-400">Error al clonar el torneo.</p>
-          )}
-          {cloneResult && (
-            <div className="rounded-lg border border-emerald-600/30 bg-emerald-500/8 px-3 py-2.5 space-y-1.5">
-              <p className="text-xs font-semibold text-emerald-300">✓ Copia creada</p>
-              <p className="text-xs text-slate-300 truncate">{cloneResult.name}</p>
-              <p className="text-xs text-slate-500">{cloneResult.registrationsCopied} participante{cloneResult.registrationsCopied !== 1 ? 's' : ''} copiado{cloneResult.registrationsCopied !== 1 ? 's' : ''} · modo test · sin cobros</p>
-              <Link
-                to={`/tournaments/${cloneResult.id}`}
-                className="block text-xs text-brand-400 hover:text-brand-300 underline underline-offset-2"
-              >
-                Abrir copia →
-              </Link>
-            </div>
-          )}
-        </div>
+      {!collapsed && (
+        <div className="border-t border-amber-800/40 divide-y divide-slate-800/40">
 
-        <button
-          onClick={() => setShowDeleteConfirm(true)}
-          disabled={deleteTournamentMutation.isPending}
-          className="btn-secondary text-sm border-red-800 text-red-400 hover:bg-red-900/20 disabled:opacity-50"
-        >
-          {deleteTournamentMutation.isPending ? 'Eliminando...' : 'Eliminar torneo'}
-        </button>
-        {/* Add player manually */}
-        <div className="w-full border-t border-slate-700/50 pt-3 space-y-2">
-          <p className="text-xs text-slate-400 font-semibold uppercase tracking-wider">Agregar jugador</p>
-          <div className="relative">
-            <input
-              type="text"
-              value={addPlayerQuery}
-              onChange={e => setAddPlayerQuery(e.target.value)}
-              placeholder="Buscar por nombre de Steam..."
-              className="input w-full text-sm pr-8"
-            />
-            {addPlayerLoading && (
-              <div className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 border border-slate-400 border-t-transparent rounded-full animate-spin" />
+          {/* ──────────── Section: Acciones ──────────── */}
+          <div className="px-4 py-4 space-y-2.5">
+            <p className="text-[9px] font-black uppercase tracking-[0.22em] text-slate-600">Acciones</p>
+
+            {tournament.status === 'UPCOMING' && (
+              <button
+                onClick={() => openRegistrationMutation.mutate()}
+                disabled={openRegistrationMutation.isPending}
+                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold bg-brand-500/15 border border-brand-500/30 text-brand-300 hover:bg-brand-500/22 hover:border-brand-400/45 transition-all disabled:opacity-50"
+              >
+                {openRegistrationMutation.isPending && <Spinner size="xs" />}
+                {openRegistrationMutation.isPending ? 'Abriendo...' : 'Abrir inscripciones'}
+              </button>
+            )}
+            {tournament.status === 'REGISTRATION_OPEN' && tournament.format !== 'SOLO' && (
+              <Link
+                to={`/tournaments/${tournamentId}/draft`}
+                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold bg-brand-500 border border-brand-400/60 text-white hover:bg-brand-400 hover:shadow-[0_0_20px_rgba(6,182,212,0.3)] transition-all"
+              >
+                {tournament.format === 'PREMADE' ? '→ Configurar zonas' : '→ Ir al Draft'}
+              </Link>
+            )}
+            {tournament.status === 'ONGOING' && (
+              <button
+                onClick={() => setShowCloseConfirm(true)}
+                className="w-full px-4 py-2.5 rounded-lg text-sm font-semibold border border-amber-700/50 text-amber-300/90 bg-amber-900/15 hover:bg-amber-900/30 hover:border-amber-600/60 transition-all"
+              >
+                Cerrar torneo
+              </button>
+            )}
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                onClick={() => {
+                  setEditForm({
+                    name: tournament.name ?? '',
+                    bannerImageUrl: tournament.bannerImageUrl ?? '',
+                    trophyImageUrl: tournament.trophyImageUrl ?? '',
+                    description: tournament.description ?? '',
+                    rules: tournament.rules ?? '',
+                    format: tournament.format ?? 'DRAFT',
+                    type: tournament.type ?? 'GROUP_STAGE',
+                    minPlayers: tournament.minPlayers ?? 10,
+                    maxPlayers: tournament.maxPlayers ?? '',
+                    coinsWinner: tournament.coinsWinner ?? 0,
+                    coinsRunnerUp: tournament.coinsRunnerUp ?? 0,
+                    formatGroupStage: tournament.formatGroupStage ?? '',
+                    formatElimination: tournament.formatElimination ?? '',
+                    formatSemiFinal: tournament.formatSemiFinal ?? 'BO3',
+                    formatFinal: tournament.formatFinal ?? 'BO3',
+                    discordWebhookUrl: tournament.discordWebhookUrl ?? '',
+                    faceitHubUrl: tournament.faceitHubUrl ?? '',
+                    hubQueueIds: (tournament.hubQueueIds ?? []) as string[],
+                    moderatorIds: (tournament.moderatorIds ?? []) as string[],
+                    discordUrl: tournament.discordUrl ?? '',
+                    minFaceitLevel: tournament.minFaceitLevel ?? '',
+                    maxFaceitLevel: tournament.maxFaceitLevel ?? '',
+                    isOfficial: tournament.isOfficial ?? false,
+                    useFixedPrizes: tournament.useFixedPrizes ?? false,
+                    entryFee: String(tournament.entryFee ?? 0),
+                    creatorPct: String(tournament.creatorPct ?? 10),
+                    championPct: String(tournament.championPct ?? 60),
+                    runnerUpPct: String(tournament.runnerUpPct ?? 20),
+                    swissWinsToAdvance: String(tournament.swissWinsToAdvance ?? 3),
+                    swissLossesToEliminate: String(tournament.swissLossesToEliminate ?? 3),
+                    swissFormatRegular: (tournament.swissFormatRegular ?? 'BO1') as 'BO1' | 'BO3' | 'BO5',
+                    swissFormatDeciding: (tournament.swissFormatDeciding ?? 'BO3') as 'BO1' | 'BO3' | 'BO5',
+                    testMode: tournament.testMode ?? false,
+                    registrationDeadline: toDatetimeLocal(tournament.registrationDeadline),
+                    scheduledStartAt: toDatetimeLocal(tournament.scheduledStartAt),
+                    checkInMinutesBefore: tournament.checkInMinutesBefore ?? 0,
+                  })
+                  setEditOpen(v => !v)
+                }}
+                className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-slate-800/60 border border-slate-700/50 text-slate-300 hover:bg-slate-700/60 hover:text-white hover:border-slate-600/60 transition-all"
+              >
+                {editOpen ? '✕ Cancelar' : '✏ Editar'}
+              </button>
+              <button
+                onClick={() => { setCloneResult(null); cloneMutation.mutate() }}
+                disabled={cloneMutation.isPending}
+                className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-slate-800/60 border border-slate-700/50 text-slate-300 hover:bg-slate-700/60 hover:text-white hover:border-slate-600/60 transition-all disabled:opacity-50"
+              >
+                {cloneMutation.isPending
+                  ? <><span className="w-2.5 h-2.5 border border-slate-400 border-t-transparent rounded-full animate-spin shrink-0" />Clonando...</>
+                  : '📋 Duplicar'}
+              </button>
+            </div>
+
+            {cloneMutation.isError && <p className="text-xs text-red-400">Error al clonar el torneo.</p>}
+            {cloneResult && (
+              <div className="rounded-lg border border-emerald-600/30 bg-emerald-500/8 px-3 py-2.5 space-y-1">
+                <p className="text-xs font-semibold text-emerald-300">✓ Copia creada</p>
+                <p className="text-xs text-slate-300 truncate">{cloneResult.name}</p>
+                <p className="text-xs text-slate-500">
+                  {cloneResult.registrationsCopied} participante{cloneResult.registrationsCopied !== 1 ? 's' : ''} copiado{cloneResult.registrationsCopied !== 1 ? 's' : ''} · modo test · sin cobros
+                </p>
+                <Link to={`/tournaments/${cloneResult.id}`} className="text-xs text-brand-400 hover:text-brand-300 underline underline-offset-2">
+                  Abrir copia →
+                </Link>
+              </div>
             )}
           </div>
-          {addPlayerResults.length > 0 && (
-            <div className="rounded-lg border border-slate-700 bg-slate-900 overflow-hidden divide-y divide-slate-800">
-              {addPlayerResults.map(u => (
-                <div key={u.id} className="flex items-center gap-2.5 px-3 py-2">
-                  {u.steamAvatar
-                    ? <img src={u.steamAvatar} alt="" className="w-7 h-7 rounded-full shrink-0" />
-                    : <div className="w-7 h-7 rounded-full bg-slate-700 shrink-0 flex items-center justify-center text-xs font-bold text-slate-400">{u.steamUsername[0]}</div>
-                  }
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold text-slate-200 truncate">{u.steamUsername}</p>
-                    {u.faceitNickname && <p className="text-[10px] text-slate-500 truncate">{u.faceitNickname}</p>}
-                  </div>
-                  {u.registrationStatus === 'CONFIRMED'
-                    ? <span className="text-[10px] font-bold text-green-400 shrink-0">Ya inscripto</span>
-                    : u.registrationStatus === 'WAITLISTED'
-                      ? <button
-                          onClick={() => adminRegisterMutation.mutate({ userId: u.id, coveredByAdmin: false })}
-                          disabled={adminRegisterMutation.isPending}
-                          className="text-xs font-semibold px-3 py-1 rounded-lg bg-brand-500/15 text-brand-400 hover:bg-brand-500/25 border border-brand-500/25 transition-colors disabled:opacity-50 shrink-0"
-                        >
-                          {adminRegisterMutation.isPending ? '...' : 'Promover'}
-                        </button>
-                      : tournament.entryFee > 0
-                        ? <button
-                            onClick={() => setPaymentChoice({ type: 'player', user: u })}
-                            className="text-xs font-semibold px-3 py-1 rounded-lg bg-brand-500/15 text-brand-400 hover:bg-brand-500/25 border border-brand-500/25 transition-colors shrink-0"
-                          >
-                            Registrar
-                          </button>
-                        : <button
-                            onClick={() => adminRegisterMutation.mutate({ userId: u.id, coveredByAdmin: false })}
-                            disabled={adminRegisterMutation.isPending}
-                            className="text-xs font-semibold px-3 py-1 rounded-lg bg-brand-500/15 text-brand-400 hover:bg-brand-500/25 border border-brand-500/25 transition-colors disabled:opacity-50 shrink-0"
-                          >
-                            {adminRegisterMutation.isPending ? '...' : 'Registrar'}
-                          </button>
-                  }
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
 
-        {/* Registrar equipo PREMADE — only for PREMADE tournaments */}
-        {tournament.format === 'PREMADE' && (
-          <div className="w-full border-t border-slate-700/50 pt-3 space-y-2">
-            <p className="text-xs text-slate-400 font-semibold uppercase tracking-wider">Registrar equipo premade</p>
+          {/* ──────────── Section: Inscribir participantes ──────────── */}
+          <div className="px-4 py-4 space-y-2.5">
+            <p className="text-[9px] font-black uppercase tracking-[0.22em] text-slate-600">
+              {tournament.format === 'PREMADE' ? 'Inscribir equipo' : 'Agregar jugador'}
+            </p>
 
-            {/* Step 1: pick captain */}
-            {!addTeamSelectedUser ? (
-              /* Step 1 — buscar capitán */
+            {/* Add player — DRAFT / SOLO */}
+            {tournament.format !== 'PREMADE' && (
               <>
                 <div className="relative">
                   <input
                     type="text"
-                    value={addTeamQuery}
-                    onChange={e => setAddTeamQuery(e.target.value)}
-                    placeholder="Buscar capitán por nombre de Steam..."
+                    value={addPlayerQuery}
+                    onChange={e => setAddPlayerQuery(e.target.value)}
+                    placeholder="Buscar por nombre de Steam..."
                     className="input w-full text-sm pr-8"
                   />
-                  {addTeamLoading && (
+                  {addPlayerLoading && (
                     <div className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 border border-slate-400 border-t-transparent rounded-full animate-spin" />
                   )}
                 </div>
-                {addTeamResults.length > 0 && (
+                {addPlayerResults.length > 0 && (
                   <div className="rounded-lg border border-slate-700 bg-slate-900 overflow-hidden divide-y divide-slate-800">
-                    {addTeamResults.map(u => (
-                      <button
-                        key={u.id}
-                        onClick={() => { setAddTeamSelectedUser(u); setAddTeamQuery(''); setAddTeamResults([]) }}
-                        className="w-full flex items-center gap-2.5 px-3 py-2 hover:bg-slate-800 transition-colors text-left"
-                      >
+                    {addPlayerResults.map(u => (
+                      <div key={u.id} className="flex items-center gap-2.5 px-3 py-2">
                         {u.steamAvatar
                           ? <img src={u.steamAvatar} alt="" className="w-7 h-7 rounded-full shrink-0" />
                           : <div className="w-7 h-7 rounded-full bg-slate-700 shrink-0 flex items-center justify-center text-xs font-bold text-slate-400">{u.steamUsername[0]}</div>
@@ -4469,292 +4460,223 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
                           <p className="text-sm font-semibold text-slate-200 truncate">{u.steamUsername}</p>
                           {u.faceitNickname && <p className="text-[10px] text-slate-500 truncate">{u.faceitNickname}</p>}
                         </div>
-                        {u.registrationStatus === 'CONFIRMED' && (
-                          <span className="text-[10px] font-bold text-amber-400 shrink-0">Ya inscripto</span>
-                        )}
-                      </button>
+                        {u.registrationStatus === 'CONFIRMED'
+                          ? <span className="text-[10px] font-bold text-green-400 shrink-0">Ya inscripto</span>
+                          : u.registrationStatus === 'WAITLISTED'
+                            ? <button
+                                onClick={() => adminRegisterMutation.mutate({ userId: u.id, coveredByAdmin: false })}
+                                disabled={adminRegisterMutation.isPending}
+                                className="text-xs font-semibold px-3 py-1 rounded-lg bg-brand-500/15 text-brand-400 hover:bg-brand-500/25 border border-brand-500/25 transition-colors disabled:opacity-50 shrink-0"
+                              >
+                                {adminRegisterMutation.isPending ? '...' : 'Promover'}
+                              </button>
+                            : tournament.entryFee > 0
+                              ? <button
+                                  onClick={() => setPaymentChoice({ type: 'player', user: u })}
+                                  className="text-xs font-semibold px-3 py-1 rounded-lg bg-brand-500/15 text-brand-400 hover:bg-brand-500/25 border border-brand-500/25 transition-colors shrink-0"
+                                >
+                                  Registrar
+                                </button>
+                              : <button
+                                  onClick={() => adminRegisterMutation.mutate({ userId: u.id, coveredByAdmin: false })}
+                                  disabled={adminRegisterMutation.isPending}
+                                  className="text-xs font-semibold px-3 py-1 rounded-lg bg-brand-500/15 text-brand-400 hover:bg-brand-500/25 border border-brand-500/25 transition-colors disabled:opacity-50 shrink-0"
+                                >
+                                  {adminRegisterMutation.isPending ? '...' : 'Registrar'}
+                                </button>
+                        }
+                      </div>
                     ))}
                   </div>
                 )}
               </>
-            ) : (
-              /* Step 2 — capitán seleccionado → mostrar sus equipos FACEIT */
+            )}
+
+            {/* Add team — PREMADE */}
+            {tournament.format === 'PREMADE' && (
               <div className="space-y-2">
-                {/* Capitán chip */}
-                <div className="flex items-center gap-2 p-2 rounded-lg bg-slate-800/60 border border-slate-700">
-                  {addTeamSelectedUser.steamAvatar
-                    ? <img src={addTeamSelectedUser.steamAvatar} alt="" className="w-7 h-7 rounded-full shrink-0" />
-                    : <div className="w-7 h-7 rounded-full bg-slate-700 shrink-0 flex items-center justify-center text-xs font-bold text-slate-400">{addTeamSelectedUser.steamUsername[0]}</div>
-                  }
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold text-slate-200 truncate">{addTeamSelectedUser.steamUsername}</p>
-                    {addTeamSelectedUser.faceitNickname && <p className="text-[10px] text-slate-500 truncate">{addTeamSelectedUser.faceitNickname}</p>}
+                {!addTeamSelectedUser ? (
+                  <>
+                    <div className="relative">
+                      <input
+                        type="text"
+                        value={addTeamQuery}
+                        onChange={e => setAddTeamQuery(e.target.value)}
+                        placeholder="Buscar capitán por nombre de Steam..."
+                        className="input w-full text-sm pr-8"
+                      />
+                      {addTeamLoading && (
+                        <div className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 border border-slate-400 border-t-transparent rounded-full animate-spin" />
+                      )}
+                    </div>
+                    {addTeamResults.length > 0 && (
+                      <div className="rounded-lg border border-slate-700 bg-slate-900 overflow-hidden divide-y divide-slate-800">
+                        {addTeamResults.map(u => (
+                          <button
+                            key={u.id}
+                            onClick={() => { setAddTeamSelectedUser(u); setAddTeamQuery(''); setAddTeamResults([]) }}
+                            className="w-full flex items-center gap-2.5 px-3 py-2 hover:bg-slate-800 transition-colors text-left"
+                          >
+                            {u.steamAvatar
+                              ? <img src={u.steamAvatar} alt="" className="w-7 h-7 rounded-full shrink-0" />
+                              : <div className="w-7 h-7 rounded-full bg-slate-700 shrink-0 flex items-center justify-center text-xs font-bold text-slate-400">{u.steamUsername[0]}</div>
+                            }
+                            <div className="flex-1 min-w-0">
+                              <p className="text-sm font-semibold text-slate-200 truncate">{u.steamUsername}</p>
+                              {u.faceitNickname && <p className="text-[10px] text-slate-500 truncate">{u.faceitNickname}</p>}
+                            </div>
+                            {u.registrationStatus === 'CONFIRMED' && (
+                              <span className="text-[10px] font-bold text-amber-400 shrink-0">Ya inscripto</span>
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2 p-2 rounded-lg bg-slate-800/60 border border-slate-700">
+                      {addTeamSelectedUser.steamAvatar
+                        ? <img src={addTeamSelectedUser.steamAvatar} alt="" className="w-7 h-7 rounded-full shrink-0" />
+                        : <div className="w-7 h-7 rounded-full bg-slate-700 shrink-0 flex items-center justify-center text-xs font-bold text-slate-400">{addTeamSelectedUser.steamUsername[0]}</div>
+                      }
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-semibold text-slate-200 truncate">{addTeamSelectedUser.steamUsername}</p>
+                        {addTeamSelectedUser.faceitNickname && <p className="text-[10px] text-slate-500 truncate">{addTeamSelectedUser.faceitNickname}</p>}
+                      </div>
+                      <button
+                        onClick={() => { setAddTeamSelectedUser(null); setAddTeamSelectedFaceit(null) }}
+                        className="text-xs text-slate-500 hover:text-slate-300 shrink-0 px-1"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                    <p className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">Seleccioná el equipo</p>
+                    <FaceitTeamPicker
+                      teams={captainFaceitTeams}
+                      loading={loadingCaptainTeams}
+                      selectedTeamId={addTeamSelectedFaceit?.teamId ?? ''}
+                      onSelect={(teamId, name, avatar) => setAddTeamSelectedFaceit({ teamId, name, avatar })}
+                    />
+                    {addTeamSelectedFaceit && (
+                      <button
+                        onClick={() => {
+                          const teamArgs = {
+                            faceitTeamId: addTeamSelectedFaceit.teamId,
+                            faceitTeamName: addTeamSelectedFaceit.name,
+                            faceitTeamAvatar: addTeamSelectedFaceit.avatar,
+                          }
+                          if (tournament.entryFee > 0) {
+                            setPaymentChoice({ type: 'team', user: addTeamSelectedUser, teamArgs })
+                          } else {
+                            adminRegisterTeamMutation.mutate({ userId: addTeamSelectedUser.id, coveredByAdmin: false, ...teamArgs })
+                          }
+                        }}
+                        disabled={adminRegisterTeamMutation.isPending}
+                        className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold bg-brand-500/15 border border-brand-500/30 text-brand-300 hover:bg-brand-500/22 transition-all disabled:opacity-50"
+                      >
+                        {adminRegisterTeamMutation.isPending && <span className="w-3.5 h-3.5 border border-brand-400 border-t-transparent rounded-full animate-spin shrink-0" />}
+                        {adminRegisterTeamMutation.isPending ? 'Registrando...' : `Registrar "${addTeamSelectedFaceit.name}"`}
+                      </button>
+                    )}
                   </div>
-                  <button
-                    onClick={() => { setAddTeamSelectedUser(null); setAddTeamSelectedFaceit(null) }}
-                    className="text-xs text-slate-500 hover:text-slate-300 shrink-0 px-1"
-                  >
-                    ✕
-                  </button>
-                </div>
-
-                {/* FACEIT teams picker */}
-                <p className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">Seleccioná el equipo</p>
-                <FaceitTeamPicker
-                  teams={captainFaceitTeams}
-                  loading={loadingCaptainTeams}
-                  selectedTeamId={addTeamSelectedFaceit?.teamId ?? ''}
-                  onSelect={(teamId, name, avatar) => setAddTeamSelectedFaceit({ teamId, name, avatar })}
-                />
-
-                {addTeamSelectedFaceit && (
-                  <button
-                    onClick={() => {
-                      const teamArgs = {
-                        faceitTeamId: addTeamSelectedFaceit.teamId,
-                        faceitTeamName: addTeamSelectedFaceit.name,
-                        faceitTeamAvatar: addTeamSelectedFaceit.avatar,
-                      }
-                      if (tournament.entryFee > 0) {
-                        setPaymentChoice({ type: 'team', user: addTeamSelectedUser, teamArgs })
-                      } else {
-                        adminRegisterTeamMutation.mutate({ userId: addTeamSelectedUser.id, coveredByAdmin: false, ...teamArgs })
-                      }
-                    }}
-                    disabled={adminRegisterTeamMutation.isPending}
-                    className="btn-secondary text-sm w-full disabled:opacity-50 flex items-center justify-center gap-2"
-                  >
-                    {adminRegisterTeamMutation.isPending && <span className="w-3.5 h-3.5 border border-slate-400 border-t-transparent rounded-full animate-spin" />}
-                    {adminRegisterTeamMutation.isPending
-                      ? 'Registrando...'
-                      : `Registrar "${addTeamSelectedFaceit.name}"`}
-                  </button>
+                )}
+                {addTeamResult && (
+                  <p className={`text-xs font-semibold ${addTeamResult.startsWith('✓') ? 'text-green-400' : 'text-red-400'}`}>
+                    {addTeamResult}
+                  </p>
                 )}
               </div>
             )}
+          </div>
 
-            {addTeamResult && (
-              <p className={`text-xs font-semibold ${addTeamResult.startsWith('✓') ? 'text-green-400' : 'text-red-400'}`}>
-                {addTeamResult}
+          {/* ──────────── Section: FACEIT Championship ──────────── */}
+          <div className="px-4 py-4 space-y-2.5">
+            <div className="flex items-center gap-2">
+              <p className="text-[9px] font-black uppercase tracking-[0.22em] text-slate-600">FACEIT Championship</p>
+              {tournament.faceitChampionshipId && (
+                <span className="text-[9px] bg-green-500/15 text-green-400 border border-green-500/30 px-1.5 py-0.5 rounded-full font-bold leading-none">
+                  Vinculado
+                </span>
+              )}
+            </div>
+
+            <p className="text-[11px] text-slate-500 leading-relaxed">
+              Vinculá un championship de FACEIT para sync automático de resultados.{' '}
+              <a href="https://www.faceit.com" target="_blank" rel="noopener" className="text-brand-400 underline underline-offset-2">faceit.com</a>
+            </p>
+
+            {tournament.faceitChampionshipId && (
+              <div className="flex items-center gap-2 bg-slate-800/40 border border-slate-700/40 rounded-lg px-3 py-2">
+                <span className="text-[10px] text-slate-500 font-mono break-all flex-1">
+                  {tournament.faceitChampionshipId}
+                </span>
+                <a
+                  href={`https://www.faceit.com/en/championship/${tournament.faceitChampionshipId}`}
+                  target="_blank"
+                  rel="noopener"
+                  className="text-[10px] text-brand-400 hover:text-brand-300 whitespace-nowrap shrink-0"
+                >
+                  Ver ↗
+                </a>
+              </div>
+            )}
+
+            {championshipResult && (
+              <div className="flex items-center gap-2 text-xs text-green-400 bg-green-500/10 border border-green-500/20 rounded-lg px-3 py-2">
+                <span>✓ Vinculado: <strong>{championshipResult.name}</strong></span>
+                <span className="text-green-600">({championshipResult.status})</span>
+              </div>
+            )}
+
+            <div className="flex gap-2">
+              <input
+                className="input flex-1 text-xs font-mono"
+                placeholder="UUID del championship (ej: a1b2c3d4-…)"
+                value={championshipInput}
+                onChange={e => { setChampionshipInput(e.target.value); setChampionshipResult(null) }}
+              />
+              <button
+                type="button"
+                disabled={championshipMutation.isPending}
+                onClick={() => championshipMutation.mutate(championshipInput.trim() || null)}
+                className="btn-secondary text-xs whitespace-nowrap disabled:opacity-50"
+              >
+                {championshipMutation.isPending ? 'Guardando…' : (championshipInput.trim() ? 'Vincular' : 'Desvincular')}
+              </button>
+            </div>
+
+            {championshipMutation.isError && (
+              <p className="text-xs text-red-400">
+                {(championshipMutation.error as any)?.response?.data?.error ?? 'Error al vincular'}
+              </p>
+            )}
+
+            {tournament.faceitChampionshipId && (
+              <p className="text-[11px] text-slate-400">
+                💡 Webhook:{' '}
+                <code className="text-slate-500 bg-slate-800 px-1 rounded text-[10px]">
+                  {window.location.origin}/api/matchmaking/webhook/faceit
+                </code>
               </p>
             )}
           </div>
-        )}
 
-        {/* ── Payment choice modal ── */}
-        {paymentChoice && createPortal(
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onClick={() => setPaymentChoice(null)}>
-            <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
-            <div className="relative z-10 w-full max-w-sm rounded-2xl border border-slate-700/60 bg-slate-950 shadow-2xl p-5 space-y-4" onClick={e => e.stopPropagation()}>
-              <div>
-                <p className="text-sm font-bold text-white">¿Quién cubre el fee de entrada?</p>
-                <p className="text-[11px] text-slate-500 mt-0.5">
-                  {paymentChoice.type === 'team'
-                    ? `Registrando equipo "${paymentChoice.teamArgs?.faceitTeamName}" — capitán: ${paymentChoice.user.steamUsername}`
-                    : `Registrando a ${paymentChoice.user.steamUsername}`}
-                </p>
-              </div>
-
-              <div className="space-y-2">
-                {/* Option A: charge user (only if they have enough) */}
-                {(paymentChoice.user.coins ?? 0) >= tournament.entryFee ? (
-                  <button
-                    onClick={() => {
-                      if (paymentChoice.type === 'player') {
-                        adminRegisterMutation.mutate({ userId: paymentChoice.user.id, coveredByAdmin: false })
-                      } else if (paymentChoice.teamArgs) {
-                        adminRegisterTeamMutation.mutate({ userId: paymentChoice.user.id, coveredByAdmin: false, ...paymentChoice.teamArgs })
-                      }
-                    }}
-                    disabled={adminRegisterMutation.isPending || adminRegisterTeamMutation.isPending}
-                    className="w-full flex items-center justify-between px-4 py-3 rounded-xl border border-slate-700/50 bg-slate-900/60 hover:border-brand-500/40 hover:bg-brand-500/5 transition-all text-left disabled:opacity-50"
-                  >
-                    <div>
-                      <p className="text-sm font-semibold text-slate-200">Cobrar al usuario</p>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
-                        {paymentChoice.user.steamUsername} tiene <span className="text-yellow-300 font-medium">{(paymentChoice.user.coins ?? 0).toLocaleString()} coins</span>
-                      </p>
-                    </div>
-                    <FaCoins className="w-4 h-4 text-yellow-400/60 shrink-0" />
-                  </button>
-                ) : (
-                  <div className="w-full flex items-center justify-between px-4 py-3 rounded-xl border border-slate-800/40 bg-slate-900/20 opacity-50 cursor-not-allowed">
-                    <div>
-                      <p className="text-sm font-semibold text-slate-400 line-through">Cobrar al usuario</p>
-                      <p className="text-[11px] text-red-400/80 mt-0.5">
-                        Saldo insuficiente — tiene {(paymentChoice.user.coins ?? 0).toLocaleString()} / {tournament.entryFee.toLocaleString()} coins
-                      </p>
-                    </div>
-                    <FaCoins className="w-4 h-4 text-slate-400 shrink-0" />
-                  </div>
-                )}
-
-                {/* Option B: admin covers */}
-                <button
-                  onClick={() => {
-                    if (paymentChoice.type === 'player') {
-                      adminRegisterMutation.mutate({ userId: paymentChoice.user.id, coveredByAdmin: true })
-                    } else if (paymentChoice.teamArgs) {
-                      adminRegisterTeamMutation.mutate({ userId: paymentChoice.user.id, coveredByAdmin: true, ...paymentChoice.teamArgs })
-                    }
-                  }}
-                  disabled={adminRegisterMutation.isPending || adminRegisterTeamMutation.isPending}
-                  className="w-full flex items-center justify-between px-4 py-3 rounded-xl border border-amber-700/40 bg-amber-900/10 hover:border-amber-600/50 hover:bg-amber-900/20 transition-all text-left disabled:opacity-50"
-                >
-                  <div>
-                    <p className="text-sm font-semibold text-amber-200">Cubrir como admin</p>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
-                      Se descuenta de tu cuenta — <span className="text-amber-300/80 font-medium">{tournament.entryFee.toLocaleString()} coins</span>. Sin reembolso si se desregistra.
-                    </p>
-                  </div>
-                  <FaCoins className="w-4 h-4 text-amber-500/60 shrink-0" />
-                </button>
-              </div>
-
-              {(adminRegisterMutation.isPending || adminRegisterTeamMutation.isPending) && (
-                <p className="text-xs text-slate-500 text-center">Registrando...</p>
-              )}
-              {(adminRegisterMutation.isError || adminRegisterTeamMutation.isError) && (
-                <p className="text-xs text-red-400 text-center">
-                  {((adminRegisterMutation.error || adminRegisterTeamMutation.error) as any)?.response?.data?.error ?? 'Error al registrar'}
-                </p>
-              )}
-
-              <button onClick={() => setPaymentChoice(null)} className="w-full text-xs text-slate-400 hover:text-slate-400 transition-colors pt-1">
-                Cancelar
-              </button>
-            </div>
-          </div>,
-          document.body
-        )}
-
-        <button
-            onClick={() => {
-              setEditForm({
-                name: tournament.name ?? '',
-                bannerImageUrl: tournament.bannerImageUrl ?? '',
-                trophyImageUrl: tournament.trophyImageUrl ?? '',
-                description: tournament.description ?? '',
-                rules: tournament.rules ?? '',
-                format: tournament.format ?? 'DRAFT',
-                type: tournament.type ?? 'GROUP_STAGE',
-                minPlayers: tournament.minPlayers ?? 10,
-                maxPlayers: tournament.maxPlayers ?? '',
-                coinsWinner: tournament.coinsWinner ?? 0,
-                coinsRunnerUp: tournament.coinsRunnerUp ?? 0,
-                formatGroupStage: tournament.formatGroupStage ?? '',
-                formatElimination: tournament.formatElimination ?? '',
-                formatSemiFinal: tournament.formatSemiFinal ?? 'BO3',
-                formatFinal: tournament.formatFinal ?? 'BO3',
-                discordWebhookUrl: tournament.discordWebhookUrl ?? '',
-                faceitHubUrl: tournament.faceitHubUrl ?? '',
-                hubQueueIds: (tournament.hubQueueIds ?? []) as string[],
-                moderatorIds: (tournament.moderatorIds ?? []) as string[],
-                discordUrl: tournament.discordUrl ?? '',
-                minFaceitLevel: tournament.minFaceitLevel ?? '',
-                maxFaceitLevel: tournament.maxFaceitLevel ?? '',
-                isOfficial: tournament.isOfficial ?? false,
-                useFixedPrizes: tournament.useFixedPrizes ?? false,
-                entryFee: String(tournament.entryFee ?? 0),
-                creatorPct: String(tournament.creatorPct ?? 10),
-                championPct: String(tournament.championPct ?? 60),
-                runnerUpPct: String(tournament.runnerUpPct ?? 20),
-                swissWinsToAdvance: String(tournament.swissWinsToAdvance ?? 3),
-                swissLossesToEliminate: String(tournament.swissLossesToEliminate ?? 3),
-                swissFormatRegular: (tournament.swissFormatRegular ?? 'BO1') as 'BO1' | 'BO3' | 'BO5',
-                swissFormatDeciding: (tournament.swissFormatDeciding ?? 'BO3') as 'BO1' | 'BO3' | 'BO5',
-                testMode: tournament.testMode ?? false,
-                registrationDeadline: toDatetimeLocal(tournament.registrationDeadline),
-                scheduledStartAt: toDatetimeLocal(tournament.scheduledStartAt),
-                checkInMinutesBefore: tournament.checkInMinutesBefore ?? 0,
-              })
-              setEditOpen(v => !v)
-            }}
-            className="btn-secondary text-sm"
-          >
-            {editOpen ? 'Cancelar edición' : 'Editar torneo'}
-          </button>
-      </div>
-
-      {/* ── FACEIT Championship integration ─────────────────────────────────── */}
-      <div className="pt-2 border-t border-brand-700/50 space-y-2">
-        <div className="flex items-center gap-2">
-          <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-            FACEIT Championship
-          </p>
-          {tournament.faceitChampionshipId && (
-            <span className="text-[10px] bg-green-500/15 text-green-400 border border-green-500/30 px-2 py-0.5 rounded-full font-semibold">
-              Vinculado
-            </span>
-          )}
-        </div>
-
-        <p className="text-[11px] text-slate-500 leading-relaxed">
-          Vinculá un championship de FACEIT para que los resultados de cada partido se sincronicen automáticamente.
-          Creá el championship en <a href="https://www.faceit.com" target="_blank" rel="noopener" className="text-brand-400 underline underline-offset-2">faceit.com</a> y pegá el ID acá.
-        </p>
-
-        {/* Current linked championship */}
-        {tournament.faceitChampionshipId && (
-          <div className="flex items-center gap-2 bg-slate-800/40 border border-slate-700/40 rounded-lg px-3 py-2">
-            <span className="text-[10px] text-slate-500 font-mono break-all flex-1">
-              {tournament.faceitChampionshipId}
-            </span>
-            <a
-              href={`https://www.faceit.com/en/championship/${tournament.faceitChampionshipId}`}
-              target="_blank"
-              rel="noopener"
-              className="text-[10px] text-brand-400 hover:text-brand-300 whitespace-nowrap shrink-0"
+          {/* ──────────── Section: Zona peligrosa ──────────── */}
+          <div className="px-4 py-3">
+            <button
+              onClick={() => setShowDeleteConfirm(true)}
+              disabled={deleteTournamentMutation.isPending}
+              className="w-full px-4 py-2.5 rounded-lg text-sm font-semibold border border-red-900/50 text-red-500/75 bg-transparent hover:bg-red-950/40 hover:border-red-800/60 hover:text-red-400 transition-all disabled:opacity-50"
             >
-              Ver en FACEIT ↗
-            </a>
+              {deleteTournamentMutation.isPending ? 'Eliminando...' : '🗑 Eliminar torneo'}
+            </button>
           </div>
-        )}
 
-        {/* Success feedback after linking */}
-        {championshipResult && (
-          <div className="flex items-center gap-2 text-xs text-green-400 bg-green-500/10 border border-green-500/20 rounded-lg px-3 py-2">
-            <span>✓ Vinculado: <strong>{championshipResult.name}</strong></span>
-            <span className="text-green-600">({championshipResult.status})</span>
-          </div>
-        )}
-
-        {/* Link / unlink form */}
-        <div className="flex gap-2">
-          <input
-            className="input flex-1 text-xs font-mono"
-            placeholder="UUID del championship (ej: a1b2c3d4-…)"
-            value={championshipInput}
-            onChange={e => { setChampionshipInput(e.target.value); setChampionshipResult(null) }}
-          />
-          <button
-            type="button"
-            disabled={championshipMutation.isPending}
-            onClick={() => championshipMutation.mutate(championshipInput.trim() || null)}
-            className="btn-secondary text-xs whitespace-nowrap disabled:opacity-50"
-          >
-            {championshipMutation.isPending ? 'Guardando…' : (championshipInput.trim() ? 'Vincular' : 'Desvincular')}
-          </button>
-        </div>
-
-        {championshipMutation.isError && (
-          <p className="text-xs text-red-400">
-            {(championshipMutation.error as any)?.response?.data?.error ?? 'Error al vincular'}
-          </p>
-        )}
-
-        {tournament.faceitChampionshipId && (
-          <p className="text-[11px] text-slate-400">
-            💡 Configura el webhook de FACEIT para recibir resultados en tiempo real:
-            {' '}<code className="text-slate-500 bg-slate-800 px-1 rounded">
-              {window.location.origin}/api/matchmaking/webhook/faceit
-            </code>
-          </p>
-        )}
-      </div>
-
-      {editOpen && (
-        <form onSubmit={handleEditSubmit} className="pt-2 border-t border-brand-700 space-y-4">
+          {/* ──────────── Edit form (inline, collapsible) ──────────── */}
+          {editOpen && (
+            <div className="px-4 pb-5 pt-4 border-t border-brand-800/50">
+              <form onSubmit={handleEditSubmit} className="space-y-4">
 
           {/* ── Tab bar ─────────────────────────────────────────────────── */}
           <div className="flex gap-1 bg-slate-800/60 rounded-xl p-1">
@@ -5304,17 +5226,106 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
           )}
 
 
-          <button
-            type="submit"
-            disabled={editMutation.isPending}
-            className="btn-primary text-sm w-full"
-          >
-            {editMutation.isPending ? 'Guardando...' : 'Guardar cambios'}
-          </button>
-          {editMutation.isError && (
-            <p className="text-xs text-red-400">Error al guardar. Intentá de nuevo.</p>
+                <button
+                  type="submit"
+                  disabled={editMutation.isPending}
+                  className="btn-primary text-sm w-full"
+                >
+                  {editMutation.isPending ? 'Guardando...' : 'Guardar cambios'}
+                </button>
+                {editMutation.isError && (
+                  <p className="text-xs text-red-400">Error al guardar. Intentá de nuevo.</p>
+                )}
+            </form>
+            </div>
           )}
-        </form>
+
+        </div>
+      )}
+
+      {/* ── Payment choice modal ── */}
+      {paymentChoice && createPortal(
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onClick={() => setPaymentChoice(null)}>
+          <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
+          <div className="relative z-10 w-full max-w-sm rounded-2xl border border-slate-700/60 bg-slate-950 shadow-2xl p-5 space-y-4" onClick={e => e.stopPropagation()}>
+            <div>
+              <p className="text-sm font-bold text-white">¿Quién cubre el fee de entrada?</p>
+              <p className="text-[11px] text-slate-500 mt-0.5">
+                {paymentChoice.type === 'team'
+                  ? `Registrando equipo "${paymentChoice.teamArgs?.faceitTeamName}" — capitán: ${paymentChoice.user.steamUsername}`
+                  : `Registrando a ${paymentChoice.user.steamUsername}`}
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              {(paymentChoice.user.coins ?? 0) >= tournament.entryFee ? (
+                <button
+                  onClick={() => {
+                    if (paymentChoice.type === 'player') {
+                      adminRegisterMutation.mutate({ userId: paymentChoice.user.id, coveredByAdmin: false })
+                    } else if (paymentChoice.teamArgs) {
+                      adminRegisterTeamMutation.mutate({ userId: paymentChoice.user.id, coveredByAdmin: false, ...paymentChoice.teamArgs })
+                    }
+                  }}
+                  disabled={adminRegisterMutation.isPending || adminRegisterTeamMutation.isPending}
+                  className="w-full flex items-center justify-between px-4 py-3 rounded-xl border border-slate-700/50 bg-slate-900/60 hover:border-brand-500/40 hover:bg-brand-500/5 transition-all text-left disabled:opacity-50"
+                >
+                  <div>
+                    <p className="text-sm font-semibold text-slate-200">Cobrar al usuario</p>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      {paymentChoice.user.steamUsername} tiene <span className="text-yellow-300 font-medium">{(paymentChoice.user.coins ?? 0).toLocaleString()} coins</span>
+                    </p>
+                  </div>
+                  <FaCoins className="w-4 h-4 text-yellow-400/60 shrink-0" />
+                </button>
+              ) : (
+                <div className="w-full flex items-center justify-between px-4 py-3 rounded-xl border border-slate-800/40 bg-slate-900/20 opacity-50 cursor-not-allowed">
+                  <div>
+                    <p className="text-sm font-semibold text-slate-400 line-through">Cobrar al usuario</p>
+                    <p className="text-[11px] text-red-400/80 mt-0.5">
+                      Saldo insuficiente — tiene {(paymentChoice.user.coins ?? 0).toLocaleString()} / {tournament.entryFee.toLocaleString()} coins
+                    </p>
+                  </div>
+                  <FaCoins className="w-4 h-4 text-slate-400 shrink-0" />
+                </div>
+              )}
+
+              <button
+                onClick={() => {
+                  if (paymentChoice.type === 'player') {
+                    adminRegisterMutation.mutate({ userId: paymentChoice.user.id, coveredByAdmin: true })
+                  } else if (paymentChoice.teamArgs) {
+                    adminRegisterTeamMutation.mutate({ userId: paymentChoice.user.id, coveredByAdmin: true, ...paymentChoice.teamArgs })
+                  }
+                }}
+                disabled={adminRegisterMutation.isPending || adminRegisterTeamMutation.isPending}
+                className="w-full flex items-center justify-between px-4 py-3 rounded-xl border border-amber-700/40 bg-amber-900/10 hover:border-amber-600/50 hover:bg-amber-900/20 transition-all text-left disabled:opacity-50"
+              >
+                <div>
+                  <p className="text-sm font-semibold text-amber-200">Cubrir como admin</p>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    Se descuenta de tu cuenta — <span className="text-amber-300/80 font-medium">{tournament.entryFee.toLocaleString()} coins</span>. Sin reembolso si se desregistra.
+                  </p>
+                </div>
+                <FaCoins className="w-4 h-4 text-amber-500/60 shrink-0" />
+              </button>
+            </div>
+
+            {(adminRegisterMutation.isPending || adminRegisterTeamMutation.isPending) && (
+              <p className="text-xs text-slate-500 text-center">Registrando...</p>
+            )}
+            {(adminRegisterMutation.isError || adminRegisterTeamMutation.isError) && (
+              <p className="text-xs text-red-400 text-center">
+                {((adminRegisterMutation.error || adminRegisterTeamMutation.error) as any)?.response?.data?.error ?? 'Error al registrar'}
+              </p>
+            )}
+
+            <button onClick={() => setPaymentChoice(null)} className="w-full text-xs text-slate-400 hover:text-slate-300 transition-colors pt-1">
+              Cancelar
+            </button>
+          </div>
+        </div>,
+        document.body
       )}
 
       {/* Close tournament confirm modal */}
@@ -5346,7 +5357,6 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
         }}
         loading={deleteTournamentMutation.isPending}
       />
-      </div>}
     </div>
   )
 }
