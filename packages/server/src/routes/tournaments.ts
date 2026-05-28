@@ -1235,8 +1235,24 @@ tournamentsRouter.get('/:id/registrations', requireAuth, async (req: AuthRequest
 // GET /api/tournaments/:id/standings
 tournamentsRouter.get('/:id/standings', optionalAuth, async (req: AuthRequest, res: Response) => {
   if (!await assertTestModeVisible(req, res, req.params.id)) return
+  const tournamentId = req.params.id
+
+  // For PREMADE tournaments, load faceitTeamId per captain so the tooltip
+  // can fetch real team members from FACEIT (captain is the only registered user)
+  const tournamentFmt = (await prisma.tournament.findUnique({ where: { id: tournamentId }, select: { format: true } }))?.format
+  const faceitTeamIdByCapt = new Map<string, string>()
+  if (tournamentFmt === 'PREMADE') {
+    const regs = await prisma.tournamentRegistration.findMany({
+      where: { tournamentId },
+      select: { userId: true, faceitTeamId: true },
+    })
+    for (const r of regs) {
+      if (r.faceitTeamId) faceitTeamIdByCapt.set(r.userId, r.faceitTeamId)
+    }
+  }
+
   const zones = await prisma.zone.findMany({
-    where: { tournamentId: req.params.id },
+    where: { tournamentId },
     include: {
       teams: {
         include: {
@@ -1298,6 +1314,7 @@ tournamentsRouter.get('/:id/standings', optionalAuth, async (req: AuthRequest, r
         roundsAgainst,
         roundDiff: roundsFor - roundsAgainst,
         members: [captainObj, ...memberObjs],
+        faceitTeamId: faceitTeamIdByCapt.get(team.captainId) ?? null,
       }
     })
 
@@ -2090,10 +2107,10 @@ tournamentsRouter.get('/:id/teams', optionalAuth, async (req: AuthRequest, res: 
       orderBy: { registeredAt: 'asc' },
     })
 
-    const teamsMap = new Map<string, { name: string | null; avatar: string | null; members: typeof regs[0]['user'][] }>()
+    const teamsMap = new Map<string, { faceitTeamId: string | null; name: string | null; avatar: string | null; members: typeof regs[0]['user'][] }>()
     for (const r of regs) {
       const key = (r as any).faceitTeamId ?? `solo_${r.userId}`
-      if (!teamsMap.has(key)) teamsMap.set(key, { name: (r as any).faceitTeamName ?? null, avatar: (r as any).faceitTeamAvatar ?? null, members: [] })
+      if (!teamsMap.has(key)) teamsMap.set(key, { faceitTeamId: (r as any).faceitTeamId ?? null, name: (r as any).faceitTeamName ?? null, avatar: (r as any).faceitTeamAvatar ?? null, members: [] })
       teamsMap.get(key)!.members.push(r.user)
     }
 
@@ -2104,6 +2121,7 @@ tournamentsRouter.get('/:id/teams', optionalAuth, async (req: AuthRequest, res: 
       return { id: `premade_${idx}`, teamNumber: idx + 1, name: t.name, avatar: t.avatar,
         placement: isW ? 1 : isRU ? 2 : null as number | null,
         members: t.members.map((m, i) => ({ ...m, pickOrder: i, isCaptain: i === 0 })),
+        faceitTeamId: t.faceitTeamId,
         wins: 0, losses: 0 }
     })
     teams.sort((a, b) => (a.placement ?? 99) - (b.placement ?? 99))

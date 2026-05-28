@@ -96,6 +96,7 @@ export interface ZoneStanding {
   roundsAgainst: number
   roundDiff: number
   members: { name: string | null; avatar: string | null; faceitLevel: number | null; isCaptain: boolean }[]
+  faceitTeamId?: string | null
 }
 
 export interface ZoneStandingsRow {

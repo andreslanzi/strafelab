@@ -4,7 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
 import { useAuth } from '../hooks/useAuth'
 import { socket } from '../lib/socket'
-import type { Match, ZoneStandingsRow, TournamentPlayerStat } from '@drxft/shared'
+import type { Match, ZoneStanding, ZoneStandingsRow, TournamentPlayerStat } from '@drxft/shared'
 import { FaceitLevelBadge } from '../components/FaceitBadge'
 import {
   MatchCard,
@@ -35,8 +35,151 @@ interface TournamentTeam {
   avatar: string | null
   placement: number | null
   members: TeamMember[]
+  faceitTeamId?: string | null
   wins: number
   losses: number
+}
+
+// ─── FaceitTeamMembers helper (used by tooltip + TeamsTab) ────────────────────
+type FaceitMember = { playerId: string | null; nickname: string | null; avatar: string | null; faceitLevel: number | null; steamId?: string | null }
+
+function useFaceitTeamMembers(faceitTeamId: string | null | undefined) {
+  return useQuery<FaceitMember[]>({
+    queryKey: ['faceit-team-members', faceitTeamId],
+    queryFn:  () => api.get(`/faceit/teams/${faceitTeamId}/members`).then(r => r.data),
+    enabled:  !!faceitTeamId,
+    staleTime: 10 * 60 * 1000,
+    gcTime:    30 * 60 * 1000,
+  })
+}
+
+// ─── Standings tooltip ────────────────────────────────────────────────────────
+function TeamMembersTooltip({ row }: { row: ZoneStanding }) {
+  const { data: faceitMembers } = useFaceitTeamMembers(row.faceitTeamId)
+
+  // Prefer FACEIT members (all 5); fall back to standings members (captain only for PREMADE)
+  const members: Array<{ name: string | null; avatar: string | null; faceitLevel: number | null; isCaptain: boolean }> =
+    faceitMembers && faceitMembers.length > 0
+      ? faceitMembers.map((m, i) => ({
+          name:        m.nickname ?? m.steamId ?? '—',
+          avatar:      m.avatar ?? null,
+          faceitLevel: m.faceitLevel ?? null,
+          isCaptain:   i === 0,   // first member returned is the captain
+        }))
+      : row.members
+
+  if (members.length === 0) return null
+
+  return (
+    <div className="absolute left-0 top-full mt-1.5 z-50 hidden group-hover/team:block w-56 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl px-3 py-2.5 pointer-events-none">
+      <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-2">Jugadores</p>
+      <div className="space-y-1">
+        {members.map((member, idx) => (
+          <div key={idx} className="flex items-center gap-2">
+            {member.avatar ? (
+              <img src={member.avatar} className="w-6 h-6 rounded-full shrink-0" />
+            ) : (
+              <div className="w-6 h-6 rounded-full bg-slate-700 shrink-0" />
+            )}
+            {member.faceitLevel != null ? (
+              <FaceitLevelBadge level={member.faceitLevel} size="xs" />
+            ) : (
+              <span className="w-[22px] shrink-0" />
+            )}
+            <span className="text-xs text-slate-200 truncate flex-1">{member.name ?? '—'}</span>
+            {member.isCaptain && (
+              <span className="text-[9px] font-bold text-brand-400 shrink-0">Cap</span>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+// ─── TeamCard (used by TeamsTab) ─────────────────────────────────────────────
+
+function TeamCard({ team, placementLabel }: { team: TournamentTeam; placementLabel: Record<number, string> }) {
+  const { data: faceitMembers } = useFaceitTeamMembers(team.faceitTeamId)
+  const displayName = team.name ?? `Team ${team.teamNumber}`
+
+  // For PREMADE teams, prefer FACEIT members (full roster); fall back to stored members
+  const members: Array<{ id?: string; nick: string; avatar: string | null; faceitLevel: number | null; isCaptain: boolean }> =
+    team.faceitTeamId && faceitMembers && faceitMembers.length > 0
+      ? faceitMembers.map((m, i) => ({
+          id:          m.playerId ?? String(i),
+          nick:        m.nickname ?? m.steamId ?? '—',
+          avatar:      m.avatar ?? null,
+          faceitLevel: m.faceitLevel ?? null,
+          isCaptain:   i === 0,
+        }))
+      : team.members.map(m => ({
+          id:          m.id,
+          nick:        m.faceitNickname ?? m.steamUsername ?? '—',
+          avatar:      m.steamAvatar ?? null,
+          faceitLevel: m.faceitLevel ?? null,
+          isCaptain:   m.isCaptain,
+        }))
+
+  return (
+    <div
+      className={[
+        'rounded-xl border bg-slate-900/60 overflow-hidden',
+        team.placement === 1
+          ? 'border-yellow-500/50 shadow-lg shadow-yellow-900/20'
+          : team.placement === 2
+            ? 'border-slate-400/40'
+            : 'border-slate-700/60',
+      ].join(' ')}
+    >
+      {/* Header */}
+      <div className={[
+        'flex items-center gap-3 px-4 py-3',
+        team.placement === 1 ? 'bg-yellow-900/20' : 'bg-slate-800/50',
+      ].join(' ')}>
+        {team.avatar ? (
+          <img src={team.avatar} className="w-8 h-8 rounded-lg object-cover shrink-0" />
+        ) : (
+          <div className="w-8 h-8 rounded-lg bg-slate-700 shrink-0 flex items-center justify-center text-slate-500 text-xs font-bold">
+            {team.teamNumber}
+          </div>
+        )}
+        <div className="flex-1 min-w-0">
+          <p className="font-semibold text-slate-100 text-sm truncate">{displayName}</p>
+          {team.placement && placementLabel[team.placement] ? (
+            <p className="text-[11px] text-yellow-400">{placementLabel[team.placement]}</p>
+          ) : (
+            <p className="text-[11px] text-slate-500">{team.wins}W – {team.losses}L</p>
+          )}
+        </div>
+      </div>
+
+      {/* Players */}
+      <div className="divide-y divide-slate-800/60">
+        {members.map((member) => (
+          <div
+            key={member.id}
+            className={['flex items-center gap-2.5 px-4 py-2', member.isCaptain ? 'bg-brand-950/30' : ''].join(' ')}
+          >
+            {member.avatar ? (
+              <img src={member.avatar} className="w-7 h-7 rounded-full shrink-0" />
+            ) : (
+              <div className="w-7 h-7 rounded-full bg-slate-700 shrink-0" />
+            )}
+            {member.faceitLevel != null ? (
+              <FaceitLevelBadge level={member.faceitLevel} size="xs" />
+            ) : (
+              <span className="w-[22px] shrink-0" />
+            )}
+            <span className="flex-1 text-xs text-slate-200 truncate">{member.nick}</span>
+            {member.isCaptain && (
+              <span className="text-[9px] font-bold uppercase tracking-wide text-brand-400 bg-brand-500/10 border border-brand-500/20 px-1.5 py-0.5 rounded shrink-0">Cap</span>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
 }
 
 // ─── TeamsTab ─────────────────────────────────────────────────────────────────
@@ -69,84 +212,9 @@ function TeamsTab({ tournamentId }: { tournamentId: string }) {
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-      {teams.map(team => {
-        const displayName = team.name ?? `Team ${team.teamNumber}`
-        return (
-          <div
-            key={team.id}
-            className={[
-              'rounded-xl border bg-slate-900/60 overflow-hidden',
-              team.placement === 1
-                ? 'border-yellow-500/50 shadow-lg shadow-yellow-900/20'
-                : team.placement === 2
-                  ? 'border-slate-400/40'
-                  : 'border-slate-700/60',
-            ].join(' ')}
-          >
-            {/* Header */}
-            <div className={[
-              'flex items-center gap-3 px-4 py-3',
-              team.placement === 1
-                ? 'bg-yellow-900/20'
-                : 'bg-slate-800/50',
-            ].join(' ')}>
-              {team.avatar ? (
-                <img src={team.avatar} className="w-8 h-8 rounded-lg object-cover shrink-0" />
-              ) : (
-                <div className="w-8 h-8 rounded-lg bg-slate-700 shrink-0 flex items-center justify-center text-slate-500 text-xs font-bold">
-                  {team.teamNumber}
-                </div>
-              )}
-              <div className="flex-1 min-w-0">
-                <p className="font-semibold text-slate-100 text-sm truncate">{displayName}</p>
-                <p className="text-[11px] text-slate-500">
-                  {team.wins}W – {team.losses}L
-                </p>
-              </div>
-            </div>
-
-            {/* Players */}
-            <div className="divide-y divide-slate-800/60">
-              {team.members.map(member => {
-                const nick = member.faceitNickname ?? member.steamUsername ?? '—'
-                return (
-                  <div
-                    key={member.id}
-                    className={[
-                      'flex items-center gap-2.5 px-4 py-2',
-                      member.isCaptain ? 'bg-brand-950/30' : '',
-                    ].join(' ')}
-                  >
-                    {/* Avatar */}
-                    {member.steamAvatar ? (
-                      <img src={member.steamAvatar} className="w-7 h-7 rounded-full shrink-0" />
-                    ) : (
-                      <div className="w-7 h-7 rounded-full bg-slate-700 shrink-0" />
-                    )}
-
-                    {/* FACEIT level */}
-                    {member.faceitLevel != null ? (
-                      <FaceitLevelBadge level={member.faceitLevel} size="xs" />
-                    ) : (
-                      <span className="w-[22px] shrink-0" />
-                    )}
-
-                    {/* Nick */}
-                    <span className="flex-1 text-xs text-slate-200 truncate">{nick}</span>
-
-                    {/* Captain badge */}
-                    {member.isCaptain && (
-                      <span className="text-[9px] font-bold uppercase tracking-wide text-brand-400 bg-brand-500/10 border border-brand-500/20 px-1.5 py-0.5 rounded shrink-0">
-                        Cap
-                      </span>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-        )
-      })}
+      {teams.map(team => (
+        <TeamCard key={team.id} team={team} placementLabel={placementLabel} />
+      ))}
     </div>
   )
 }
@@ -859,35 +927,7 @@ export function BracketPage() {
                                     )}
                                     <span>{row.name ?? `Team ${row.teamNumber}`}</span>
                                     {/* Hover tooltip with player list */}
-                                    {row.members && row.members.length > 0 && (
-                                      <div className="absolute left-0 top-full mt-1.5 z-50 hidden group-hover/team:block w-56 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl px-3 py-2.5 pointer-events-none">
-                                        <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-2">Jugadores</p>
-                                        <div className="space-y-1">
-                                          {row.members.map((member, idx) => (
-                                            <div key={idx} className="flex items-center gap-2">
-                                              {/* Avatar */}
-                                              {member.avatar ? (
-                                                <img src={member.avatar} className="w-6 h-6 rounded-full shrink-0" />
-                                              ) : (
-                                                <div className="w-6 h-6 rounded-full bg-slate-700 shrink-0" />
-                                              )}
-                                              {/* FACEIT level */}
-                                              {member.faceitLevel != null ? (
-                                                <FaceitLevelBadge level={member.faceitLevel} size="xs" />
-                                              ) : (
-                                                <span className="w-[22px] shrink-0" />
-                                              )}
-                                              {/* Nick */}
-                                              <span className="text-xs text-slate-200 truncate flex-1">{member.name ?? '—'}</span>
-                                              {/* Captain */}
-                                              {member.isCaptain && (
-                                                <span className="text-[9px] font-bold text-brand-400 shrink-0">Cap</span>
-                                              )}
-                                            </div>
-                                          ))}
-                                        </div>
-                                      </div>
-                                    )}
+                                    <TeamMembersTooltip row={row} />
                                   </div>
                                 </td>
                                 <td className="text-center text-slate-400 hidden xs:table-cell">{row.played}</td>
