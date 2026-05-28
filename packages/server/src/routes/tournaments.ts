@@ -1301,9 +1301,16 @@ tournamentsRouter.get('/:id/standings', optionalAuth, async (req: AuthRequest, r
       }
     })
 
-    teamStandings.sort((a, b) =>
-      b.points - a.points || b.roundDiff - a.roundDiff || b.roundsFor - a.roundsFor
-    )
+    const allUnplayed = teamStandings.every(t => t.played === 0)
+    if (allUnplayed) {
+      // Before any match is played, use teamId (CUID) as tiebreaker so the
+      // display order is deterministic across reloads but doesn't reveal seeding.
+      teamStandings.sort((a, b) => a.teamId.localeCompare(b.teamId))
+    } else {
+      teamStandings.sort((a, b) =>
+        b.points - a.points || b.roundDiff - a.roundDiff || b.roundsFor - a.roundsFor
+      )
+    }
 
     return { zone: zone.zoneNumber, teamsAdvancing: zone.teamsAdvancing ?? 1, standings: teamStandings }
   })
