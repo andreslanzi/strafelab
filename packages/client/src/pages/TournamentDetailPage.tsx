@@ -4325,7 +4325,7 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
 
           {/* ──────────── Section: Acciones ──────────── */}
           <div className="px-4 py-4 space-y-2.5">
-            <p className="text-[9px] font-black uppercase tracking-[0.22em] text-slate-600">Acciones</p>
+            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">Acciones</p>
 
             {tournament.status === 'UPCOMING' && (
               <button
@@ -4429,7 +4429,7 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
 
           {/* ──────────── Section: Inscribir participantes ──────────── */}
           <div className="px-4 py-4 space-y-2.5">
-            <p className="text-[9px] font-black uppercase tracking-[0.22em] text-slate-600">
+            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">
               {tournament.format === 'PREMADE' ? 'Inscribir equipo' : 'Agregar jugador'}
             </p>
 
@@ -4587,78 +4587,6 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
                   </p>
                 )}
               </div>
-            )}
-          </div>
-
-          {/* ──────────── Section: FACEIT Championship ──────────── */}
-          <div className="px-4 py-4 space-y-2.5">
-            <div className="flex items-center gap-2">
-              <p className="text-[9px] font-black uppercase tracking-[0.22em] text-slate-600">FACEIT Championship</p>
-              {tournament.faceitChampionshipId && (
-                <span className="text-[9px] bg-green-500/15 text-green-400 border border-green-500/30 px-1.5 py-0.5 rounded-full font-bold leading-none">
-                  Vinculado
-                </span>
-              )}
-            </div>
-
-            <p className="text-[11px] text-slate-500 leading-relaxed">
-              Vinculá un championship de FACEIT para sync automático de resultados.{' '}
-              <a href="https://www.faceit.com" target="_blank" rel="noopener" className="text-brand-400 underline underline-offset-2">faceit.com</a>
-            </p>
-
-            {tournament.faceitChampionshipId && (
-              <div className="flex items-center gap-2 bg-slate-800/40 border border-slate-700/40 rounded-lg px-3 py-2">
-                <span className="text-[10px] text-slate-500 font-mono break-all flex-1">
-                  {tournament.faceitChampionshipId}
-                </span>
-                <a
-                  href={`https://www.faceit.com/en/championship/${tournament.faceitChampionshipId}`}
-                  target="_blank"
-                  rel="noopener"
-                  className="text-[10px] text-brand-400 hover:text-brand-300 whitespace-nowrap shrink-0"
-                >
-                  Ver ↗
-                </a>
-              </div>
-            )}
-
-            {championshipResult && (
-              <div className="flex items-center gap-2 text-xs text-green-400 bg-green-500/10 border border-green-500/20 rounded-lg px-3 py-2">
-                <span>✓ Vinculado: <strong>{championshipResult.name}</strong></span>
-                <span className="text-green-600">({championshipResult.status})</span>
-              </div>
-            )}
-
-            <div className="flex gap-2">
-              <input
-                className="input flex-1 text-xs font-mono"
-                placeholder="UUID del championship (ej: a1b2c3d4-…)"
-                value={championshipInput}
-                onChange={e => { setChampionshipInput(e.target.value); setChampionshipResult(null) }}
-              />
-              <button
-                type="button"
-                disabled={championshipMutation.isPending}
-                onClick={() => championshipMutation.mutate(championshipInput.trim() || null)}
-                className="btn-secondary text-xs whitespace-nowrap disabled:opacity-50"
-              >
-                {championshipMutation.isPending ? 'Guardando…' : (championshipInput.trim() ? 'Vincular' : 'Desvincular')}
-              </button>
-            </div>
-
-            {championshipMutation.isError && (
-              <p className="text-xs text-red-400">
-                {(championshipMutation.error as any)?.response?.data?.error ?? 'Error al vincular'}
-              </p>
-            )}
-
-            {tournament.faceitChampionshipId && (
-              <p className="text-[11px] text-slate-400">
-                💡 Webhook:{' '}
-                <code className="text-slate-500 bg-slate-800 px-1 rounded text-[10px]">
-                  {window.location.origin}/api/matchmaking/webhook/faceit
-                </code>
-              </p>
             )}
           </div>
 
