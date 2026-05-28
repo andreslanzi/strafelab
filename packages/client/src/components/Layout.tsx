@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { FaCoins } from 'react-icons/fa6'
+import { FaCoins, FaWhatsapp } from 'react-icons/fa6'
 import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom'
 import { RoleOnboardingModal, PersonalDataModal } from './RoleOnboardingModal'
 import { useAuth } from '../hooks/useAuth'
@@ -773,6 +773,16 @@ const navLinks = [
             © {new Date().getFullYear()} <span className="font-semibold text-gray-600 dark:text-slate-400">StrafeLab</span>
           </span>
           <div className="flex items-center gap-4">
+            <a
+              href="https://whatsapp.com/channel/0029VbDJuiyInlqXMezKXG08"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1.5 text-xs text-gray-400 dark:text-slate-500 hover:text-[#25D366] transition-colors font-medium"
+            >
+              <FaWhatsapp className="w-3.5 h-3.5" />
+              WhatsApp
+            </a>
+            <span className="text-gray-300 dark:text-slate-500">·</span>
             <a
               href="https://discord.gg/gYgMAJtWwn"
               target="_blank"
