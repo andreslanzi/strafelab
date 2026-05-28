@@ -150,7 +150,7 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
   const [error, setError] = useState<string | null>(null)
 
   const effectiveFee = isCustomFee ? (parseInt(customFee, 10) || 0) : entryFee
-  const maxFee = mode === 'PREMADE_5V5' ? 100000 : 20000
+  const maxFee = 200000
 
   const { data: faceitTeams = [], isLoading: loadingTeams } = useQuery<{ teamId: string; name: string; avatar: string | null }[]>({
     queryKey: ['faceit-teams'],
