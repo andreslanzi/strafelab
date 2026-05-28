@@ -14,6 +14,20 @@ import { SteamLoginButton } from '../components/SteamLoginButton'
 import { FaCoins } from 'react-icons/fa6'
 import { IoClose } from 'react-icons/io5'
 
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+function formatScheduledAt(iso: string): string {
+  return new Date(iso).toLocaleString('es-AR', {
+    timeZone: 'America/Argentina/Buenos_Aires',
+    weekday: 'short',
+    day:     'numeric',
+    month:   'short',
+    hour:    '2-digit',
+    minute:  '2-digit',
+    hour12:  false,
+  }).replace(',', ' ·') + ' ARG'
+}
+
 // ── Constants ─────────────────────────────────────────────────────────────────
 
 const PRESET_FEES = [500, 1000, 2000, 5000]
@@ -51,6 +65,12 @@ function LobbyCard({ lobby, onJoin, isJoining, disabled, isMine, onLeave, isLeav
             <p className="text-sm font-bold text-gray-900 dark:text-slate-100 truncate">{lobby.title}</p>
           </div>
           <p className="text-xs text-gray-500 dark:text-slate-400 mt-0.5">{MODE_LABELS[lobby.mode]}</p>
+          {lobby.scheduledAt && (
+            <p className="text-[11px] text-amber-500 dark:text-amber-400/90 mt-0.5 flex items-center gap-1">
+              <span>📅</span>
+              <span>{formatScheduledAt(lobby.scheduledAt)}</span>
+            </p>
+          )}
         </div>
         <div className="text-right shrink-0">
           {lobby.entryFee > 0 ? (
@@ -126,6 +146,7 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
   const [faceitTeamName, setFaceitTeamName] = useState('')
   const [faceitTeamAvatar, setFaceitTeamAvatar] = useState<string | null>(null)
   const [format, setFormat] = useState<'BO1' | 'BO3' | 'BO5'>('BO1')
+  const [scheduledAt, setScheduledAt] = useState<string>('')  // datetime-local string (PREMADE only)
   const [error, setError] = useState<string | null>(null)
 
   const effectiveFee = isCustomFee ? (parseInt(customFee, 10) || 0) : entryFee
@@ -146,6 +167,7 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
       faceitTeamName:   mode === 'PREMADE_5V5' ? faceitTeamName   : null,
       faceitTeamAvatar: mode === 'PREMADE_5V5' ? faceitTeamAvatar : null,
       format: mode === 'PREMADE_5V5' ? format : null,
+      scheduledAt: mode === 'PREMADE_5V5' && scheduledAt ? new Date(scheduledAt).toISOString() : null,
     }),
     onSuccess: (res) => onCreated(res.data),
     onError: (e: any) => setError(e.response?.data?.error ?? 'Error al crear el lobby'),
@@ -177,7 +199,7 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
               const isSelected = mode === m.mode
               return (
                 <button key={m.mode}
-                  onClick={() => { setMode(m.mode); setFaceitTeamId(''); setFaceitTeamName(''); setFaceitTeamAvatar(null) }}
+                  onClick={() => { setMode(m.mode); setFaceitTeamId(''); setFaceitTeamName(''); setFaceitTeamAvatar(null); setScheduledAt('') }}
                   className={`relative overflow-hidden rounded-xl border-2 text-left transition-all duration-200 h-28 ${isSelected ? 'border-brand-500 shadow-[0_0_16px_rgba(0,180,255,0.2)]' : 'border-gray-200 dark:border-slate-700/60 hover:border-gray-300 dark:hover:border-slate-500'}`}
                 >
                   <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${m.image})` }} />
@@ -214,6 +236,30 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
                     >{f}</button>
                   ))}
                 </div>
+              </div>
+
+              {/* Scheduled time */}
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-1.5">
+                  <p className="label">Horario programado</p>
+                  <span className="text-[10px] text-gray-400 dark:text-slate-500 normal-case font-normal">(opcional)</span>
+                </div>
+                <input
+                  type="datetime-local"
+                  className="input w-full text-sm"
+                  value={scheduledAt}
+                  min={new Date(Date.now() + 60 * 1000).toISOString().slice(0, 16)}
+                  onChange={e => setScheduledAt(e.target.value)}
+                />
+                {scheduledAt ? (
+                  <p className="text-[11px] text-brand-400 dark:text-brand-300/80 flex items-center gap-1">
+                    📅 Se anunciará en Discord con la fecha y hora del partido
+                  </p>
+                ) : (
+                  <p className="text-[11px] text-gray-400 dark:text-slate-500 leading-relaxed">
+                    Elegí una fecha/hora para coordinar con otros equipos vía Discord.
+                  </p>
+                )}
               </div>
             </div>
           )}

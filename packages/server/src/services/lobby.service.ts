@@ -65,6 +65,7 @@ export function formatLobby(lobby: NonNullable<Awaited<ReturnType<typeof getLobb
     faceitTeamName: lobby.faceitTeamName ?? null,
     faceitTeamAvatar: lobby.faceitTeamAvatar ?? null,
     format: lobby.format as MatchFormat | null,
+    scheduledAt: lobby.scheduledAt?.toISOString() ?? null,
     expiresAt: lobby.expiresAt?.toISOString() ?? null,
     createdAt: lobby.createdAt.toISOString(),
     members: lobby.members.map(m => ({
@@ -127,10 +128,11 @@ export async function createLobby(params: {
   faceitTeamName?: string | null
   faceitTeamAvatar?: string | null
   format?: MatchFormat | null
+  scheduledAt?: Date | null
 }): Promise<{ ok: boolean; error?: string; lobby?: ReturnType<typeof formatLobby> }> {
   const {
     creatorId, mode, entryFee = 1000, minLevel, maxLevel,
-    faceitTeamId, faceitTeamName, faceitTeamAvatar, format,
+    faceitTeamId, faceitTeamName, faceitTeamAvatar, format, scheduledAt,
   } = params
 
   // Validate user
@@ -195,6 +197,7 @@ export async function createLobby(params: {
       faceitTeamName: faceitTeamName ?? null,
       faceitTeamAvatar: faceitTeamAvatar ?? null,
       format: format ?? null,
+      scheduledAt: scheduledAt ?? null,
       expiresAt,
       members: { create: { userId: creatorId } },
     },

@@ -85,6 +85,7 @@ export interface LobbyPublic {
   faceitTeamName: string | null
   faceitTeamAvatar: string | null
   format: 'BO1' | 'BO3' | 'BO5' | null
+  scheduledAt: string | null
   expiresAt: string | null
   createdAt: string
   members: LobbyMemberPublic[]

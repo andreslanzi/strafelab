@@ -85,7 +85,7 @@ matchmakingRouter.get('/lobbies/me', requireAuth, async (req: AuthRequest, res: 
 
 // POST /api/matchmaking/lobbies — create a new lobby
 matchmakingRouter.post('/lobbies', requireAuth, async (req: AuthRequest, res: Response) => {
-  const { mode, entryFee, minLevel, maxLevel, faceitTeamId, faceitTeamName, faceitTeamAvatar, format } = req.body as {
+  const { mode, entryFee, minLevel, maxLevel, faceitTeamId, faceitTeamName, faceitTeamAvatar, format, scheduledAt } = req.body as {
     mode?: QueueMode
     entryFee?: number
     minLevel?: number | null
@@ -94,6 +94,7 @@ matchmakingRouter.post('/lobbies', requireAuth, async (req: AuthRequest, res: Re
     faceitTeamName?: string | null
     faceitTeamAvatar?: string | null
     format?: 'BO1' | 'BO3' | 'BO5' | null
+    scheduledAt?: string | null  // ISO string — only for PREMADE_5V5
   }
 
   if (!mode || !['SOLO_1V1', 'SOLO_5V5', 'PREMADE_5V5', 'DRAFT_5V5'].includes(mode))
@@ -103,6 +104,14 @@ matchmakingRouter.post('/lobbies', requireAuth, async (req: AuthRequest, res: Re
   const MAX_ENTRY_FEE = mode === 'PREMADE_5V5' ? 100000 : 20000
   if (entryFee !== undefined && (entryFee < 0 || entryFee > MAX_ENTRY_FEE))
     return res.status(400).json({ error: `La entrada máxima para este modo es ${MAX_ENTRY_FEE.toLocaleString()} coins` })
+
+  // Parse and validate scheduledAt (only accepted for PREMADE_5V5)
+  let scheduledDate: Date | null = null
+  if (scheduledAt && mode === 'PREMADE_5V5') {
+    scheduledDate = new Date(scheduledAt)
+    if (isNaN(scheduledDate.getTime())) return res.status(400).json({ error: 'Fecha inválida' })
+    if (scheduledDate <= new Date()) return res.status(400).json({ error: 'El horario debe ser en el futuro' })
+  }
 
   const result = await createLobby({
     creatorId: req.userId!,
@@ -114,6 +123,7 @@ matchmakingRouter.post('/lobbies', requireAuth, async (req: AuthRequest, res: Re
     faceitTeamName: faceitTeamName ?? null,
     faceitTeamAvatar: faceitTeamAvatar ?? null,
     format: format ?? null,
+    scheduledAt: scheduledDate,
   })
 
   if (!result.ok) return res.status(400).json({ error: result.error })
@@ -138,6 +148,7 @@ matchmakingRouter.post('/lobbies', requireAuth, async (req: AuthRequest, res: Re
       faceitTeamName:   lobby.faceitTeamName,
       faceitTeamAvatar: lobby.faceitTeamAvatar,
       creatorUsername:  creator?.steamUsername ?? 'Jugador',
+      scheduledAt:      scheduledDate,
     }
     void notifyLobbyCreated(l)
   }

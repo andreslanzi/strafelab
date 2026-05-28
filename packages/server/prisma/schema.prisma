@@ -445,6 +445,7 @@ model Lobby {
   creatorId    String?     // null for server-managed quick play lobbies
   faceitTeamId String?    // for PREMADE lobbies
   format       MatchFormat? // BO1/BO3/BO5 — PREMADE only
+  scheduledAt  DateTime?    // PREMADE: planned start time for the match (optional)
   expiresAt    DateTime?
   createdAt    DateTime    @default(now())
 

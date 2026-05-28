@@ -13,6 +13,7 @@ import axios from 'axios'
 const APP_URL                   = (process.env.APP_URL ?? 'https://www.strafe-lab.com').replace(/\/$/, '')
 const PLATFORM_WEBHOOK          = process.env.DISCORD_PLATFORM_WEBHOOK_URL
 const MATCHMAKING_WEBHOOK       = process.env.DISCORD_MATCHMAKING_WEBHOOK_URL
+const LOBBIES_WEBHOOK           = process.env.DISCORD_LOBBIES_WEBHOOK_URL
 const REGISTRATIONS_WEBHOOK     = process.env.DISCORD_REGISTRATIONS_WEBHOOK   // always fires on open + new registrations
 const BOT_TOKEN                 = process.env.DISCORD_BOT_TOKEN
 const GUILD_ID                  = process.env.DISCORD_GUILD_ID
@@ -580,11 +581,12 @@ export type LobbyForNotify = {
   faceitTeamName: string | null
   faceitTeamAvatar: string | null
   creatorUsername: string
+  scheduledAt?: Date | null
 }
 
-/** Fires when a custom lobby is created. Uses DISCORD_MATCHMAKING_WEBHOOK_URL → fallback to PLATFORM_WEBHOOK. */
+/** Fires when a custom lobby is created. Uses DISCORD_LOBBIES_WEBHOOK_URL → DISCORD_MATCHMAKING_WEBHOOK_URL → PLATFORM_WEBHOOK. */
 export async function notifyLobbyCreated(lobby: LobbyForNotify): Promise<void> {
-  const url = MATCHMAKING_WEBHOOK ?? PLATFORM_WEBHOOK
+  const url = LOBBIES_WEBHOOK ?? MATCHMAKING_WEBHOOK ?? PLATFORM_WEBHOOK
   if (!url) return
 
   const modeLabel = MODE_LABELS[lobby.mode] ?? lobby.mode
@@ -597,6 +599,19 @@ export async function notifyLobbyCreated(lobby: LobbyForNotify): Promise<void> {
     : 'Entrada gratuita'
   const formatStr = lobby.format ? `  ·  ${lobby.format}` : ''
 
+  // Discord timestamp for scheduled lobbies — renders in each user's local timezone
+  const schedFields: { name: string; value: string; inline: boolean }[] = []
+  let contentPrefix = ''
+  if (lobby.scheduledAt) {
+    const ts = Math.floor(lobby.scheduledAt.getTime() / 1000)
+    schedFields.push({
+      name: '📅 Horario programado',
+      value: `<t:${ts}:F>\n<t:${ts}:R>`,
+      inline: false,
+    })
+    contentPrefix = `📅 **${lobby.faceitTeamName ?? lobby.creatorUsername}** busca rival para <t:${ts}:F>`
+  }
+
   const fields: { name: string; value: string; inline: boolean }[] = [
     { name: '🕹️ Modo',      value: modeLabel, inline: true },
     { name: '💰 Entry fee', value: feeStr,     inline: true },
@@ -607,19 +622,30 @@ export async function notifyLobbyCreated(lobby: LobbyForNotify): Promise<void> {
     fields.push({ name: '🏷️ Equipo', value: lobby.faceitTeamName, inline: true })
   }
 
+  // Scheduled time goes after the main fields
+  fields.push(...schedFields)
+
+  const description = lobby.scheduledAt
+    ? `**${lobby.creatorUsername}** programó un PCW para la fecha indicada. ¡Coordiná con tu equipo!`
+    : `**${lobby.creatorUsername}** abrió un lobby custom. ¡Unite antes de que se llene!`
+
   const embed: Record<string, any> = {
-    color:       0x5865F2,
+    color:       isPremade ? 0x7C3AED : 0x5865F2,
     title:       `🎮  ${lobby.title}${formatStr}`,
-    description: `**${lobby.creatorUsername}** abrió un lobby custom. ¡Unite antes de que se llene!`,
+    description,
     fields,
-    url:         `${APP_URL}/matchmaking`,
+    url:         `${APP_URL}/lobbies`,
     footer:      footer(),
     timestamp:   new Date().toISOString(),
   }
 
   if (lobby.faceitTeamAvatar) embed.thumbnail = { url: lobby.faceitTeamAvatar }
 
-  await send(url, { embeds: [embed] })
+  // Content line (above the embed) — only for scheduled lobbies to get attention
+  const payload: Record<string, any> = { embeds: [embed] }
+  if (contentPrefix) payload.content = contentPrefix
+
+  await send(url, payload)
 }
 
 // ── Skin deposit notifications ──────────────────────────────────────────────
