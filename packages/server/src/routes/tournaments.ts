@@ -592,6 +592,7 @@ tournamentsRouter.post('/:id/clone', requireAuth, async (req: AuthRequest, res: 
           faceitTeamId: true,
           faceitTeamName: true,
           faceitTeamAvatar: true,
+          seed: true,
         },
       },
     },
@@ -632,6 +633,7 @@ tournamentsRouter.post('/:id/clone', requireAuth, async (req: AuthRequest, res: 
       discordUrl:             src.discordUrl,
       hubQueueIds:            src.hubQueueIds,
       moderatorIds:           src.moderatorIds,
+      formatGroupStage:       src.formatGroupStage,
       formatElimination:      src.formatElimination,
       formatSemiFinal:        src.formatSemiFinal,
       formatFinal:            src.formatFinal,
@@ -642,13 +644,14 @@ tournamentsRouter.post('/:id/clone', requireAuth, async (req: AuthRequest, res: 
   if (src.registrations.length > 0) {
     await prisma.tournamentRegistration.createMany({
       data: src.registrations.map(r => ({
-        tournamentId:   clone.id,
-        userId:         r.userId,
-        status:         'CONFIRMED' as const,
-        checkedIn:      false,
-        faceitTeamId:   r.faceitTeamId,
-        faceitTeamName: r.faceitTeamName,
+        tournamentId:     clone.id,
+        userId:           r.userId,
+        status:           'CONFIRMED' as const,
+        checkedIn:        false,
+        faceitTeamId:     r.faceitTeamId,
+        faceitTeamName:   r.faceitTeamName,
         faceitTeamAvatar: r.faceitTeamAvatar,
+        seed:             r.seed,
       })),
       skipDuplicates: true,
     })
