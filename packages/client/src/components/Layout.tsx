@@ -497,7 +497,6 @@ export function Layout() {
 
 const navLinks = [
     { to: '/tournaments', label: t.nav.tournaments },
-    { to: '/matchmaking', label: t.nav.matchmaking },
     { to: '/lobbies',     label: t.nav.lobbies },
     { to: '/marketplace', label: 'Marketplace' },
   ]

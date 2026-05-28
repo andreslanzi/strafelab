@@ -32,10 +32,10 @@ function formatScheduledAt(iso: string): string {
 
 const PRESET_FEES = [500, 1000, 2000, 5000]
 
-const LOBBY_MODES: { mode: QueueMode; label: string; tag: string; image: string; accentColor: string }[] = [
-  { mode: 'SOLO_1V1',    label: '1v1 Solo',        tag: '1 VS 1',           image: '/images/bg/donk.jpg',  accentColor: 'from-red-900/80' },
-  { mode: 'SOLO_5V5',    label: '5v5 Mix',          tag: '5 VS 5',           image: '/images/bg/fut.jpg',   accentColor: 'from-indigo-900/80' },
-  { mode: 'PREMADE_5V5', label: 'Team PCW',         tag: 'EQUIPO VS EQUIPO', image: '/team-photo-4.jpg',    accentColor: 'from-purple-900/80' },
+const LOBBY_MODES: { mode: QueueMode; label: string; tag: string; desc: string; image: string; accentFrom: string }[] = [
+  { mode: 'SOLO_1V1',    label: '1v1 Solo',  tag: '1 VS 1',           desc: 'Duelo mano a mano — gana quien supere la entry fee del rival.',            image: '/images/bg/donk.jpg', accentFrom: 'from-red-900/90' },
+  { mode: 'SOLO_5V5',    label: '5v5 Mix',   tag: '5 VS 5',           desc: '10 jugadores mezclados por ELO — el sistema arma los equipos.',            image: '/images/bg/fut.jpg',  accentFrom: 'from-indigo-900/90' },
+  { mode: 'PREMADE_5V5', label: 'Team PCW',  tag: 'EQUIPO VS EQUIPO', desc: 'Tu equipo de FACEIT contra otro. Elegí formato BO1, BO3 o BO5.',          image: '/team-photo-4.jpg',   accentFrom: 'from-purple-900/90' },
 ]
 
 // ── LobbyCard ─────────────────────────────────────────────────────────────────
@@ -193,24 +193,39 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
         </div>
 
         <div className="p-5 space-y-4">
-          {/* Mode selection */}
-          <div className="grid grid-cols-3 gap-2">
+          {/* Mode selection — 3 rows */}
+          <div className="flex flex-col gap-2">
             {LOBBY_MODES.map(m => {
               const isSelected = mode === m.mode
               return (
-                <button key={m.mode}
+                <button
+                  key={m.mode}
                   onClick={() => { setMode(m.mode); setFaceitTeamId(''); setFaceitTeamName(''); setFaceitTeamAvatar(null); setScheduledAt(''); if (m.mode === 'PREMADE_5V5') { setMinLevel(null); setMaxLevel(null) } }}
-                  className={`relative overflow-hidden rounded-xl border-2 text-left transition-all duration-200 h-28 ${isSelected ? 'border-brand-500 shadow-[0_0_16px_rgba(0,180,255,0.2)]' : 'border-gray-200 dark:border-slate-700/60 hover:border-gray-300 dark:hover:border-slate-500'}`}
+                  className={`relative overflow-hidden rounded-xl border-2 text-left transition-all duration-200 h-[76px] w-full ${
+                    isSelected
+                      ? 'border-brand-500 shadow-[0_0_14px_rgba(0,180,255,0.18)]'
+                      : 'border-gray-200 dark:border-slate-700/60 hover:border-gray-300 dark:hover:border-slate-500'
+                  }`}
                 >
-                  <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${m.image})` }} />
-                  <div className={`absolute inset-0 bg-gradient-to-t ${m.accentColor} via-slate-900/40 to-transparent`} />
-                  <div className="absolute inset-0 bg-gradient-to-t from-slate-900/80 via-slate-900/20 to-transparent" />
-                  <div className={`absolute top-2 right-2 w-4 h-4 rounded-full border-2 flex items-center justify-center z-10 ${isSelected ? 'border-brand-400 bg-brand-500' : 'border-white/40 bg-black/20'}`}>
+                  {/* Background image */}
+                  <div className="absolute inset-0 bg-cover bg-center scale-[1.03]" style={{ backgroundImage: `url(${m.image})` }} />
+                  {/* Gradient: strong on left (text area) → fades right (image visible) */}
+                  <div className={`absolute inset-0 bg-gradient-to-r ${m.accentFrom} via-slate-900/80 to-slate-900/30`} />
+                  {/* Subtle selected tint */}
+                  {isSelected && <div className="absolute inset-0 bg-brand-500/10" />}
+
+                  {/* Radio dot */}
+                  <div className={`absolute top-2.5 right-3 w-4 h-4 rounded-full border-2 flex items-center justify-center z-10 transition-colors ${
+                    isSelected ? 'border-brand-400 bg-brand-500' : 'border-white/30 bg-black/20'
+                  }`}>
                     {isSelected && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
                   </div>
-                  <div className="absolute bottom-0 inset-x-0 z-10 px-2.5 py-2">
-                    <p className="text-[9px] font-bold text-white/70 uppercase tracking-widest">{m.tag}</p>
-                    <p className="text-sm font-black text-white leading-tight" style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif' }}>{m.label}</p>
+
+                  {/* Text */}
+                  <div className="relative z-10 h-full flex flex-col justify-center px-4 pr-10">
+                    <p className="text-[9px] font-bold text-white/50 uppercase tracking-[0.2em] leading-none">{m.tag}</p>
+                    <p className="text-[17px] font-black text-white leading-none mt-0.5" style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif' }}>{m.label}</p>
+                    <p className="text-[11px] text-white/60 mt-0.5 leading-snug">{m.desc}</p>
                   </div>
                 </button>
               )
