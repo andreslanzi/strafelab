@@ -1,5 +1,14 @@
-import { useState, useEffect, useRef, Fragment } from 'react'
+import { useState, useEffect, useRef, Fragment, useCallback } from 'react'
 import { createPortal } from 'react-dom'
+import {
+  DndContext, closestCenter, DragEndEvent,
+  KeyboardSensor, PointerSensor, useSensor, useSensors,
+} from '@dnd-kit/core'
+import {
+  SortableContext, verticalListSortingStrategy,
+  useSortable, arrayMove,
+} from '@dnd-kit/sortable'
+import { CSS } from '@dnd-kit/utilities'
 import { useParams, Link } from 'react-router-dom'
 import { useQuery, useQueries, useMutation, useQueryClient } from '@tanstack/react-query'
 import { FaCoins, FaChevronRight, FaChevronDown, FaDiscord } from 'react-icons/fa6'
@@ -3242,8 +3251,6 @@ function PremadeTeamCard({ reg, tournamentId, isAdmin, checkInStarted = false, i
   const [adminModalOpen, setAdminModalOpen] = useState(false)
   const [changingTeam, setChangingTeam]     = useState(false)
   const [selectedNewTeam, setSelectedNewTeam] = useState<{ teamId: string; name: string; avatar: string | null } | null>(null)
-  const [seedInput, setSeedInput]           = useState<string>(reg.seed != null ? String(reg.seed) : '')
-  const [savingSeed, setSavingSeed]         = useState(false)
   const queryClient = useQueryClient()
   const teamAvatar  = reg.faceitTeamAvatar || reg.user.steamAvatar
   const captainNick = (reg.user.faceitNickname ?? reg.user.steamUsername ?? '').toLowerCase()
@@ -3256,21 +3263,6 @@ function PremadeTeamCard({ reg, tournamentId, isAdmin, checkInStarted = false, i
     staleTime: 10 * 60 * 1000,  // keep fresh for 10 min
     gcTime:    30 * 60 * 1000,  // stay in cache 30 min — prevents cancellation on re-mount
   })
-
-  // Save seed for this registration (admin only, GROUP_STAGE)
-  const saveSeed = async () => {
-    const parsed = seedInput.trim() === '' ? null : parseInt(seedInput, 10)
-    if (seedInput.trim() !== '' && (isNaN(parsed!) || parsed! < 1)) return
-    if (parsed === reg.seed) return  // no change
-    setSavingSeed(true)
-    try {
-      await api.patch(`/tournaments/${tournamentId}/registrations/seeds`, {
-        seeds: [{ registrationId: reg.id, seed: parsed }],
-      })
-      queryClient.invalidateQueries({ queryKey: ['tournament', tournamentId] })
-    } catch { /* ignore */ }
-    setSavingSeed(false)
-  }
 
   // Captain's FACEIT teams — only when admin opens change-team UI
   const { data: captainTeams = [], isFetching: loadingCaptainTeams } = useQuery<{ teamId: string; name: string; avatar: string | null }[]>({
@@ -3342,23 +3334,12 @@ function PremadeTeamCard({ reg, tournamentId, isAdmin, checkInStarted = false, i
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 min-w-0">
               <p className="font-black text-white text-[15px] leading-tight truncate tracking-tight">{reg.faceitTeamName ?? '—'}</p>
-              {/* Seed badge — always visible when set, editable for admin in GROUP_STAGE */}
-              {isAdmin && isGroupStage ? (
-                <div className="flex items-center gap-1 shrink-0" onClick={e => e.stopPropagation()}>
-                  <span className="text-[9px] font-black uppercase tracking-widest text-slate-500">S#</span>
-                  <input
-                    type="number"
-                    min={1}
-                    value={seedInput}
-                    onChange={e => setSeedInput(e.target.value)}
-                    onBlur={saveSeed}
-                    onKeyDown={e => { if (e.key === 'Enter') { e.currentTarget.blur() } }}
-                    placeholder="—"
-                    className="w-10 text-center text-[11px] font-bold bg-slate-800/80 border border-slate-600/50 rounded px-1 py-0.5 text-amber-300 focus:outline-none focus:border-amber-400/60 tabular-nums [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                    style={{ opacity: savingSeed ? 0.5 : 1 }}
-                  />
-                </div>
-              ) : null}
+              {/* Seed — only visible to admin, managed from admin panel */}
+              {isAdmin && isGroupStage && reg.seed != null && (
+                <span className="shrink-0 text-[9px] font-black px-1.5 py-0.5 rounded bg-amber-500/10 border border-amber-500/30 text-amber-400/90 tabular-nums">
+                  S#{reg.seed}
+                </span>
+              )}
             </div>
             <div className="flex items-center gap-2 mt-1 flex-wrap">
               {avgElo > 0 && (
@@ -4054,6 +4035,169 @@ function WaitlistToggleButton({
   )
 }
 
+// ─── SeedingPanel — drag-and-drop seed assignment for PREMADE GROUP_STAGE ─────
+function SortableTeamRow({ reg }: { reg: any }) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: reg.id })
+  const style = { transform: CSS.Transform.toString(transform), transition }
+  const teamName   = reg.faceitTeamName ?? reg.user?.steamUsername ?? '—'
+  const teamAvatar = reg.faceitTeamAvatar ?? reg.user?.steamAvatar ?? null
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={style}
+      className={`flex items-center gap-2.5 px-2.5 py-2 rounded-lg border transition-colors select-none ${
+        isDragging
+          ? 'border-brand-500/50 bg-brand-950/20 shadow-lg z-10'
+          : 'border-slate-800/60 bg-slate-900/40 hover:border-slate-700/50'
+      }`}
+    >
+      {/* Drag handle */}
+      <span
+        {...attributes}
+        {...listeners}
+        className="text-slate-600 hover:text-slate-400 cursor-grab active:cursor-grabbing shrink-0 text-sm leading-none px-0.5"
+        title="Arrastrar para reordenar"
+      >
+        ⠿
+      </span>
+
+      {/* Team avatar */}
+      {teamAvatar
+        ? <img src={teamAvatar} className="w-7 h-7 rounded-lg object-cover shrink-0" alt="" />
+        : <div className="w-7 h-7 rounded-lg bg-slate-800 shrink-0 flex items-center justify-center text-xs font-bold text-slate-500">
+            {teamName.slice(0, 1).toUpperCase()}
+          </div>
+      }
+
+      {/* Team name */}
+      <span className="flex-1 text-sm font-semibold text-slate-200 truncate">{teamName}</span>
+
+      {/* Seed badge */}
+      {reg.seed != null && (
+        <span className="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/10 border border-amber-500/25 text-amber-400/80 tabular-nums">
+          S#{reg.seed}
+        </span>
+      )}
+    </div>
+  )
+}
+
+function SeedingPanel({ tournamentId, registrations }: { tournamentId: string; registrations: any[] }) {
+  const queryClient = useQueryClient()
+
+  const confirmed = [...registrations]
+    .filter((r: any) => r.status === 'CONFIRMED')
+    .sort((a: any, b: any) => {
+      if (a.seed != null && b.seed != null) return a.seed - b.seed
+      if (a.seed != null) return -1
+      if (b.seed != null) return 1
+      return new Date(a.registeredAt ?? 0).getTime() - new Date(b.registeredAt ?? 0).getTime()
+    })
+
+  const [items, setItems] = useState<any[]>(confirmed)
+  const [dirty, setDirty] = useState(false)
+
+  // Sync when registrations change externally
+  useEffect(() => {
+    setItems(
+      [...registrations]
+        .filter((r: any) => r.status === 'CONFIRMED')
+        .sort((a: any, b: any) => {
+          if (a.seed != null && b.seed != null) return a.seed - b.seed
+          if (a.seed != null) return -1
+          if (b.seed != null) return 1
+          return new Date(a.registeredAt ?? 0).getTime() - new Date(b.registeredAt ?? 0).getTime()
+        })
+    )
+    setDirty(false)
+  }, [registrations])
+
+  const saveMut = useMutation({
+    mutationFn: (seeds: { registrationId: string; seed: number }[]) =>
+      api.patch(`/tournaments/${tournamentId}/registrations/seeds`, { seeds }),
+    onSuccess: () => {
+      setDirty(false)
+      queryClient.invalidateQueries({ queryKey: ['tournament', tournamentId] })
+    },
+  })
+
+  const sensors = useSensors(
+    useSensor(PointerSensor),
+    useSensor(KeyboardSensor),
+  )
+
+  const handleDragEnd = useCallback((event: DragEndEvent) => {
+    const { active, over } = event
+    if (!over || active.id === over.id) return
+    setItems(prev => {
+      const oldIdx = prev.findIndex(r => r.id === active.id)
+      const newIdx = prev.findIndex(r => r.id === over.id)
+      return arrayMove(prev, oldIdx, newIdx)
+    })
+    setDirty(true)
+  }, [])
+
+  const handleSave = () => {
+    saveMut.mutate(items.map((r, i) => ({ registrationId: r.id, seed: i + 1 })))
+  }
+
+  const handleClear = () => {
+    saveMut.mutate(items.map(r => ({ registrationId: r.id, seed: null as any })))
+  }
+
+  if (confirmed.length === 0) return null
+
+  return (
+    <div className="px-4 py-4 space-y-2.5">
+      <div className="flex items-center justify-between">
+        <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">Seeding</p>
+        {dirty && (
+          <span className="text-[9px] font-semibold text-amber-400/80 uppercase tracking-wide">Sin guardar</span>
+        )}
+      </div>
+
+      <p className="text-[11px] text-slate-500 leading-relaxed">
+        Arrastrá los equipos para definir el orden. La posición = seed (1 = mejor).
+      </p>
+
+      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+        <SortableContext items={items.map(r => r.id)} strategy={verticalListSortingStrategy}>
+          <div className="space-y-1.5">
+            {items.map(reg => (
+              <SortableTeamRow key={reg.id} reg={reg} />
+            ))}
+          </div>
+        </SortableContext>
+      </DndContext>
+
+      <div className="flex gap-2 pt-1">
+        <button
+          onClick={handleSave}
+          disabled={!dirty || saveMut.isPending}
+          className="flex-1 px-3 py-2 rounded-lg text-xs font-semibold bg-brand-500/15 border border-brand-500/30 text-brand-300 hover:bg-brand-500/22 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+        >
+          {saveMut.isPending ? 'Guardando...' : 'Guardar seeds'}
+        </button>
+        <button
+          onClick={handleClear}
+          disabled={saveMut.isPending}
+          className="px-3 py-2 rounded-lg text-xs font-semibold bg-slate-800/60 border border-slate-700/50 text-slate-400 hover:text-slate-200 hover:bg-slate-700/60 transition-all disabled:opacity-40"
+          title="Limpiar todos los seeds"
+        >
+          Limpiar
+        </button>
+      </div>
+
+      {saveMut.isError && (
+        <p className="text-xs text-red-400">
+          {(saveMut.error as any)?.response?.data?.error ?? 'Error al guardar'}
+        </p>
+      )}
+    </div>
+  )
+}
+
 function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId: string; tournament: any; isGlobalAdmin: boolean }) {
   const queryClient = useQueryClient()
   const [collapsed, setCollapsed] = useState(true)
@@ -4583,6 +4727,14 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
               </div>
             )}
           </div>
+
+          {/* ──────────── Section: Seeding (PREMADE + GROUP_STAGE only) ──────────── */}
+          {tournament.format === 'PREMADE' && tournament.type === 'GROUP_STAGE' && (
+            <SeedingPanel
+              tournamentId={tournamentId}
+              registrations={tournament.registrations ?? []}
+            />
+          )}
 
           {/* ──────────── Section: Zona peligrosa ──────────── */}
           <div className="px-4 py-3">
