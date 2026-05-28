@@ -44,9 +44,9 @@ function nextRoundHour(): string {
 const PRESET_FEES = [500, 1000, 2000, 5000]
 
 const LOBBY_MODES: { mode: QueueMode; label: string; tag: string; desc: string; gradient: string }[] = [
-  { mode: 'PREMADE_5V5', label: 'Team PCW',  tag: 'EQUIPO VS EQUIPO', desc: 'Tu equipo de FACEIT contra otro. Elegí formato BO1, BO3 o BO5.',  gradient: 'bg-gradient-to-r from-black to-blue-900'  },
-  { mode: 'SOLO_5V5',    label: '5v5 Draft', tag: '5 VS 5',           desc: '10 jugadores mezclados por ELO — el sistema arma los equipos.',   gradient: 'bg-gradient-to-r from-black to-yellow-800' },
-  { mode: 'SOLO_1V1',    label: '1v1 Solo',  tag: '1 VS 1',           desc: 'Duelo mano a mano — gana quien supere la entry fee del rival.',   gradient: 'bg-gradient-to-r from-black to-green-900' },
+  { mode: 'PREMADE_5V5', label: 'Team PCW',  tag: 'EQUIPO VS EQUIPO', desc: 'Tu equipo de FACEIT contra otro. Elegí formato BO1, BO3 o BO5.',  gradient: 'bg-gradient-to-r from-black from-[70%] to-blue-900'   },
+  { mode: 'SOLO_5V5',    label: '5v5 Draft', tag: '5 VS 5',           desc: '10 jugadores entran al lobby — los capitanes eligen su equipo.', gradient: 'bg-gradient-to-r from-black from-[70%] to-yellow-800'  },
+  { mode: 'SOLO_1V1',    label: '1v1 Solo',  tag: '1 VS 1',           desc: 'Duelo mano a mano — gana quien supere la entry fee del rival.',   gradient: 'bg-gradient-to-r from-black from-[70%] to-green-900'  },
 ]
 
 // ── LobbyCard ─────────────────────────────────────────────────────────────────
@@ -171,6 +171,7 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
   const [faceitTeamName, setFaceitTeamName] = useState('')
   const [faceitTeamAvatar, setFaceitTeamAvatar] = useState<string | null>(null)
   const [format, setFormat] = useState<'BO1' | 'BO3' | 'BO5'>('BO1')
+  const [scheduleEnabled, setScheduleEnabled] = useState(false)
   const [scheduledAt, setScheduledAt] = useState<string>(nextRoundHour)  // datetime-local string (PREMADE only)
   const [error, setError] = useState<string | null>(null)
 
@@ -192,7 +193,7 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
       faceitTeamName:   mode === 'PREMADE_5V5' ? faceitTeamName   : null,
       faceitTeamAvatar: mode === 'PREMADE_5V5' ? faceitTeamAvatar : null,
       format: mode === 'PREMADE_5V5' ? format : null,
-      scheduledAt: mode === 'PREMADE_5V5' && scheduledAt ? new Date(scheduledAt).toISOString() : null,
+      scheduledAt: mode === 'PREMADE_5V5' && scheduleEnabled && scheduledAt ? new Date(scheduledAt).toISOString() : null,
     }),
     onSuccess: (res) => onCreated(res.data),
     onError: (e: any) => setError(e.response?.data?.error ?? 'Error al crear el lobby'),
@@ -274,27 +275,41 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
                 </div>
               </div>
 
-              {/* Scheduled time */}
-              <div className="space-y-1.5">
-                <div className="flex items-center gap-1.5">
-                  <p className="label">Horario programado</p>
-                  <span className="text-[10px] text-gray-400 dark:text-slate-500 normal-case font-normal">(opcional)</span>
-                </div>
-                <input
-                  type="datetime-local"
-                  className="input w-full text-sm"
-                  value={scheduledAt}
-                  min={new Date(Date.now() + 60 * 1000).toISOString().slice(0, 16)}
-                  onChange={e => setScheduledAt(e.target.value)}
-                />
-                {scheduledAt ? (
-                  <p className="text-[11px] text-brand-400 dark:text-brand-300/80 flex items-center gap-1">
-                    📅 Se anunciará en Discord con la fecha y hora del partido
-                  </p>
-                ) : (
-                  <p className="text-[11px] text-gray-400 dark:text-slate-500 leading-relaxed">
-                    Elegí una fecha/hora para coordinar con otros equipos vía Discord.
-                  </p>
+              {/* Scheduled time — toggle + conditional input */}
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setScheduleEnabled(v => {
+                      if (!v) setScheduledAt(nextRoundHour())
+                      return !v
+                    })
+                  }}
+                  className="flex items-center justify-between w-full group"
+                >
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-sm font-medium text-gray-700 dark:text-slate-300 group-hover:text-gray-900 dark:group-hover:text-slate-100 transition-colors">Programar horario</span>
+                    <span className="text-[10px] text-gray-400 dark:text-slate-500 font-normal">(opcional)</span>
+                  </div>
+                  {/* Pill toggle */}
+                  <div className={`relative w-9 h-5 rounded-full transition-colors duration-200 shrink-0 ${scheduleEnabled ? 'bg-brand-500' : 'bg-gray-300 dark:bg-slate-600'}`}>
+                    <div className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow-sm transition-transform duration-200 ${scheduleEnabled ? 'translate-x-4' : 'translate-x-0.5'}`} />
+                  </div>
+                </button>
+
+                {scheduleEnabled && (
+                  <div className="space-y-1.5">
+                    <input
+                      type="datetime-local"
+                      className="input w-full text-sm"
+                      value={scheduledAt}
+                      min={new Date(Date.now() + 60 * 1000).toISOString().slice(0, 16)}
+                      onChange={e => setScheduledAt(e.target.value)}
+                    />
+                    <p className="text-[11px] text-brand-400 dark:text-brand-300/80 flex items-center gap-1">
+                      📅 Se anunciará en Discord con la fecha y hora del partido
+                    </p>
+                  </div>
                 )}
               </div>
             </div>
