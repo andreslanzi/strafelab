@@ -27,6 +27,7 @@ export type TournamentForNotify = {
   entryFee: number
   prizePool: number
   discordWebhookUrl: string | null
+  testMode?: boolean
 }
 
 // ── Extended type for the full tournament announcement ──────────────────────
@@ -100,6 +101,7 @@ function footer() {
 /** Fires when a tournament opens for registration.
  *  Always sends to REGISTRATIONS_WEBHOOK (global); also sends to tournament's own webhook if set. */
 export async function notifyTournamentOpen(t: TournamentForNotify): Promise<void> {
+  if (t.testMode) return
   const urls = [...new Set([REGISTRATIONS_WEBHOOK, t.discordWebhookUrl].filter(Boolean))] as string[]
   if (urls.length === 0) return
 
@@ -126,6 +128,7 @@ export async function notifyTournamentOpen(t: TournamentForNotify): Promise<void
 
 /** Fires when confirmed registrations reach ≥ 80 % of maxPlayers. */
 export async function notifyAlmostFull(t: TournamentForNotify, confirmed: number): Promise<void> {
+  if (t.testMode) return
   const url = resolveWebhook(t)
   if (!url || t.maxPlayers === null) return
   const remaining = t.maxPlayers - confirmed
@@ -144,6 +147,7 @@ export async function notifyAlmostFull(t: TournamentForNotify, confirmed: number
 
 /** Fires when the snake draft starts (DRAFT format). */
 export async function notifyDraftStarted(t: TournamentForNotify): Promise<void> {
+  if (t.testMode) return
   const url = resolveWebhook(t)
   if (!url) return
 
@@ -161,6 +165,7 @@ export async function notifyDraftStarted(t: TournamentForNotify): Promise<void> 
 
 /** Fires when the bracket is generated and the tournament goes ONGOING. */
 export async function notifyBracketGenerated(t: TournamentForNotify): Promise<void> {
+  if (t.testMode) return
   const url = resolveWebhook(t)
   if (!url) return
 
@@ -185,6 +190,7 @@ export async function notifyMatchResult(
   score: string,
   team2Name: string,
 ): Promise<void> {
+  if (t.testMode) return
   const url = resolveWebhook(t)
   if (!url) return
   const phaseLabel = PHASE_LABELS[phase] ?? phase
@@ -208,6 +214,7 @@ export async function notifyTournamentComplete(
   runnerUp: string[],
   prizeCoins: number,
 ): Promise<void> {
+  if (t.testMode) return
   const url = resolveWebhook(t)
   if (!url) return
   const prizeStr = prizeCoins > 0 ? `\n💰 **${prizeCoins.toLocaleString()} coins** distribuidos` : ''
@@ -228,6 +235,7 @@ export async function notifyTournamentComplete(
 
 /** Fires when a tournament is created — rich embed with all tournament details. */
 export async function notifyTournamentAnnounced(t: TournamentFullForNotify): Promise<void> {
+  if (t.testMode) return
   const url = resolveWebhook(t)
   if (!url) return
 
@@ -303,6 +311,7 @@ export async function notifyTournamentAnnounced(t: TournamentFullForNotify): Pro
  * Uses scheduledStartAt if available, falls back to registrationDeadline, then +7 days.
  */
 export async function createDiscordEvent(t: TournamentFullForNotify & { scheduledStartAt?: Date | null }): Promise<void> {
+  if (t.testMode) return
   if (!BOT_TOKEN || !GUILD_ID) return
 
   // Determine event start time: tournament start → registration deadline → 7 days from now
@@ -373,6 +382,7 @@ async function fetchImageAsBase64(url: string): Promise<string | undefined> {
 
 /** Fires every time a new player registers (confirmed or waitlisted) — always fires to platform webhook, also to tournament webhook if set. */
 export async function notifyNewRegistration(t: TournamentForNotify, playerName: string, confirmedCount: number, isWaitlisted = false, waitlistedCount = 0): Promise<void> {
+  if (t.testMode) return
   const urls = [...new Set([REGISTRATIONS_WEBHOOK, t.discordWebhookUrl].filter(Boolean))] as string[]
   if (urls.length === 0) return
 
@@ -535,6 +545,7 @@ export async function notifyCheckInClosingSoon(t: CheckInNotifyBase, closeAt: Da
 
 /** Announces a newly opened tournament to the platform's main Discord channel. */
 export async function announceNewTournament(t: TournamentForNotify): Promise<void> {
+  if (t.testMode) return
   if (!PLATFORM_WEBHOOK) return
   const cupos   = t.maxPlayers !== null ? `hasta ${t.maxPlayers} jugadores` : 'cupos ilimitados'
   const prize   = t.entryFee > 0

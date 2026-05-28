@@ -521,6 +521,7 @@ tournamentsRouter.post('/', requireAuth, async (req: AuthRequest, res: Response)
       id: tournament.id, name: tournament.name, format: tournament.format, type: tournament.type,
       maxPlayers: tournament.maxPlayers, entryFee: tournament.entryFee, prizePool: tournament.prizePool,
       discordWebhookUrl: tournament.discordWebhookUrl,
+      testMode: tournament.testMode,
       minPlayers: tournament.minPlayers, coinsWinner: tournament.coinsWinner, coinsRunnerUp: tournament.coinsRunnerUp,
       description: tournament.description, rules: tournament.rules,
       bannerImageUrl: tournament.bannerImageUrl, trophyImageUrl: tournament.trophyImageUrl,
@@ -570,7 +571,7 @@ tournamentsRouter.put('/:id', requireAuth, async (req: AuthRequest, res: Respons
 
   // Discord: announce when registration opens
   if (rest.status === 'REGISTRATION_OPEN' && tournament.status !== 'REGISTRATION_OPEN') {
-    const t: TournamentForNotify = { id: updated.id, name: updated.name, format: updated.format, type: updated.type, maxPlayers: updated.maxPlayers, entryFee: updated.entryFee, prizePool: updated.prizePool, discordWebhookUrl: updated.discordWebhookUrl }
+    const t: TournamentForNotify = { id: updated.id, name: updated.name, format: updated.format, type: updated.type, maxPlayers: updated.maxPlayers, entryFee: updated.entryFee, prizePool: updated.prizePool, discordWebhookUrl: updated.discordWebhookUrl, testMode: updated.testMode }
     void notifyTournamentOpen(t)
     void announceNewTournament(t)
   }
@@ -876,7 +877,7 @@ tournamentsRouter.post('/:id/register', requireAuth, async (req: AuthRequest, re
       prisma.tournamentRegistration.count({ where: { tournamentId: req.params.id, status: 'CONFIRMED' } }),
       prisma.tournamentRegistration.count({ where: { tournamentId: req.params.id, status: 'WAITLISTED' } }),
     ])
-    const t: TournamentForNotify = { id: tournament.id, name: tournament.name, format: tournament.format, type: tournament.type, maxPlayers: tournament.maxPlayers, entryFee: tournament.entryFee, prizePool: tournament.prizePool, discordWebhookUrl: tournament.discordWebhookUrl }
+    const t: TournamentForNotify = { id: tournament.id, name: tournament.name, format: tournament.format, type: tournament.type, maxPlayers: tournament.maxPlayers, entryFee: tournament.entryFee, prizePool: tournament.prizePool, discordWebhookUrl: tournament.discordWebhookUrl, testMode: tournament.testMode }
     if (!registration.discordNotified) {
       await prisma.tournamentRegistration.update({
         where: { id: registration.id },
@@ -901,7 +902,7 @@ tournamentsRouter.post('/:id/register', requireAuth, async (req: AuthRequest, re
     const prevCount = confirmedCount - 1
     const crossedThreshold = prevCount / tournament.maxPlayers < 0.8 && confirmedCount / tournament.maxPlayers >= 0.8
     if (crossedThreshold) {
-      const t: TournamentForNotify = { id: tournament.id, name: tournament.name, format: tournament.format, type: tournament.type, maxPlayers: tournament.maxPlayers, entryFee: tournament.entryFee, prizePool: tournament.prizePool, discordWebhookUrl: tournament.discordWebhookUrl }
+      const t: TournamentForNotify = { id: tournament.id, name: tournament.name, format: tournament.format, type: tournament.type, maxPlayers: tournament.maxPlayers, entryFee: tournament.entryFee, prizePool: tournament.prizePool, discordWebhookUrl: tournament.discordWebhookUrl, testMode: tournament.testMode }
       void notifyAlmostFull(t, confirmedCount)
     }
   }
@@ -1511,6 +1512,7 @@ tournamentsRouter.post('/:id/admin/register-team', requireAuth, async (req: Auth
           type: tournament.type, maxPlayers: tournament.maxPlayers,
           entryFee: tournament.entryFee, prizePool: tournament.prizePool,
           discordWebhookUrl: tournament.discordWebhookUrl,
+          testMode: tournament.testMode,
         }
         void notifyNewRegistration(t, faceitTeamName, confirmedCount, isWaitlisted, waitlistedCount)
       }
@@ -1708,7 +1710,7 @@ tournamentsRouter.post('/:id/close', requireAuth, async (req: AuthRequest, res: 
   {
     const winnerNames = await prisma.user.findMany({ where: { id: { in: winnerUserIds } }, select: { steamUsername: true } }).then(us => us.map(u => u.steamUsername))
     const runnerUpNames = await prisma.user.findMany({ where: { id: { in: runnerUpUserIds } }, select: { steamUsername: true } }).then(us => us.map(u => u.steamUsername))
-    const t: TournamentForNotify = { id: tournament.id, name: tournament.name, format: tournament.format, type: tournament.type, maxPlayers: tournament.maxPlayers, entryFee: tournament.entryFee, prizePool: tournament.prizePool, discordWebhookUrl: tournament.discordWebhookUrl }
+    const t: TournamentForNotify = { id: tournament.id, name: tournament.name, format: tournament.format, type: tournament.type, maxPlayers: tournament.maxPlayers, entryFee: tournament.entryFee, prizePool: tournament.prizePool, discordWebhookUrl: tournament.discordWebhookUrl, testMode: tournament.testMode }
     void notifyTournamentComplete(t, winnerNames, runnerUpNames, perWinner * winnerUserIds.length + perRunnerUp * runnerUpUserIds.length)
   }
 
