@@ -3461,6 +3461,247 @@ function PlayerRosterStep({
   )
 }
 
+// ─── PremadeTeamRow ───────────────────────────────────────────────────────────
+function PremadeTeamRow({
+  reg,
+  index,
+  side,
+  onAction,
+  isLoading,
+}: {
+  reg: any
+  index: number
+  side: 'confirmed' | 'waitlisted'
+  onAction?: () => void
+  isLoading?: boolean
+}) {
+  const captain = reg.user
+  const teamName = reg.faceitTeamName ?? captain?.steamUsername ?? '—'
+  const teamAvatar = reg.faceitTeamAvatar ?? null
+
+  return (
+    <div className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg border border-slate-800/60 bg-slate-900/30 hover:border-slate-700/50 transition-colors group">
+      {/* Seed / index */}
+      <span className={`text-[10px] font-bold w-5 text-right shrink-0 tabular-nums ${
+        reg.seed ? 'text-brand-400' : 'text-slate-700'
+      }`}>
+        {reg.seed ?? index + 1}
+      </span>
+
+      {/* Team avatar */}
+      {teamAvatar
+        ? <img src={teamAvatar} className="w-8 h-8 rounded-lg object-cover shrink-0 bg-slate-800" alt="" />
+        : <div className="w-8 h-8 rounded-lg bg-slate-800 shrink-0 flex items-center justify-center text-sm font-bold text-slate-500">
+            {teamName.slice(0, 1).toUpperCase()}
+          </div>
+      }
+
+      {/* Team name + captain */}
+      <div className="flex-1 min-w-0">
+        <div className="text-sm font-semibold text-slate-100 truncate leading-tight">{teamName}</div>
+        {captain && (
+          <div className="flex items-center gap-1.5 mt-0.5">
+            {captain.steamAvatar && (
+              <img src={captain.steamAvatar} className="w-3.5 h-3.5 rounded-full shrink-0" alt="" />
+            )}
+            <span className="text-[10px] text-slate-500 truncate">
+              {captain.faceitNickname ?? captain.steamUsername ?? '—'}
+            </span>
+            {captain.faceitLevel != null && (
+              <FaceitLevelBadge level={captain.faceitLevel} size="xs" />
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Check-in dot */}
+      {reg.checkedIn && (
+        <span className="w-2 h-2 rounded-full bg-green-400 shrink-0" title="Check-in realizado" />
+      )}
+
+      {/* Action */}
+      {side === 'confirmed' && onAction && (
+        <button
+          onClick={onAction}
+          disabled={isLoading}
+          className="shrink-0 text-[10px] font-semibold text-slate-500 hover:text-red-400 hover:bg-red-950/30 px-2 py-1 rounded transition-colors opacity-0 group-hover:opacity-100 disabled:opacity-30"
+          title="Mover a lista de espera"
+        >
+          ← Espera
+        </button>
+      )}
+      {side === 'waitlisted' && onAction && (
+        <button
+          onClick={onAction}
+          disabled={isLoading}
+          className="shrink-0 text-[10px] font-semibold text-brand-400 hover:text-brand-300 hover:bg-brand-950/40 px-2 py-1 rounded border border-brand-700/30 transition-colors disabled:opacity-30"
+        >
+          Confirmar →
+        </button>
+      )}
+    </div>
+  )
+}
+
+// ─── PremadeRosterStep ─────────────────────────────────────────────────────────
+function PremadeRosterStep({
+  tournamentId,
+  registrations,
+  checkInRequired,
+  onNext,
+  onRefresh,
+}: {
+  tournamentId: string
+  registrations: any[]
+  checkInRequired: boolean
+  onNext: () => void
+  onRefresh: () => void
+}) {
+  const queryClient = useQueryClient()
+
+  const removeEndpoint = (regId: string) =>
+    checkInRequired
+      ? `/tournaments/${tournamentId}/registrations/${regId}/uncheckin`
+      : `/tournaments/${tournamentId}/registrations/${regId}/to-waitlist`
+
+  const removeMut = useMutation({
+    mutationFn: (regId: string) => api.patch(removeEndpoint(regId)),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tournament', tournamentId] })
+      onRefresh()
+    },
+  })
+
+  const promoteMut = useMutation({
+    mutationFn: (regId: string) =>
+      api.patch(`/tournaments/${tournamentId}/registrations/${regId}/promote`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tournament', tournamentId] })
+      onRefresh()
+    },
+  })
+
+  const confirmed = [...registrations]
+    .filter((r: any) => r.status === 'CONFIRMED' && (!checkInRequired || r.checkedIn))
+    .sort((a: any, b: any) => {
+      if (a.seed && b.seed) return a.seed - b.seed
+      if (a.seed) return -1
+      if (b.seed) return 1
+      return new Date(a.registeredAt ?? 0).getTime() - new Date(b.registeredAt ?? 0).getTime()
+    })
+
+  const waitlisted = [
+    ...registrations.filter((r: any) => r.status === 'WAITLISTED'),
+    ...(checkInRequired
+      ? registrations.filter((r: any) => r.status === 'CONFIRMED' && !r.checkedIn)
+      : []
+    ),
+  ].sort((a: any, b: any) =>
+    new Date(a.registeredAt ?? 0).getTime() - new Date(b.registeredAt ?? 0).getTime()
+  )
+
+  return (
+    <div className="space-y-4">
+      {/* Header */}
+      <div className="flex items-center justify-between flex-wrap gap-2">
+        <div>
+          <h2 className="text-base font-semibold text-slate-200">Paso 1 — Equipos inscriptos</h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Revisá los equipos habilitados para el torneo. Podés mover equipos de la lista de espera antes de continuar.
+          </p>
+        </div>
+        <Link to={`/tournaments/${tournamentId}`} className="btn-secondary text-sm">← Volver</Link>
+      </div>
+
+      {/* Stats bar */}
+      <div className={`rounded-xl border px-4 py-3 flex items-center gap-6 flex-wrap ${
+        confirmed.length > 0 ? 'border-green-700/30 bg-green-950/15' : 'border-slate-700/30 bg-slate-900/20'
+      }`}>
+        <div>
+          <div className="text-2xl font-black text-slate-100 tabular-nums leading-none">{confirmed.length}</div>
+          <div className="text-[10px] font-semibold uppercase tracking-widest text-slate-500 mt-0.5">
+            {checkInRequired ? 'con check-in' : 'confirmados'}
+          </div>
+        </div>
+        {waitlisted.length > 0 && (
+          <div>
+            <div className="text-2xl font-black text-yellow-400 tabular-nums leading-none">{waitlisted.length}</div>
+            <div className="text-[10px] font-semibold uppercase tracking-widest text-slate-500 mt-0.5">en espera</div>
+          </div>
+        )}
+        {confirmed.length > 0 && (
+          <div className="flex items-center gap-2 text-green-400 text-sm font-semibold ml-auto">
+            <span className="w-2 h-2 rounded-full bg-green-400 shrink-0" />
+            {confirmed.length} equipo{confirmed.length !== 1 ? 's' : ''} listo{confirmed.length !== 1 ? 's' : ''}
+          </div>
+        )}
+      </div>
+
+      {/* Two-column layout */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {/* Left: confirmed / habilitados */}
+        <div className="space-y-2">
+          <p className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-600 px-1">
+            Habilitados ({confirmed.length})
+          </p>
+          {confirmed.length === 0 ? (
+            <div className="rounded-lg border border-dashed border-slate-800 py-10 text-center text-xs text-slate-600">
+              Ningún equipo confirmado aún
+            </div>
+          ) : (
+            confirmed.map((reg, i) => (
+              <PremadeTeamRow
+                key={reg.id}
+                reg={reg}
+                index={i}
+                side="confirmed"
+                onAction={() => removeMut.mutate(reg.id)}
+                isLoading={removeMut.isPending}
+              />
+            ))
+          )}
+        </div>
+
+        {/* Right: lista de espera */}
+        {waitlisted.length > 0 && (
+          <div className="space-y-2">
+            <p className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-600 px-1">
+              Lista de espera ({waitlisted.length})
+            </p>
+            {waitlisted.map((reg, i) => (
+              <PremadeTeamRow
+                key={reg.id}
+                reg={reg}
+                index={i}
+                side="waitlisted"
+                onAction={() => promoteMut.mutate(reg.id)}
+                isLoading={promoteMut.isPending}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Footer CTA */}
+      <div className="flex items-center justify-between pt-2 border-t border-slate-800/50">
+        <span className="text-xs text-slate-500">
+          {confirmed.length === 0
+            ? 'No hay equipos confirmados para continuar.'
+            : `${confirmed.length} equipo${confirmed.length !== 1 ? 's' : ''} listo${confirmed.length !== 1 ? 's' : ''} para el torneo`
+          }
+        </span>
+        <button
+          onClick={onNext}
+          disabled={confirmed.length === 0}
+          className="btn-primary text-sm disabled:opacity-40 disabled:cursor-not-allowed"
+        >
+          Siguiente → Configurar zonas ({confirmed.length} equipo{confirmed.length !== 1 ? 's' : ''})
+        </button>
+      </div>
+    </div>
+  )
+}
+
 // ─── DraftRoomPage ────────────────────────────────────────────────────────────
 
 export function DraftRoomPage() {
@@ -3841,16 +4082,26 @@ export function DraftRoomPage() {
       </div>
 
       {/* ────────────────────────────────────────────────────────────────── */}
-      {/* Step 0: Player roster review — remove excess before setup          */}
+      {/* Step 0: Roster review — players (DRAFT) or teams (PREMADE)         */}
       {/* ────────────────────────────────────────────────────────────────── */}
       {wizardStep === 0 && (
-        <PlayerRosterStep
-          tournamentId={tournamentId!}
-          registrations={(tournament?.registrations ?? []) as any[]}
-          checkInRequired={checkInRequired}
-          onNext={() => setWizardStep(1)}
-          onRefresh={() => queryClient.invalidateQueries({ queryKey: ['tournament', tournamentId] })}
-        />
+        isPremade ? (
+          <PremadeRosterStep
+            tournamentId={tournamentId!}
+            registrations={(tournament?.registrations ?? []) as any[]}
+            checkInRequired={checkInRequired}
+            onNext={() => setWizardStep(1)}
+            onRefresh={() => queryClient.invalidateQueries({ queryKey: ['tournament', tournamentId] })}
+          />
+        ) : (
+          <PlayerRosterStep
+            tournamentId={tournamentId!}
+            registrations={(tournament?.registrations ?? []) as any[]}
+            checkInRequired={checkInRequired}
+            onNext={() => setWizardStep(1)}
+            onRefresh={() => queryClient.invalidateQueries({ queryKey: ['tournament', tournamentId] })}
+          />
+        )
       )}
 
       {/* ────────────────────────────────────────────────────────────────── */}
