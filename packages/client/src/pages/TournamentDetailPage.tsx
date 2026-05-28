@@ -4399,16 +4399,14 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
                 }}
                 className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-slate-800/60 border border-slate-700/50 text-slate-300 hover:bg-slate-700/60 hover:text-white hover:border-slate-600/60 transition-all"
               >
-                {editOpen ? '✕ Cancelar' : '✏ Editar'}
+                {editOpen ? 'Cancelar' : 'Editar'}
               </button>
               <button
                 onClick={() => { setCloneResult(null); cloneMutation.mutate() }}
                 disabled={cloneMutation.isPending}
                 className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-slate-800/60 border border-slate-700/50 text-slate-300 hover:bg-slate-700/60 hover:text-white hover:border-slate-600/60 transition-all disabled:opacity-50"
               >
-                {cloneMutation.isPending
-                  ? <><span className="w-2.5 h-2.5 border border-slate-400 border-t-transparent rounded-full animate-spin shrink-0" />Clonando...</>
-                  : '📋 Duplicar'}
+                {cloneMutation.isPending ? 'Clonando...' : 'Duplicar'}
               </button>
             </div>
 
@@ -4597,7 +4595,7 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
               disabled={deleteTournamentMutation.isPending}
               className="w-full px-4 py-2.5 rounded-lg text-sm font-semibold border border-red-900/50 text-red-500/75 bg-transparent hover:bg-red-950/40 hover:border-red-800/60 hover:text-red-400 transition-all disabled:opacity-50"
             >
-              {deleteTournamentMutation.isPending ? 'Eliminando...' : '🗑 Eliminar torneo'}
+              {deleteTournamentMutation.isPending ? 'Eliminando...' : 'Eliminar torneo'}
             </button>
           </div>
 
