@@ -64,7 +64,7 @@ async function generateGroupStageBracket(tournament: Tournament, teams: any[], z
   }
   // ──────────────────────────────────────────────────────────────────────────
 
-  const format = tournament.formatGroupStage!
+  const format = ((tournament.formatGroupStage ?? 'BO1') as MatchFormat)
   let matchOrder = 0
 
   for (let z = 0; z < nZones; z++) {
