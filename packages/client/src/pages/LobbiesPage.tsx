@@ -107,16 +107,30 @@ function LobbyCard({ lobby, onJoin, isJoining, disabled, isMine, onLeave, isLeav
 
       {/* Members */}
       {lobby.members.length > 0 && (
-        <div className="flex -space-x-1.5">
-          {lobby.members.slice(0, 8).map(m => (
-            m.user.steamAvatar
-              ? <img key={m.userId} src={m.user.steamAvatar} className="w-5 h-5 rounded-full border-2 border-white dark:border-slate-900 object-cover" alt="" />
-              : <div key={m.userId} className="w-5 h-5 rounded-full border-2 border-white dark:border-slate-900 bg-slate-600 flex items-center justify-center text-[7px] font-bold text-slate-300">{(m.user.steamUsername ?? '?')[0].toUpperCase()}</div>
-          ))}
-          {lobby.members.length > 8 && (
-            <div className="w-5 h-5 rounded-full border-2 border-white dark:border-slate-900 bg-slate-600 flex items-center justify-center text-[7px] font-bold text-slate-300">+{lobby.members.length - 8}</div>
-          )}
-        </div>
+        lobby.mode === 'PREMADE_5V5' ? (
+          /* PREMADE: show team logos side by side */
+          <div className="flex items-center gap-2">
+            {lobby.members.map(m => {
+              const teamAvatar = m.userId === lobby.creatorId ? lobby.faceitTeamAvatar : m.faceitTeamAvatar
+              const teamName   = m.userId === lobby.creatorId ? lobby.faceitTeamName  : (m.faceitTeamName ?? m.user.steamUsername)
+              return teamAvatar
+                ? <img key={m.userId} src={teamAvatar} className="w-7 h-7 rounded object-cover border border-slate-700" alt={teamName ?? ''} title={teamName ?? ''} />
+                : <div key={m.userId} className="w-7 h-7 rounded bg-slate-700 border border-slate-600 flex items-center justify-center text-[10px] font-bold text-slate-300" title={teamName ?? ''}>{(teamName ?? '?')[0].toUpperCase()}</div>
+            })}
+          </div>
+        ) : (
+          /* Regular: stack user avatars */
+          <div className="flex -space-x-1.5">
+            {lobby.members.slice(0, 8).map(m => (
+              m.user.steamAvatar
+                ? <img key={m.userId} src={m.user.steamAvatar} className="w-5 h-5 rounded-full border-2 border-white dark:border-slate-900 object-cover" alt="" />
+                : <div key={m.userId} className="w-5 h-5 rounded-full border-2 border-white dark:border-slate-900 bg-slate-600 flex items-center justify-center text-[7px] font-bold text-slate-300">{(m.user.steamUsername ?? '?')[0].toUpperCase()}</div>
+            ))}
+            {lobby.members.length > 8 && (
+              <div className="w-5 h-5 rounded-full border-2 border-white dark:border-slate-900 bg-slate-600 flex items-center justify-center text-[7px] font-bold text-slate-300">+{lobby.members.length - 8}</div>
+            )}
+          </div>
+        )
       )}
 
       {/* Action */}
