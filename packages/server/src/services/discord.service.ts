@@ -599,17 +599,28 @@ export async function notifyLobbyCreated(lobby: LobbyForNotify): Promise<void> {
     : 'Entrada gratuita'
   const formatStr = lobby.format ? `  ·  ${lobby.format}` : ''
 
-  // Discord timestamp for scheduled lobbies — renders in each user's local timezone
+  // Scheduled time — formatted in Spanish (AR timezone) so it's always legible in Spanish
   const schedFields: { name: string; value: string; inline: boolean }[] = []
   let contentPrefix = ''
   if (lobby.scheduledAt) {
     const ts = Math.floor(lobby.scheduledAt.getTime() / 1000)
+    const fechaES = lobby.scheduledAt.toLocaleString('es-AR', {
+      timeZone:    'America/Argentina/Buenos_Aires',
+      weekday:     'long',
+      day:         'numeric',
+      month:       'long',
+      hour:        '2-digit',
+      minute:      '2-digit',
+      hour12:      false,
+    })
+    // Capitalize first letter: "viernes, 29 de mayo · 21:00" → "Viernes, 29 de mayo · 21:00 ARG"
+    const fechaFmt = fechaES.charAt(0).toUpperCase() + fechaES.slice(1) + ' ARG'
     schedFields.push({
       name: '📅 Horario programado',
-      value: `<t:${ts}:F>\n<t:${ts}:R>`,
+      value: `**${fechaFmt}**\n<t:${ts}:R>`,
       inline: false,
     })
-    contentPrefix = `📅 **${lobby.faceitTeamName ?? lobby.creatorUsername}** busca rival para <t:${ts}:F>`
+    contentPrefix = `📅 **${lobby.faceitTeamName ?? lobby.creatorUsername}** busca rival para el **${fechaFmt}**`
   }
 
   const fields: { name: string; value: string; inline: boolean }[] = [
