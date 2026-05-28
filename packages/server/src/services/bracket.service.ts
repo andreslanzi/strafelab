@@ -42,15 +42,34 @@ export async function generateBracket(tournament: Tournament, zoneConfigs?: Zone
 }
 
 async function generateGroupStageBracket(tournament: Tournament, teams: any[], zoneConfigs: ZoneConfig[]) {
-  const shuffled = shuffle(teams)
+  const nZones = zoneConfigs.length
+
+  // ── Snake seeding ──────────────────────────────────────────────────────────
+  // Seeded teams (seed != null) are distributed using the snake pattern so that
+  // the strongest teams never end up in the same group.
+  // e.g. 3 zones, seeds 1-6:  1→A  2→B  3→C  4→C  5→B  6→A
+  // Unseeded teams are shuffled randomly and fill remaining slots.
+  const seeded   = [...teams].filter(t => t.seed != null).sort((a, b) => a.seed - b.seed)
+  const unseeded = shuffle(teams.filter(t => t.seed == null))
+
+  // Build per-zone team lists via snake allocation
+  const zoneBuckets: (typeof teams)[] = Array.from({ length: nZones }, () => [])
+  let dir = 1   // 1 = left→right, -1 = right→left
+  let zi  = 0
+  for (const team of [...seeded, ...unseeded]) {
+    zoneBuckets[zi].push(team)
+    if (zi === nZones - 1 && dir === 1)  dir = -1
+    else if (zi === 0    && dir === -1) dir =  1
+    else zi += dir
+  }
+  // ──────────────────────────────────────────────────────────────────────────
+
   const format = tournament.formatGroupStage!
   let matchOrder = 0
-  let teamIdx = 0
 
-  for (let z = 0; z < zoneConfigs.length; z++) {
-    const cfg = zoneConfigs[z]
-    const zoneTeams = shuffled.slice(teamIdx, teamIdx + cfg.teams)
-    teamIdx += cfg.teams
+  for (let z = 0; z < nZones; z++) {
+    const cfg       = zoneConfigs[z]
+    const zoneTeams = zoneBuckets[z]
 
     // Create zone with its own teamsAdvancing
     const zone = await prisma.zone.create({

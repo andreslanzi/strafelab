@@ -245,6 +245,7 @@ model TournamentRegistration {
   checkedInAt      DateTime?
   discordNotified  Boolean            @default(false)
   coveredByAdmin   Boolean            @default(false)
+  seed             Int?               // admin-assigned seed for GROUP_STAGE bracket seeding
 
   user       User       @relation(fields: [userId], references: [id])
   tournament Tournament @relation(fields: [tournamentId], references: [id])
@@ -272,6 +273,7 @@ model DraftTeam {
   name         String?
   captainId    String
   zoneId       String?
+  seed         Int?    // carried from TournamentRegistration.seed
 
   captain    User       @relation("CaptainRelation", fields: [captainId], references: [id])
   tournament Tournament @relation(fields: [tournamentId], references: [id])

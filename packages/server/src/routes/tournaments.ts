@@ -1062,6 +1062,41 @@ tournamentsRouter.delete('/:id/registrations/:registrationId', requireAuth, asyn
   res.json({ ok: true })
 })
 
+// PATCH /api/tournaments/:id/registrations/seeds [ADMIN]
+// Bulk-set seeds for PREMADE GROUP_STAGE registrations.
+// Body: { seeds: { registrationId: string, seed: number | null }[] }
+tournamentsRouter.patch('/:id/registrations/seeds', requireAuth, async (req: AuthRequest, res: Response) => {
+  if (!req.isAdmin) return res.status(403).json({ error: 'Solo admins pueden asignar seeds' })
+
+  const tournament = await prisma.tournament.findUnique({
+    where: { id: req.params.id },
+    select: { format: true, type: true },
+  })
+  if (!tournament) return res.status(404).json({ error: 'Torneo no encontrado' })
+  if (tournament.format !== 'PREMADE') return res.status(400).json({ error: 'El seeding solo aplica a torneos PREMADE' })
+  if (tournament.type !== 'GROUP_STAGE') return res.status(400).json({ error: 'El seeding solo aplica a torneos de fase de grupos' })
+
+  const { seeds } = req.body as { seeds: { registrationId: string; seed: number | null }[] }
+  if (!Array.isArray(seeds)) return res.status(400).json({ error: 'Se requiere un array de seeds' })
+
+  // Validate: no duplicate seed numbers (ignoring nulls)
+  const nonNullSeeds = seeds.filter(s => s.seed != null).map(s => s.seed as number)
+  if (new Set(nonNullSeeds).size !== nonNullSeeds.length) {
+    return res.status(400).json({ error: 'No puede haber dos equipos con el mismo número de seed' })
+  }
+
+  await prisma.$transaction(
+    seeds.map(({ registrationId, seed }) =>
+      prisma.tournamentRegistration.update({
+        where: { id: registrationId },
+        data: { seed: seed ?? null },
+      })
+    )
+  )
+
+  res.json({ ok: true })
+})
+
 // PATCH /api/tournaments/:id/registrations/:registrationId/change-team [ADMIN or CREATOR]
 // Swaps the FACEIT team on an existing PREMADE registration. No coin movement.
 tournamentsRouter.patch('/:id/registrations/:registrationId/change-team', requireAuth, async (req: AuthRequest, res: Response) => {

@@ -250,6 +250,7 @@ draftRouter.post('/:id/draft/setup-and-generate', requireAuth, async (req: AuthR
         },
         include: { user: { select: { id: true, steamUsername: true } } },
         orderBy: { registeredAt: 'asc' },
+        // seed is used for GROUP_STAGE snake seeding
       })
 
       if (regs.length < 2) {
@@ -278,6 +279,7 @@ draftRouter.post('/:id/draft/setup-and-generate', requireAuth, async (req: AuthR
               teamNumber: i + 1,
               name: reg.faceitTeamName ?? `Team ${reg.user.steamUsername}`,
               captainId: reg.user.id,
+              seed: reg.seed ?? null,
             },
           })
         )

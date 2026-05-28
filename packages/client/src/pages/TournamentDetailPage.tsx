@@ -1167,8 +1167,9 @@ export function TournamentDetailPage() {
               const gridCls = isPremade
                 ? 'grid grid-cols-1 gap-3'
                 : 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-1.5'
+              const isGroupStage = tournament.type === 'GROUP_STAGE'
               const renderCard = (reg: RegistrationWithUser) => isPremade
-                ? <PremadeTeamCard key={reg.id} reg={reg} tournamentId={id!} isAdmin={canManage} checkInStarted={checkInStarted} />
+                ? <PremadeTeamCard key={reg.id} reg={reg} tournamentId={id!} isAdmin={canManage} checkInStarted={checkInStarted} isGroupStage={isGroupStage} />
                 : <DraftPlayerCard key={reg.id} reg={reg} tournamentId={id!} isAdmin={canManage} checkInStarted={checkInStarted} />
 
               if (allRegs.length === 0) {
@@ -2477,7 +2478,7 @@ export function TournamentDetailPage() {
               <div className={isPremade ? 'grid grid-cols-1 gap-3' : 'grid grid-cols-1 sm:grid-cols-2 gap-2'}>
                 {tournament.registrations.map((reg: RegistrationWithUser) =>
                   isPremade
-                    ? <PremadeTeamCard key={reg.id} reg={reg} tournamentId={id!} isAdmin={canManage} />
+                    ? <PremadeTeamCard key={reg.id} reg={reg} tournamentId={id!} isAdmin={canManage} isGroupStage={tournament.type === 'GROUP_STAGE'} />
                     : <DraftPlayerCard key={reg.id} reg={reg} tournamentId={id!} isAdmin={canManage} />
                 )}
               </div>
@@ -3153,6 +3154,7 @@ type RegistrationWithUser = {
   faceitTeamName: string | null
   faceitTeamAvatar: string | null
   faceitTeamAvgElo: number | null
+  seed: number | null
   checkedIn: boolean
   registeredAt: string
   checkedInAt: string | null
@@ -3235,11 +3237,13 @@ function RemoveButton({ tournamentId, registrationId, name }: { tournamentId: st
 
 type PlatformUser = { steamId: string; steamUsername: string | null; steamAvatar: string | null; faceitNickname: string | null; faceitLevel: number | null }
 
-function PremadeTeamCard({ reg, tournamentId, isAdmin, checkInStarted = false }: { reg: RegistrationWithUser; tournamentId: string; isAdmin: boolean; checkInStarted?: boolean }) {
+function PremadeTeamCard({ reg, tournamentId, isAdmin, checkInStarted = false, isGroupStage = false }: { reg: RegistrationWithUser; tournamentId: string; isAdmin: boolean; checkInStarted?: boolean; isGroupStage?: boolean }) {
   const [collapsed, setCollapsed]           = useState(false)
   const [adminModalOpen, setAdminModalOpen] = useState(false)
   const [changingTeam, setChangingTeam]     = useState(false)
   const [selectedNewTeam, setSelectedNewTeam] = useState<{ teamId: string; name: string; avatar: string | null } | null>(null)
+  const [seedInput, setSeedInput]           = useState<string>(reg.seed != null ? String(reg.seed) : '')
+  const [savingSeed, setSavingSeed]         = useState(false)
   const queryClient = useQueryClient()
   const teamAvatar  = reg.faceitTeamAvatar || reg.user.steamAvatar
   const captainNick = (reg.user.faceitNickname ?? reg.user.steamUsername ?? '').toLowerCase()
@@ -3252,6 +3256,21 @@ function PremadeTeamCard({ reg, tournamentId, isAdmin, checkInStarted = false }:
     staleTime: 10 * 60 * 1000,  // keep fresh for 10 min
     gcTime:    30 * 60 * 1000,  // stay in cache 30 min — prevents cancellation on re-mount
   })
+
+  // Save seed for this registration (admin only, GROUP_STAGE)
+  const saveSeed = async () => {
+    const parsed = seedInput.trim() === '' ? null : parseInt(seedInput, 10)
+    if (seedInput.trim() !== '' && (isNaN(parsed!) || parsed! < 1)) return
+    if (parsed === reg.seed) return  // no change
+    setSavingSeed(true)
+    try {
+      await api.patch(`/tournaments/${tournamentId}/registrations/seeds`, {
+        seeds: [{ registrationId: reg.id, seed: parsed }],
+      })
+      queryClient.invalidateQueries({ queryKey: ['tournament', tournamentId] })
+    } catch { /* ignore */ }
+    setSavingSeed(false)
+  }
 
   // Captain's FACEIT teams — only when admin opens change-team UI
   const { data: captainTeams = [], isFetching: loadingCaptainTeams } = useQuery<{ teamId: string; name: string; avatar: string | null }[]>({
@@ -3321,7 +3340,30 @@ function PremadeTeamCard({ reg, tournamentId, isAdmin, checkInStarted = false }:
 
           {/* Team name + elo */}
           <div className="flex-1 min-w-0">
-            <p className="font-black text-white text-[15px] leading-tight truncate tracking-tight">{reg.faceitTeamName ?? '—'}</p>
+            <div className="flex items-center gap-2 min-w-0">
+              <p className="font-black text-white text-[15px] leading-tight truncate tracking-tight">{reg.faceitTeamName ?? '—'}</p>
+              {/* Seed badge — always visible when set, editable for admin in GROUP_STAGE */}
+              {isAdmin && isGroupStage ? (
+                <div className="flex items-center gap-1 shrink-0" onClick={e => e.stopPropagation()}>
+                  <span className="text-[9px] font-black uppercase tracking-widest text-slate-500">S#</span>
+                  <input
+                    type="number"
+                    min={1}
+                    value={seedInput}
+                    onChange={e => setSeedInput(e.target.value)}
+                    onBlur={saveSeed}
+                    onKeyDown={e => { if (e.key === 'Enter') { e.currentTarget.blur() } }}
+                    placeholder="—"
+                    className="w-10 text-center text-[11px] font-bold bg-slate-800/80 border border-slate-600/50 rounded px-1 py-0.5 text-amber-300 focus:outline-none focus:border-amber-400/60 tabular-nums [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                    style={{ opacity: savingSeed ? 0.5 : 1 }}
+                  />
+                </div>
+              ) : reg.seed != null ? (
+                <span className="shrink-0 text-[9px] font-black px-1.5 py-0.5 rounded bg-amber-500/10 border border-amber-500/30 text-amber-400/90 tabular-nums">
+                  #{reg.seed}
+                </span>
+              ) : null}
+            </div>
             <div className="flex items-center gap-2 mt-1 flex-wrap">
               {avgElo > 0 && (
                 <span className="inline-flex items-center gap-1 text-[11px] font-bold tabular-nums px-2 py-0.5 rounded-full"
@@ -3350,7 +3392,7 @@ function PremadeTeamCard({ reg, tournamentId, isAdmin, checkInStarted = false }:
                 <span className="text-[8px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded bg-amber-500/10 border border-amber-500/30 text-amber-400/80">ADM ★</span>
               )}
             </div>
-          </div>
+          </div>{/* end flex-1 */}
 
           {/* Admin action buttons + collapse chevron */}
           <div className="flex items-center gap-1.5 shrink-0" onClick={e => e.stopPropagation()}>
