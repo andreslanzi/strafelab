@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '../hooks/useAuth'
 import { SteamLoginButton, SteamMark } from '../components/SteamLoginButton'
 import { api } from '../lib/api'
-import { FaCoins, FaTrophy, FaUsers, FaWhatsapp } from 'react-icons/fa6'
+import { FaCoins, FaTrophy, FaUsers, FaWhatsapp, FaDiscord } from 'react-icons/fa6'
 import anime from 'animejs'
 
 const STAT_FLOORS = { players: 28, mapsPlayed: 121, totalKills: 1000, totalHeadshots: 500 }
@@ -739,6 +739,33 @@ export function LandingPage() {
             <span
               className="shrink-0 text-xs font-bold uppercase tracking-wider px-3 py-1.5 rounded-full transition-all duration-200 group-hover:scale-105"
               style={{ background: '#25D366', color: '#fff' }}
+            >
+              Unirme
+            </span>
+          </a>
+
+          {/* Discord CTA */}
+          <a
+            href="https://discord.gg/gYgMAJtWwn"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="group flex items-center gap-3 sm:gap-5 rounded-xl border border-[#5865F2]/25 hover:border-[#5865F2]/45 transition-all duration-200 px-5 py-4 mb-8 max-w-2xl mx-auto w-full"
+            style={{ background: 'rgba(88,101,242,0.07)' }}
+          >
+            <div className="flex items-center justify-center w-10 h-10 rounded-full shrink-0" style={{ background: 'rgba(88,101,242,0.15)' }}>
+              <FaDiscord className="w-5 h-5" style={{ color: '#5865F2' }} />
+            </div>
+            <div className="flex-1 min-w-0 text-left">
+              <p className="text-sm font-semibold text-slate-100 leading-tight">
+                ¡Unite al servidor de Discord de StrafeLab!
+              </p>
+              <p className="text-xs text-slate-400 mt-0.5 leading-snug">
+                Chateá con la comunidad, encontrá equipo y enteráte de todo en tiempo real.
+              </p>
+            </div>
+            <span
+              className="shrink-0 text-xs font-bold uppercase tracking-wider px-3 py-1.5 rounded-full transition-all duration-200 group-hover:scale-105"
+              style={{ background: '#5865F2', color: '#fff' }}
             >
               Unirme
             </span>

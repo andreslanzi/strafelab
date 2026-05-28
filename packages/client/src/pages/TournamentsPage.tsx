@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { FaCoins, FaWhatsapp } from 'react-icons/fa6'
+import { FaCoins, FaWhatsapp, FaDiscord } from 'react-icons/fa6'
 import { api } from '../lib/api'
 import { useAuth } from '../hooks/useAuth'
 import type { Tournament, TournamentStatus } from '@drxft/shared'
@@ -219,6 +219,33 @@ export function TournamentsPage() {
         <span
           className="shrink-0 text-xs font-bold uppercase tracking-wider px-3 py-1.5 rounded-full transition-all duration-200 group-hover:scale-105"
           style={{ background: '#25D366', color: '#fff' }}
+        >
+          Unirme
+        </span>
+      </a>
+
+      {/* ── Discord Banner ── */}
+      <a
+        href="https://discord.gg/gYgMAJtWwn"
+        target="_blank"
+        rel="noopener noreferrer"
+        className="group flex items-center gap-3 sm:gap-4 rounded-xl border border-[#5865F2]/25 hover:bg-[#5865F2]/10 hover:border-[#5865F2]/40 transition-all duration-200 px-4 py-3 sm:px-5"
+        style={{ background: 'rgba(88,101,242,0.07)' }}
+      >
+        <div className="flex items-center justify-center w-9 h-9 rounded-full shrink-0" style={{ background: 'rgba(88,101,242,0.15)' }}>
+          <FaDiscord className="w-5 h-5" style={{ color: '#5865F2' }} />
+        </div>
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-semibold text-slate-100 leading-tight">
+            ¡Unite al servidor de Discord de StrafeLab!
+          </p>
+          <p className="text-xs text-slate-400 mt-0.5 leading-snug hidden sm:block">
+            Chateá con la comunidad, encontrá equipo y enteráte de todo en tiempo real.
+          </p>
+        </div>
+        <span
+          className="shrink-0 text-xs font-bold uppercase tracking-wider px-3 py-1.5 rounded-full transition-all duration-200 group-hover:scale-105"
+          style={{ background: '#5865F2', color: '#fff' }}
         >
           Unirme
         </span>
