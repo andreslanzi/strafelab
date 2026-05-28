@@ -4,7 +4,6 @@ import { Link } from 'react-router-dom'
 import { FaCoins } from 'react-icons/fa6'
 import { api } from '../lib/api'
 import { useAuth } from '../hooks/useAuth'
-import { SocialBanners } from '../components/SocialBanners'
 import type { Tournament, TournamentStatus } from '@drxft/shared'
 
 // ─── useDominantColor — extracts dominant vibrant RGB from an image via canvas ─
@@ -197,9 +196,6 @@ export function TournamentsPage() {
 
   return (
     <div className="relative space-y-6">
-
-      {/* ── Social Banners (dismissable) ── */}
-      <SocialBanners userId={user?.id} size="md" />
 
       {/* ── Header ── */}
       <div className="flex flex-wrap items-center justify-between gap-3">
