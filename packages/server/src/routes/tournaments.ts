@@ -410,9 +410,6 @@ tournamentsRouter.post('/', requireAuth, async (req: AuthRequest, res: Response)
   if (!isPaid && !useFixedPrizes && (!coinsWinner && coinsWinner !== 0 || !coinsRunnerUp && coinsRunnerUp !== 0)) {
     return res.status(400).json({ error: 'Missing required fields' })
   }
-  if (!isSwiss && !isSolo && (!formatSemiFinal || !formatFinal)) {
-    return res.status(400).json({ error: 'Missing required fields' })
-  }
 
   // Paid tournament validations
   if (isPaid) {

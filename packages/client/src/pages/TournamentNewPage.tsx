@@ -96,10 +96,6 @@ export function TournamentNewPage() {
     registrationDeadline:   '',
     scheduledStartAt:       '',
     checkInMinutesBefore:   0,       // select → stays number
-    formatGroupStage:       'BO1' as MatchFormat,
-    formatElimination:      'BO1' as MatchFormat,
-    formatSemiFinal:        'BO3' as MatchFormat,
-    formatFinal:            'BO3' as MatchFormat,
     swissWinsToAdvance:     '3',
     swissLossesToEliminate: '3',
     swissFormatRegular:     'BO1' as MatchFormat,
@@ -782,35 +778,8 @@ export function TournamentNewPage() {
                     <FormatSelect value={form.swissFormatDeciding} onChange={v => set('swissFormatDeciding', v)} />
                   </Field>
                 </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <Field label="Playoffs — Semis" optional>
-                    <FormatSelect value={form.formatSemiFinal} onChange={v => set('formatSemiFinal', v)} />
-                  </Field>
-                  <Field label="Playoffs — Final" optional>
-                    <FormatSelect value={form.formatFinal} onChange={v => set('formatFinal', v)} />
-                  </Field>
-                </div>
               </>
-            ) : (
-              <div className="grid grid-cols-2 gap-3">
-                {form.type === 'GROUP_STAGE' && (
-                  <Field label="Fase de grupos" optional>
-                    <FormatSelect value={form.formatGroupStage} onChange={v => set('formatGroupStage', v)} />
-                  </Field>
-                )}
-                {(form.type === 'DIRECT_ELIMINATION' || form.type === 'DOUBLE_ELIMINATION') && (
-                  <Field label="Rondas elim." optional>
-                    <FormatSelect value={form.formatElimination} onChange={v => set('formatElimination', v)} />
-                  </Field>
-                )}
-                <Field label="Semifinales" optional>
-                  <FormatSelect value={form.formatSemiFinal} onChange={v => set('formatSemiFinal', v)} />
-                </Field>
-                <Field label="Final" optional>
-                  <FormatSelect value={form.formatFinal} onChange={v => set('formatFinal', v)} />
-                </Field>
-              </div>
-            )}
+            ) : null}
 
             <p className="text-xs text-slate-400">Las fechas y formatos se pueden configurar después de crear el torneo.</p>
 

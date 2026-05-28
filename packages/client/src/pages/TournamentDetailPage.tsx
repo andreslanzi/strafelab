@@ -1037,12 +1037,10 @@ export function TournamentDetailPage() {
 
       {/* ── TABS ─────────────────────────────────────────────────────── */}
       {(() => {
-        const hasMatchFormat = !!(tournament.formatGroupStage || tournament.formatElimination || tournament.formatSemiFinal || tournament.formatFinal)
         const tabs = [
           { key: 'participants', label: `Participantes${tournament.confirmedCount > 0 ? ` (${tournament.confirmedCount + (tournament.waitlistedCount ?? 0)})` : ''}` },
           { key: 'teams',        label: `Equipos${teamsData.length > 0 ? ` (${teamsData.length})` : ''}`, show: showTeamsTab },
           { key: 'info',         label: 'Info' },
-          { key: 'format',       label: 'Formato',      show: hasMatchFormat },
           { key: 'rewards',      label: 'Premios',      show: tournament.coinsWinner > 0 || tournament.prizePool > 0 || tournament.useFixedPrizes },
           { key: 'rules',        label: 'Reglas',       show: !!(tournament.description || tournament.rules) },
         ].filter(t => t.show !== false)
@@ -1150,23 +1148,6 @@ export function TournamentDetailPage() {
                 </div>
               )
             })()}
-
-            {/* ── Tab: Formato ─────────────────────────────────────────── */}
-            {activeTab === 'format' && (
-              <div className="rounded-xl border border-slate-800/40 bg-slate-900/15 overflow-hidden">
-                {[
-                  tournament.formatGroupStage  && { label: 'Fase de grupos', value: FORMAT_LABELS[tournament.formatGroupStage]  ?? tournament.formatGroupStage },
-                  tournament.formatElimination && { label: 'Rondas elim.',   value: FORMAT_LABELS[tournament.formatElimination] ?? tournament.formatElimination },
-                  tournament.formatSemiFinal   && { label: 'Semifinales',    value: FORMAT_LABELS[tournament.formatSemiFinal]   ?? tournament.formatSemiFinal },
-                  tournament.formatFinal       && { label: 'Final',          value: FORMAT_LABELS[tournament.formatFinal]       ?? tournament.formatFinal,  accent: 'text-brand-300 font-black' },
-                ].filter(Boolean).map((row: any, i: number) => (
-                  <div key={row.label} className={`flex items-center justify-between px-4 py-2 gap-4 ${i > 0 ? 'border-t border-slate-800/30' : ''}`}>
-                    <span className="text-xs text-slate-500">{row.label}</span>
-                    <span className={`text-xs font-semibold ${row.accent ?? 'text-slate-300'}`}>{row.value}</span>
-                  </div>
-                ))}
-              </div>
-            )}
 
             {/* ── Tab: Participantes ───────────────────────────────────── */}
             {activeTab === 'participants' && (() => {
@@ -4256,10 +4237,6 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
     maxPlayers: tournament.maxPlayers ?? '',
     coinsWinner: tournament.coinsWinner ?? 0,
     coinsRunnerUp: tournament.coinsRunnerUp ?? 0,
-    formatGroupStage: tournament.formatGroupStage ?? '',
-    formatElimination: tournament.formatElimination ?? '',
-    formatSemiFinal: tournament.formatSemiFinal ?? 'BO3',
-    formatFinal: tournament.formatFinal ?? 'BO3',
     discordWebhookUrl: tournament.discordWebhookUrl ?? '',
     faceitHubUrl: tournament.faceitHubUrl ?? '',
     hubQueueIds: (tournament.hubQueueIds ?? []) as string[],
@@ -4403,10 +4380,6 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
       maxPlayers: editForm.maxPlayers !== '' ? Number(editForm.maxPlayers) : null,
       coinsWinner: Number(editForm.coinsWinner),
       coinsRunnerUp: Number(editForm.coinsRunnerUp),
-      formatSemiFinal: editForm.formatSemiFinal,
-      formatFinal: editForm.formatFinal,
-      formatGroupStage: editForm.formatGroupStage || null,
-      formatElimination: editForm.formatElimination || null,
       discordWebhookUrl: editForm.discordWebhookUrl.trim() || null,
       faceitHubUrl: editForm.faceitHubUrl.trim() || null,
       hubQueueIds: editForm.hubQueueIds.filter(Boolean),
@@ -4503,10 +4476,6 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
                     maxPlayers: tournament.maxPlayers ?? '',
                     coinsWinner: tournament.coinsWinner ?? 0,
                     coinsRunnerUp: tournament.coinsRunnerUp ?? 0,
-                    formatGroupStage: tournament.formatGroupStage ?? '',
-                    formatElimination: tournament.formatElimination ?? '',
-                    formatSemiFinal: tournament.formatSemiFinal ?? 'BO3',
-                    formatFinal: tournament.formatFinal ?? 'BO3',
                     discordWebhookUrl: tournament.discordWebhookUrl ?? '',
                     faceitHubUrl: tournament.faceitHubUrl ?? '',
                     hubQueueIds: (tournament.hubQueueIds ?? []) as string[],
@@ -5110,81 +5079,34 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
                 </div>
               )}
 
-              {/* Match formats */}
-              <div>
-                <p className="text-xs text-zinc-500 uppercase tracking-wider mb-2">Formatos de partidos</p>
-                {isEditSwiss ? (
-                  <>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-xs text-zinc-400 mb-1">Victorias para avanzar</label>
-                        <NumberInput value={editForm.swissWinsToAdvance} min={1} max={5} onChange={v => setEditForm(f => ({ ...f, swissWinsToAdvance: v }))} />
-                      </div>
-                      <div>
-                        <label className="block text-xs text-zinc-400 mb-1">Derrotas para eliminar</label>
-                        <NumberInput value={editForm.swissLossesToEliminate} min={1} max={5} onChange={v => setEditForm(f => ({ ...f, swissLossesToEliminate: v }))} />
-                      </div>
-                      <div>
-                        <label className="block text-xs text-zinc-400 mb-1">Partidos normales</label>
-                        <select className="input w-full text-sm" value={editForm.swissFormatRegular} onChange={e => setEditForm(f => ({ ...f, swissFormatRegular: e.target.value as 'BO1' | 'BO3' | 'BO5' }))}>
-                          <option value="BO1">BO1</option><option value="BO3">BO3</option><option value="BO5">BO5</option>
-                        </select>
-                      </div>
-                      <div>
-                        <label className="block text-xs text-zinc-400 mb-1">Partidos decisivos</label>
-                        <select className="input w-full text-sm" value={editForm.swissFormatDeciding} onChange={e => setEditForm(f => ({ ...f, swissFormatDeciding: e.target.value as 'BO1' | 'BO3' | 'BO5' }))}>
-                          <option value="BO1">BO1</option><option value="BO3">BO3</option><option value="BO5">BO5</option>
-                        </select>
-                      </div>
-                      <div>
-                        <label className="block text-xs text-zinc-400 mb-1">Playoffs — Semis</label>
-                        <select className="input w-full text-sm" value={editForm.formatSemiFinal} onChange={e => setEditForm(f => ({ ...f, formatSemiFinal: e.target.value }))}>
-                          <option value="BO1">BO1</option><option value="BO3">BO3</option><option value="BO5">BO5</option>
-                        </select>
-                      </div>
-                      <div>
-                        <label className="block text-xs text-zinc-400 mb-1">Playoffs — Final</label>
-                        <select className="input w-full text-sm" value={editForm.formatFinal} onChange={e => setEditForm(f => ({ ...f, formatFinal: e.target.value }))}>
-                          <option value="BO1">BO1</option><option value="BO3">BO3</option><option value="BO5">BO5</option>
-                        </select>
-                      </div>
-                    </div>
-                  </>
-                ) : (
+              {/* Swiss match formats — only shown for Swiss tournaments */}
+              {isEditSwiss && (
+                <div>
+                  <p className="text-xs text-zinc-500 uppercase tracking-wider mb-2">Formatos de partidos</p>
                   <div className="grid grid-cols-2 gap-3">
-                    {editForm.type === 'GROUP_STAGE' && (
-                      <div>
-                        <label className="block text-xs text-zinc-400 mb-1">Fase de grupos</label>
-                        <select className="input w-full text-sm" value={editForm.formatGroupStage} onChange={e => setEditForm(f => ({ ...f, formatGroupStage: e.target.value }))}>
-                          <option value="">— sin cambio —</option>
-                          <option value="BO1">BO1</option><option value="BO3">BO3</option><option value="BO5">BO5</option>
-                        </select>
-                      </div>
-                    )}
-                    {(editForm.type === 'DIRECT_ELIMINATION' || editForm.type === 'DOUBLE_ELIMINATION') && (
-                      <div>
-                        <label className="block text-xs text-zinc-400 mb-1">Rondas elim.</label>
-                        <select className="input w-full text-sm" value={editForm.formatElimination} onChange={e => setEditForm(f => ({ ...f, formatElimination: e.target.value }))}>
-                          <option value="">— sin cambio —</option>
-                          <option value="BO1">BO1</option><option value="BO3">BO3</option><option value="BO5">BO5</option>
-                        </select>
-                      </div>
-                    )}
                     <div>
-                      <label className="block text-xs text-zinc-400 mb-1">Semifinal</label>
-                      <select className="input w-full text-sm" value={editForm.formatSemiFinal} onChange={e => setEditForm(f => ({ ...f, formatSemiFinal: e.target.value }))}>
+                      <label className="block text-xs text-zinc-400 mb-1">Partidos normales</label>
+                      <select className="input w-full text-sm" value={editForm.swissFormatRegular} onChange={e => setEditForm(f => ({ ...f, swissFormatRegular: e.target.value as 'BO1' | 'BO3' | 'BO5' }))}>
                         <option value="BO1">BO1</option><option value="BO3">BO3</option><option value="BO5">BO5</option>
                       </select>
                     </div>
                     <div>
-                      <label className="block text-xs text-zinc-400 mb-1">Final</label>
-                      <select className="input w-full text-sm" value={editForm.formatFinal} onChange={e => setEditForm(f => ({ ...f, formatFinal: e.target.value }))}>
+                      <label className="block text-xs text-zinc-400 mb-1">Partidos decisivos</label>
+                      <select className="input w-full text-sm" value={editForm.swissFormatDeciding} onChange={e => setEditForm(f => ({ ...f, swissFormatDeciding: e.target.value as 'BO1' | 'BO3' | 'BO5' }))}>
                         <option value="BO1">BO1</option><option value="BO3">BO3</option><option value="BO5">BO5</option>
                       </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs text-zinc-400 mb-1">Victorias para avanzar</label>
+                      <NumberInput value={editForm.swissWinsToAdvance} min={1} max={5} onChange={v => setEditForm(f => ({ ...f, swissWinsToAdvance: v }))} />
+                    </div>
+                    <div>
+                      <label className="block text-xs text-zinc-400 mb-1">Derrotas para eliminar</label>
+                      <NumberInput value={editForm.swissLossesToEliminate} min={1} max={5} onChange={v => setEditForm(f => ({ ...f, swissLossesToEliminate: v }))} />
                     </div>
                   </div>
-                )}
-              </div>
+                </div>
+              )}
 
               {/* isOfficial toggle — admin only */}
               {isGlobalAdmin && (
