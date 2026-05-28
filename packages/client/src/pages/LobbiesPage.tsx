@@ -43,10 +43,10 @@ function nextRoundHour(): string {
 
 const PRESET_FEES = [500, 1000, 2000, 5000]
 
-const LOBBY_MODES: { mode: QueueMode; label: string; tag: string; desc: string; image: string; accentFrom: string }[] = [
-  { mode: 'PREMADE_5V5', label: 'Team PCW',  tag: 'EQUIPO VS EQUIPO', desc: 'Tu equipo de FACEIT contra otro. Elegí formato BO1, BO3 o BO5.',          image: '/team-photo-4.jpg',   accentFrom: 'from-purple-900/90' },
-  { mode: 'SOLO_5V5',    label: '5v5 Draft', tag: '5 VS 5',           desc: '10 jugadores mezclados por ELO — el sistema arma los equipos.',            image: '/images/bg/fut.jpg',  accentFrom: 'from-indigo-900/90' },
-  { mode: 'SOLO_1V1',    label: '1v1 Solo',  tag: '1 VS 1',           desc: 'Duelo mano a mano — gana quien supere la entry fee del rival.',            image: '/images/bg/donk.jpg', accentFrom: 'from-red-900/90' },
+const LOBBY_MODES: { mode: QueueMode; label: string; tag: string; desc: string; gradient: string }[] = [
+  { mode: 'PREMADE_5V5', label: 'Team PCW',  tag: 'EQUIPO VS EQUIPO', desc: 'Tu equipo de FACEIT contra otro. Elegí formato BO1, BO3 o BO5.',  gradient: 'bg-gradient-to-r from-black to-blue-900'  },
+  { mode: 'SOLO_5V5',    label: '5v5 Draft', tag: '5 VS 5',           desc: '10 jugadores mezclados por ELO — el sistema arma los equipos.',   gradient: 'bg-gradient-to-r from-black to-yellow-800' },
+  { mode: 'SOLO_1V1',    label: '1v1 Solo',  tag: '1 VS 1',           desc: 'Duelo mano a mano — gana quien supere la entry fee del rival.',   gradient: 'bg-gradient-to-r from-black to-green-900' },
 ]
 
 // ── LobbyCard ─────────────────────────────────────────────────────────────────
@@ -226,16 +226,12 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
                 <button
                   key={m.mode}
                   onClick={() => { setMode(m.mode); setFaceitTeamId(''); setFaceitTeamName(''); setFaceitTeamAvatar(null); setScheduledAt(nextRoundHour()); if (m.mode === 'PREMADE_5V5') { setMinLevel(null); setMaxLevel(null) } }}
-                  className={`relative overflow-hidden rounded-xl border-2 text-left transition-all duration-200 h-[76px] w-full ${
+                  className={`relative overflow-hidden rounded-xl border-2 text-left transition-all duration-200 h-[76px] w-full ${m.gradient} ${
                     isSelected
                       ? 'border-brand-500 shadow-[0_0_14px_rgba(0,180,255,0.18)]'
                       : 'border-gray-200 dark:border-slate-700/60 hover:border-gray-300 dark:hover:border-slate-500'
                   }`}
                 >
-                  {/* Background image */}
-                  <div className="absolute inset-0 bg-cover bg-center scale-[1.03]" style={{ backgroundImage: `url(${m.image})` }} />
-                  {/* Gradient: strong on left (text area) → fades right (image visible) */}
-                  <div className={`absolute inset-0 bg-gradient-to-r ${m.accentFrom} via-slate-900/80 to-slate-900/30`} />
                   {/* Subtle selected tint */}
                   {isSelected && <div className="absolute inset-0 bg-brand-500/10" />}
 
