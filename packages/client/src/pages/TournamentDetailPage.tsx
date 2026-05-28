@@ -3358,10 +3358,6 @@ function PremadeTeamCard({ reg, tournamentId, isAdmin, checkInStarted = false, i
                     style={{ opacity: savingSeed ? 0.5 : 1 }}
                   />
                 </div>
-              ) : reg.seed != null ? (
-                <span className="shrink-0 text-[9px] font-black px-1.5 py-0.5 rounded bg-amber-500/10 border border-amber-500/30 text-amber-400/90 tabular-nums">
-                  #{reg.seed}
-                </span>
               ) : null}
             </div>
             <div className="flex items-center gap-2 mt-1 flex-wrap">
