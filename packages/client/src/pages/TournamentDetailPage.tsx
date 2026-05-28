@@ -1178,7 +1178,7 @@ export function TournamentDetailPage() {
                 : 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-1.5'
               const isGroupStage = tournament.type === 'GROUP_STAGE'
               const renderCard = (reg: RegistrationWithUser) => isPremade
-                ? <PremadeTeamCard key={reg.id} reg={reg} tournamentId={id!} isAdmin={canManage} checkInStarted={checkInStarted} isGroupStage={isGroupStage} />
+                ? <PremadeTeamCard key={reg.id} reg={reg} tournamentId={id!} isAdmin={canManage} checkInStarted={checkInStarted} />
                 : <DraftPlayerCard key={reg.id} reg={reg} tournamentId={id!} isAdmin={canManage} checkInStarted={checkInStarted} />
 
               if (allRegs.length === 0) {
@@ -2487,7 +2487,7 @@ export function TournamentDetailPage() {
               <div className={isPremade ? 'grid grid-cols-1 gap-3' : 'grid grid-cols-1 sm:grid-cols-2 gap-2'}>
                 {tournament.registrations.map((reg: RegistrationWithUser) =>
                   isPremade
-                    ? <PremadeTeamCard key={reg.id} reg={reg} tournamentId={id!} isAdmin={canManage} isGroupStage={tournament.type === 'GROUP_STAGE'} />
+                    ? <PremadeTeamCard key={reg.id} reg={reg} tournamentId={id!} isAdmin={canManage} />
                     : <DraftPlayerCard key={reg.id} reg={reg} tournamentId={id!} isAdmin={canManage} />
                 )}
               </div>
@@ -3246,7 +3246,7 @@ function RemoveButton({ tournamentId, registrationId, name }: { tournamentId: st
 
 type PlatformUser = { steamId: string; steamUsername: string | null; steamAvatar: string | null; faceitNickname: string | null; faceitLevel: number | null }
 
-function PremadeTeamCard({ reg, tournamentId, isAdmin, checkInStarted = false, isGroupStage = false }: { reg: RegistrationWithUser; tournamentId: string; isAdmin: boolean; checkInStarted?: boolean; isGroupStage?: boolean }) {
+function PremadeTeamCard({ reg, tournamentId, isAdmin, checkInStarted = false }: { reg: RegistrationWithUser; tournamentId: string; isAdmin: boolean; checkInStarted?: boolean }) {
   const [collapsed, setCollapsed]           = useState(false)
   const [adminModalOpen, setAdminModalOpen] = useState(false)
   const [changingTeam, setChangingTeam]     = useState(false)
@@ -3334,12 +3334,6 @@ function PremadeTeamCard({ reg, tournamentId, isAdmin, checkInStarted = false, i
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 min-w-0">
               <p className="font-black text-white text-[15px] leading-tight truncate tracking-tight">{reg.faceitTeamName ?? '—'}</p>
-              {/* Seed — only visible to admin, managed from admin panel */}
-              {isAdmin && isGroupStage && reg.seed != null && (
-                <span className="shrink-0 text-[9px] font-black px-1.5 py-0.5 rounded bg-amber-500/10 border border-amber-500/30 text-amber-400/90 tabular-nums">
-                  S#{reg.seed}
-                </span>
-              )}
             </div>
             <div className="flex items-center gap-2 mt-1 flex-wrap">
               {avgElo > 0 && (
