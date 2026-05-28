@@ -33,9 +33,9 @@ function formatScheduledAt(iso: string): string {
 const PRESET_FEES = [500, 1000, 2000, 5000]
 
 const LOBBY_MODES: { mode: QueueMode; label: string; tag: string; desc: string; image: string; accentFrom: string }[] = [
-  { mode: 'SOLO_1V1',    label: '1v1 Solo',  tag: '1 VS 1',           desc: 'Duelo mano a mano — gana quien supere la entry fee del rival.',            image: '/images/bg/donk.jpg', accentFrom: 'from-red-900/90' },
-  { mode: 'SOLO_5V5',    label: '5v5 Mix',   tag: '5 VS 5',           desc: '10 jugadores mezclados por ELO — el sistema arma los equipos.',            image: '/images/bg/fut.jpg',  accentFrom: 'from-indigo-900/90' },
   { mode: 'PREMADE_5V5', label: 'Team PCW',  tag: 'EQUIPO VS EQUIPO', desc: 'Tu equipo de FACEIT contra otro. Elegí formato BO1, BO3 o BO5.',          image: '/team-photo-4.jpg',   accentFrom: 'from-purple-900/90' },
+  { mode: 'SOLO_5V5',    label: '5v5 Draft', tag: '5 VS 5',           desc: '10 jugadores mezclados por ELO — el sistema arma los equipos.',            image: '/images/bg/fut.jpg',  accentFrom: 'from-indigo-900/90' },
+  { mode: 'SOLO_1V1',    label: '1v1 Solo',  tag: '1 VS 1',           desc: 'Duelo mano a mano — gana quien supere la entry fee del rival.',            image: '/images/bg/donk.jpg', accentFrom: 'from-red-900/90' },
 ]
 
 // ── LobbyCard ─────────────────────────────────────────────────────────────────
@@ -136,7 +136,7 @@ function LobbyCard({ lobby, onJoin, isJoining, disabled, isMine, onLeave, isLeav
 
 function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreated: (lobby: LobbyPublic) => void }) {
   const { user } = useAuth()
-  const [mode, setMode] = useState<QueueMode>('SOLO_5V5')
+  const [mode, setMode] = useState<QueueMode>('PREMADE_5V5')
   const [entryFee, setEntryFee] = useState(1000)
   const [customFee, setCustomFee] = useState('')
   const [isCustomFee, setIsCustomFee] = useState(false)
