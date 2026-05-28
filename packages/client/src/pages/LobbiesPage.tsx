@@ -199,7 +199,7 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
               const isSelected = mode === m.mode
               return (
                 <button key={m.mode}
-                  onClick={() => { setMode(m.mode); setFaceitTeamId(''); setFaceitTeamName(''); setFaceitTeamAvatar(null); setScheduledAt('') }}
+                  onClick={() => { setMode(m.mode); setFaceitTeamId(''); setFaceitTeamName(''); setFaceitTeamAvatar(null); setScheduledAt(''); if (m.mode === 'PREMADE_5V5') { setMinLevel(null); setMaxLevel(null) } }}
                   className={`relative overflow-hidden rounded-xl border-2 text-left transition-all duration-200 h-28 ${isSelected ? 'border-brand-500 shadow-[0_0_16px_rgba(0,180,255,0.2)]' : 'border-gray-200 dark:border-slate-700/60 hover:border-gray-300 dark:hover:border-slate-500'}`}
                 >
                   <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${m.image})` }} />
@@ -284,17 +284,19 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
             )}
           </div>
 
-          {/* Level filter */}
-          <div className="space-y-2">
-            <p className="label">Filtro de nivel (opcional)</p>
-            <RangeSlider min={1} max={10}
-              value={[minLevel ?? 1, maxLevel ?? 10]}
-              onChange={([lo, hi]) => {
-                setMinLevel(lo === 1 && hi === 10 ? null : lo)
-                setMaxLevel(lo === 1 && hi === 10 ? null : hi)
-              }}
-            />
-          </div>
+          {/* Level filter — hidden for PREMADE (teams self-regulate) */}
+          {mode !== 'PREMADE_5V5' && (
+            <div className="space-y-2">
+              <p className="label">Filtro de nivel (opcional)</p>
+              <RangeSlider min={1} max={10}
+                value={[minLevel ?? 1, maxLevel ?? 10]}
+                onChange={([lo, hi]) => {
+                  setMinLevel(lo === 1 && hi === 10 ? null : lo)
+                  setMaxLevel(lo === 1 && hi === 10 ? null : hi)
+                }}
+              />
+            </div>
+          )}
 
           {error && <p className="text-sm text-red-500 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800/40 rounded-lg px-3 py-2">{error}</p>}
 
