@@ -28,6 +28,17 @@ function formatScheduledAt(iso: string): string {
   }).replace(',', ' ·') + ' ARG'
 }
 
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+/** Returns today's date at the next round hour as a datetime-local string (YYYY-MM-DDTHH:MM). */
+function nextRoundHour(): string {
+  const d = new Date()
+  d.setMinutes(0, 0, 0)
+  d.setHours(d.getHours() + 1)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:00`
+}
+
 // ── Constants ─────────────────────────────────────────────────────────────────
 
 const PRESET_FEES = [500, 1000, 2000, 5000]
@@ -146,7 +157,7 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
   const [faceitTeamName, setFaceitTeamName] = useState('')
   const [faceitTeamAvatar, setFaceitTeamAvatar] = useState<string | null>(null)
   const [format, setFormat] = useState<'BO1' | 'BO3' | 'BO5'>('BO1')
-  const [scheduledAt, setScheduledAt] = useState<string>('')  // datetime-local string (PREMADE only)
+  const [scheduledAt, setScheduledAt] = useState<string>(nextRoundHour)  // datetime-local string (PREMADE only)
   const [error, setError] = useState<string | null>(null)
 
   const effectiveFee = isCustomFee ? (parseInt(customFee, 10) || 0) : entryFee
@@ -200,7 +211,7 @@ function CreateLobbyModal({ onClose, onCreated }: { onClose: () => void; onCreat
               return (
                 <button
                   key={m.mode}
-                  onClick={() => { setMode(m.mode); setFaceitTeamId(''); setFaceitTeamName(''); setFaceitTeamAvatar(null); setScheduledAt(''); if (m.mode === 'PREMADE_5V5') { setMinLevel(null); setMaxLevel(null) } }}
+                  onClick={() => { setMode(m.mode); setFaceitTeamId(''); setFaceitTeamName(''); setFaceitTeamAvatar(null); setScheduledAt(nextRoundHour()); if (m.mode === 'PREMADE_5V5') { setMinLevel(null); setMaxLevel(null) } }}
                   className={`relative overflow-hidden rounded-xl border-2 text-left transition-all duration-200 h-[76px] w-full ${
                     isSelected
                       ? 'border-brand-500 shadow-[0_0_14px_rgba(0,180,255,0.18)]'
