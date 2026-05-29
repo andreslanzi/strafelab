@@ -1814,7 +1814,7 @@ export function TournamentDetailPage() {
       <div className="space-y-5">
 
           {/* ── COMPLETED: Results showcase ───────────────────────────── */}
-          {isCompleted && tournament.winners?.length > 0 && !isPremade && (() => {
+          {isCompleted && tournament.winners?.length > 0 && (() => {
             const isPaidT = tournament.entryFee > 0
             const coinsWinner   = isPaidT
               ? ((tournament as any).actualPrizeWinner ?? Math.floor(tournament.prizePool * tournament.championPct / 100))
@@ -1861,14 +1861,18 @@ export function TournamentDetailPage() {
               : /final/i.test(s) ? 'Final'
               : s
 
-            // Active player set — for PREMADE use full FACEIT roster; fallback to registered players (captain only)
-            const faceitMembersActive = isChamp ? winnerFaceitMembers : runnerUpFaceitMembers
-            const activePlayers: any[] = isPremade && faceitMembersActive.length > 0
-              ? faceitMembersActive.map((m: any) => ({
-                  steamId:      m.steamId      ?? null,
-                  steamUsername: m.nickname    ?? m.steamUsername ?? '?',
-                  steamAvatar:  m.avatar       ?? m.steamAvatar   ?? null,
-                  faceitLevel:  m.faceitLevel  ?? null,
+            // Active player set.
+            // PREMADE: ceremony endpoint returns all 5 players via faceitId-based filtering.
+            //   Map ceremony fields → banner shape: nickname→steamUsername, avatar→steamAvatar.
+            //   Fall back to registered players (captain only) while ceremony data loads.
+            // DRAFT/SOLO: use tournament.winners / tournament.runnerUp (already in banner shape).
+            const cerActivePlayers = isChamp ? cerWinnerPlayers : cerRunnerUpPlayers
+            const activePlayers: any[] = isPremade && cerActivePlayers.length > 0
+              ? cerActivePlayers.map((m: any) => ({
+                  steamId:       m.steamId   ?? null,
+                  steamUsername: m.nickname  ?? '?',
+                  steamAvatar:   m.avatar    ?? null,
+                  faceitLevel:   m.faceitLevel ?? null,
                 }))
               : isChamp ? tournament.winners : (tournament.runnerUp ?? [])
             const activeByPlayer        = isChamp ? cerWinnerByPlayer : cerRunnerUpByPlayer
@@ -1879,9 +1883,11 @@ export function TournamentDetailPage() {
             const activeCount           = isChamp ? winnersCount   : runnerUpCount
 
             const teamName   = isChamp
-              ? (winnerReg?.faceitTeamName   ?? ceremonyData?.winner?.name   ?? null)
-              : (runnerUpReg?.faceitTeamName ?? ceremonyData?.runnerUp?.name ?? null)
-            const teamAvatar = isChamp ? winnerReg?.faceitTeamAvatar ?? null : runnerUpReg?.faceitTeamAvatar ?? null
+              ? (ceremonyData?.winner?.name   ?? winnerReg?.faceitTeamName   ?? null)
+              : (ceremonyData?.runnerUp?.name ?? runnerUpReg?.faceitTeamName ?? null)
+            const teamAvatar = isChamp
+              ? (ceremonyData?.winner?.avatar   ?? winnerReg?.faceitTeamAvatar   ?? null)
+              : (ceremonyData?.runnerUp?.avatar ?? runnerUpReg?.faceitTeamAvatar ?? null)
 
             // null = team view (default); set to steamId = player spotlight
             const selPlayer = selectedId ? (activePlayers.find((p: any) => p.steamId === selectedId) ?? null) : null
