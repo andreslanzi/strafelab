@@ -1251,7 +1251,7 @@ export function MatchPublicPage() {
               Ver torneos →
             </Link>
             <Link
-              to="/matchmaking"
+              to="/lobbies"
               className="px-4 py-2 rounded-lg border border-slate-700 hover:border-slate-500 text-slate-300 text-sm font-medium transition-colors"
             >
               Ir a lobbies
