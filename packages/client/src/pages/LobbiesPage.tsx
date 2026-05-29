@@ -443,11 +443,6 @@ export function LobbiesPage() {
       {/* Header */}
       <div className="flex items-center justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2 mb-0.5">
-            <Link to="/matchmaking" className="text-xs text-slate-400 hover:text-slate-200 transition-colors flex items-center gap-1">
-              ← Quick Play
-            </Link>
-          </div>
           <h1 className="text-2xl font-black text-slate-100 leading-tight"
             style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif', letterSpacing: '-0.01em' }}>
             Lobbies Custom
@@ -480,8 +475,8 @@ export function LobbiesPage() {
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <Link to="/matchmaking" className="btn-primary text-sm px-4 py-1.5">
-              Ver partida →
+            <Link to="/lobbies" className="btn-primary text-sm px-4 py-1.5">
+              Ver lobby →
             </Link>
             <button
               onClick={() => leaveMutation.mutate(myLobby.id)}
@@ -538,9 +533,9 @@ export function LobbiesPage() {
               <h3 className="font-bold text-slate-100">Unirse con equipo</h3>
               <button onClick={() => setJoinPremadeTarget(null)} className="text-slate-400 hover:text-slate-200"><IoClose className="w-5 h-5" /></button>
             </div>
-            <p className="text-sm text-slate-400">Para unirte a un lobby Premade necesitás ir a <Link to="/matchmaking" className="text-brand-400 underline">Quick Play</Link> donde podés seleccionar tu equipo de FACEIT.</p>
+            <p className="text-sm text-slate-400">Para unirte a un lobby Premade seleccioná tu equipo de FACEIT desde la pantalla de lobbies.</p>
             <div className="flex gap-2">
-              <Link to="/matchmaking" className="flex-1 btn-primary text-center text-sm">Ir a Quick Play</Link>
+              <button onClick={() => setJoinPremadeTarget(null)} className="flex-1 btn-primary text-sm">Entendido</button>
               <button onClick={() => setJoinPremadeTarget(null)} className="flex-1 btn-secondary text-sm">Cancelar</button>
             </div>
           </div>

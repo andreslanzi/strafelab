@@ -650,7 +650,7 @@ export function LandingPage() {
               Ver torneos
             </Link>
             {user ? (
-              <Link to="/matchmaking"
+              <Link to="/lobbies"
                 className="inline-flex items-center gap-2 text-sm font-semibold uppercase tracking-widest px-7 py-3 rounded-full border border-slate-700 text-slate-300 hover:border-slate-600 hover:text-white transition-all duration-200">
                 Jugar ahora
               </Link>
@@ -829,30 +829,7 @@ export function LandingPage() {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 max-w-3xl mx-auto">
-
-            {/* Quick Play */}
-            <div className="rounded-xl border border-yellow-500/20 p-6 space-y-4 relative overflow-hidden hover:border-yellow-500/35 transition-colors duration-200"
-              style={{ background: 'linear-gradient(135deg, rgba(15,12,5,0.95) 0%, rgba(10,9,3,0.98) 100%)' }}>
-              <div className="absolute top-0 right-0 w-40 h-40 pointer-events-none" style={{ background: 'radial-gradient(circle at top right, rgba(234,179,8,0.06), transparent 65%)' }} />
-              <div>
-                <div className="flex items-center gap-2 mb-2">
-                  <span className="text-[10px] font-black uppercase tracking-[0.2em] text-yellow-500/70">Quick Play</span>
-                </div>
-                <h3 className="text-xl font-black text-white leading-tight"
-                  style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif', letterSpacing: '-0.02em' }}>
-                  1v1 y 5v5 siempre disponibles
-                </h3>
-              </div>
-              <div className="flex items-center gap-2 px-3 py-2 rounded-lg border border-yellow-500/20 bg-yellow-500/5 w-fit">
-                <FaCoins className="w-3.5 h-3.5 text-yellow-400 shrink-0" />
-                <span className="text-sm font-bold text-yellow-300 tabular-nums">1.000 coins</span>
-                <span className="text-xs text-slate-500">fee de entrada</span>
-              </div>
-              <p className="text-sm text-slate-400 leading-relaxed">
-                Entrás, jugás y el ganador se lleva las coins del rival.
-              </p>
-            </div>
+          <div className="max-w-lg mx-auto">
 
             {/* Lobbies customizados */}
             <div className="rounded-xl border border-brand-500/20 p-6 space-y-4 relative overflow-hidden hover:border-brand-500/35 transition-colors duration-200"
@@ -878,7 +855,7 @@ export function LandingPage() {
           </div>
 
           <div className="text-center mt-8">
-            <Link to="/matchmaking"
+            <Link to="/lobbies"
               className="inline-flex items-center gap-2 text-sm font-bold uppercase tracking-widest px-8 py-3 rounded-full bg-brand-500 text-white hover:bg-brand-400 transition-all duration-200 hover:scale-[1.04]">
               Ir a lobbies →
             </Link>

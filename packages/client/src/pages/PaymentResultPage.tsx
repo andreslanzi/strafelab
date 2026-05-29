@@ -56,7 +56,7 @@ export function PaymentResultPage() {
         <p className="text-slate-400 text-sm">{config.message}</p>
         <div className="flex gap-3 justify-center pt-2">
           <Link to="/profile" className="btn-primary text-sm">Ver mi perfil</Link>
-          <Link to="/matchmaking" className="btn-secondary text-sm">Matchmaking</Link>
+          <Link to="/lobbies" className="btn-secondary text-sm">Lobbies</Link>
         </div>
       </div>
     </div>
