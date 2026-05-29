@@ -824,7 +824,7 @@ export function BracketPage() {
             {tab === 'bracket' ? 'Playoffs' : 'Estadísticas'}
           </button>
         ))}
-        {hasTeams && tournament?.format !== 'PREMADE' && (
+        {hasTeams && (
           <button
             onClick={() => setActiveTab('equipos')}
             className={`px-5 py-2 text-sm font-medium transition-colors ${
