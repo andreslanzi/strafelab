@@ -185,21 +185,39 @@ export async function resolveFromFaceitWebhookForTournament(payload: any): Promi
     return false
   }
 
+  function prettifyMap(raw: string): string | null {
+    if (!raw) return null
+    return raw.replace(/^de_/, '').replace(/^(.)/, (c: string) => c.toUpperCase())
+  }
+
   const mapResults = rounds.map((round: any, i: number) => {
     const t1Team = (round.teams ?? []).find((t: any) => t.team_id === team1FactionId)
     const t2Team = (round.teams ?? []).find((t: any) => t.team_id === team2FactionId)
+    const rawMap: string = round.round_stats?.['Map'] ?? ''
     return {
-      matchId:  targetMatch!.id,
+      matchId:   targetMatch!.id,
       mapNumber: i + 1,
-      rounds1:  Number(t1Team?.team_stats?.['Final Score'] ?? 0),
-      rounds2:  Number(t2Team?.team_stats?.['Final Score'] ?? 0),
+      rounds1:   Number(t1Team?.team_stats?.['Final Score'] ?? 0),
+      rounds2:   Number(t2Team?.team_stats?.['Final Score'] ?? 0),
+      mapName:   prettifyMap(rawMap),
     }
   })
 
   // ── Aggregate per-player stats ────────────────────────────────────────────
 
+  // Build player avatar map from FACEIT roster (for players not registered on the platform)
+  const playerAvatarMap = new Map<string, string>()
+  const allRosterPlayers = [
+    ...(details.teams?.faction1?.roster ?? details.teams?.faction1?.players ?? []),
+    ...(details.teams?.faction2?.roster ?? details.teams?.faction2?.players ?? []),
+  ]
+  for (const p of allRosterPlayers) {
+    const pid = p.player_id ?? p.id ?? ''
+    if (pid && p.avatar) playerAvatarMap.set(pid, p.avatar)
+  }
+
   const playerStatMap = new Map<string, {
-    faceitId:  string; nickname: string; teamId: string
+    faceitId:  string; nickname: string; teamId: string; faceitAvatar: string | null
     kills: number; deaths: number; assists: number; headshots: number
     _maps: number; _hsSum: number; _adrSum: number
   }>()
@@ -222,9 +240,10 @@ export async function resolveFromFaceitWebhookForTournament(payload: any): Promi
           existing._adrSum += Number(ps['ADR'] ?? ps['Average Damage per Round'] ?? 0)
         } else {
           playerStatMap.set(pid, {
-            faceitId:  pid,
-            nickname:  player.nickname,
+            faceitId:    pid,
+            nickname:    player.nickname,
             teamId,
+            faceitAvatar: playerAvatarMap.get(pid) ?? null,
             kills:     Number(ps['Kills']   ?? 0),
             deaths:    Number(ps['Deaths']  ?? 0),
             assists:   Number(ps['Assists'] ?? 0),
@@ -245,18 +264,19 @@ export async function resolveFromFaceitWebhookForTournament(payload: any): Promi
   const faceitToUserId = new Map(dbUsers.map(u => [u.faceitId!, u.id]))
 
   const playerStatsData = [...playerStatMap.values()].map(p => ({
-    matchId:   targetMatch!.id,
-    faceitId:  p.faceitId,
-    nickname:  p.nickname,
-    teamId:    p.teamId,
-    userId:    faceitToUserId.get(p.faceitId) ?? null,
-    kills:     p.kills,
-    deaths:    p.deaths,
-    assists:   p.assists,
-    headshots: p.headshots,
-    hsPercent: p._maps > 0 ? p._hsSum  / p._maps : 0,
-    kd:        p.deaths > 0 ? p.kills  / p.deaths : p.kills,
-    adr:       p._maps > 0 ? p._adrSum / p._maps : 0,
+    matchId:     targetMatch!.id,
+    faceitId:    p.faceitId,
+    nickname:    p.nickname,
+    teamId:      p.teamId,
+    userId:      faceitToUserId.get(p.faceitId) ?? null,
+    faceitAvatar: p.faceitAvatar,
+    kills:       p.kills,
+    deaths:      p.deaths,
+    assists:     p.assists,
+    headshots:   p.headshots,
+    hsPercent:   p._maps > 0 ? p._hsSum  / p._maps : 0,
+    kd:          p.deaths > 0 ? p.kills  / p.deaths : p.kills,
+    adr:         p._maps > 0 ? p._adrSum / p._maps : 0,
   }))
 
   // ── Determine winner ──────────────────────────────────────────────────────
