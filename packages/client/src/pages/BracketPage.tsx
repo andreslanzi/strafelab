@@ -206,7 +206,16 @@ function TeamsTab({ tournamentId }: { tournamentId: string }) {
     )
   }
 
-  const placementLabel: Record<number, string> = { 1: '🥇 Campeón', 2: '🥈 Finalista', 3: '🥉 3er lugar' }
+  // Build dynamic placement labels based on the actual placements returned
+  const placementNumbers = [...new Set(teams.map(t => t.placement).filter((p): p is number => p !== null))]
+  const placementLabel: Record<number, string> = {}
+  for (const p of placementNumbers) {
+    placementLabel[p] =
+      p === 1 ? '🥇 Campeón'
+      : p === 2 ? '🥈 Subcampeón'
+      : p === 3 ? '🥉 3er – 4to'
+      : `${p}°`
+  }
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">

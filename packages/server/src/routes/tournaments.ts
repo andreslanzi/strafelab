@@ -2107,25 +2107,79 @@ tournamentsRouter.get('/:id/teams', optionalAuth, async (req: AuthRequest, res: 
       orderBy: { registeredAt: 'asc' },
     })
 
-    const teamsMap = new Map<string, { faceitTeamId: string | null; name: string | null; avatar: string | null; members: typeof regs[0]['user'][] }>()
+    // Build placement map from actual match results (captainId → placement number)
+    // This is more accurate than medals, which may be incomplete for runner-up / lower placements.
+    const captainPlacementMap = new Map<string, number>()
+    if (tournament.status === 'COMPLETED') {
+      const bracketMatches = await prisma.match.findMany({
+        where: { tournamentId, status: 'COMPLETED',
+                 phase: { in: ['FINAL', 'GRAND_FINAL', 'SEMI_FINAL', 'ELIMINATION', 'UPPER', 'LOWER'] } },
+        include: {
+          team1: { select: { id: true, captainId: true } },
+          team2: { select: { id: true, captainId: true } },
+        },
+        orderBy: { matchOrder: 'asc' },
+      })
+
+      // Phase priority: higher = eliminated later = better placement
+      const phasePriority: Record<string, number> = {
+        ELIMINATION: 1, UPPER: 1, LOWER: 2, SEMI_FINAL: 3, FINAL: 4, GRAND_FINAL: 4,
+      }
+
+      // Group losers by phase priority to assign placement ranges
+      type LoserEntry = { captainId: string; phasePri: number }
+      const losersByPri = new Map<number, LoserEntry[]>()
+      let winnerCaptainId: string | null = null
+      let runnerUpCaptainId: string | null = null
+
+      for (const m of bracketMatches) {
+        if (!m.winnerId || !m.team1 || !m.team2) continue
+        const winner = m.team1.id === m.winnerId ? m.team1 : m.team2
+        const loser  = m.team1.id === m.winnerId ? m.team2 : m.team1
+
+        const isFinal = m.phase === 'FINAL' || m.phase === 'GRAND_FINAL'
+        if (isFinal) {
+          winnerCaptainId   = winner.captainId
+          runnerUpCaptainId = loser.captainId
+          continue
+        }
+        const pri = phasePriority[m.phase] ?? 0
+        if (!losersByPri.has(pri)) losersByPri.set(pri, [])
+        losersByPri.get(pri)!.push({ captainId: loser.captainId, phasePri: pri })
+      }
+
+      // Assign 1st and 2nd
+      if (winnerCaptainId)   captainPlacementMap.set(winnerCaptainId,   1)
+      if (runnerUpCaptainId) captainPlacementMap.set(runnerUpCaptainId, 2)
+
+      // Assign 3rd+ in order of phase priority (highest pri = best placement)
+      let nextP = 3
+      for (const [, losers] of [...losersByPri.entries()].sort((a, b) => b[0] - a[0])) {
+        const unique = [...new Map(losers.map(l => [l.captainId, l])).values()]
+        for (const l of unique) {
+          if (!captainPlacementMap.has(l.captainId)) captainPlacementMap.set(l.captainId, nextP++)
+        }
+      }
+    }
+
+    const teamsMap = new Map<string, { faceitTeamId: string | null; name: string | null; avatar: string | null; captainUserId: string | null; members: typeof regs[0]['user'][] }>()
     for (const r of regs) {
       const key = (r as any).faceitTeamId ?? `solo_${r.userId}`
-      if (!teamsMap.has(key)) teamsMap.set(key, { faceitTeamId: (r as any).faceitTeamId ?? null, name: (r as any).faceitTeamName ?? null, avatar: (r as any).faceitTeamAvatar ?? null, members: [] })
+      if (!teamsMap.has(key)) teamsMap.set(key, { faceitTeamId: (r as any).faceitTeamId ?? null, name: (r as any).faceitTeamName ?? null, avatar: (r as any).faceitTeamAvatar ?? null, captainUserId: r.userId, members: [] })
       teamsMap.get(key)!.members.push(r.user)
     }
 
     const teams = [...teamsMap.entries()].map(([, t], idx) => {
-      const mIds = t.members.map(m => m.id)
-      const isW  = mIds.some(id => winnerIds.has(id))
-      const isRU = mIds.some(id => runnerUpIds.has(id))
-      return { id: `premade_${idx}`, teamNumber: idx + 1, name: t.name, avatar: t.avatar,
-        placement: isW ? 1 : isRU ? 2 : null as number | null,
+      const placement = t.captainUserId ? (captainPlacementMap.get(t.captainUserId) ?? null) : null
+      return {
+        id: `premade_${idx}`, teamNumber: idx + 1, name: t.name, avatar: t.avatar,
+        placement,
         members: t.members.map((m, i) => ({ ...m, pickOrder: i, isCaptain: i === 0 })),
         faceitTeamId: t.faceitTeamId,
-        wins: 0, losses: 0 }
+        wins: 0, losses: 0,
+      }
     })
-    teams.sort((a, b) => (a.placement ?? 99) - (b.placement ?? 99))
-    if (tournament.status === 'COMPLETED') { let p = 3; teams.forEach(t => { if (!t.placement) t.placement = p++ }) }
+    teams.sort((a, b) => (a.placement ?? 999) - (b.placement ?? 999))
     return res.json(teams)
   }
 
