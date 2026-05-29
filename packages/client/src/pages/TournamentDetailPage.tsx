@@ -1814,7 +1814,7 @@ export function TournamentDetailPage() {
       <div className="space-y-5">
 
           {/* ── COMPLETED: Results showcase ───────────────────────────── */}
-          {isCompleted && tournament.winners?.length > 0 && (() => {
+          {isCompleted && tournament.winners?.length > 0 && !isPremade && (() => {
             const isPaidT = tournament.entryFee > 0
             const coinsWinner   = isPaidT
               ? ((tournament as any).actualPrizeWinner ?? Math.floor(tournament.prizePool * tournament.championPct / 100))
