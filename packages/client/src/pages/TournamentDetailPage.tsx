@@ -214,8 +214,8 @@ export function TournamentDetailPage() {
     staleTime: Infinity,
   })
 
-  // Teams tab — visible for DRAFT/PREMADE tournaments once draft has started
-  const showTeamsTab = (tournament?.format === 'DRAFT' || tournament?.format === 'PREMADE') &&
+  // Teams tab — visible for DRAFT tournaments only (PREMADE tab WIP)
+  const showTeamsTab = tournament?.format === 'DRAFT' &&
     (tournament?.status === 'ONGOING' || tournament?.status === 'COMPLETED')
   const { data: teamsData = [], isLoading: isTeamsLoading } = useQuery<any[]>({
     queryKey: ['tournament-teams', id],
