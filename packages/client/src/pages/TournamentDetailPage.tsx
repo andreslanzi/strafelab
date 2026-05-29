@@ -234,6 +234,27 @@ export function TournamentDetailPage() {
     retry: false,
   })
 
+  // Para el banner de ceremonia PREMADE: miembros completos del equipo campeón/subcampeón
+  const findCeremonyReg = (players: any[]) =>
+    (tournament?.registrations ?? []).find((r: any) =>
+      players?.some((p: any) => p.steamId === r.user?.steamId)
+    )
+  const winnerCeremonyFaceitTeamId   = tournament?.format === 'PREMADE' ? (findCeremonyReg(tournament?.winners ?? [])?.faceitTeamId ?? null)  : null
+  const runnerUpCeremonyFaceitTeamId = tournament?.format === 'PREMADE' ? (findCeremonyReg(tournament?.runnerUp ?? [])?.faceitTeamId ?? null) : null
+
+  const { data: winnerFaceitMembers = [] } = useQuery<any[]>({
+    queryKey: ['faceit-team-members', winnerCeremonyFaceitTeamId],
+    queryFn:  () => api.get(`/faceit/teams/${winnerCeremonyFaceitTeamId}/members`).then(r => r.data),
+    enabled:  !!winnerCeremonyFaceitTeamId,
+    staleTime: 10 * 60 * 1000,
+  })
+  const { data: runnerUpFaceitMembers = [] } = useQuery<any[]>({
+    queryKey: ['faceit-team-members', runnerUpCeremonyFaceitTeamId],
+    queryFn:  () => api.get(`/faceit/teams/${runnerUpCeremonyFaceitTeamId}/members`).then(r => r.data),
+    enabled:  !!runnerUpCeremonyFaceitTeamId,
+    staleTime: 10 * 60 * 1000,
+  })
+
   // "Buscando Team" interest list — only for PREMADE tournaments
   const { data: interestedPlayers = [], isLoading: isInterestLoading } = useQuery<any[]>({
     queryKey: ['tournament-interest', id],
@@ -1840,8 +1861,16 @@ export function TournamentDetailPage() {
               : /final/i.test(s) ? 'Final'
               : s
 
-            // Active player set
-            const activePlayers: any[] = isChamp ? tournament.winners : (tournament.runnerUp ?? [])
+            // Active player set — for PREMADE use full FACEIT roster; fallback to registered players (captain only)
+            const faceitMembersActive = isChamp ? winnerFaceitMembers : runnerUpFaceitMembers
+            const activePlayers: any[] = isPremade && faceitMembersActive.length > 0
+              ? faceitMembersActive.map((m: any) => ({
+                  steamId:      m.steamId      ?? null,
+                  steamUsername: m.nickname    ?? m.steamUsername ?? '?',
+                  steamAvatar:  m.avatar       ?? m.steamAvatar   ?? null,
+                  faceitLevel:  m.faceitLevel  ?? null,
+                }))
+              : isChamp ? tournament.winners : (tournament.runnerUp ?? [])
             const activeByPlayer        = isChamp ? cerWinnerByPlayer : cerRunnerUpByPlayer
             const selectedId            = isChamp ? selectedWinnerId  : selectedRunnerUpId
             const setSelectedId         = isChamp ? setSelectedWinnerId : setSelectedRunnerUpId
