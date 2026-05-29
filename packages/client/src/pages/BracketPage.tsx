@@ -146,10 +146,8 @@ function TeamCard({ team, placementLabel }: { team: TournamentTeam; placementLab
         )}
         <div className="flex-1 min-w-0">
           <p className="font-semibold text-slate-100 text-sm truncate">{displayName}</p>
-          {team.placement && placementLabel[team.placement] ? (
+          {team.placement && placementLabel[team.placement] && (
             <p className="text-[11px] text-yellow-400">{placementLabel[team.placement]}</p>
-          ) : (
-            <p className="text-[11px] text-slate-500">{team.wins}W – {team.losses}L</p>
           )}
         </div>
       </div>
