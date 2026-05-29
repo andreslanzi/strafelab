@@ -2424,6 +2424,40 @@ tournamentsRouter.get('/:id/ceremony', optionalAuth, async (req: AuthRequest, re
     select: { amount: true },
   })
 
+  // ── All-teams placement ranking ─────────────────────────────────────────────
+  // Build placement entries for every team: 1st, 2nd, 3rd–4th, 5th–8th, 9th–16th…
+  // Each entry has { placement, label, captainId } so the frontend can look up by captainId.
+  const eliminatedMatches = await prisma.match.findMany({
+    where: { tournamentId, status: 'COMPLETED', phase: { in: ['SEMI_FINAL', 'ELIMINATION', 'UPPER', 'LOWER'] } },
+    include: { team1: { select: { id: true, captainId: true, name: true, teamNumber: true } },
+               team2: { select: { id: true, captainId: true, name: true, teamNumber: true } } },
+  })
+
+  // Group losers by phase → determines placement range
+  const phaseToPlacement: Record<string, { placement: number; label: string }> = {
+    SEMI_FINAL:  { placement: 3, label: '3°–4°' },
+    ELIMINATION: { placement: 5, label: '5°–8°' },
+    LOWER:       { placement: 5, label: '5°–8°' },
+    UPPER:       { placement: 5, label: '5°–8°' },
+  }
+
+  type PlacementEntry = { captainId: string; teamId: string; name: string; placement: number; label: string }
+  const placementMap = new Map<string, PlacementEntry>()
+
+  // Seed 1st and 2nd
+  placementMap.set(winnerTeam.captainId,   { captainId: winnerTeam.captainId,   teamId: winnerTeam.id,   name: winnerTeam.name   ?? `Equipo ${winnerTeam.teamNumber}`,   placement: 1, label: '1°' })
+  placementMap.set(runnerUpTeam.captainId, { captainId: runnerUpTeam.captainId, teamId: runnerUpTeam.id, name: runnerUpTeam.name ?? `Equipo ${runnerUpTeam.teamNumber}`, placement: 2, label: '2°' })
+
+  // Seed losers by phase
+  for (const m of eliminatedMatches) {
+    const loserTeam = m.team1Id === m.winnerId ? m.team2 : m.team1
+    if (!loserTeam || placementMap.has(loserTeam.captainId)) continue
+    const p = phaseToPlacement[m.phase]
+    if (p) placementMap.set(loserTeam.captainId, { captainId: loserTeam.captainId, teamId: loserTeam.id, name: loserTeam.name ?? `Equipo ${loserTeam.teamNumber}`, ...p })
+  }
+
+  const placements = [...placementMap.values()].sort((a, b) => a.placement - b.placement)
+
   // Team avatars (from PREMADE registration data)
   const [reg1, reg2] = await Promise.all([
     prisma.tournamentRegistration.findFirst({
@@ -2456,6 +2490,7 @@ tournamentsRouter.get('/:id/ceremony', optionalAuth, async (req: AuthRequest, re
       players:    runnerUpPlayers,
     },
     championPath,
+    placements,
   })
 })
 

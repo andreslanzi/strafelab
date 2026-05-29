@@ -1179,12 +1179,32 @@ export function TournamentDetailPage() {
                 ? 'grid grid-cols-1 gap-3'
                 : 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-1.5'
               const isGroupStage = tournament.type === 'GROUP_STAGE'
+
+              // For completed PREMADE: build placement map keyed by userId (captain)
+              const placementByUserId = new Map<string, { label: string; placement: number }>()
+              if (isPremade && isCompleted && ceremonyData?.placements) {
+                for (const p of (ceremonyData.placements as any[])) {
+                  placementByUserId.set(p.captainId, { label: p.label, placement: p.placement })
+                }
+              }
+
               const renderCard = (reg: RegistrationWithUser) => isPremade
-                ? <PremadeTeamCard key={reg.id} reg={reg} tournamentId={id!} isAdmin={canManage} checkInStarted={checkInStarted} />
+                ? <PremadeTeamCard key={reg.id} reg={reg} tournamentId={id!} isAdmin={canManage} checkInStarted={checkInStarted}
+                    placement={placementByUserId.get(reg.userId) ?? null} />
                 : <DraftPlayerCard key={reg.id} reg={reg} tournamentId={id!} isAdmin={canManage} checkInStarted={checkInStarted} />
 
               if (allRegs.length === 0) {
                 return <p className="text-sm text-slate-400 py-8 text-center">Todavía no hay inscriptos.</p>
+              }
+
+              // Completed PREMADE: show all teams sorted by final placement
+              if (isPremade && isCompleted && placementByUserId.size > 0) {
+                const sorted = [...allRegs].sort((a, b) => {
+                  const pa = placementByUserId.get(a.userId)?.placement ?? 999
+                  const pb = placementByUserId.get(b.userId)?.placement ?? 999
+                  return pa - pb
+                })
+                return <div className={gridCls}>{sorted.map(renderCard)}</div>
               }
 
               if (!checkInStarted) {
@@ -3262,7 +3282,7 @@ function RemoveButton({ tournamentId, registrationId, name }: { tournamentId: st
 
 type PlatformUser = { steamId: string; steamUsername: string | null; steamAvatar: string | null; faceitNickname: string | null; faceitLevel: number | null }
 
-function PremadeTeamCard({ reg, tournamentId, isAdmin, checkInStarted = false }: { reg: RegistrationWithUser; tournamentId: string; isAdmin: boolean; checkInStarted?: boolean }) {
+function PremadeTeamCard({ reg, tournamentId, isAdmin, checkInStarted = false, placement }: { reg: RegistrationWithUser; tournamentId: string; isAdmin: boolean; checkInStarted?: boolean; placement?: { label: string; placement: number } | null }) {
   const [collapsed, setCollapsed]           = useState(false)
   const [adminModalOpen, setAdminModalOpen] = useState(false)
   const [changingTeam, setChangingTeam]     = useState(false)
@@ -3348,8 +3368,25 @@ function PremadeTeamCard({ reg, tournamentId, isAdmin, checkInStarted = false }:
 
           {/* Team name + elo */}
           <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 min-w-0">
+            <div className="flex items-center gap-2 min-w-0 flex-wrap">
               <p className="font-black text-white text-[15px] leading-tight truncate tracking-tight">{reg.faceitTeamName ?? '—'}</p>
+              {placement && (() => {
+                const isChamp    = placement.placement === 1
+                const isRunnerUp = placement.placement === 2
+                const isBronze   = placement.placement === 3
+                const color = isChamp    ? '212,175,55'   // gold
+                            : isRunnerUp ? '148,163,184'  // silver
+                            : isBronze   ? '180,120,60'   // bronze
+                            :              '100,116,139'  // slate
+                const emoji = isChamp ? '🥇' : isRunnerUp ? '🥈' : isBronze ? '🥉' : null
+                return (
+                  <span className="inline-flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded-full shrink-0"
+                        style={{ background: `rgba(${color},0.14)`, color: `rgb(${color})`, border: `1px solid rgba(${color},0.30)` }}>
+                    {emoji && <span>{emoji}</span>}
+                    {placement.label}
+                  </span>
+                )
+              })()}
             </div>
             <div className="flex items-center gap-2 mt-1 flex-wrap">
               {avgElo > 0 && (
