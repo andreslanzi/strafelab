@@ -611,9 +611,6 @@ export function LandingPage() {
 
         <div className="relative z-10 flex flex-col items-center text-center gap-7 max-w-5xl mx-auto w-full">
 
-          {/* Social banners — Discord & WhatsApp, above the logo */}
-          <SocialBanners userId={user?.id} size="lg" className="w-full max-w-xl" />
-
           {/* Badge */}
           <div ref={badgeRef} className="inline-flex items-center gap-3 text-[10px] font-bold uppercase tracking-[0.25em] text-brand-400" style={{ opacity: 0 }}>
             <span className="w-8 h-px bg-brand-500/60" />CS2 · ARGENTINA · COMPETITIVO<span className="w-8 h-px bg-brand-500/60" />
