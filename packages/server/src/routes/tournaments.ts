@@ -1797,7 +1797,7 @@ tournamentsRouter.post('/:id/close', requireAuth, async (req: AuthRequest, res: 
 // Retroactively issues trophies to all PREMADE team members who played but didn't receive a medal.
 // Safe to call multiple times — uses skipDuplicates.
 tournamentsRouter.post('/:id/repair-medals', requireAuth, async (req: AuthRequest, res: Response) => {
-  if (!req.user?.isAdmin) return res.status(403).json({ error: 'Admin only' })
+  if (!req.isAdmin) return res.status(403).json({ error: 'Admin only' })
 
   const tournament = await prisma.tournament.findUnique({
     where: { id: req.params.id },
