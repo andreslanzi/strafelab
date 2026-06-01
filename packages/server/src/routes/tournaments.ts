@@ -1730,14 +1730,29 @@ tournamentsRouter.post('/:id/close', requireAuth, async (req: AuthRequest, res: 
     }
 
     // ── Medals (champions only) ───────────────────────────────────────────────
+    // For PREMADE: winnerUserIds only contains the captain (coins go to captain).
+    // But trophies should go to all team members who actually played.
+    // Fetch all registered users who played for the winning team via PlayerMatchStat.
+    let medalUserIds = winnerUserIds
+    if (tournament.format === 'PREMADE') {
+      const winnerStatUsers = await tx.playerMatchStat.findMany({
+        where: { match: { tournamentId: tournament.id }, teamId: winner.id, userId: { not: null } },
+        select: { userId: true },
+        distinct: ['userId'],
+      })
+      const fromStats = winnerStatUsers.map(s => s.userId!).filter(Boolean)
+      // Merge: always include captain, plus anyone who played (registered on platform)
+      medalUserIds = [...new Set([...winnerUserIds, ...fromStats])]
+    }
     await tx.medal.createMany({
-      data: winnerUserIds.map(userId => ({
+      data: medalUserIds.map(userId => ({
         userId,
         tournamentId: tournament.id,
         tournamentName: tournament.name,
         trophyImageUrl: tournament.trophyImageUrl ?? null,
         placement: 1,
       })),
+      skipDuplicates: true,
     })
 
     // ── Close tournament ─────────────────────────────────────────────────────
@@ -1774,6 +1789,47 @@ tournamentsRouter.post('/:id/close', requireAuth, async (req: AuthRequest, res: 
   }
 
   res.json({ ok: true })
+})
+
+// POST /api/tournaments/:id/repair-medals [ADMIN only]
+// Retroactively issues trophies to all PREMADE team members who played but didn't receive a medal.
+// Safe to call multiple times — uses skipDuplicates.
+tournamentsRouter.post('/:id/repair-medals', requireAuth, async (req: AuthRequest, res: Response) => {
+  if (!req.user?.isAdmin) return res.status(403).json({ error: 'Admin only' })
+
+  const tournament = await prisma.tournament.findUnique({
+    where: { id: req.params.id },
+    select: { id: true, name: true, format: true, status: true, trophyImageUrl: true },
+  })
+  if (!tournament) return res.status(404).json({ error: 'Tournament not found' })
+  if (tournament.status !== 'COMPLETED') return res.status(400).json({ error: 'Tournament is not completed' })
+
+  const finalMatch = await prisma.match.findFirst({
+    where: { tournamentId: tournament.id, phase: { in: ['FINAL', 'GRAND_FINAL'] }, status: 'COMPLETED' },
+    include: { winner: { select: { id: true, captainId: true } } },
+  })
+  if (!finalMatch?.winner) return res.status(400).json({ error: 'No completed final match found' })
+
+  // All registered users who played for the winning team in any match of this tournament
+  const winnerStatUsers = await prisma.playerMatchStat.findMany({
+    where: { match: { tournamentId: tournament.id }, teamId: finalMatch.winner.id, userId: { not: null } },
+    select: { userId: true },
+    distinct: ['userId'],
+  })
+  const userIds = [...new Set([finalMatch.winner.captainId, ...winnerStatUsers.map(s => s.userId!)])]
+
+  const { count } = await prisma.medal.createMany({
+    data: userIds.map(userId => ({
+      userId,
+      tournamentId: tournament.id,
+      tournamentName: tournament.name,
+      trophyImageUrl: tournament.trophyImageUrl ?? null,
+      placement: 1,
+    })),
+    skipDuplicates: true,
+  })
+
+  res.json({ ok: true, issued: count, total: userIds.length })
 })
 
 // DELETE /api/tournaments/:id [ADMIN or CREATOR]
