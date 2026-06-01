@@ -611,6 +611,9 @@ export function LandingPage() {
 
         <div className="relative z-10 flex flex-col items-center text-center gap-7 max-w-5xl mx-auto w-full">
 
+          {/* Social banners — Discord & WhatsApp, above the logo */}
+          <SocialBanners userId={user?.id} size="lg" className="w-full max-w-xl" />
+
           {/* Badge */}
           <div ref={badgeRef} className="inline-flex items-center gap-3 text-[10px] font-bold uppercase tracking-[0.25em] text-brand-400" style={{ opacity: 0 }}>
             <span className="w-8 h-px bg-brand-500/60" />CS2 · ARGENTINA · COMPETITIVO<span className="w-8 h-px bg-brand-500/60" />
@@ -718,9 +721,6 @@ export function LandingPage() {
             </p>
           </div>
 
-          {/* Social banners (dismissable) */}
-          <SocialBanners userId={user?.id} size="lg" className="mb-8 max-w-2xl mx-auto w-full" />
-
           {/* 3 feature boxes */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
 
@@ -822,39 +822,118 @@ export function LandingPage() {
             <SectionLabel text="Lobbies" color="text-amber-500/80" lineColor="bg-amber-500/40" />
             <h2 className="text-3xl md:text-4xl font-black text-slate-100 tracking-tight"
               style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif', letterSpacing: '-0.03em' }}>
-              Competí por coins y premios reales
+              Armá tu partida. Poné el fee. El ganador se lleva todo.
             </h2>
-            <p className="text-slate-400 text-sm max-w-lg mt-1">
-              Jugá lobbies competitivos, ganá partidas y llevate el pozo.
+            <p className="text-slate-400 text-sm max-w-xl mt-1 leading-relaxed">
+              Sin inscripción, sin esperas. Creás un lobby en segundos, el rival entra y empiezan. Cada jugador pone su fee y el pozo crece solo.
             </p>
           </div>
 
-          <div className="max-w-lg mx-auto">
+          {/* 3 mode cards */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
 
-            {/* Lobbies customizados */}
-            <div className="rounded-xl border border-brand-500/20 p-6 space-y-4 relative overflow-hidden hover:border-brand-500/35 transition-colors duration-200"
-              style={{ background: 'linear-gradient(135deg, rgba(5,12,18,0.95) 0%, rgba(3,9,15,0.98) 100%)' }}>
-              <div className="absolute top-0 right-0 w-40 h-40 pointer-events-none" style={{ background: 'radial-gradient(circle at top right, rgba(0,180,255,0.06), transparent 65%)' }} />
-              <div>
-                <div className="flex items-center gap-2 mb-2">
-                  <span className="text-[10px] font-black uppercase tracking-[0.2em] text-brand-400/70">Lobbies customizados</span>
-                </div>
-                <h3 className="text-xl font-black text-white leading-tight"
+            {/* 1v1 Solo */}
+            <div className="rounded-xl border border-slate-700/50 p-6 space-y-4 relative overflow-hidden hover:border-amber-500/30 transition-colors duration-200"
+              style={{ background: 'linear-gradient(135deg, rgba(15,12,5,0.95) 0%, rgba(8,8,4,0.98) 100%)' }}>
+              <div className="absolute top-0 right-0 w-32 h-32 pointer-events-none" style={{ background: 'radial-gradient(circle at top right, rgba(234,179,8,0.07), transparent 65%)' }} />
+              <div className="pb-3 border-b border-slate-800/60">
+                <span className="text-[10px] font-black uppercase tracking-[0.22em] text-amber-500/70">Duelo 1v1</span>
+                <h3 className="text-lg font-black text-white mt-1 leading-tight"
                   style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif', letterSpacing: '-0.02em' }}>
-                  Creá tu propio lobby
+                  Solo contra solo
                 </h3>
               </div>
-              <p className="text-sm text-slate-400 leading-relaxed">
-                Desafiá a quien quieras. Modalidades <span className="text-slate-300 font-semibold">1v1</span>, <span className="text-slate-300 font-semibold">5v5 mix</span> o <span className="text-slate-300 font-semibold">5v5 premade</span>.
-              </p>
-              <p className="text-xs text-slate-500 leading-relaxed">
-                El ganador se lleva todo el pozo.
-              </p>
+              <ul className="space-y-2.5">
+                {[
+                  'Creás el lobby, ponés el fee y compartís el link.',
+                  'El rival entra, confirma y arranca la partida en FACEIT.',
+                  'Mejor de 1, 3 o 5 mapas — vos elegís el formato.',
+                  'El ganador se lleva el doble del fee apostado.',
+                ].map(t => (
+                  <li key={t} className="flex items-start gap-2 text-xs text-slate-400 leading-relaxed">
+                    <span className="mt-1.5 w-1 h-1 rounded-full bg-amber-500/60 shrink-0" />{t}
+                  </li>
+                ))}
+              </ul>
+              <div className="pt-2 border-t border-slate-800/50">
+                <span className="text-[11px] text-slate-500">Fee:</span>
+                <span className="ml-1.5 text-[11px] font-bold text-amber-400/80">1.000 – 20.000 coins</span>
+              </div>
+            </div>
+
+            {/* 5v5 Draft/Mix */}
+            <div className="rounded-xl border border-slate-700/50 p-6 space-y-4 relative overflow-hidden hover:border-brand-500/30 transition-colors duration-200"
+              style={{ background: 'linear-gradient(135deg, rgba(5,12,18,0.95) 0%, rgba(3,9,15,0.98) 100%)' }}>
+              <div className="absolute top-0 right-0 w-32 h-32 pointer-events-none" style={{ background: 'radial-gradient(circle at top right, rgba(0,180,255,0.07), transparent 65%)' }} />
+              <div className="pb-3 border-b border-slate-800/60">
+                <span className="text-[10px] font-black uppercase tracking-[0.22em] text-brand-400/70">5v5 Draft</span>
+                <h3 className="text-lg font-black text-white mt-1 leading-tight"
+                  style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif', letterSpacing: '-0.02em' }}>
+                  10 jugadores, 2 capitanes
+                </h3>
+              </div>
+              <ul className="space-y-2.5">
+                {[
+                  'Entrás solo al lobby y esperás que se llene de 10 jugadores.',
+                  'Los dos capitanes (mejor ELO) pickan jugadores en tiempo real.',
+                  'El sistema puede armar equipos automáticamente por ELO.',
+                  'Cada jugador pone el mismo fee — el equipo ganador se lleva todo.',
+                ].map(t => (
+                  <li key={t} className="flex items-start gap-2 text-xs text-slate-400 leading-relaxed">
+                    <span className="mt-1.5 w-1 h-1 rounded-full bg-brand-500/60 shrink-0" />{t}
+                  </li>
+                ))}
+              </ul>
+              <div className="pt-2 border-t border-slate-800/50">
+                <span className="text-[11px] text-slate-500">Fee:</span>
+                <span className="ml-1.5 text-[11px] font-bold text-brand-400/80">1.000 – 20.000 coins por jugador</span>
+              </div>
+            </div>
+
+            {/* 5v5 Premade PCW */}
+            <div className="rounded-xl border border-slate-700/50 p-6 space-y-4 relative overflow-hidden hover:border-violet-500/30 transition-colors duration-200"
+              style={{ background: 'linear-gradient(135deg, rgba(10,6,18,0.95) 0%, rgba(6,4,12,0.98) 100%)' }}>
+              <div className="absolute top-0 right-0 w-32 h-32 pointer-events-none" style={{ background: 'radial-gradient(circle at top right, rgba(139,92,246,0.07), transparent 65%)' }} />
+              <div className="pb-3 border-b border-slate-800/60">
+                <span className="text-[10px] font-black uppercase tracking-[0.22em] text-violet-400/70">5v5 Premade</span>
+                <h3 className="text-lg font-black text-white mt-1 leading-tight"
+                  style={{ fontFamily: '"Barlow Condensed", system-ui, sans-serif', letterSpacing: '-0.02em' }}>
+                  Tu equipo vs otro equipo
+                </h3>
+              </div>
+              <ul className="space-y-2.5">
+                {[
+                  'Vinculás tu equipo de FACEIT y creás el lobby.',
+                  'El equipo rival entra con su lineup armado.',
+                  'Podés programar la partida con fecha y hora, y se anuncia en Discord.',
+                  'Formato BO1, BO3 o BO5. El equipo ganador se lleva el pozo completo.',
+                ].map(t => (
+                  <li key={t} className="flex items-start gap-2 text-xs text-slate-400 leading-relaxed">
+                    <span className="mt-1.5 w-1 h-1 rounded-full bg-violet-500/60 shrink-0" />{t}
+                  </li>
+                ))}
+              </ul>
+              <div className="pt-2 border-t border-slate-800/50">
+                <span className="text-[11px] text-slate-500">Fee:</span>
+                <span className="ml-1.5 text-[11px] font-bold text-violet-400/80">libre — el capitán define el monto</span>
+              </div>
             </div>
 
           </div>
 
-          <div className="text-center mt-8">
+          {/* Fee explanation strip */}
+          <div className="rounded-xl border border-slate-800/70 px-6 py-4 flex flex-col sm:flex-row items-center gap-4 mb-8 max-w-3xl mx-auto w-full"
+            style={{ background: 'rgba(8,12,20,0.8)' }}>
+            <FaCoins className="w-5 h-5 text-amber-400/70 shrink-0" />
+            <div className="flex-1 text-center sm:text-left">
+              <p className="text-sm font-semibold text-slate-200">¿Cómo funciona el pozo?</p>
+              <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
+                Cada jugador aporta su fee al pozo. No hay comisión extra ni inscripciones. Al terminar el match, el pozo completo se transfiere automáticamente al equipo o jugador ganador en coins, acreditado al instante.
+              </p>
+            </div>
+          </div>
+
+          <div className="text-center">
             <Link to="/lobbies"
               className="inline-flex items-center gap-2 text-sm font-bold uppercase tracking-widest px-8 py-3 rounded-full bg-brand-500 text-white hover:bg-brand-400 transition-all duration-200 hover:scale-[1.04]">
               Ir a lobbies →
@@ -938,19 +1017,14 @@ export function LandingPage() {
 
           </div>
 
-          <div className="text-center">
-            {user ? (
+          {user && (
+            <div className="text-center">
               <Link to="/profile"
                 className="inline-flex px-6 py-2.5 text-sm rounded-full border border-slate-700 text-slate-300 hover:border-blue-500/40 hover:text-white transition-colors duration-200">
                 Ver mi perfil →
               </Link>
-            ) : (
-              <SteamLoginButton
-                className="inline-flex items-center gap-2 px-6 py-2.5 text-sm rounded-full border border-slate-700 text-slate-300 hover:border-blue-500/40 hover:text-white transition-colors duration-200 mx-auto">
-                <SteamMark className="w-5 h-5" />Crear mi perfil
-              </SteamLoginButton>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       </section>
 
