@@ -1744,6 +1744,9 @@ tournamentsRouter.post('/:id/close', requireAuth, async (req: AuthRequest, res: 
       // Merge: always include captain, plus anyone who played (registered on platform)
       medalUserIds = [...new Set([...winnerUserIds, ...fromStats])]
     }
+    // Delete any pre-existing medals for this tournament before issuing new ones
+    // (prevents duplicates since Medal has no unique constraint on userId+tournamentId)
+    await tx.medal.deleteMany({ where: { tournamentId: tournament.id, placement: 1 } })
     await tx.medal.createMany({
       data: medalUserIds.map(userId => ({
         userId,
@@ -1752,7 +1755,6 @@ tournamentsRouter.post('/:id/close', requireAuth, async (req: AuthRequest, res: 
         trophyImageUrl: tournament.trophyImageUrl ?? null,
         placement: 1,
       })),
-      skipDuplicates: true,
     })
 
     // ── Close tournament ─────────────────────────────────────────────────────
@@ -1818,6 +1820,8 @@ tournamentsRouter.post('/:id/repair-medals', requireAuth, async (req: AuthReques
   })
   const userIds = [...new Set([finalMatch.winner.captainId, ...winnerStatUsers.map(s => s.userId!)])]
 
+  // Delete existing placement-1 medals for this tournament, then recreate cleanly
+  await prisma.medal.deleteMany({ where: { tournamentId: tournament.id, placement: 1 } })
   const { count } = await prisma.medal.createMany({
     data: userIds.map(userId => ({
       userId,
@@ -1826,7 +1830,6 @@ tournamentsRouter.post('/:id/repair-medals', requireAuth, async (req: AuthReques
       trophyImageUrl: tournament.trophyImageUrl ?? null,
       placement: 1,
     })),
-    skipDuplicates: true,
   })
 
   res.json({ ok: true, issued: count, total: userIds.length })
