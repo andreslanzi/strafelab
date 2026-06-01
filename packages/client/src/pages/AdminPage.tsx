@@ -108,6 +108,20 @@ function UserInfo({ user }: { user: BillingUser }) {
   )
 }
 
+/** Clickable username that links to /profile/:steamId — falls back to plain text if no steamId */
+function AdminUserLink({ steamId, steamUsername, className = '' }: { steamId?: string | null; steamUsername: string; className?: string }) {
+  if (!steamId) return <span className={className}>{steamUsername}</span>
+  return (
+    <Link
+      to={`/profile/${steamId}`}
+      className={`hover:text-brand-400 transition-colors ${className}`}
+      onClick={e => e.stopPropagation()}
+    >
+      {steamUsername}
+    </Link>
+  )
+}
+
 function BillingDetail({ user }: { user: BillingUser }) {
   const parts = [user.address, user.city, user.postalCode, user.country].filter(Boolean)
   if (!user.firstName && !user.lastName && !user.email && parts.length === 0) {
@@ -487,7 +501,7 @@ function OrdersTab({ orders }: { orders: Order[] }) {
                 </span>
               </div>
               <div className="border-t border-slate-700 pt-2 text-xs text-slate-400 space-y-0.5">
-                <p>Usuario: <span className="text-slate-200">{actionOrder.user.steamUsername}</span></p>
+                <p>Usuario: <AdminUserLink steamId={actionOrder.user.steamId} steamUsername={actionOrder.user.steamUsername} className="text-slate-200 font-medium" /></p>
                 {actionOrder.user.email && <p>Email: <span className="text-slate-200">{actionOrder.user.email}</span></p>}
                 {actionOrder.tradeUrl && (
                   <p>Trade URL: <a href={actionOrder.tradeUrl} target="_blank" rel="noopener noreferrer"
@@ -2601,7 +2615,7 @@ function BankTransfersTab() {
             </h3>
 
             <div className="rounded-xl bg-slate-800/50 px-4 py-3 space-y-1 text-sm">
-              <p className="text-slate-400">Usuario: <span className="text-slate-200 font-semibold">{actionModal.bt.user.steamUsername}</span></p>
+              <p className="text-slate-400">Usuario: <AdminUserLink steamId={actionModal.bt.user.steamId} steamUsername={actionModal.bt.user.steamUsername} className="text-slate-200 font-semibold" /></p>
               <p className="text-slate-400">Ref: <span className="font-mono text-yellow-400 font-bold">{actionModal.bt.reference}</span></p>
               <p className="text-slate-400">Monto: <span className="text-slate-200 font-semibold">${actionModal.bt.amountARS.toLocaleString()} ARS</span></p>
               {actionModal.bt.payerName && <p className="text-slate-400">Pagador: <span className="text-slate-200 font-semibold">{actionModal.bt.payerName}</span></p>}
@@ -2682,7 +2696,7 @@ interface CoinTx {
   balance: number
   description: string
   createdAt: string
-  user: { id: string; steamUsername: string; steamAvatar: string | null }
+  user: { id: string; steamId: string | null; steamUsername: string; steamAvatar: string | null }
   tournament: { id: string; name: string } | null
 }
 
@@ -2858,7 +2872,7 @@ function CoinUsageTab() {
                           {tx.user.steamAvatar && (
                             <img src={tx.user.steamAvatar} alt="" className="w-6 h-6 rounded-full shrink-0 object-cover" />
                           )}
-                          <span className="text-xs text-slate-300 truncate max-w-[120px]">{tx.user.steamUsername}</span>
+                          <AdminUserLink steamId={tx.user.steamId} steamUsername={tx.user.steamUsername} className="text-xs text-slate-300 truncate max-w-[120px]" />
                         </div>
                       </td>
                       <td className="px-4 py-2.5 whitespace-nowrap">

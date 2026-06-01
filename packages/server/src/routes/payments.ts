@@ -366,7 +366,7 @@ paymentsRouter.get('/admin/coin-usage', requireAuth, requireAdmin, async (req: A
     orderBy: { createdAt: 'desc' },
     take: 500,
     include: {
-      user: { select: { id: true, steamUsername: true, steamAvatar: true } },
+      user: { select: { id: true, steamId: true, steamUsername: true, steamAvatar: true } },
       tournament: { select: { id: true, name: true } },
     },
   })
