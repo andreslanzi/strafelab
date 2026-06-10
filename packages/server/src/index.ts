@@ -20,6 +20,7 @@ import { bankTransfersRouter } from './routes/bank-transfers'
 import withdrawalsRouter from './routes/withdrawals'
 import { statsRouter } from './routes/stats'
 import { leaderboardRouter } from './routes/leaderboard'
+import { leaderboardsRouter } from './routes/leaderboards'
 import { prisma } from './lib/prisma'
 import { startFaceitSyncJob } from './jobs/faceitSync'
 import { startMatchmakingPollJob } from './jobs/matchmakingPoll'
@@ -27,6 +28,7 @@ import { startCheckInPurgeJob } from './jobs/checkInPurge'
 import { startLobbyJob } from './jobs/lobbyJob'
 import { startTournamentPollJob } from './jobs/tournamentPoll'
 import { startSkinDepositsJob } from './jobs/skinDeposits'
+import { startLeaderboardJob } from './jobs/leaderboardJob'
 import { warmBulkPriceCache, scheduleBulkPriceRefresh } from './services/steam-market.service'
 
 // Prevent the process from dying on unhandled async errors — log and keep running
@@ -112,6 +114,7 @@ app.use('/api/bank-transfers', bankTransfersRouter)
 app.use('/api/withdrawals', withdrawalsRouter)
 app.use('/api/stats', statsRouter)
 app.use('/api/leaderboard', leaderboardRouter)
+app.use('/api/leaderboards', leaderboardsRouter)
 
 // Serve React build in production
 if (isProd) {
@@ -301,6 +304,7 @@ startCheckInPurgeJob()
 startLobbyJob()
 startTournamentPollJob()
 startSkinDepositsJob()
+startLeaderboardJob()
 
 // Pre-warm Steam Market bulk price cache on startup + schedule 30-min refresh
 warmBulkPriceCache()

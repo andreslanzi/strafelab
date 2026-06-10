@@ -129,7 +129,7 @@ leaderboardRouter.get('/', async (req: Request, res: Response) => {
 
     // Only keep medals from official tournaments (we need to cross-reference)
     const officialTournamentIds = new Set(stats.map(s => s.match.tournamentId))
-    const officialMedals = medals.filter(m => officialTournamentIds.has(m.tournamentId))
+    const officialMedals = medals.filter(m => m.tournamentId !== null && officialTournamentIds.has(m.tournamentId))
 
     // 3. Aggregate per user
     type Entry = {

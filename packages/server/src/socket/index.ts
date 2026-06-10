@@ -71,6 +71,11 @@ export function initSocket(httpServer: HttpServer) {
       if (state) socket.emit('draft:state', state)
     })
 
+    // Join a leaderboard room to receive live point/rank updates.
+    socket.on('leaderboard:join', (leaderboardId) => {
+      socket.join(`leaderboard:${leaderboardId}`)
+    })
+
     socket.on('client:confirm_team', async ({ tournamentId, teamId }) => {
       const { userId: socketUserId, isAdmin } = socket.data
       if (!socketUserId) return

@@ -154,6 +154,7 @@ model User {
   captainOf           DraftTeam[]              @relation("CaptainRelation")
   teamMemberships     TeamMember[]
   medals              Medal[]
+  leaderboardEntries  LeaderboardEntry[]
   playerMatchStats    PlayerMatchStat[]
   matchParticipations MatchmakingParticipant[]
   payments            Payment[]
@@ -384,15 +385,18 @@ model PlayerMatchStat {
 }
 
 model Medal {
-  id             String   @id @default(cuid())
+  id             String      @id @default(cuid())
   userId         String
-  tournamentId   String
-  tournamentName String
+  source         MedalSource @default(TOURNAMENT)
+  tournamentId   String?     // nullable: set for tournament medals
+  leaderboardId  String?     // set for leaderboard medals
+  tournamentName String      // reused as generic source-name label (tournament name OR leaderboard title)
   trophyImageUrl String?
   placement      Int
-  awardedAt      DateTime @default(now())
+  awardedAt      DateTime    @default(now())
 
-  user User @relation(fields: [userId], references: [id])
+  user        User         @relation(fields: [userId], references: [id])
+  leaderboard Leaderboard? @relation(fields: [leaderboardId], references: [id], onDelete: SetNull)
 }
 
 // ── Matchmaking models ────────────────────────────────────────────────────────
@@ -510,6 +514,7 @@ enum CoinTxType {
   TOURNAMENT_PRIZE_RUNNER_UP
   TOURNAMENT_PRIZE_CREATOR
   SKIN_DEPOSIT
+  LEADERBOARD_PRIZE
 }
 
 // ── Marketplace ───────────────────────────────────────────────────────────────
@@ -536,12 +541,14 @@ model CoinTransaction {
   description   String
   matchId       String?
   tournamentId  String?
+  leaderboardId String?
   skinDepositId String?
   createdAt     DateTime   @default(now())
 
   user        User                @relation(fields: [userId], references: [id])
   match       MatchmakingMatch?   @relation(fields: [matchId], references: [id])
   tournament  Tournament?         @relation(fields: [tournamentId], references: [id])
+  leaderboard Leaderboard?        @relation(fields: [leaderboardId], references: [id])
   skinDeposit SkinDeposit?        @relation(fields: [skinDepositId], references: [id])
 }
 
@@ -726,4 +733,140 @@ model WithdrawalRequest {
   adminNotes  String?
   createdAt   DateTime         @default(now())
   completedAt DateTime?
+}
+
+// ── Leaderboards (monthly leagues with internally-managed scoring) ─────────────
+// A leaderboard tracks a single FACEIT queue (competition_id) inside the club hub.
+// Every finished match in that queue awards points to registered players; at the
+// end date the ranking auto-freezes (FINALIZED) and the admin confirms prizes (CLOSED).
+
+enum LeaderboardStatus {
+  UPCOMING
+  ACTIVE
+  FINALIZED
+  CLOSED
+}
+
+enum LeaderboardTiebreaker {
+  WINRATE
+  MATCHES_PLAYED
+  KILLS
+  KD
+  ADR
+  HS_PERCENT
+}
+
+enum LeaderboardPrizeStatus {
+  NONE       // no physical product (coins-only or empty)
+  PENDING    // physical product owed to the winner, not yet delivered
+  DELIVERED  // physical product delivered off-platform
+}
+
+enum MedalSource {
+  TOURNAMENT
+  LEADERBOARD
+}
+
+model Leaderboard {
+  id              String                  @id @default(cuid())
+  title           String
+  description     String?
+  queueId         String                  // FACEIT queue UUID (competition_id) tracked
+  pointsPerWin    Int                     @default(0)
+  pointsPerLoss   Int                     @default(0)  // positive value; subtracted on loss
+  streakThreshold Int?                    // null disables streak bonus
+  streakBonus     Int                     @default(0)  // per-win bonus from threshold onward
+  tiebreakers     LeaderboardTiebreaker[] @default([]) // array order = priority
+  trophyImageUrl  String?
+  startDate       DateTime
+  endDate         DateTime
+  status          LeaderboardStatus       @default(ACTIVE)
+  finalizedAt     DateTime?
+  closedAt        DateTime?
+  testMode        Boolean                 @default(false) // hidden from non-admins
+  createdAt       DateTime                @default(now())
+
+  prizes           LeaderboardPrize[]
+  entries          LeaderboardEntry[]
+  pointEvents      LeaderboardPointEvent[]
+  processedMatches LeaderboardProcessedMatch[]
+  medals           Medal[]
+  coinTransactions CoinTransaction[]
+
+  @@index([status])
+  @@index([queueId])
+}
+
+model LeaderboardPrize {
+  id              String                 @id @default(cuid())
+  leaderboardId   String
+  positionStart   Int                    // 1 for "1st"; range start otherwise
+  positionEnd     Int                    // == positionStart for a single place; >= for a range (e.g. 4..10)
+  coins           Int                    @default(0)
+  productName     String?
+  productDesc     String?
+  productImageUrl String?
+  status          LeaderboardPrizeStatus @default(NONE)
+  sortOrder       Int                    @default(0)
+
+  leaderboard Leaderboard @relation(fields: [leaderboardId], references: [id], onDelete: Cascade)
+
+  @@index([leaderboardId])
+}
+
+model LeaderboardEntry {
+  id             String   @id @default(cuid())
+  leaderboardId  String
+  userId         String
+  points         Int      @default(0)
+  wins           Int      @default(0)
+  losses         Int      @default(0)
+  matchesPlayed  Int      @default(0)
+  currentStreak  Int      @default(0)  // consecutive wins; reset to 0 on a loss
+  longestStreak  Int      @default(0)
+  totalKills     Int      @default(0)
+  totalDeaths    Int      @default(0)
+  totalAssists   Int      @default(0)
+  totalHeadshots Int      @default(0)
+  sumKd          Float    @default(0)  // avg = sumKd / max(1, matchesPlayed)
+  sumAdr         Float    @default(0)
+  sumHsPct       Float    @default(0)
+  finalRank      Int?                  // set by the freeze job
+  updatedAt      DateTime @updatedAt
+
+  leaderboard Leaderboard @relation(fields: [leaderboardId], references: [id], onDelete: Cascade)
+  user        User        @relation(fields: [userId], references: [id])
+
+  @@unique([leaderboardId, userId])
+  @@index([leaderboardId])
+}
+
+model LeaderboardPointEvent {
+  id               String   @id @default(cuid())
+  leaderboardId    String
+  userId           String
+  processedMatchId String
+  faceitMatchId    String
+  won              Boolean
+  basePoints       Int      // +pointsPerWin or -pointsPerLoss
+  streakBonus      Int      @default(0)
+  pointsDelta      Int      // basePoints + streakBonus
+  streakAfter      Int
+  createdAt        DateTime @default(now())
+
+  leaderboard Leaderboard @relation(fields: [leaderboardId], references: [id], onDelete: Cascade)
+
+  @@index([leaderboardId, userId])
+  @@index([processedMatchId])
+}
+
+model LeaderboardProcessedMatch {
+  id            String   @id @default(cuid())
+  leaderboardId String
+  faceitMatchId String
+  processedAt   DateTime @default(now())
+
+  leaderboard Leaderboard @relation(fields: [leaderboardId], references: [id], onDelete: Cascade)
+
+  @@unique([leaderboardId, faceitMatchId])
 }

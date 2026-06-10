@@ -129,8 +129,11 @@ export function ProfilePage() {
           <div className="relative px-6 py-6 flex gap-5 overflow-x-auto scrollbar-none">
             {profile.medals.map((medal: any) => {
               const isGold = medal.placement === 1
+              const to = medal.source === 'LEADERBOARD' && medal.leaderboardId
+                ? `/leaderboards/${medal.leaderboardId}`
+                : `/tournaments/${medal.tournamentId}`
               return (
-                <Link key={medal.id} to={`/tournaments/${medal.tournamentId}`}
+                <Link key={medal.id} to={to}
                   className="group relative flex-none flex flex-col items-center gap-2.5">
 
                   {/* Frame */}

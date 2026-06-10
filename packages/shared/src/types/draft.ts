@@ -77,6 +77,10 @@ export interface ServerToClientEvents {
   // Matchmaking draft events
   'matchmaking:draft:start': (data: { matchId: string; state: import('./matchmaking').MatchmakingDraftState }) => void
   'matchmaking:draft:state': (data: { matchId: string; state: import('./matchmaking').MatchmakingDraftState }) => void
+  // Leaderboard events
+  'leaderboard:updated': (data: { leaderboardId: string; faceitMatchId: string }) => void
+  'leaderboard:finalized': (data: { leaderboardId: string }) => void
+  'leaderboard:closed': (data: { leaderboardId: string }) => void
 }
 
 export interface ClientToServerEvents {
@@ -85,4 +89,5 @@ export interface ClientToServerEvents {
   'client:confirm_team': (data: { tournamentId: string; teamId: string }) => void
   'client:unconfirm_team': (data: { tournamentId: string; teamId: string }) => void
   'matchmaking:draft:pick': (data: { matchId: string; pickedUserId: string }) => void
+  'leaderboard:join': (leaderboardId: string) => void
 }

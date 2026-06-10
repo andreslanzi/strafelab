@@ -16,6 +16,9 @@ import { SkinDepositPage } from './pages/SkinDepositPage'
 import { DepositMoneyPage } from './pages/DepositMoneyPage'
 import { DepositBankTransferPage } from './pages/DepositBankTransferPage'
 import { LeaderboardPage } from './pages/LeaderboardPage'
+import { LeaderboardsListPage } from './pages/LeaderboardsListPage'
+import { LeaderboardDetailPage } from './pages/LeaderboardDetailPage'
+import { LeaderboardNewPage } from './pages/LeaderboardNewPage'
 import { MatchPublicPage } from './pages/MatchPublicPage'
 import { WithdrawPage } from './pages/WithdrawPage'
 
@@ -42,6 +45,9 @@ export default function App() {
         <Route path="/payments/result" element={<PaymentResultPage />} />
         <Route path="/admin" element={<AdminPage />} />
         <Route path="/leaderboard" element={<LeaderboardPage />} />
+        <Route path="/leaderboards" element={<LeaderboardsListPage />} />
+        <Route path="/leaderboards/new" element={<LeaderboardNewPage />} />
+        <Route path="/leaderboards/:id" element={<LeaderboardDetailPage />} />
         <Route path="/matches/:matchId" element={<MatchPublicPage />} />
         <Route path="/withdraw" element={<WithdrawPage />} />
       </Route>

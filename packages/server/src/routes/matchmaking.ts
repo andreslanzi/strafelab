@@ -30,6 +30,7 @@ import { ACCEPT_TIMEOUT_MS } from '@drxft/shared'
 import type { QueueMode } from '@drxft/shared'
 import { notifyLobbyCreated, type LobbyForNotify } from '../services/discord.service'
 import { resolveFromFaceitWebhookForTournament } from '../services/tournamentFaceitWebhook.service'
+import { resolveFromFaceitWebhookForLeaderboard } from '../services/leaderboardIngest.service'
 
 export const matchmakingRouter = Router()
 
@@ -476,6 +477,11 @@ matchmakingRouter.post('/webhook/faceit', async (req, res: Response) => {
     if (!resolved) {
       resolved = await resolveFromFaceitWebhookForTournament(req.body)
       console.log('[FACEIT Webhook Route] Tournament resolved:', resolved)
+    }
+
+    if (!resolved) {
+      resolved = await resolveFromFaceitWebhookForLeaderboard(req.body)
+      console.log('[FACEIT Webhook Route] Leaderboard resolved:', resolved)
     }
 
     res.json({ ok: true, resolved })
