@@ -138,13 +138,29 @@ leaderboardsRouter.get('/', optionalAuth, async (req: AuthRequest, res: Response
     const boards = await prisma.leaderboard.findMany({
       where: req.isAdmin ? {} : { testMode: false },
       orderBy: [{ status: 'asc' }, { endDate: 'desc' }],
-      include: { _count: { select: { entries: true } } },
+      include: {
+        _count: { select: { entries: true } },
+        prizes: { orderBy: { sortOrder: 'asc' } },
+        // Fetch the strongest entries by points; tiebreakers are applied below.
+        entries: {
+          orderBy: { points: 'desc' },
+          take: 10,
+          include: { user: { select: ENTRY_USER_SELECT } },
+        },
+      },
     })
     res.json(
-      boards.map((b) => ({
-        ...serializeLeaderboard(b),
-        participantCount: b._count.entries,
-      })),
+      boards.map((b) => {
+        const top = rankEntries(b.entries, b.tiebreakers as Tiebreaker[])
+          .slice(0, 5)
+          .map((e, i) => serializeEntry(e, i + 1))
+        return {
+          ...serializeLeaderboard(b),
+          participantCount: b._count.entries,
+          prizes: b.prizes,
+          topEntries: top,
+        }
+      }),
     )
   } catch (err) {
     console.error('[Leaderboards] list error', err)

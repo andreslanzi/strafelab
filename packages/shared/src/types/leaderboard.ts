@@ -70,6 +70,7 @@ export interface LeaderboardDTO {
   participantCount?: number
   prizes?: LeaderboardPrizeDTO[]
   entries?: LeaderboardEntryDTO[]
+  topEntries?: LeaderboardEntryDTO[]
 }
 
 export interface CreateLeaderboardPrizeInput {
