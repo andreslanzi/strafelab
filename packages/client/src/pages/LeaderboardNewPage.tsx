@@ -53,6 +53,7 @@ export function LeaderboardNewPage() {
   const [form, setForm] = useState({
     title: '',
     description: '',
+    bannerImageUrl: '',
     queueId: '',
     startDate: '',
     endDate: '',
@@ -78,6 +79,7 @@ export function LeaderboardNewPage() {
       api.post('/leaderboards', {
         title: form.title.trim(),
         description: form.description.trim() || null,
+        bannerImageUrl: form.bannerImageUrl.trim() || null,
         queueId: extractedQueue,
         pointsPerWin: num(form.pointsPerWin),
         pointsPerLoss: num(form.pointsPerLoss),
@@ -207,6 +209,24 @@ export function LeaderboardNewPage() {
                 onChange={(e) => set('description', e.target.value)}
                 placeholder="Contexto de la liga, premios, reglas..."
               />
+            </Field>
+
+            <Field label="Banner (URL)" optional>
+              <input
+                className="input text-sm"
+                placeholder="https://..."
+                value={form.bannerImageUrl}
+                onChange={(e) => set('bannerImageUrl', e.target.value)}
+              />
+              {form.bannerImageUrl && (
+                <img
+                  src={form.bannerImageUrl}
+                  alt="banner"
+                  className="w-full h-24 object-cover rounded-lg border border-slate-700 mt-1"
+                  onError={(e) => ((e.target as HTMLImageElement).style.display = 'none')}
+                />
+              )}
+              <p className="text-xs text-slate-500 mt-1">Se muestra arriba en la página de la liga.</p>
             </Field>
 
             <Field id="field-queueId" label="Queue de FACEIT" error={errors.queueId} required>

@@ -73,6 +73,7 @@ function serializeLeaderboard(lb: any) {
     id: lb.id,
     title: lb.title,
     description: lb.description,
+    bannerImageUrl: lb.bannerImageUrl,
     queueId: lb.queueId,
     pointsPerWin: lb.pointsPerWin,
     pointsPerLoss: lb.pointsPerLoss,
@@ -197,6 +198,7 @@ leaderboardsRouter.post('/', requireAuth, requireAdmin, async (req: AuthRequest,
       data: {
         title,
         description: (b.description ?? '').trim() || null,
+        bannerImageUrl: (b.bannerImageUrl ?? '').trim() || null,
         queueId,
         pointsPerWin: Math.max(0, Math.floor(num(b.pointsPerWin, 0))),
         pointsPerLoss: Math.max(0, Math.floor(num(b.pointsPerLoss, 0))),
@@ -237,6 +239,7 @@ leaderboardsRouter.patch('/:id', requireAuth, requireAdmin, async (req: AuthRequ
     // Presentation fields — always editable.
     if (b.title !== undefined) data.title = (b.title ?? '').trim() || lb.title
     if (b.description !== undefined) data.description = (b.description ?? '').trim() || null
+    if (b.bannerImageUrl !== undefined) data.bannerImageUrl = (b.bannerImageUrl ?? '').trim() || null
     if (b.trophyImageUrl !== undefined) data.trophyImageUrl = (b.trophyImageUrl ?? '').trim() || null
     if (b.testMode !== undefined) data.testMode = !!b.testMode
 

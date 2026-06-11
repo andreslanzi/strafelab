@@ -52,6 +52,7 @@ export interface LeaderboardDTO {
   id: string
   title: string
   description: string | null
+  bannerImageUrl: string | null
   queueId: string
   pointsPerWin: number
   pointsPerLoss: number
@@ -83,6 +84,7 @@ export interface CreateLeaderboardPrizeInput {
 export interface CreateLeaderboardInput {
   title: string
   description?: string | null
+  bannerImageUrl?: string | null
   queueId: string
   pointsPerWin: number
   pointsPerLoss: number

@@ -771,6 +771,7 @@ model Leaderboard {
   id              String                  @id @default(cuid())
   title           String
   description     String?
+  bannerImageUrl  String?
   queueId         String                  // FACEIT queue UUID (competition_id) tracked
   pointsPerWin    Int                     @default(0)
   pointsPerLoss   Int                     @default(0)  // positive value; subtracted on loss

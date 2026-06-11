@@ -175,6 +175,22 @@ export function LeaderboardDetailPage() {
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
+      {/* Banner */}
+      {data.bannerImageUrl && (
+        <div className="relative rounded-2xl overflow-hidden border border-white/[0.06] h-44 sm:h-52">
+          <img
+            src={data.bannerImageUrl}
+            alt=""
+            className="absolute inset-0 w-full h-full object-cover"
+            onError={(e) => {
+              const parent = (e.target as HTMLImageElement).parentElement
+              if (parent) parent.style.display = 'none'
+            }}
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/70 to-transparent" />
+        </div>
+      )}
+
       {/* Header */}
       <div>
         <Link to="/leaderboards" className="text-xs text-slate-500 hover:text-slate-300 transition-colors">
