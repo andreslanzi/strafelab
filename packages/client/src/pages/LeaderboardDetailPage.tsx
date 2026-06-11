@@ -168,7 +168,7 @@ export function LeaderboardDetailPage() {
   }
 
   if (isLoading) return <div className="card py-16 text-center text-slate-500 text-sm max-w-5xl mx-auto">Cargando...</div>
-  if (!data) return <div className="card py-16 text-center text-slate-400 max-w-5xl mx-auto">Leaderboard no encontrada.</div>
+  if (!data) return <div className="card py-16 text-center text-slate-400 max-w-5xl mx-auto">Liga no encontrada.</div>
 
   const st = STATUS_BADGE[data.status] ?? STATUS_BADGE.CLOSED
   const isAdmin = !!user?.isAdmin
@@ -178,7 +178,7 @@ export function LeaderboardDetailPage() {
       {/* Header */}
       <div>
         <Link to="/leaderboards" className="text-xs text-slate-500 hover:text-slate-300 transition-colors">
-          ← Leaderboards
+          ← Ligas
         </Link>
         <div className="flex items-start justify-between gap-4 mt-2">
           <div>
@@ -202,7 +202,7 @@ export function LeaderboardDetailPage() {
           {isAdmin && data.status !== 'CLOSED' && (
             <button
               onClick={() => {
-                if (confirm('¿Borrar esta leaderboard? Se perderán sus entradas y puntos.')) deleteMutation.mutate()
+                if (confirm('¿Borrar esta liga? Se perderán sus entradas y puntos.')) deleteMutation.mutate()
               }}
               className="text-xs text-slate-500 hover:text-red-400 transition-colors shrink-0"
             >

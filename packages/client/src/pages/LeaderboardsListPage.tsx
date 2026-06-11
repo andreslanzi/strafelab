@@ -31,14 +31,14 @@ export function LeaderboardsListPage() {
     <div className="space-y-6 max-w-5xl mx-auto">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-100">Leaderboards</h1>
+          <h1 className="text-2xl font-bold text-slate-100">Ligas</h1>
           <p className="text-sm text-slate-400 mt-1">
             Ligas mensuales con puntaje propio — jugá en la queue y subí en la tabla.
           </p>
         </div>
         {user?.isAdmin && (
           <Link to="/leaderboards/new" className="btn-primary shrink-0">
-            + Nueva leaderboard
+            + Nueva liga
           </Link>
         )}
       </div>
@@ -47,7 +47,7 @@ export function LeaderboardsListPage() {
         <div className="card py-16 text-center text-slate-500 text-sm">Cargando...</div>
       ) : !data || data.length === 0 ? (
         <div className="card py-16 text-center space-y-2">
-          <p className="text-slate-400 text-base">Todavía no hay leaderboards.</p>
+          <p className="text-slate-400 text-base">Todavía no hay ligas.</p>
           {user?.isAdmin && <p className="text-slate-400 text-sm">Creá la primera con el botón de arriba.</p>}
         </div>
       ) : (

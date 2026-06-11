@@ -179,7 +179,7 @@ export function LeaderboardNewPage() {
   return (
     <div className="max-w-lg mx-auto space-y-6">
       <div>
-        <h1 className="text-2xl font-bold">Crear Leaderboard</h1>
+        <h1 className="text-2xl font-bold">Crear Liga</h1>
         <p className="text-sm text-slate-500 mt-0.5">{STEP_META[step - 1].label}</p>
       </div>
 
@@ -500,7 +500,7 @@ export function LeaderboardNewPage() {
         {createMutation.isError && (
           <div className="flex items-start gap-2.5 px-4 py-3 rounded-lg border border-red-500/40 bg-red-500/10 text-red-400 text-sm">
             <ErrIcon className="w-4 h-4 mt-0.5 shrink-0" />
-            <span>{(createMutation.error as any)?.response?.data?.error ?? 'Error al crear la leaderboard.'}</span>
+            <span>{(createMutation.error as any)?.response?.data?.error ?? 'Error al crear la liga.'}</span>
           </div>
         )}
 
@@ -520,7 +520,7 @@ export function LeaderboardNewPage() {
             </button>
           ) : (
             <button type="button" onClick={handleSubmit} disabled={createMutation.isPending} className="btn-primary flex-1">
-              {createMutation.isPending ? 'Creando...' : '🚀 Crear Leaderboard'}
+              {createMutation.isPending ? 'Creando...' : '🚀 Crear Liga'}
             </button>
           )}
         </div>

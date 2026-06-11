@@ -1,28 +1,37 @@
--- CreateEnum
-CREATE TYPE "LeaderboardStatus" AS ENUM ('UPCOMING', 'ACTIVE', 'FINALIZED', 'CLOSED');
+-- Idempotent: safe to re-apply whether the objects already exist (partial prior
+-- run / db push) or not. Guards every statement so recovery via
+-- `prisma migrate resolve --rolled-back` + `migrate deploy` always succeeds.
 
 -- CreateEnum
-CREATE TYPE "LeaderboardTiebreaker" AS ENUM ('WINRATE', 'MATCHES_PLAYED', 'KILLS', 'KD', 'ADR', 'HS_PERCENT');
+DO $$ BEGIN
+  CREATE TYPE "LeaderboardStatus" AS ENUM ('UPCOMING', 'ACTIVE', 'FINALIZED', 'CLOSED');
+EXCEPTION WHEN duplicate_object THEN null; END $$;
 
--- CreateEnum
-CREATE TYPE "LeaderboardPrizeStatus" AS ENUM ('NONE', 'PENDING', 'DELIVERED');
+DO $$ BEGIN
+  CREATE TYPE "LeaderboardTiebreaker" AS ENUM ('WINRATE', 'MATCHES_PLAYED', 'KILLS', 'KD', 'ADR', 'HS_PERCENT');
+EXCEPTION WHEN duplicate_object THEN null; END $$;
 
--- CreateEnum
-CREATE TYPE "MedalSource" AS ENUM ('TOURNAMENT', 'LEADERBOARD');
+DO $$ BEGIN
+  CREATE TYPE "LeaderboardPrizeStatus" AS ENUM ('NONE', 'PENDING', 'DELIVERED');
+EXCEPTION WHEN duplicate_object THEN null; END $$;
+
+DO $$ BEGIN
+  CREATE TYPE "MedalSource" AS ENUM ('TOURNAMENT', 'LEADERBOARD');
+EXCEPTION WHEN duplicate_object THEN null; END $$;
 
 -- AlterEnum
-ALTER TYPE "CoinTxType" ADD VALUE 'LEADERBOARD_PRIZE';
+ALTER TYPE "CoinTxType" ADD VALUE IF NOT EXISTS 'LEADERBOARD_PRIZE';
 
 -- AlterTable
-ALTER TABLE "Medal" ADD COLUMN     "leaderboardId" TEXT,
-ADD COLUMN     "source" "MedalSource" NOT NULL DEFAULT 'TOURNAMENT',
-ALTER COLUMN "tournamentId" DROP NOT NULL;
+ALTER TABLE "Medal" ADD COLUMN IF NOT EXISTS "leaderboardId" TEXT;
+ALTER TABLE "Medal" ADD COLUMN IF NOT EXISTS "source" "MedalSource" NOT NULL DEFAULT 'TOURNAMENT';
+ALTER TABLE "Medal" ALTER COLUMN "tournamentId" DROP NOT NULL;
 
 -- AlterTable
-ALTER TABLE "CoinTransaction" ADD COLUMN     "leaderboardId" TEXT;
+ALTER TABLE "CoinTransaction" ADD COLUMN IF NOT EXISTS "leaderboardId" TEXT;
 
 -- CreateTable
-CREATE TABLE "Leaderboard" (
+CREATE TABLE IF NOT EXISTS "Leaderboard" (
     "id" TEXT NOT NULL,
     "title" TEXT NOT NULL,
     "description" TEXT,
@@ -45,7 +54,7 @@ CREATE TABLE "Leaderboard" (
 );
 
 -- CreateTable
-CREATE TABLE "LeaderboardPrize" (
+CREATE TABLE IF NOT EXISTS "LeaderboardPrize" (
     "id" TEXT NOT NULL,
     "leaderboardId" TEXT NOT NULL,
     "positionStart" INTEGER NOT NULL,
@@ -61,7 +70,7 @@ CREATE TABLE "LeaderboardPrize" (
 );
 
 -- CreateTable
-CREATE TABLE "LeaderboardEntry" (
+CREATE TABLE IF NOT EXISTS "LeaderboardEntry" (
     "id" TEXT NOT NULL,
     "leaderboardId" TEXT NOT NULL,
     "userId" TEXT NOT NULL,
@@ -85,7 +94,7 @@ CREATE TABLE "LeaderboardEntry" (
 );
 
 -- CreateTable
-CREATE TABLE "LeaderboardPointEvent" (
+CREATE TABLE IF NOT EXISTS "LeaderboardPointEvent" (
     "id" TEXT NOT NULL,
     "leaderboardId" TEXT NOT NULL,
     "userId" TEXT NOT NULL,
@@ -102,7 +111,7 @@ CREATE TABLE "LeaderboardPointEvent" (
 );
 
 -- CreateTable
-CREATE TABLE "LeaderboardProcessedMatch" (
+CREATE TABLE IF NOT EXISTS "LeaderboardProcessedMatch" (
     "id" TEXT NOT NULL,
     "leaderboardId" TEXT NOT NULL,
     "faceitMatchId" TEXT NOT NULL,
@@ -112,46 +121,60 @@ CREATE TABLE "LeaderboardProcessedMatch" (
 );
 
 -- CreateIndex
-CREATE INDEX "Leaderboard_status_idx" ON "Leaderboard"("status");
+CREATE INDEX IF NOT EXISTS "Leaderboard_status_idx" ON "Leaderboard"("status");
 
 -- CreateIndex
-CREATE INDEX "Leaderboard_queueId_idx" ON "Leaderboard"("queueId");
+CREATE INDEX IF NOT EXISTS "Leaderboard_queueId_idx" ON "Leaderboard"("queueId");
 
 -- CreateIndex
-CREATE INDEX "LeaderboardPrize_leaderboardId_idx" ON "LeaderboardPrize"("leaderboardId");
+CREATE INDEX IF NOT EXISTS "LeaderboardPrize_leaderboardId_idx" ON "LeaderboardPrize"("leaderboardId");
 
 -- CreateIndex
-CREATE INDEX "LeaderboardEntry_leaderboardId_idx" ON "LeaderboardEntry"("leaderboardId");
+CREATE INDEX IF NOT EXISTS "LeaderboardEntry_leaderboardId_idx" ON "LeaderboardEntry"("leaderboardId");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "LeaderboardEntry_leaderboardId_userId_key" ON "LeaderboardEntry"("leaderboardId", "userId");
+CREATE UNIQUE INDEX IF NOT EXISTS "LeaderboardEntry_leaderboardId_userId_key" ON "LeaderboardEntry"("leaderboardId", "userId");
 
 -- CreateIndex
-CREATE INDEX "LeaderboardPointEvent_leaderboardId_userId_idx" ON "LeaderboardPointEvent"("leaderboardId", "userId");
+CREATE INDEX IF NOT EXISTS "LeaderboardPointEvent_leaderboardId_userId_idx" ON "LeaderboardPointEvent"("leaderboardId", "userId");
 
 -- CreateIndex
-CREATE INDEX "LeaderboardPointEvent_processedMatchId_idx" ON "LeaderboardPointEvent"("processedMatchId");
+CREATE INDEX IF NOT EXISTS "LeaderboardPointEvent_processedMatchId_idx" ON "LeaderboardPointEvent"("processedMatchId");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "LeaderboardProcessedMatch_leaderboardId_faceitMatchId_key" ON "LeaderboardProcessedMatch"("leaderboardId", "faceitMatchId");
+CREATE UNIQUE INDEX IF NOT EXISTS "LeaderboardProcessedMatch_leaderboardId_faceitMatchId_key" ON "LeaderboardProcessedMatch"("leaderboardId", "faceitMatchId");
 
 -- AddForeignKey
-ALTER TABLE "Medal" ADD CONSTRAINT "Medal_leaderboardId_fkey" FOREIGN KEY ("leaderboardId") REFERENCES "Leaderboard"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+DO $$ BEGIN
+  ALTER TABLE "Medal" ADD CONSTRAINT "Medal_leaderboardId_fkey" FOREIGN KEY ("leaderboardId") REFERENCES "Leaderboard"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN null; END $$;
 
 -- AddForeignKey
-ALTER TABLE "CoinTransaction" ADD CONSTRAINT "CoinTransaction_leaderboardId_fkey" FOREIGN KEY ("leaderboardId") REFERENCES "Leaderboard"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+DO $$ BEGIN
+  ALTER TABLE "CoinTransaction" ADD CONSTRAINT "CoinTransaction_leaderboardId_fkey" FOREIGN KEY ("leaderboardId") REFERENCES "Leaderboard"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN null; END $$;
 
 -- AddForeignKey
-ALTER TABLE "LeaderboardPrize" ADD CONSTRAINT "LeaderboardPrize_leaderboardId_fkey" FOREIGN KEY ("leaderboardId") REFERENCES "Leaderboard"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+DO $$ BEGIN
+  ALTER TABLE "LeaderboardPrize" ADD CONSTRAINT "LeaderboardPrize_leaderboardId_fkey" FOREIGN KEY ("leaderboardId") REFERENCES "Leaderboard"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN null; END $$;
 
 -- AddForeignKey
-ALTER TABLE "LeaderboardEntry" ADD CONSTRAINT "LeaderboardEntry_leaderboardId_fkey" FOREIGN KEY ("leaderboardId") REFERENCES "Leaderboard"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+DO $$ BEGIN
+  ALTER TABLE "LeaderboardEntry" ADD CONSTRAINT "LeaderboardEntry_leaderboardId_fkey" FOREIGN KEY ("leaderboardId") REFERENCES "Leaderboard"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN null; END $$;
 
 -- AddForeignKey
-ALTER TABLE "LeaderboardEntry" ADD CONSTRAINT "LeaderboardEntry_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+DO $$ BEGIN
+  ALTER TABLE "LeaderboardEntry" ADD CONSTRAINT "LeaderboardEntry_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN null; END $$;
 
 -- AddForeignKey
-ALTER TABLE "LeaderboardPointEvent" ADD CONSTRAINT "LeaderboardPointEvent_leaderboardId_fkey" FOREIGN KEY ("leaderboardId") REFERENCES "Leaderboard"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+DO $$ BEGIN
+  ALTER TABLE "LeaderboardPointEvent" ADD CONSTRAINT "LeaderboardPointEvent_leaderboardId_fkey" FOREIGN KEY ("leaderboardId") REFERENCES "Leaderboard"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN null; END $$;
 
 -- AddForeignKey
-ALTER TABLE "LeaderboardProcessedMatch" ADD CONSTRAINT "LeaderboardProcessedMatch_leaderboardId_fkey" FOREIGN KEY ("leaderboardId") REFERENCES "Leaderboard"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+DO $$ BEGIN
+  ALTER TABLE "LeaderboardProcessedMatch" ADD CONSTRAINT "LeaderboardProcessedMatch_leaderboardId_fkey" FOREIGN KEY ("leaderboardId") REFERENCES "Leaderboard"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN null; END $$;
