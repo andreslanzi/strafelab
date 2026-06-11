@@ -118,7 +118,7 @@ export function LeaderboardDetailPage() {
   const { data, isLoading } = useQuery<LeaderboardDTO>({
     queryKey: ['leaderboard-detail', id],
     queryFn: () => api.get(`/leaderboards/${id}`).then((r) => r.data),
-    enabled: !!id,
+    enabled: !!id && !!user?.isAdmin,
   })
 
   // Live updates via socket room.
@@ -168,6 +168,7 @@ export function LeaderboardDetailPage() {
     }
   }
 
+  if (!user?.isAdmin) return <div className="text-slate-400">Acceso denegado.</div>
   if (isLoading) return <div className="card py-16 text-center text-slate-500 text-sm max-w-5xl mx-auto">Cargando...</div>
   if (!data) return <div className="card py-16 text-center text-slate-400 max-w-5xl mx-auto">Liga no encontrada.</div>
 

@@ -497,7 +497,8 @@ export function Layout() {
 
 const navLinks = [
     { to: '/tournaments',  label: t.nav.tournaments },
-    { to: '/leaderboards', label: 'Ligas' },
+    // "Ligas" visible solo para el admin por el momento
+    ...(user?.isAdmin ? [{ to: '/leaderboards', label: 'Ligas' }] : []),
     { to: '/lobbies',      label: t.nav.lobbies },
     { to: '/marketplace',  label: 'Marketplace' },
   ]

@@ -25,7 +25,11 @@ export function LeaderboardsListPage() {
   const { data, isLoading } = useQuery<LeaderboardDTO[]>({
     queryKey: ['leaderboards'],
     queryFn: () => api.get('/leaderboards').then((r) => r.data),
+    enabled: !!user?.isAdmin,
   })
+
+  // Visible solo para el admin por el momento
+  if (!user?.isAdmin) return <div className="text-slate-400">Acceso denegado.</div>
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
