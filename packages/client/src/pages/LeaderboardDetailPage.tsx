@@ -6,6 +6,7 @@ import { socket } from '../lib/socket'
 import { useAuth } from '../hooks/useAuth'
 import { FaceitLevelBadge } from '../components/FaceitBadge'
 import { UserPopover } from '../components/UserPopover'
+import { LeaderboardAdminPanel } from '../components/LeaderboardAdminPanel'
 import type { LeaderboardDTO, LeaderboardEntryDTO, LeaderboardPrizeDTO } from '@drxft/shared'
 
 // ─── Columns / sort ─────────────────────────────────────────────────────────────
@@ -255,6 +256,9 @@ export function LeaderboardDetailPage() {
           {(confirmMutation.error as any)?.response?.data?.error ?? 'Error al confirmar los premios.'}
         </div>
       )}
+
+      {/* Admin edit panel */}
+      {isAdmin && <LeaderboardAdminPanel lb={data} />}
 
       {/* Prizes */}
       {data.prizes && data.prizes.length > 0 && (

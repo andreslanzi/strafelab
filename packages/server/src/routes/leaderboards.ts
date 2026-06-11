@@ -32,6 +32,46 @@ function parseTiebreakers(input: any): Tiebreaker[] {
   return [...new Set(valid)]
 }
 
+/** Validate a queue id. Returns an error message, or null if OK. excludeId skips self on edits. */
+async function validateQueueId(queueId: string, excludeId?: string): Promise<string | null> {
+  if (!queueId) return 'Falta el Queue ID'
+  if (Object.values(FACEIT_QUEUES).includes(queueId))
+    return 'Ese Queue ID es una queue de matchmaking; usá una queue dedicada'
+  const clash = await prisma.leaderboard.findFirst({
+    where: {
+      queueId,
+      status: { in: ['UPCOMING', 'ACTIVE', 'FINALIZED'] },
+      ...(excludeId ? { id: { not: excludeId } } : {}),
+    },
+    select: { id: true },
+  })
+  if (clash) return 'Ya existe una liga activa con ese Queue ID'
+  return null
+}
+
+/** Parse + validate prize rows. Returns the normalized rows, plus an error message on overlap. */
+function parsePrizes(raw: any): { prizes: any[]; error?: string } {
+  const list = Array.isArray(raw) ? raw : []
+  const prizes = list.map((p, i) => {
+    const positionStart = Math.max(1, Math.floor(num(p.positionStart, 1)))
+    const positionEnd = Math.max(positionStart, Math.floor(num(p.positionEnd, positionStart)))
+    return {
+      positionStart,
+      positionEnd,
+      coins: Math.max(0, Math.floor(num(p.coins, 0))),
+      productName: (p.productName ?? '').trim() || null,
+      productDesc: (p.productDesc ?? '').trim() || null,
+      productImageUrl: (p.productImageUrl ?? '').trim() || null,
+      sortOrder: i,
+    }
+  })
+  const sorted = [...prizes].sort((a, b) => a.positionStart - b.positionStart)
+  for (let i = 1; i < sorted.length; i++) {
+    if (sorted[i].positionStart <= sorted[i - 1].positionEnd) return { prizes, error: 'Los rangos de premios se solapan' }
+  }
+  return { prizes }
+}
+
 /** Extract a FACEIT queue id (competition_id) from a pasted link or raw id. */
 export function extractQueueId(input: string): string {
   const s = (input ?? '').trim()
@@ -159,37 +199,13 @@ leaderboardsRouter.post('/', requireAuth, requireAdmin, async (req: AuthRequest,
     if (endDate <= startDate)
       return res.status(400).json({ error: 'La fecha de fin debe ser posterior a la de inicio' })
 
-    if (Object.values(FACEIT_QUEUES).includes(queueId))
-      return res.status(400).json({ error: 'Ese Queue ID es una queue de matchmaking; usá una queue dedicada' })
-
-    const clash = await prisma.leaderboard.findFirst({
-      where: { queueId, status: { in: ['UPCOMING', 'ACTIVE', 'FINALIZED'] } },
-      select: { id: true },
-    })
-    if (clash) return res.status(400).json({ error: 'Ya existe una leaderboard activa con ese Queue ID' })
+    const queueErr = await validateQueueId(queueId)
+    if (queueErr) return res.status(400).json({ error: queueErr })
 
     const tiebreakers = parseTiebreakers(b.tiebreakers)
 
-    // Prizes: validate ranges, reject overlaps.
-    const rawPrizes: any[] = Array.isArray(b.prizes) ? b.prizes : []
-    const prizes = rawPrizes.map((p, i) => {
-      const positionStart = Math.max(1, Math.floor(num(p.positionStart, 1)))
-      const positionEnd = Math.max(positionStart, Math.floor(num(p.positionEnd, positionStart)))
-      return {
-        positionStart,
-        positionEnd,
-        coins: Math.max(0, Math.floor(num(p.coins, 0))),
-        productName: (p.productName ?? '').trim() || null,
-        productDesc: (p.productDesc ?? '').trim() || null,
-        productImageUrl: (p.productImageUrl ?? '').trim() || null,
-        sortOrder: i,
-      }
-    })
-    const sorted = [...prizes].sort((a, b2) => a.positionStart - b2.positionStart)
-    for (let i = 1; i < sorted.length; i++) {
-      if (sorted[i].positionStart <= sorted[i - 1].positionEnd)
-        return res.status(400).json({ error: 'Los rangos de premios se solapan' })
-    }
+    const { prizes, error: prizeErr } = parsePrizes(b.prizes)
+    if (prizeErr) return res.status(400).json({ error: prizeErr })
 
     const now = new Date()
     const status = now < startDate ? 'UPCOMING' : 'ACTIVE'
@@ -231,36 +247,72 @@ leaderboardsRouter.patch('/:id', requireAuth, requireAdmin, async (req: AuthRequ
   try {
     const lb = await prisma.leaderboard.findUnique({ where: { id: req.params.id } })
     if (!lb) return res.status(404).json({ error: 'Leaderboard not found' })
-    if (lb.status === 'CLOSED') return res.status(400).json({ error: 'La leaderboard ya está cerrada' })
+    if (lb.status === 'CLOSED') return res.status(400).json({ error: 'La liga ya está cerrada; no se puede editar.' })
 
     const b = req.body ?? {}
     const data: any = {}
 
-    // Presentation fields — always editable.
-    if (b.title !== undefined) data.title = (b.title ?? '').trim() || lb.title
+    // Presentation
+    if (b.title !== undefined) {
+      const t = (b.title ?? '').trim()
+      if (!t) return res.status(400).json({ error: 'El título no puede quedar vacío' })
+      data.title = t
+    }
     if (b.description !== undefined) data.description = (b.description ?? '').trim() || null
     if (b.bannerImageUrl !== undefined) data.bannerImageUrl = (b.bannerImageUrl ?? '').trim() || null
     if (b.trophyImageUrl !== undefined) data.trophyImageUrl = (b.trophyImageUrl ?? '').trim() || null
     if (b.testMode !== undefined) data.testMode = !!b.testMode
 
-    // Scoring fields — locked once the board is ACTIVE (preserves earned points).
-    const scoringLocked = lb.status === 'ACTIVE' || lb.status === 'FINALIZED'
-    if (!scoringLocked) {
-      if (b.pointsPerWin !== undefined) data.pointsPerWin = Math.max(0, Math.floor(num(b.pointsPerWin, lb.pointsPerWin)))
-      if (b.pointsPerLoss !== undefined) data.pointsPerLoss = Math.max(0, Math.floor(num(b.pointsPerLoss, lb.pointsPerLoss)))
-      if (b.streakBonus !== undefined) data.streakBonus = Math.max(0, Math.floor(num(b.streakBonus, lb.streakBonus)))
-      if (b.streakThreshold !== undefined)
-        data.streakThreshold =
-          b.streakThreshold === null || b.streakThreshold === '' ? null : Math.max(1, Math.floor(num(b.streakThreshold, 0))) || null
-      if (Array.isArray(b.tiebreakers)) data.tiebreakers = parseTiebreakers(b.tiebreakers)
-      if (b.endDate !== undefined) {
-        const endDate = new Date(b.endDate)
-        if (!isNaN(endDate.getTime()) && endDate > lb.startDate) data.endDate = endDate
+    // Scoring — changes apply to FUTURE matches; already-earned points are not recomputed.
+    if (b.pointsPerWin !== undefined) data.pointsPerWin = Math.max(0, Math.floor(num(b.pointsPerWin, lb.pointsPerWin)))
+    if (b.pointsPerLoss !== undefined) data.pointsPerLoss = Math.max(0, Math.floor(num(b.pointsPerLoss, lb.pointsPerLoss)))
+    if (b.streakBonus !== undefined) data.streakBonus = Math.max(0, Math.floor(num(b.streakBonus, lb.streakBonus)))
+    if (b.streakThreshold !== undefined)
+      data.streakThreshold =
+        b.streakThreshold === null || b.streakThreshold === '' ? null : Math.max(1, Math.floor(num(b.streakThreshold, 0))) || null
+    if (Array.isArray(b.tiebreakers)) data.tiebreakers = parseTiebreakers(b.tiebreakers)
+
+    // Queue id (validated; only when actually changing)
+    if (b.queueId !== undefined) {
+      const queueId = extractQueueId(b.queueId)
+      if (queueId !== lb.queueId) {
+        const queueErr = await validateQueueId(queueId, lb.id)
+        if (queueErr) return res.status(400).json({ error: queueErr })
+        data.queueId = queueId
       }
     }
 
-    const updated = await prisma.leaderboard.update({ where: { id: lb.id }, data })
-    res.json(serializeLeaderboard(updated))
+    // Dates (validate the resulting window)
+    const newStart = b.startDate !== undefined ? new Date(b.startDate) : lb.startDate
+    const newEnd = b.endDate !== undefined ? new Date(b.endDate) : lb.endDate
+    if (b.startDate !== undefined && isNaN(newStart.getTime())) return res.status(400).json({ error: 'Fecha de inicio inválida' })
+    if (b.endDate !== undefined && isNaN(newEnd.getTime())) return res.status(400).json({ error: 'Fecha de fin inválida' })
+    if (newEnd <= newStart) return res.status(400).json({ error: 'La fecha de fin debe ser posterior a la de inicio' })
+    if (b.startDate !== undefined) data.startDate = newStart
+    if (b.endDate !== undefined) data.endDate = newEnd
+
+    // Prizes — full replace when provided (safe: prizes aren't awarded until CLOSED, which is blocked above)
+    let newPrizes: any[] | null = null
+    if (b.prizes !== undefined) {
+      const { prizes, error: prizeErr } = parsePrizes(b.prizes)
+      if (prizeErr) return res.status(400).json({ error: prizeErr })
+      newPrizes = prizes
+    }
+
+    const result = await prisma.$transaction(async (tx) => {
+      if (newPrizes) {
+        await tx.leaderboardPrize.deleteMany({ where: { leaderboardId: lb.id } })
+        if (newPrizes.length)
+          await tx.leaderboardPrize.createMany({ data: newPrizes.map((p) => ({ ...p, leaderboardId: lb.id })) })
+      }
+      if (Object.keys(data).length) await tx.leaderboard.update({ where: { id: lb.id }, data })
+      return tx.leaderboard.findUnique({
+        where: { id: lb.id },
+        include: { prizes: { orderBy: { sortOrder: 'asc' } } },
+      })
+    })
+
+    res.json({ ...serializeLeaderboard(result), prizes: result!.prizes })
   } catch (err) {
     console.error('[Leaderboards] update error', err)
     res.status(500).json({ error: 'Internal server error' })
