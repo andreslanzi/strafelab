@@ -207,7 +207,9 @@ export function LeaderboardDetailPage() {
                 {st.label}
               </span>
             </div>
-            {data.description && <p className="text-sm text-slate-400 mt-1">{data.description}</p>}
+            {data.description && (
+              <p className="text-sm text-slate-400 mt-1 whitespace-pre-wrap break-words leading-relaxed max-w-3xl">{data.description}</p>
+            )}
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-xs text-slate-500">
               <span>{fmtDateTime(data.startDate)} → {fmtDateTime(data.endDate)}</span>
               {data.status === 'ACTIVE' && (
