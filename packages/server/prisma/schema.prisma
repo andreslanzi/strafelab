@@ -172,6 +172,7 @@ model Tournament {
   id                    String           @id @default(cuid())
   name                  String
   bannerImageUrl        String?
+  sponsors              Json?            // [{ imageUrl, linkUrl? }] shown on the side rails
   description           String?
   rules                 String?
   trophyImageUrl        String?
@@ -772,6 +773,7 @@ model Leaderboard {
   title           String
   description     String?
   bannerImageUrl  String?
+  sponsors        Json?                   // [{ imageUrl, linkUrl? }] shown on the side rails
   queueId         String                  // FACEIT queue UUID (competition_id) tracked
   pointsPerWin    Int                     @default(0)
   pointsPerLoss   Int                     @default(0)  // positive value; subtracted on loss

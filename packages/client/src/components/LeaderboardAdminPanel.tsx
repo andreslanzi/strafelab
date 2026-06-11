@@ -80,6 +80,9 @@ export function LeaderboardAdminPanel({ lb }: { lb: LeaderboardDTO }) {
   const [form, setForm] = useState(() => initForm(lb))
   const [tiebreakers, setTiebreakers] = useState<LeaderboardTiebreaker[]>(lb.tiebreakers ?? [])
   const [prizes, setPrizes] = useState<PrizeRow[]>(() => rowsFromPrizes(lb))
+  const [sponsors, setSponsors] = useState<{ imageUrl: string; linkUrl: string }[]>(() =>
+    (lb.sponsors ?? []).map((s) => ({ imageUrl: s.imageUrl, linkUrl: s.linkUrl ?? '' })),
+  )
 
   const set = (key: string, value: any) => setForm((f) => ({ ...f, [key]: value }))
   const extractedQueue = extractQueueId(form.queueId)
@@ -89,6 +92,7 @@ export function LeaderboardAdminPanel({ lb }: { lb: LeaderboardDTO }) {
     setForm(initForm(lb))
     setTiebreakers(lb.tiebreakers ?? [])
     setPrizes(rowsFromPrizes(lb))
+    setSponsors((lb.sponsors ?? []).map((s) => ({ imageUrl: s.imageUrl, linkUrl: s.linkUrl ?? '' })))
     mutation.reset()
     setOpen(true)
   }
@@ -137,6 +141,9 @@ export function LeaderboardAdminPanel({ lb }: { lb: LeaderboardDTO }) {
           productDesc: p.productDesc.trim() || null,
           productImageUrl: p.productImageUrl.trim() || null,
         })),
+        sponsors: sponsors
+          .map((s) => ({ imageUrl: s.imageUrl.trim(), linkUrl: s.linkUrl.trim() || null }))
+          .filter((s) => s.imageUrl),
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['leaderboard-detail', lb.id] })
@@ -288,6 +295,42 @@ export function LeaderboardAdminPanel({ lb }: { lb: LeaderboardDTO }) {
           </div>
         ))}
         <button type="button" onClick={addPrize} className="text-xs text-brand-400 hover:text-brand-300">+ Agregar premio</button>
+      </Section>
+
+      {/* Sponsors */}
+      <Section title="Sponsors">
+        <p className="text-[11px] text-slate-500">Logos/banners que se muestran a los costados de la página. El link es opcional.</p>
+        {sponsors.map((s, i) => (
+          <div key={i} className="flex items-start gap-2">
+            <div className="w-12 h-12 rounded-lg bg-slate-800/60 border border-slate-700 flex items-center justify-center overflow-hidden shrink-0">
+              {s.imageUrl ? (
+                <img src={s.imageUrl} alt="" className="w-full h-full object-contain" onError={(e) => ((e.target as HTMLImageElement).style.display = 'none')} />
+              ) : (
+                <span className="text-slate-600">🏷️</span>
+              )}
+            </div>
+            <div className="flex-1 space-y-1.5">
+              <input
+                className="input text-sm"
+                placeholder="Imagen (URL)"
+                value={s.imageUrl}
+                onChange={(e) => setSponsors((ss) => ss.map((x, idx) => (idx === i ? { ...x, imageUrl: e.target.value } : x)))}
+              />
+              <input
+                className="input text-sm"
+                placeholder="Link (opcional)"
+                value={s.linkUrl}
+                onChange={(e) => setSponsors((ss) => ss.map((x, idx) => (idx === i ? { ...x, linkUrl: e.target.value } : x)))}
+              />
+            </div>
+            <button type="button" onClick={() => setSponsors((ss) => ss.filter((_, idx) => idx !== i))} className="text-slate-500 hover:text-red-400 text-sm mt-1">
+              ✕
+            </button>
+          </div>
+        ))}
+        <button type="button" onClick={() => setSponsors((ss) => [...ss, { imageUrl: '', linkUrl: '' }])} className="text-xs text-brand-400 hover:text-brand-300">
+          + Agregar sponsor
+        </button>
       </Section>
 
       {mutation.isError && (

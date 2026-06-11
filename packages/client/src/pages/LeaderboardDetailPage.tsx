@@ -7,6 +7,7 @@ import { useAuth } from '../hooks/useAuth'
 import { FaceitLevelBadge } from '../components/FaceitBadge'
 import { UserPopover } from '../components/UserPopover'
 import { LeaderboardAdminPanel } from '../components/LeaderboardAdminPanel'
+import { SponsorRails } from '../components/SponsorRails'
 import type { LeaderboardDTO, LeaderboardEntryDTO, LeaderboardPrizeDTO } from '@drxft/shared'
 
 // ─── Columns / sort ─────────────────────────────────────────────────────────────
@@ -349,6 +350,8 @@ export function LeaderboardDetailPage() {
           Hacé click en los encabezados para reordenar. El ranking se define por puntos y los desempates configurados.
         </p>
       )}
+
+      <SponsorRails sponsors={data.sponsors} />
     </div>
   )
 }

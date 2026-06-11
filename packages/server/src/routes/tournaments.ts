@@ -2,6 +2,7 @@ import { Router, Response } from 'express'
 import { prisma } from '../lib/prisma'
 import { requireAuth, requireAdmin, optionalAuth, AuthRequest } from '../middleware/auth'
 import { sendAlert } from '../lib/alert'
+import { parseSponsors } from '../lib/sponsors'
 import { faceitService } from '../services/faceit.service'
 import { getChampionship } from '../services/faceit-championship.service'
 import { getSwissTeamStats, generateEliminationFromPool } from '../services/bracket.service'
@@ -540,7 +541,7 @@ tournamentsRouter.put('/:id', requireAuth, async (req: AuthRequest, res: Respons
   const tournament = await prisma.tournament.findUnique({ where: { id: req.params.id } })
   if (!tournament) return res.status(404).json({ error: 'Tournament not found' })
 
-  const { scheduledStartAt, checkInMinutesBefore, minFaceitLevel: rawMinLevel, maxFaceitLevel: rawMaxLevel, ...rest } = req.body
+  const { scheduledStartAt, checkInMinutesBefore, minFaceitLevel: rawMinLevel, maxFaceitLevel: rawMaxLevel, sponsors: rawSponsors, ...rest } = req.body
 
   // Recompute checkInOpenAt if either anchor field changes
   const newScheduledStartAt = scheduledStartAt !== undefined ? scheduledStartAt : tournament.scheduledStartAt?.toISOString()
@@ -562,6 +563,7 @@ tournamentsRouter.put('/:id', requireAuth, async (req: AuthRequest, res: Respons
       ...(checkInMinutesBefore !== undefined && { checkInMinutesBefore: checkInMinutesBefore ? Number(checkInMinutesBefore) : null }),
       ...(rawMinLevel !== undefined && { minFaceitLevel: rawMinLevel != null ? Number(rawMinLevel) || null : null }),
       ...(rawMaxLevel !== undefined && { maxFaceitLevel: rawMaxLevel != null ? Number(rawMaxLevel) || null : null }),
+      ...(rawSponsors !== undefined && { sponsors: parseSponsors(rawSponsors) }),
       checkInOpenAt,
     },
   })

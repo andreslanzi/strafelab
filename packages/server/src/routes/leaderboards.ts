@@ -3,6 +3,7 @@ import { prisma } from '../lib/prisma'
 import { AuthRequest, requireAuth, requireAdmin, optionalAuth } from '../middleware/auth'
 import { FACEIT_QUEUES } from '../config/faceit.config'
 import { TIEBREAKERS, rankEntries, type Tiebreaker } from '../services/leaderboardRanking.util'
+import { parseSponsors } from '../lib/sponsors'
 import { getSocketServer } from '../socket'
 
 export const leaderboardsRouter = Router()
@@ -128,6 +129,7 @@ function serializeLeaderboard(lb: any) {
     closedAt: lb.closedAt,
     testMode: lb.testMode,
     createdAt: lb.createdAt,
+    sponsors: (lb.sponsors as any) ?? [],
   }
 }
 
@@ -245,6 +247,7 @@ leaderboardsRouter.post('/', requireAuth, requireAdmin, async (req: AuthRequest,
         endDate,
         status,
         testMode: !!b.testMode,
+        sponsors: parseSponsors(b.sponsors) as any,
         prizes: { create: prizes },
       },
       include: { prizes: { orderBy: { sortOrder: 'asc' } } },
@@ -278,6 +281,7 @@ leaderboardsRouter.patch('/:id', requireAuth, requireAdmin, async (req: AuthRequ
     if (b.bannerImageUrl !== undefined) data.bannerImageUrl = (b.bannerImageUrl ?? '').trim() || null
     if (b.trophyImageUrl !== undefined) data.trophyImageUrl = (b.trophyImageUrl ?? '').trim() || null
     if (b.testMode !== undefined) data.testMode = !!b.testMode
+    if (b.sponsors !== undefined) data.sponsors = parseSponsors(b.sponsors)
 
     // Scoring — changes apply to FUTURE matches; already-earned points are not recomputed.
     if (b.pointsPerWin !== undefined) data.pointsPerWin = Math.max(0, Math.floor(num(b.pointsPerWin, lb.pointsPerWin)))

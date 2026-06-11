@@ -15,6 +15,7 @@ import { FaCoins, FaChevronRight, FaChevronDown, FaDiscord } from 'react-icons/f
 import { api } from '../lib/api'
 import { useAuth } from '../hooks/useAuth'
 import { FaceitLevelBadge, FaceitRankingBadge } from '../components/FaceitBadge'
+import { SponsorRails } from '../components/SponsorRails'
 import { SteamLoginButton } from '../components/SteamLoginButton'
 import { FaceitTeamPicker } from '../components/FaceitTeamPicker'
 import { socket } from '../lib/socket'
@@ -2429,6 +2430,8 @@ export function TournamentDetailPage() {
         <AdminPanel tournamentId={id!} tournament={tournament} isGlobalAdmin={!!user?.isAdmin} />
       )}
 
+      <SponsorRails sponsors={tournament.sponsors} />
+
       {/* Check-in list modal */}
       {checkInListModal && checkInStatus && createPortal(
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4" onClick={() => setCheckInListModal(null)}>
@@ -4330,6 +4333,7 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
     registrationDeadline: toDatetimeLocal(tournament.registrationDeadline),
     scheduledStartAt: toDatetimeLocal(tournament.scheduledStartAt),
     checkInMinutesBefore: tournament.checkInMinutesBefore ?? 0,
+    sponsors: ((tournament.sponsors ?? []) as any[]).map((s) => ({ imageUrl: s.imageUrl ?? '', linkUrl: s.linkUrl ?? '' })),
   })
 
   const openRegistrationMutation = useMutation({
@@ -4473,6 +4477,9 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
       registrationDeadline: toUTC(editForm.registrationDeadline),
       scheduledStartAt: toUTC(editForm.scheduledStartAt),
       checkInMinutesBefore: Number(editForm.checkInMinutesBefore) || null,
+      sponsors: editForm.sponsors
+        .map((s) => ({ imageUrl: s.imageUrl.trim(), linkUrl: (s.linkUrl || '').trim() || null }))
+        .filter((s) => s.imageUrl),
     }
     editMutation.mutate(payload)
   }
@@ -4569,6 +4576,7 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
                     registrationDeadline: toDatetimeLocal(tournament.registrationDeadline),
                     scheduledStartAt: toDatetimeLocal(tournament.scheduledStartAt),
                     checkInMinutesBefore: tournament.checkInMinutesBefore ?? 0,
+                    sponsors: ((tournament.sponsors ?? []) as any[]).map((s) => ({ imageUrl: s.imageUrl ?? '', linkUrl: s.linkUrl ?? '' })),
                   })
                   setEditOpen(v => !v)
                 }}
@@ -4881,6 +4889,40 @@ function AdminPanel({ tournamentId, tournament, isGlobalAdmin }: { tournamentId:
                     <span className="text-xs text-slate-500">Preview del trofeo</span>
                   </div>
                 )}
+              </div>
+
+              <div className="space-y-2">
+                <label className="block text-xs text-zinc-400 mb-1">Sponsors <span className="text-slate-400 text-[10px] uppercase tracking-wide">Opcional</span></label>
+                <p className="text-[11px] text-slate-500">Logos/banners que se muestran a los costados de la página. El link es opcional.</p>
+                {editForm.sponsors.map((s, i) => (
+                  <div key={i} className="flex items-start gap-2">
+                    <div className="w-11 h-11 rounded-lg bg-slate-800/60 border border-slate-700 flex items-center justify-center overflow-hidden shrink-0">
+                      {s.imageUrl ? (
+                        <img src={s.imageUrl} alt="" className="w-full h-full object-contain" onError={e => { (e.target as HTMLImageElement).style.display = 'none' }} />
+                      ) : (
+                        <span className="text-slate-600 text-sm">🏷️</span>
+                      )}
+                    </div>
+                    <div className="flex-1 space-y-1.5">
+                      <input
+                        className="input w-full text-sm"
+                        placeholder="Imagen (URL)"
+                        value={s.imageUrl}
+                        onChange={e => setEditForm(f => ({ ...f, sponsors: f.sponsors.map((x, idx) => idx === i ? { ...x, imageUrl: e.target.value } : x) }))}
+                      />
+                      <input
+                        className="input w-full text-sm"
+                        placeholder="Link (opcional)"
+                        value={s.linkUrl}
+                        onChange={e => setEditForm(f => ({ ...f, sponsors: f.sponsors.map((x, idx) => idx === i ? { ...x, linkUrl: e.target.value } : x) }))}
+                      />
+                    </div>
+                    <button type="button" onClick={() => setEditForm(f => ({ ...f, sponsors: f.sponsors.filter((_, idx) => idx !== i) }))} className="text-slate-500 hover:text-red-400 text-sm mt-1">✕</button>
+                  </div>
+                ))}
+                <button type="button" onClick={() => setEditForm(f => ({ ...f, sponsors: [...f.sponsors, { imageUrl: '', linkUrl: '' }] }))} className="text-xs text-brand-400 hover:text-brand-300">
+                  + Agregar sponsor
+                </button>
               </div>
 
               <div>

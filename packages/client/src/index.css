@@ -330,3 +330,13 @@ input[type="number"].input {
 .role-card.role-selected .role-glow {
   animation: role-glow-pulse 1.4s ease-in-out infinite;
 }
+
+/* ── Sponsor marquees ─────────────────────────────────────────────────────── */
+@keyframes sponsor-scroll-y { from { transform: translateY(0); } to { transform: translateY(-50%); } }
+@keyframes sponsor-scroll-x { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.sponsor-marquee-y { animation: sponsor-scroll-y var(--sponsor-dur, 30s) linear infinite; }
+.sponsor-marquee-x { animation: sponsor-scroll-x var(--sponsor-dur, 30s) linear infinite; }
+.sponsor-marquee-y:hover, .sponsor-marquee-x:hover { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .sponsor-marquee-y, .sponsor-marquee-x { animation: none; }
+}

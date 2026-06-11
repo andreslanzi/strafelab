@@ -1,3 +1,5 @@
+import type { SponsorDTO } from './sponsor'
+
 export type LeaderboardStatus = 'UPCOMING' | 'ACTIVE' | 'FINALIZED' | 'CLOSED'
 export type LeaderboardTiebreaker =
   | 'WINRATE'
@@ -67,6 +69,7 @@ export interface LeaderboardDTO {
   closedAt: string | null
   testMode: boolean
   createdAt: string
+  sponsors?: SponsorDTO[]
   participantCount?: number
   prizes?: LeaderboardPrizeDTO[]
   entries?: LeaderboardEntryDTO[]
@@ -96,5 +99,6 @@ export interface CreateLeaderboardInput {
   startDate: string
   endDate: string
   testMode?: boolean
+  sponsors?: SponsorDTO[]
   prizes: CreateLeaderboardPrizeInput[]
 }

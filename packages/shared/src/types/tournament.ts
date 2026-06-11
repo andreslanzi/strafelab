@@ -1,3 +1,5 @@
+import type { SponsorDTO } from './sponsor'
+
 export type TournamentFormat = 'DRAFT' | 'PREMADE' | 'SOLO'
 export type TournamentType = 'GROUP_STAGE' | 'DIRECT_ELIMINATION' | 'SWISS' | 'DOUBLE_ELIMINATION'
 export type TournamentStatus = 'UPCOMING' | 'REGISTRATION_OPEN' | 'DRAFT' | 'ONGOING' | 'COMPLETED'
@@ -48,6 +50,7 @@ export interface Tournament {
   createdAt: string
   trophyImageUrl: string | null
   bannerImageUrl: string | null
+  sponsors?: SponsorDTO[]
   isOfficial: boolean
   useFixedPrizes: boolean
   scheduledStartAt: string | null
