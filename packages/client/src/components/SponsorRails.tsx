@@ -27,7 +27,7 @@ function Tile({ s, imgClass }: { s: SponsorDTO; imgClass: string }) {
   return (
     <div
       data-sponsor
-      className="w-full rounded-xl bg-white/95 shadow-md shadow-black/30 ring-1 ring-black/5 p-4 flex items-center justify-center"
+      className="w-full rounded-xl bg-white/60 hover:bg-white/90 shadow-sm shadow-black/20 ring-1 ring-white/10 p-3 flex items-center justify-center transition-colors duration-300"
     >
       {inner}
     </div>
@@ -44,13 +44,13 @@ function SideRail({ side, items }: { side: 'left' | 'right'; items: SponsorDTO[]
     <aside aria-label="Sponsors" className="hidden min-[1440px]:block fixed top-24 bottom-8 z-20" style={style}>
       <div className="h-full overflow-hidden px-2 [mask-image:linear-gradient(to_bottom,transparent,black_6%,black_94%,transparent)]">
         <div
-          className={`mx-auto w-full max-w-[240px] flex flex-col items-center gap-5 ${marquee ? 'sponsor-marquee-y' : 'justify-center'}`}
+          className={`mx-auto w-full max-w-[210px] flex flex-col items-center gap-4 ${marquee ? 'sponsor-marquee-y' : 'justify-center'}`}
           style={durStyle}
         >
           {items.map((s, i) => (
-            <Tile key={i} s={s} imgClass="w-full h-auto max-h-32 object-contain" />
+            <Tile key={i} s={s} imgClass="w-full h-auto max-h-28 object-contain" />
           ))}
-          {marquee && items.map((s, i) => <Tile key={`dup-${i}`} s={s} imgClass="w-full h-auto max-h-32 object-contain" />)}
+          {marquee && items.map((s, i) => <Tile key={`dup-${i}`} s={s} imgClass="w-full h-auto max-h-28 object-contain" />)}
         </div>
       </div>
     </aside>
