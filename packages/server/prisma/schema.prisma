@@ -864,12 +864,15 @@ model LeaderboardPointEvent {
 }
 
 model LeaderboardProcessedMatch {
-  id            String   @id @default(cuid())
+  id            String    @id @default(cuid())
   leaderboardId String
   faceitMatchId String
-  processedAt   DateTime @default(now())
+  finishedAt    DateTime? // set for scored matches; used for history ordering/filtering
+  summary       Json?     // { teams:[{name,avatar,players:[{nickname,avatar}]}], maps:[{mapName,rounds1,rounds2}], winner }
+  processedAt   DateTime  @default(now())
 
   leaderboard Leaderboard @relation(fields: [leaderboardId], references: [id], onDelete: Cascade)
 
   @@unique([leaderboardId, faceitMatchId])
+  @@index([leaderboardId, finishedAt])
 }

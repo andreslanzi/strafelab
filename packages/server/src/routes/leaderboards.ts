@@ -199,6 +199,42 @@ leaderboardsRouter.get('/:id', optionalAuth, async (req: AuthRequest, res: Respo
   }
 })
 
+// ── GET /api/leaderboards/:id/matches?page=N — paginated match history (5/page) ──
+
+leaderboardsRouter.get('/:id/matches', optionalAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const lb = await prisma.leaderboard.findUnique({ where: { id: req.params.id }, select: { id: true, testMode: true } })
+    if (!lb) return res.status(404).json({ error: 'Leaderboard not found' })
+    if (lb.testMode && !req.isAdmin) return res.status(404).json({ error: 'Leaderboard not found' })
+
+    const PER = 5
+    const page = Math.max(1, Math.floor(Number(req.query.page) || 1))
+    const where = { leaderboardId: lb.id, finishedAt: { not: null } }
+    const total = await prisma.leaderboardProcessedMatch.count({ where })
+    const rows = await prisma.leaderboardProcessedMatch.findMany({
+      where,
+      orderBy: { finishedAt: 'desc' },
+      skip: (page - 1) * PER,
+      take: PER,
+      select: { faceitMatchId: true, finishedAt: true, summary: true },
+    })
+    res.json({
+      matches: rows.map((r) => ({
+        faceitMatchId: r.faceitMatchId,
+        finishedAt: r.finishedAt,
+        ...((r.summary as any) ?? {}),
+      })),
+      page,
+      perPage: PER,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / PER)),
+    })
+  } catch (err) {
+    console.error('[Leaderboards] matches error', err)
+    res.status(500).json({ error: 'Internal server error' })
+  }
+})
+
 // ── POST /api/leaderboards — create (admin) ─────────────────────────────────────
 
 leaderboardsRouter.post('/', requireAuth, requireAdmin, async (req: AuthRequest, res: Response) => {

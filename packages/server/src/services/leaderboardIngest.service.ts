@@ -56,6 +56,52 @@ const INGEST_SELECT = {
  * @param finishedAt epoch-derived Date when known (poll passes it; webhook passes null).
  * @returns true if point events were produced.
  */
+function prettifyMap(raw: string): string | null {
+  if (!raw) return null
+  return raw.replace(/^de_/, '').replace(/^(.)/, (c) => c.toUpperCase())
+}
+
+/** Build a compact, display-ready summary of a finished FACEIT match for the league history. */
+function buildMatchSummary(details: any, rounds: any[], winnerFactionId: string) {
+  const teamsObj = details?.teams ?? {}
+  const keys = Object.keys(teamsObj)
+  const k1 = keys[0] ?? 'faction1'
+  const k2 = keys[1] ?? 'faction2'
+  const f1 = teamsObj[k1] ?? {}
+  const f2 = teamsObj[k2] ?? {}
+  const f1Id = f1.faction_id ?? k1
+  const f2Id = f2.faction_id ?? k2
+
+  const players = (f: any) =>
+    (f.roster ?? f.players ?? [])
+      .slice(0, 5)
+      .map((p: any) => ({ nickname: p.nickname ?? '', avatar: p.avatar ?? null }))
+
+  const maps = (rounds ?? []).map((round: any) => {
+    const t1 = (round.teams ?? []).find((t: any) => t.team_id === f1Id)
+    const t2 = (round.teams ?? []).find((t: any) => t.team_id === f2Id)
+    return {
+      mapName: prettifyMap(round.round_stats?.['Map'] ?? ''),
+      rounds1: Number(t1?.team_stats?.['Final Score'] ?? 0),
+      rounds2: Number(t2?.team_stats?.['Final Score'] ?? 0),
+    }
+  })
+
+  const w1 = maps.filter((m) => m.rounds1 > m.rounds2).length
+  const w2 = maps.filter((m) => m.rounds2 > m.rounds1).length
+  const winner =
+    winnerFactionId === k1 || winnerFactionId === f1Id ? 0 : winnerFactionId === k2 || winnerFactionId === f2Id ? 1 : w1 >= w2 ? 0 : 1
+
+  return {
+    teams: [
+      { name: f1.name ?? 'Equipo 1', avatar: f1.avatar ?? null, players: players(f1) },
+      { name: f2.name ?? 'Equipo 2', avatar: f2.avatar ?? null, players: players(f2) },
+    ],
+    maps,
+    winner,
+  }
+}
+
 export async function ingestFinishedMatchForLeaderboard(
   faceitMatchId: string,
   lb: IngestLeaderboard,
@@ -122,12 +168,15 @@ export async function ingestFinishedMatchForLeaderboard(
     return false
   }
 
+  const finishedTs = finishedAt ?? (details.finished_at ? new Date(Number(details.finished_at) * 1000) : new Date())
+  const summary = buildMatchSummary(details, rounds, winnerFactionId)
+
   let didProcess = false
   try {
     await prisma.$transaction(async (tx) => {
       // Idempotency guard FIRST — unique (leaderboardId, faceitMatchId).
       const processed = await tx.leaderboardProcessedMatch.create({
-        data: { leaderboardId: lb.id, faceitMatchId },
+        data: { leaderboardId: lb.id, faceitMatchId, finishedAt: finishedTs, summary: summary as any },
       })
 
       for (const [faceitId, userId] of faceitToUserId) {

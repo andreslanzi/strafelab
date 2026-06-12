@@ -7,6 +7,7 @@ import { useAuth } from '../hooks/useAuth'
 import { FaceitLevelBadge } from '../components/FaceitBadge'
 import { UserPopover } from '../components/UserPopover'
 import { LeaderboardAdminPanel } from '../components/LeaderboardAdminPanel'
+import { LeagueMatchHistory } from '../components/LeagueMatchHistory'
 import { SponsorRails } from '../components/SponsorRails'
 import type { LeaderboardDTO, LeaderboardEntryDTO, LeaderboardPrizeDTO } from '@drxft/shared'
 
@@ -115,6 +116,8 @@ export function LeaderboardDetailPage() {
 
   const [sortKey, setSortKey] = useState<SortKey>('rank')
   const [sortDesc, setSortDesc] = useState(false)
+  const [tab, setTab] = useState<'liga' | 'reglas' | 'historial'>('liga')
+  const [prizesOpen, setPrizesOpen] = useState(true)
 
   const { data, isLoading } = useQuery<LeaderboardDTO>({
     queryKey: ['leaderboard-detail', id],
@@ -207,9 +210,6 @@ export function LeaderboardDetailPage() {
                 {st.label}
               </span>
             </div>
-            {data.description && (
-              <p className="text-sm text-slate-400 mt-1 whitespace-pre-wrap break-words leading-relaxed max-w-3xl">{data.description}</p>
-            )}
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-xs text-slate-500">
               <span>{fmtDateTime(data.startDate)} → {fmtDateTime(data.endDate)}</span>
               {data.status === 'ACTIVE' && (
@@ -264,94 +264,150 @@ export function LeaderboardDetailPage() {
       {/* Admin edit panel */}
       {isAdmin && <LeaderboardAdminPanel lb={data} />}
 
-      {/* Prizes */}
-      {data.prizes && data.prizes.length > 0 && (
-        <div className="card p-5">
-          <h2 className="text-sm font-bold uppercase tracking-wide text-slate-300 mb-3">Premios</h2>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {data.prizes.map((p) => (
-              <div key={p.id} className="flex items-center gap-3 rounded-xl border border-slate-700/60 bg-slate-800/40 p-3">
-                <div className="shrink-0 w-12 h-12 rounded-lg bg-slate-900/60 border border-slate-700 flex items-center justify-center overflow-hidden">
-                  {p.productImageUrl ? (
-                    <img
-                      src={p.productImageUrl}
-                      alt=""
-                      className="w-full h-full object-contain"
-                      onError={(e) => ((e.target as HTMLImageElement).style.display = 'none')}
-                    />
-                  ) : (
-                    <span className="text-lg">{p.positionStart === 1 ? '🥇' : '🎁'}</span>
-                  )}
-                </div>
-                <div className="min-w-0">
-                  <p className="text-sm font-bold text-slate-100">{posLabel(p)}</p>
-                  <div className="text-xs text-slate-400 space-y-0.5">
-                    {p.coins > 0 && <p className="text-yellow-400 font-semibold">{p.coins.toLocaleString()} coins</p>}
-                    {p.productName && <p className="truncate">{p.productName}</p>}
-                    {p.productDesc && <p className="text-slate-500 truncate">{p.productDesc}</p>}
-                    {p.status === 'PENDING' && <p className="text-[10px] text-orange-400 font-semibold uppercase">Entrega pendiente</p>}
-                  </div>
-                </div>
-              </div>
+      {/* Tabs */}
+      <div>
+        <div className="border-b border-slate-800/60">
+          <div className="flex">
+            {([
+              { key: 'liga', label: 'Liga' },
+              { key: 'reglas', label: 'Reglas' },
+              { key: 'historial', label: 'Match History' },
+            ] as const).map((t) => (
+              <button
+                key={t.key}
+                onClick={() => setTab(t.key)}
+                className={`relative px-4 py-3 text-[11px] font-bold uppercase tracking-[0.14em] transition-colors whitespace-nowrap ${tab === t.key ? 'text-white' : 'text-slate-500 hover:text-slate-300'}`}
+              >
+                {t.label}
+                {tab === t.key && <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-brand-400 rounded-t-sm" />}
+              </button>
             ))}
           </div>
         </div>
-      )}
 
-      {/* Ranking table */}
-      <div className="card overflow-hidden p-0">
-        {entries.length === 0 ? (
-          <div className="py-16 text-center space-y-2">
-            <p className="text-slate-400 text-base">Todavía no hay jugadores en la tabla.</p>
-            <p className="text-slate-400 text-sm">Los puntos se cargan automáticamente cuando se juega un partido en la queue.</p>
-          </div>
-        ) : (
-          <>
-            {/* Desktop */}
-            <div className="hidden lg:block overflow-x-auto">
-              <table className="w-full text-left">
-                <thead>
-                  <tr className="border-b border-slate-800">
-                    <th className="px-4 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wide w-8">#</th>
-                    <th className="px-3 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Jugador</th>
-                    {COLUMNS.map((col) => (
-                      <th
-                        key={col.key}
-                        className="px-3 py-3 text-[11px] font-semibold uppercase tracking-wide text-right cursor-pointer select-none group whitespace-nowrap"
-                        title={col.desc}
-                        onClick={() => handleSort(col.key)}
-                      >
-                        <span className={`flex items-center justify-end gap-1 transition-colors ${sortKey === col.key ? 'text-brand-400' : 'text-slate-500 group-hover:text-slate-300'}`}>
-                          {col.label}
-                          {sortKey === col.key && <span className="text-[9px] opacity-70">{sortDesc ? '↓' : '↑'}</span>}
-                        </span>
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {sorted.map((e) => (
-                    <EntryRow key={e.userId} entry={e} sortKey={sortKey} />
-                  ))}
-                </tbody>
-              </table>
-            </div>
+        <div className="pt-5">
+          {/* ── Tab: Liga ── */}
+          {tab === 'liga' && (
+            <div className="space-y-5">
+              {/* Premios (colapsable) */}
+              {data.prizes && data.prizes.length > 0 && (
+                <div className="card p-0 overflow-hidden">
+                  <button
+                    onClick={() => setPrizesOpen((o) => !o)}
+                    className="w-full flex items-center justify-between px-5 py-3.5 hover:bg-white/[0.02] transition-colors"
+                  >
+                    <h2 className="text-sm font-bold uppercase tracking-wide text-slate-300">🎁 Premios</h2>
+                    <svg
+                      className={`w-4 h-4 text-slate-500 transition-transform duration-200 ${prizesOpen ? 'rotate-180' : ''}`}
+                      viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
+                    >
+                      <polyline points="6 9 12 15 18 9" />
+                    </svg>
+                  </button>
+                  {prizesOpen && (
+                    <div className="px-5 pb-5 grid gap-3 sm:grid-cols-2">
+                      {data.prizes.map((p) => (
+                        <div key={p.id} className="flex items-center gap-3 rounded-xl border border-slate-700/60 bg-slate-800/40 p-3">
+                          <div className="shrink-0 w-12 h-12 rounded-lg bg-slate-900/60 border border-slate-700 flex items-center justify-center overflow-hidden">
+                            {p.productImageUrl ? (
+                              <img
+                                src={p.productImageUrl}
+                                alt=""
+                                className="w-full h-full object-contain"
+                                onError={(e) => ((e.target as HTMLImageElement).style.display = 'none')}
+                              />
+                            ) : (
+                              <span className="text-lg">{p.positionStart === 1 ? '🥇' : '🎁'}</span>
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-sm font-bold text-slate-100">{posLabel(p)}</p>
+                            <div className="text-xs text-slate-400 space-y-0.5">
+                              {p.coins > 0 && <p className="text-yellow-400 font-semibold">{p.coins.toLocaleString()} coins</p>}
+                              {p.productName && <p className="truncate">{p.productName}</p>}
+                              {p.productDesc && <p className="text-slate-500 truncate">{p.productDesc}</p>}
+                              {p.status === 'PENDING' && <p className="text-[10px] text-orange-400 font-semibold uppercase">Entrega pendiente</p>}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
 
-            {/* Mobile */}
-            <div className="lg:hidden divide-y divide-slate-800">
-              {sorted.map((e) => (
-                <EntryCard key={e.userId} entry={e} />
-              ))}
+              {/* Ranking table */}
+              <div className="card overflow-hidden p-0">
+                {entries.length === 0 ? (
+                  <div className="py-16 text-center space-y-2">
+                    <p className="text-slate-400 text-base">Todavía no hay jugadores en la tabla.</p>
+                    <p className="text-slate-400 text-sm">Los puntos se cargan automáticamente cuando se juega un partido en la queue.</p>
+                  </div>
+                ) : (
+                  <>
+                    {/* Desktop */}
+                    <div className="hidden lg:block overflow-x-auto">
+                      <table className="w-full text-left">
+                        <thead>
+                          <tr className="border-b border-slate-800">
+                            <th className="px-4 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wide w-8">#</th>
+                            <th className="px-3 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Jugador</th>
+                            {COLUMNS.map((col) => (
+                              <th
+                                key={col.key}
+                                className="px-3 py-3 text-[11px] font-semibold uppercase tracking-wide text-right cursor-pointer select-none group whitespace-nowrap"
+                                title={col.desc}
+                                onClick={() => handleSort(col.key)}
+                              >
+                                <span className={`flex items-center justify-end gap-1 transition-colors ${sortKey === col.key ? 'text-brand-400' : 'text-slate-500 group-hover:text-slate-300'}`}>
+                                  {col.label}
+                                  {sortKey === col.key && <span className="text-[9px] opacity-70">{sortDesc ? '↓' : '↑'}</span>}
+                                </span>
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {sorted.map((e) => (
+                            <EntryRow key={e.userId} entry={e} sortKey={sortKey} />
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    {/* Mobile */}
+                    <div className="lg:hidden divide-y divide-slate-800">
+                      {sorted.map((e) => (
+                        <EntryCard key={e.userId} entry={e} />
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
+
+              {entries.length > 0 && (
+                <p className="text-xs text-slate-400 text-center">
+                  Hacé click en los encabezados para reordenar. El ranking se define por puntos y los desempates configurados.
+                </p>
+              )}
             </div>
-          </>
-        )}
+          )}
+
+          {/* ── Tab: Reglas ── */}
+          {tab === 'reglas' && (
+            <div className="card p-5">
+              {data.description ? (
+                <p className="text-sm text-slate-300 whitespace-pre-wrap break-words leading-relaxed">{data.description}</p>
+              ) : (
+                <p className="text-sm text-slate-500">Esta liga todavía no tiene reglas o descripción cargada.</p>
+              )}
+            </div>
+          )}
+
+          {/* ── Tab: Match History ── */}
+          {tab === 'historial' && <LeagueMatchHistory leaderboardId={data.id} />}
+        </div>
       </div>
-
-      {entries.length > 0 && (
-        <p className="text-xs text-slate-400 text-center">
-          Hacé click en los encabezados para reordenar. El ranking se define por puntos y los desempates configurados.
-        </p>
-      )}
 
       <SponsorRails sponsors={data.sponsors} />
     </div>

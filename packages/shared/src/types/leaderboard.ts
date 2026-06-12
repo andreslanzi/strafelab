@@ -76,6 +76,39 @@ export interface LeaderboardDTO {
   topEntries?: LeaderboardEntryDTO[]
 }
 
+export interface LeagueMatchPlayerDTO {
+  nickname: string
+  avatar: string | null
+}
+
+export interface LeagueMatchTeamDTO {
+  name: string
+  avatar: string | null
+  players: LeagueMatchPlayerDTO[]
+}
+
+export interface LeagueMatchMapDTO {
+  mapName: string | null
+  rounds1: number
+  rounds2: number
+}
+
+export interface LeagueMatchDTO {
+  faceitMatchId: string
+  finishedAt: string | null
+  teams: LeagueMatchTeamDTO[]
+  maps: LeagueMatchMapDTO[]
+  winner: number // 0 or 1
+}
+
+export interface LeagueMatchesResponse {
+  matches: LeagueMatchDTO[]
+  page: number
+  perPage: number
+  total: number
+  totalPages: number
+}
+
 export interface CreateLeaderboardPrizeInput {
   positionStart: number
   positionEnd: number
