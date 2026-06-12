@@ -24,8 +24,14 @@ function fill(items: SponsorDTO[], min: number): SponsorDTO[] {
   return out
 }
 
+// Logos render as a muted white monochrome by default (blends with the dark page,
+// keeps any logo readable), and restore their real colors on hover.
+const LOGO_CLASS =
+  'max-w-full max-h-full object-contain brightness-0 invert opacity-60 transition duration-300 ' +
+  'group-hover:brightness-100 group-hover:invert-0 group-hover:opacity-100'
+
 function Logo({ s }: { s: SponsorDTO }) {
-  const img = <img src={s.imageUrl} alt="" loading="lazy" className="max-w-full max-h-full object-contain" onError={hideTile} />
+  const img = <img src={s.imageUrl} alt="" loading="lazy" className={LOGO_CLASS} onError={hideTile} />
   return s.linkUrl ? (
     <a href={s.linkUrl} target="_blank" rel="noopener noreferrer sponsored" className="flex items-center justify-center w-full h-full">
       {img}
@@ -39,7 +45,7 @@ function VTile({ s }: { s: SponsorDTO }) {
   return (
     <div
       data-sponsor
-      className="w-full h-24 rounded-xl bg-white/60 hover:bg-white/90 shadow-sm shadow-black/20 ring-1 ring-white/10 p-3 flex items-center justify-center transition-colors duration-300"
+      className="group w-full h-24 rounded-xl bg-white/[0.04] ring-1 ring-white/[0.08] hover:bg-white/[0.08] p-3 flex items-center justify-center transition-colors duration-300"
     >
       <Logo s={s} />
     </div>
@@ -50,7 +56,7 @@ function HTile({ s }: { s: SponsorDTO }) {
   return (
     <div
       data-sponsor
-      className="shrink-0 w-40 h-16 rounded-xl bg-white/60 hover:bg-white/90 shadow-sm shadow-black/20 ring-1 ring-white/10 px-4 flex items-center justify-center transition-colors duration-300"
+      className="group shrink-0 w-40 h-16 rounded-xl bg-white/[0.04] ring-1 ring-white/[0.08] hover:bg-white/[0.08] px-4 flex items-center justify-center transition-colors duration-300"
     >
       <Logo s={s} />
     </div>
