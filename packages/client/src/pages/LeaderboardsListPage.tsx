@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { FaCoins } from 'react-icons/fa6'
 import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useAuth } from '../hooks/useAuth'
@@ -194,14 +195,21 @@ function LeagueShowcase({ lb }: { lb: LeaderboardDTO }) {
                         className="w-full h-full object-contain"
                         onError={(e) => ((e.target as HTMLImageElement).style.display = 'none')}
                       />
+                    ) : p.coins > 0 ? (
+                      <FaCoins className="text-yellow-400 text-sm" />
                     ) : (
-                      <span className="text-sm">{p.positionStart === 1 ? '🥇' : '🎁'}</span>
+                      <span className="text-sm">{p.positionStart === 1 ? '🥇' : '🏅'}</span>
                     )}
                   </div>
                   <div className="min-w-0">
                     <p className="text-xs font-bold text-slate-200">{posLabel(p)}</p>
                     <p className="text-[11px] text-slate-400 truncate">
-                      {p.coins > 0 && <span className="text-yellow-400 font-semibold">{p.coins.toLocaleString()} coins</span>}
+                      {p.coins > 0 && (
+                        <span className="text-yellow-400 font-semibold inline-flex items-center gap-0.5 align-middle">
+                          <FaCoins className="text-[10px]" />
+                          {p.coins.toLocaleString()}
+                        </span>
+                      )}
                       {p.coins > 0 && p.productName ? ' · ' : ''}
                       {p.productName}
                     </p>

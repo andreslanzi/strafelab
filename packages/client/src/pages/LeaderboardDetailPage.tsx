@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from 'react'
+import { FaCoins } from 'react-icons/fa6'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
@@ -296,7 +297,7 @@ export function LeaderboardDetailPage() {
                     onClick={() => setPrizesOpen((o) => !o)}
                     className="w-full flex items-center justify-between px-5 py-3.5 hover:bg-white/[0.02] transition-colors"
                   >
-                    <h2 className="text-sm font-bold uppercase tracking-wide text-slate-300">🎁 Premios</h2>
+                    <h2 className="text-sm font-bold uppercase tracking-wide text-slate-300">Premios</h2>
                     <svg
                       className={`w-4 h-4 text-slate-500 transition-transform duration-200 ${prizesOpen ? 'rotate-180' : ''}`}
                       viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
@@ -316,14 +317,20 @@ export function LeaderboardDetailPage() {
                                 className="w-full h-full object-contain"
                                 onError={(e) => ((e.target as HTMLImageElement).style.display = 'none')}
                               />
+                            ) : p.coins > 0 ? (
+                              <FaCoins className="text-yellow-400 text-xl" />
                             ) : (
-                              <span className="text-lg">{p.positionStart === 1 ? '🥇' : '🎁'}</span>
+                              <span className="text-lg">{p.positionStart === 1 ? '🥇' : '🏅'}</span>
                             )}
                           </div>
                           <div className="min-w-0">
                             <p className="text-sm font-bold text-slate-100">{posLabel(p)}</p>
                             <div className="text-xs text-slate-400 space-y-0.5">
-                              {p.coins > 0 && <p className="text-yellow-400 font-semibold">{p.coins.toLocaleString()} coins</p>}
+                              {p.coins > 0 && (
+                                <p className="text-yellow-400 font-semibold flex items-center gap-1">
+                                  <FaCoins className="shrink-0 text-[11px]" /> {p.coins.toLocaleString()}
+                                </p>
+                              )}
                               {p.productName && <p className="truncate">{p.productName}</p>}
                               {p.productDesc && <p className="text-slate-500 truncate">{p.productDesc}</p>}
                               {p.status === 'PENDING' && <p className="text-[10px] text-orange-400 font-semibold uppercase">Entrega pendiente</p>}
