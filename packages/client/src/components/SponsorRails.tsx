@@ -1,45 +1,35 @@
 import type { SponsorDTO } from '@drxft/shared'
 
-// Sponsor logos shown as fixed vertical rails on wide screens (left/right of the
-// centered content) and as a horizontal carousel at the bottom on narrower ones.
-// A single list is split evenly between the two rails; rails/carousel auto-scroll
-// (marquee) when there are enough logos. Respects prefers-reduced-motion.
+// Sponsor logos shown as fixed vertical rails that fill the lateral space beside
+// the centered content on wide screens, and as a horizontal carousel at the
+// bottom on narrower ones. One list is split evenly between the two rails; both
+// auto-scroll (marquee) when there are enough logos. Tiles use a light backdrop
+// so dark logos stay readable on the dark page. Respects prefers-reduced-motion.
+
+// Half of the page content width (max-w-5xl = 1024px) plus an 8px gap — used to
+// pin each rail's inner edge right next to the centered content column.
+const CONTENT_HALF = 'calc(50% + 520px)'
 
 function hideTile(e: React.SyntheticEvent<HTMLImageElement>) {
   const tile = (e.target as HTMLImageElement).closest('[data-sponsor]') as HTMLElement | null
   if (tile) tile.style.display = 'none'
 }
 
-function VerticalTile({ s }: { s: SponsorDTO }) {
-  const img = (
-    <img src={s.imageUrl} alt="" loading="lazy" className="w-full h-auto max-h-24 object-contain" onError={hideTile} />
+function Tile({ s, imgClass }: { s: SponsorDTO; imgClass: string }) {
+  const img = <img src={s.imageUrl} alt="" loading="lazy" className={imgClass} onError={hideTile} />
+  const inner = s.linkUrl ? (
+    <a href={s.linkUrl} target="_blank" rel="noopener noreferrer sponsored" className="flex w-full items-center justify-center">
+      {img}
+    </a>
+  ) : (
+    img
   )
   return (
-    <div data-sponsor className="rounded-xl border border-slate-800 bg-slate-900/40 p-3 flex items-center justify-center">
-      {s.linkUrl ? (
-        <a href={s.linkUrl} target="_blank" rel="noopener noreferrer sponsored" className="block w-full">
-          {img}
-        </a>
-      ) : (
-        img
-      )}
-    </div>
-  )
-}
-
-function HorizontalTile({ s }: { s: SponsorDTO }) {
-  const img = (
-    <img src={s.imageUrl} alt="" loading="lazy" className="h-12 w-auto max-w-[160px] object-contain" onError={hideTile} />
-  )
-  return (
-    <div data-sponsor className="shrink-0 rounded-xl border border-slate-800 bg-slate-900/40 px-4 py-3 flex items-center justify-center">
-      {s.linkUrl ? (
-        <a href={s.linkUrl} target="_blank" rel="noopener noreferrer sponsored" className="block">
-          {img}
-        </a>
-      ) : (
-        img
-      )}
+    <div
+      data-sponsor
+      className="w-full rounded-xl bg-white/95 shadow-md shadow-black/30 ring-1 ring-black/5 p-4 flex items-center justify-center"
+    >
+      {inner}
     </div>
   )
 }
@@ -47,18 +37,20 @@ function HorizontalTile({ s }: { s: SponsorDTO }) {
 function SideRail({ side, items }: { side: 'left' | 'right'; items: SponsorDTO[] }) {
   if (items.length === 0) return null
   const marquee = items.length >= 3
-  const dur = { ['--sponsor-dur' as any]: `${Math.max(18, items.length * 7)}s` }
+  const style: React.CSSProperties =
+    side === 'left' ? { left: '1rem', right: CONTENT_HALF } : { right: '1rem', left: CONTENT_HALF }
+  const durStyle = marquee ? ({ ['--sponsor-dur' as any]: `${Math.max(18, items.length * 7)}s` } as React.CSSProperties) : undefined
   return (
-    <aside
-      aria-label="Sponsors"
-      className={`hidden min-[1440px]:block fixed top-24 bottom-8 z-20 w-32 ${side === 'left' ? 'left-4' : 'right-4'}`}
-    >
-      <div className="h-full overflow-hidden [mask-image:linear-gradient(to_bottom,transparent,black_8%,black_92%,transparent)]">
-        <div className={`flex flex-col gap-4 ${marquee ? 'sponsor-marquee-y' : ''}`} style={marquee ? dur : undefined}>
+    <aside aria-label="Sponsors" className="hidden min-[1440px]:block fixed top-24 bottom-8 z-20" style={style}>
+      <div className="h-full overflow-hidden px-2 [mask-image:linear-gradient(to_bottom,transparent,black_6%,black_94%,transparent)]">
+        <div
+          className={`mx-auto w-full max-w-[240px] flex flex-col items-center gap-5 ${marquee ? 'sponsor-marquee-y' : 'justify-center'}`}
+          style={durStyle}
+        >
           {items.map((s, i) => (
-            <VerticalTile key={i} s={s} />
+            <Tile key={i} s={s} imgClass="w-full h-auto max-h-32 object-contain" />
           ))}
-          {marquee && items.map((s, i) => <VerticalTile key={`dup-${i}`} s={s} />)}
+          {marquee && items.map((s, i) => <Tile key={`dup-${i}`} s={s} imgClass="w-full h-auto max-h-32 object-contain" />)}
         </div>
       </div>
     </aside>
@@ -67,19 +59,26 @@ function SideRail({ side, items }: { side: 'left' | 'right'; items: SponsorDTO[]
 
 function BottomCarousel({ items }: { items: SponsorDTO[] }) {
   const marquee = items.length >= 2
-  const dur = { ['--sponsor-dur' as any]: `${Math.max(14, items.length * 6)}s` }
+  const durStyle = marquee ? ({ ['--sponsor-dur' as any]: `${Math.max(14, items.length * 6)}s` } as React.CSSProperties) : undefined
   return (
     <div className="min-[1440px]:hidden pt-2">
       <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500 mb-2 text-center">Sponsors</p>
-      <div className="overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_6%,black_94%,transparent)]">
+      <div className="overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_5%,black_95%,transparent)]">
         <div
           className={marquee ? 'sponsor-marquee-x flex items-center gap-4 w-max' : 'flex items-center justify-center gap-4 flex-wrap'}
-          style={marquee ? dur : undefined}
+          style={durStyle}
         >
           {items.map((s, i) => (
-            <HorizontalTile key={i} s={s} />
+            <div key={i} className="shrink-0 w-40">
+              <Tile s={s} imgClass="h-14 w-auto max-w-full object-contain" />
+            </div>
           ))}
-          {marquee && items.map((s, i) => <HorizontalTile key={`dup-${i}`} s={s} />)}
+          {marquee &&
+            items.map((s, i) => (
+              <div key={`dup-${i}`} className="shrink-0 w-40">
+                <Tile s={s} imgClass="h-14 w-auto max-w-full object-contain" />
+              </div>
+            ))}
         </div>
       </div>
     </div>
